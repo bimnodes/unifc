@@ -1,0 +1,14 @@
+{
+  "appTitle": "UniFC",
+  "appSubtitle": "Plataforma BIM Abierta",
+  "language": "Idioma",
+  "welcomeText": "¿Qué quieres hacer?",
+  "createProjectTitle": "Crear nuevo proyecto",
+  "createProjectDesc": "Comienza con un proyecto BIM vacío y moderno",
+  "openProjectTitle": "Abrir proyecto existente",
+  "openProjectDesc": "Carga un archivo IFC de tu ordenador",
+  "recentProjects": "Proyectos recientes",
+  "footerText": "UniFC — Plataforma BIM de código abierto",
+  "backHome": "← Volver a inicio",
+  "buildingLevels": "Niveles"
+}
