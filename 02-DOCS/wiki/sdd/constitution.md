@@ -126,3 +126,4 @@ Cada PR debe pasar TODAS estas verificaciones:
 | Date | Version | Change | Why |
 |------|---------|--------|-----|
 | 2026-11-02 | v1.0.0 | **Ratificada.** Stack React/Vite, i18n obligatorio en tres idiomas (de/en/es), Definition of Done con checklist. | Normas claras desde el inicio. i18n no es "para después" — es ahora. |
+| 2026-11-02 | v1.0.0 | **Implementada:** HomeScreen con i18n funcional (de/en/es). Textos en archivos JSON. Idioma alemán por defecto. Rama: feature/home-screen-i18n. | Primera pantalla siguiendo constitución. |
