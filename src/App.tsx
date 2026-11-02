@@ -1,6 +1,8 @@
 
 import { useState } from 'react'
 import * as WEBIFC from 'web-ifc'
+import { HomeScreen } from './HomeScreen'
+import { useLanguage } from './hooks/useLanguage'
 import './App.css'
 
 type Level = {
@@ -15,7 +17,6 @@ const levels: Level[] = [
   { name: 'DG', elevation: 9 },
 ]
 
-// Genera identificadores IFC GlobalId de 22 caracteres.
 function newGuid(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   const chars =
@@ -132,11 +133,15 @@ END-ISO-10303-21;
 }
 
 function App() {
+  const [view, setView] = useState<'home' | 'editor'>('home')
   const [status, setStatus] = useState('Ready')
   const [loadedLevels, setLoadedLevels] = useState<Level[]>([])
+  const [projectName, setProjectName] = useState('')
+  const { t } = useLanguage()
 
-  async function createIFC() {
+  async function createProject() {
     setStatus('Creating IFC4 project...')
+    setProjectName('Nuevo Proyecto')
 
     const api = new WEBIFC.IfcAPI()
     let modelID = -1
@@ -148,7 +153,6 @@ function App() {
       const ifcContent = generateIFC()
       const data = new TextEncoder().encode(ifcContent)
 
-      // Reabrir el IFC generado para comprobar su contenido.
       modelID = api.OpenModel(data, {
         COORDINATE_TO_ORIGIN: false
       })
@@ -180,27 +184,12 @@ function App() {
       }
 
       setLoadedLevels(found)
-
-      const blob = new Blob([ifcContent], {
-        type: 'application/octet-stream'
-      })
-
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-
-      link.href = url
-      link.download = 'UniFC_Project.ifc'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-
-      setStatus(`IFC4 created — ${found.length} levels verified`)
+      setView('editor')
+      setStatus(`Project created — ${found.length} levels`)
 
     } catch (error) {
       console.error('UniFC IFC error:', error)
-      setStatus('Error creating IFC — check browser console')
+      setStatus('Error creating project — check browser console')
 
     } finally {
       if (modelID >= 0) {
@@ -209,12 +198,10 @@ function App() {
     }
   }
 
-
-  async function openIFC(file: File | undefined) {
-    if (!file) return
-
+  async function openProject(file: File) {
     setStatus(`Opening ${file.name}...`)
     setLoadedLevels([])
+    setProjectName(file.name)
 
     const api = new WEBIFC.IfcAPI()
     let modelID = -1
@@ -252,10 +239,8 @@ function App() {
 
       found.sort((a, b) => a.elevation - b.elevation)
       setLoadedLevels(found)
-
-      setStatus(
-        `${file.name} opened — ${found.length} levels found`
-      )
+      setView('editor')
+      setStatus(`${file.name} opened — ${found.length} levels found`)
 
     } catch (error) {
       console.error('Error opening IFC:', error)
@@ -268,39 +253,29 @@ function App() {
     }
   }
 
+  if (view === 'home') {
+    return (
+      <HomeScreen
+        onCreateProject={createProject}
+        onOpenProject={openProject}
+      />
+    )
+  }
 
   return (
-    <div>
-      <h1>UniFC</h1>
-      <h2>Open BIM Platform</h2>
-
-      <button onClick={createIFC}>
-        Create IFC Project
+    <div style={{ padding: '20px' }}>
+      <button onClick={() => setView('home')} style={{ marginBottom: '20px' }}>
+        {t('backHome')}
       </button>
 
-
-      <label style={{ display: 'inline-block', marginLeft: 12 }}>
-        <span style={{ cursor: 'pointer' }}>
-          Open IFC Project
-        </span>
-        <input
-          type="file"
-          accept=".ifc"
-          style={{ display: 'none' }}
-          onChange={event => {
-            void openIFC(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
-      </label>
-
+      <h1>{projectName}</h1>
+      <h2>{t('appSubtitle')}</h2>
 
       <p>{status}</p>
 
       {loadedLevels.length > 0 && (
         <div>
-          <h3>Building Levels</h3>
-
+          <h3>{t('buildingLevels')}</h3>
           {loadedLevels.map(level => (
             <p key={level.name}>
               {level.name} — {level.elevation.toFixed(2)} m
