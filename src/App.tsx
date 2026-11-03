@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import * as WEBIFC from 'web-ifc'
 import { HomeScreen } from './HomeScreen'
+import { IFCViewer } from './IFCViewer'
 import { useLanguage } from './hooks/useLanguage'
 import './App.css'
 
@@ -263,27 +264,10 @@ function App() {
   }
 
   return (
-    <div style={{ padding: '20px' }}>
-      <button onClick={() => setView('home')} style={{ marginBottom: '20px' }}>
-        {t('backHome')}
-      </button>
-
-      <h1>{projectName}</h1>
-      <h2>{t('appSubtitle')}</h2>
-
-      <p>{status}</p>
-
-      {loadedLevels.length > 0 && (
-        <div>
-          <h3>{t('buildingLevels')}</h3>
-          {loadedLevels.map(level => (
-            <p key={level.name}>
-              {level.name} — {level.elevation.toFixed(2)} m
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
+    <IFCViewer
+      projectName={projectName}
+      onBack={() => setView('home')}
+    />
   )
 }
 
