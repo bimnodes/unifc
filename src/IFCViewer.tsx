@@ -28,15 +28,15 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.axes.setAxes()
 
         const context = (viewer as any).context
-        const scene = context?.scene
-        const renderer = context?.renderer
+        console.log('Context exists:', !!context)
+        console.log('Context keys:', Object.keys(context || {}))
 
-        console.log('Scene children count:', scene?.children?.length)
-        if (scene?.children) {
-          scene.children.forEach((child: any, i: number) => {
-            console.log(`Child ${i}:`, child.type, child.name, child.material?.color)
-          })
-        }
+        const scene = context?.scene
+        console.log('Scene exists:', !!scene)
+        console.log('Scene type:', scene?.constructor?.name)
+
+        const renderer = context?.renderer
+        console.log('Renderer exists:', !!renderer)
 
         if (renderer) {
           const canvas = renderer.domElement || (renderer as any).canvas
