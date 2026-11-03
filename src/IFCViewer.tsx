@@ -28,16 +28,20 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.axes.setAxes()
 
         const context = (viewer as any).context
+        const scene = context?.scene
         const renderer = context?.renderer
+
+        console.log('Scene children count:', scene?.children?.length)
+        if (scene?.children) {
+          scene.children.forEach((child: any, i: number) => {
+            console.log(`Child ${i}:`, child.type, child.name, child.material?.color)
+          })
+        }
 
         if (renderer) {
           const canvas = renderer.domElement || (renderer as any).canvas
           if (canvas) {
-            canvas.style.backgroundColor = 'white'
-            const gl = canvas.getContext?.('webgl2') || canvas.getContext?.('webgl')
-            if (gl) {
-              gl.clearColor(1, 1, 1, 1)
-            }
+            canvas.style.backgroundColor = 'white !important'
           }
         }
 
