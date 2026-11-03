@@ -28,15 +28,19 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.axes.setAxes()
 
         const context = (viewer as any).context
-        console.log('Context exists:', !!context)
-        console.log('Context keys:', Object.keys(context || {}))
-
         const scene = context?.scene
-        console.log('Scene exists:', !!scene)
-        console.log('Scene type:', scene?.constructor?.name)
-
         const renderer = context?.renderer
-        console.log('Renderer exists:', !!renderer)
+
+        console.log('IfcScene keys:', Object.keys(scene || {}))
+        console.log('IfcScene.main:', (scene as any)?.main)
+        console.log('IfcScene.background:', (scene as any)?.background)
+
+        const threeScene = (scene as any)?.main
+        if (threeScene) {
+          console.log('Found Three.js scene:', threeScene.constructor.name)
+          threeScene.background = new Color(0xffffff)
+          console.log('Set Three.js scene background to white')
+        }
 
         if (renderer) {
           const canvas = renderer.domElement || (renderer as any).canvas
