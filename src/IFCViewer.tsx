@@ -26,6 +26,11 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
+        const canvas = (viewer as any).context?.canvas
+        if (canvas) {
+          canvas.style.backgroundColor = 'white'
+        }
+
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
           if (canvas) {
