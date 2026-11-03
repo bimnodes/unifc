@@ -31,14 +31,15 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         const scene = context?.scene
 
         if (scene) {
-          scene.defaultBackgroundColor = new Color(0xffffff)
           const threeScene = (scene as any)?.scene
           if (threeScene) {
             threeScene.background = new Color(0xffffff)
           }
         }
 
-        containerRef.current!.style.backgroundColor = 'white'
+        if (containerRef.current) {
+          containerRef.current.style.backgroundColor = 'white'
+        }
 
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
