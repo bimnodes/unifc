@@ -27,27 +27,32 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
+        console.log('Initializing IFC viewer')
         const context = (viewer as any).context
         const renderer = context?.renderer
         const canvas = context?.canvas
 
+        console.log('renderer exists:', !!renderer)
+        console.log('canvas exists:', !!canvas)
+        console.log('renderer type:', typeof renderer)
+        console.log('renderer.domElement:', (renderer as any)?.domElement)
+        console.log('renderer.context:', (renderer as any)?.context)
+
         if (canvas) {
           canvas.style.backgroundColor = 'white'
+          console.log('Canvas background style set')
         }
 
         if (renderer) {
-          try {
-            const gl = renderer.getContext?.('webgl') || renderer.getContext?.('webgl2')
-            if (gl) {
-              gl.clearColor(1, 1, 1, 1)
-              console.log('Set WebGL clear color to white')
-            }
-          } catch (e) {
-            console.error('Error setting WebGL clear color:', e)
+          const gl = (renderer as any).context
+          if (gl) {
+            gl.clearColor(1, 1, 1, 1)
+            console.log('Set WebGL clear color via renderer.context')
           }
         }
 
         containerRef.current!.style.backgroundColor = 'white'
+        console.log('Container background set')
 
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
