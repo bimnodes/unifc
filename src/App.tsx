@@ -3,7 +3,6 @@ import { useState } from 'react'
 import * as WEBIFC from 'web-ifc'
 import { HomeScreen } from './HomeScreen'
 import { IFCViewer } from './IFCViewer'
-import { useLanguage } from './hooks/useLanguage'
 import './App.css'
 
 type Level = {
