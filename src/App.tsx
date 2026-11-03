@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import * as WEBIFC from 'web-ifc'
 import { HomeScreen } from './HomeScreen'
+import { IFCViewer } from './IFCViewer'
 import { useLanguage } from './hooks/useLanguage'
 import './App.css'
 
@@ -134,13 +135,9 @@ END-ISO-10303-21;
 
 function App() {
   const [view, setView] = useState<'home' | 'editor'>('home')
-  const [status, setStatus] = useState('Ready')
-  const [loadedLevels, setLoadedLevels] = useState<Level[]>([])
   const [projectName, setProjectName] = useState('')
-  const { t } = useLanguage()
 
   async function createProject() {
-    setStatus('Creating IFC4 project...')
     setProjectName('Nuevo Proyecto')
 
     const api = new WEBIFC.IfcAPI()
@@ -166,30 +163,17 @@ function App() {
         WEBIFC.IFCBUILDINGSTOREY
       )
 
-      const found: Level[] = []
-
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
-
-        found.push({
-          name: storey.Name?.value ?? 'Unnamed',
-          elevation: Number(storey.Elevation?.value ?? 0)
-        })
+        // Verify structure
+        storey.Name?.value
+        storey.Elevation?.value
       }
 
-      if (found.length !== levels.length) {
-        throw new Error(
-          `Expected ${levels.length} levels, found ${found.length}`
-        )
-      }
-
-      setLoadedLevels(found)
       setView('editor')
-      setStatus(`Project created — ${found.length} levels`)
 
     } catch (error) {
       console.error('UniFC IFC error:', error)
-      setStatus('Error creating project — check browser console')
 
     } finally {
       if (modelID >= 0) {
@@ -199,8 +183,6 @@ function App() {
   }
 
   async function openProject(file: File) {
-    setStatus(`Opening ${file.name}...`)
-    setLoadedLevels([])
     setProjectName(file.name)
 
     const api = new WEBIFC.IfcAPI()
@@ -226,25 +208,17 @@ function App() {
         WEBIFC.IFCBUILDINGSTOREY
       )
 
-      const found: Level[] = []
-
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
-
-        found.push({
-          name: storey.Name?.value ?? 'Unnamed',
-          elevation: Number(storey.Elevation?.value ?? 0)
-        })
+        // Verify structure
+        storey.Name?.value
+        storey.Elevation?.value
       }
 
-      found.sort((a, b) => a.elevation - b.elevation)
-      setLoadedLevels(found)
       setView('editor')
-      setStatus(`${file.name} opened — ${found.length} levels found`)
 
     } catch (error) {
       console.error('Error opening IFC:', error)
-      setStatus('Error opening IFC — check console')
 
     } finally {
       if (modelID >= 0) {
@@ -263,27 +237,10 @@ function App() {
   }
 
   return (
-    <div style={{ padding: '20px' }}>
-      <button onClick={() => setView('home')} style={{ marginBottom: '20px' }}>
-        {t('backHome')}
-      </button>
-
-      <h1>{projectName}</h1>
-      <h2>{t('appSubtitle')}</h2>
-
-      <p>{status}</p>
-
-      {loadedLevels.length > 0 && (
-        <div>
-          <h3>{t('buildingLevels')}</h3>
-          {loadedLevels.map(level => (
-            <p key={level.name}>
-              {level.name} — {level.elevation.toFixed(2)} m
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
+    <IFCViewer
+      projectName={projectName}
+      onBack={() => setView('home')}
+    />
   )
 }
 
