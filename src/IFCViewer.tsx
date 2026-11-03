@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
+import { Color } from 'three'
 import { useLanguage } from './hooks/useLanguage'
 
 interface IFCViewerProps {
@@ -26,9 +27,18 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
-        const canvas = (viewer as any).context?.canvas
-        if (canvas) {
-          canvas.style.backgroundColor = 'white'
+        const scene = (viewer as any).context?.scene
+        const renderer = (viewer as any).context?.renderer
+
+        if (scene) {
+          scene.background = new Color(0xffffff)
+        }
+        if (renderer) {
+          renderer.setClearColor(0xffffff, 1)
+        }
+
+        if (containerRef.current) {
+          containerRef.current.style.backgroundColor = 'white'
         }
 
         const handleResize = () => {
