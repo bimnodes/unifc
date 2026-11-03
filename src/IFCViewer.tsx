@@ -17,28 +17,35 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
 
     const initViewer = async () => {
       try {
-        const viewer = new IfcViewerAPI()
+        const viewer = new IfcViewerAPI({
+          container: containerRef.current as HTMLDivElement
+        })
         viewerRef.current = viewer
 
         await viewer.IFC.setWasmPath('/wasm/')
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
-        containerRef.current?.appendChild(viewer.WEBGL.canvas)
-        window.addEventListener('resize', () => viewer.IFC.loader.ifcManager.setupThings())
+        const handleResize = () => {
+          const canvas = (viewer as any).context?.canvas
+          if (canvas) {
+            canvas.width = containerRef.current?.clientWidth ?? 0
+            canvas.height = containerRef.current?.clientHeight ?? 0
+          }
+        }
+
+        window.addEventListener('resize', handleResize)
+        return () => window.removeEventListener('resize', handleResize)
       } catch (error) {
         console.error('Error initializing IFC Viewer:', error)
       }
     }
 
-    initViewer()
-
+    const cleanup = initViewer().then(cleanupFn => cleanupFn)
     return () => {
-      if (viewerRef.current?.WEBGL.canvas.parentNode === containerRef.current) {
-        containerRef.current.removeChild(viewerRef.current.WEBGL.canvas)
-      }
+      cleanup.then(fn => fn?.())
     }
-  }, [])
+  }, [t])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
