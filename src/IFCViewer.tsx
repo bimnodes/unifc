@@ -28,16 +28,23 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.axes.setAxes()
 
         const context = (viewer as any).context
-        const scene = context?.scene
+        const renderer = context?.renderer
         const canvas = context?.canvas
-
-        if (scene) {
-          scene.background = new Color(0xffffff)
-          scene.fog = null
-        }
 
         if (canvas) {
           canvas.style.backgroundColor = 'white'
+        }
+
+        if (renderer) {
+          try {
+            const gl = renderer.getContext?.('webgl') || renderer.getContext?.('webgl2')
+            if (gl) {
+              gl.clearColor(1, 1, 1, 1)
+              console.log('Set WebGL clear color to white')
+            }
+          } catch (e) {
+            console.error('Error setting WebGL clear color:', e)
+          }
         }
 
         containerRef.current!.style.backgroundColor = 'white'
