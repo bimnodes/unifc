@@ -27,18 +27,20 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
-        console.log('Full viewer object:', viewer)
-        console.log('Viewer keys:', Object.keys(viewer))
         const context = (viewer as any).context
-        console.log('Context keys:', Object.keys(context || {}))
-
         const scene = context?.scene
         const canvas = context?.canvas
 
+        if (scene) {
+          scene.background = new Color(0xffffff)
+          scene.fog = null
+        }
+
         if (canvas) {
           canvas.style.backgroundColor = 'white'
-          console.log('Canvas style set to white')
         }
+
+        containerRef.current!.style.backgroundColor = 'white'
 
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
