@@ -77,14 +77,20 @@ export function ProjectSetupPanel({ isNewProject }: ProjectSetupPanelProps) {
   return (
     <aside className={`ps-panel${open ? '' : ' collapsed'}`}>
       <div className="ps-head">
-        <span className="ps-icon" aria-hidden="true">
+        <button
+          className="ps-icon"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          aria-label={open ? t('setup.close') : t('setup.open')}
+          title={open ? t('setup.close') : t('setup.open')}
+        >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
             <circle cx="16" cy="6" r="2" />
             <circle cx="10" cy="12" r="2" />
             <circle cx="18" cy="18" r="2" />
           </svg>
-        </span>
+        </button>
         <h2>{t('setup.panelTitle')}</h2>
         <span className={`ps-saved${justSaved ? ' visible' : ''}`} role="status">
           {justSaved ? t('setup.saved') : ''}

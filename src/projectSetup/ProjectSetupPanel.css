@@ -59,6 +59,23 @@
   background: var(--ps-grad);
   color: #fff;
   box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.7);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.ps-icon:hover {
+  transform: scale(1.08);
+}
+
+.ps-icon:focus-visible {
+  outline: 3px solid var(--primary-light);
+}
+
+/* Collapsed: the icon alone expands the panel */
+.ps-panel.collapsed .ps-toggle {
+  display: none;
 }
 
 .ps-icon svg {
