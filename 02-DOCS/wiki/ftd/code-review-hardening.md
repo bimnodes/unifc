@@ -1,6 +1,6 @@
 # Code review hardening (2026-11-04 changes)
 
-**Status:** ✅ Shipped (pending manual check and Cloudflare deploy)
+**Status:** ✅ Shipped and verified
 **Branch:** `fix/code-review-hardening`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -30,8 +30,8 @@ A `/code-review` pass (medium) over `80f0dd0..main` (build fix, lazy-load, loadi
 - ✅ Selector keyboard and aria fixes
 - ✅ `LanguageProvider` persistence fix
 - ✅ `npm run build` passes, `oxlint` reports 0 warnings
-- ⏳ Manual check: selector with keyboard (Space, Enter, Tab, Escape); first visit with a non-saved browser language; error screen (DevTools: block `IFCViewer-*.js` or go Offline before Create)
-- ⏳ Cloudflare redeploy confirmed
+- ✅ Manual check: selector keyboard, first-visit language, error screen offline (user-verified 2026-11-04)
+- ✅ Cloudflare redeploy confirmed green (user-verified 2026-11-04)
 
 ## Notes
 - The error screen offers **Reload**, not retry: a failed dynamic `import()` stays cached in the module map, so retrying without a reload fails again.
