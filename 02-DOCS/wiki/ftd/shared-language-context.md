@@ -1,6 +1,6 @@
 # Shared language state (LanguageProvider)
 
-**Status:** ✅ Shipped (pending manual check and Cloudflare deploy)
+**Status:** ✅ Shipped and verified
 **Branch:** `fix/shared-language-context`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -19,8 +19,8 @@
 - ✅ Wrap `<App />` in `main.tsx`
 - ✅ `localStorage` access wrapped in try/catch
 - ✅ `npm run build` passes
-- ⏳ Manual check: pick Español, create project → spinner and editor in Spanish; back to home keeps Español; reload keeps it
-- ⏳ Cloudflare redeploy confirmed
+- ✅ Manual check: Español persists to spinner, editor, back to home and reload (user-verified 2026-11-04)
+- ✅ Cloudflare redeploy confirmed green (user-verified 2026-11-04)
 
 ## Notes
 - First-time visitors now get their browser language instead of always German.
