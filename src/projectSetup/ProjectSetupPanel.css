@@ -11,6 +11,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
+  min-height: 0;
   width: 360px;
   background: var(--ps-surface);
   border-right: 1px solid var(--ps-border);
@@ -141,6 +142,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
   padding: 12px;
   overflow-y: auto;
 }
@@ -149,7 +151,9 @@
   display: none;
 }
 
+/* Never squeeze a group: the body scrolls instead */
 .ps-group {
+  flex: none;
   background: var(--ps-card);
   border: 1px solid var(--ps-border);
   border-radius: 14px;
