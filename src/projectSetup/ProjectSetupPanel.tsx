@@ -97,9 +97,9 @@ export function ProjectSetupPanel({ isNewProject }: ProjectSetupPanelProps) {
         </span>
         <button
           className="ps-toggle"
+          tabIndex={-1}
+          aria-hidden="true"
           onClick={() => setOpen(o => !o)}
-          aria-expanded={open}
-          aria-label={open ? t('setup.close') : t('setup.open')}
           title={open ? t('setup.close') : t('setup.open')}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">

@@ -35,6 +35,8 @@ export function useProjectSetup() {
   const [values, setValues] = useState<SetupValues>(load)
   const [justSaved, setJustSaved] = useState(false)
   const dirty = useRef(false)
+  const latest = useRef(values)
+  latest.current = values
 
   // Auto-save shortly after the last keystroke
   useEffect(() => {
@@ -57,6 +59,19 @@ export function useProjectSetup() {
       clearTimeout(hideTimer)
     }
   }, [values])
+
+  // Leaving the editor within the debounce window must not drop the last edit
+  useEffect(() => {
+    return () => {
+      if (!dirty.current) return
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latest.current))
+      } catch {
+        // ignore: persistence is best-effort
+      }
+    }
+  }, [])
 
   const setValue = useCallback((id: string, value: string) => {
     dirty.current = true

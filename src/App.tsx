@@ -148,7 +148,6 @@ function App() {
   async function createProject() {
     setProjectName(t('newProjectName'))
     setIsNewProject(true)
-    clearProjectSetup()
 
     setLoading(true)
     setLoadFailed(false)
@@ -184,6 +183,8 @@ function App() {
         void storey.Elevation?.value
       }
 
+      // Only now is the previous project's setup discarded, so a failed load keeps it
+      clearProjectSetup()
       setView('editor')
 
     } catch (error) {
@@ -201,7 +202,6 @@ function App() {
   async function openProject(file: File) {
     setProjectName(file.name)
     setIsNewProject(false)
-    clearProjectSetup()
 
     setLoading(true)
     setLoadFailed(false)
@@ -237,6 +237,8 @@ function App() {
         void storey.Elevation?.value
       }
 
+      // Only now is the previous project's setup discarded, so a failed load keeps it
+      clearProjectSetup()
       setView('editor')
 
     } catch (error) {
