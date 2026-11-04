@@ -10,5 +10,6 @@
   "recentProjects": "Recent projects",
   "footerText": "UniFC — Open-Source BIM Platform",
   "backHome": "← Back to home",
-  "buildingLevels": "Building Levels"
+  "buildingLevels": "Building Levels",
+  "loading": "Loading…"
 }

@@ -10,5 +10,6 @@
   "recentProjects": "Zuletzt verwendet",
   "footerText": "UniFC — Open-Source-BIM-Plattform",
   "backHome": "← Zurück zur Startseite",
-  "buildingLevels": "Geschosse"
+  "buildingLevels": "Geschosse",
+  "loading": "Wird geladen…"
 }
