@@ -1,0 +1,16 @@
+# FTD index
+
+One feature document per change: intent, scope, checklist, evidence, next step.
+
+| Feature | Date | Status |
+|---|---|---|
+| [3D IFC viewer for empty projects](3d-ifc-viewer.md) | 2026-11-03 | ✅ Shipped |
+| [Fix Cloudflare build: `three` types](fix-cloudflare-build-three-types.md) | 2026-11-04 | ✅ Shipped |
+| [Lazy-load IFC viewer and web-ifc](lazy-load-ifc-viewer.md) | 2026-11-04 | ✅ Shipped and verified |
+| [Loading indicator](loading-indicator.md) | 2026-11-04 | ✅ Shipped and verified |
+| [Shared language state](shared-language-context.md) | 2026-11-04 | ✅ Shipped and verified |
+| [Language selector in every browser](language-selector-cross-browser.md) | 2026-11-04 | ✅ Shipped and verified |
+| [Code review hardening](code-review-hardening.md) | 2026-11-04 | ⏳ Pending manual check and deploy |
+
+## Open decisions
+- `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

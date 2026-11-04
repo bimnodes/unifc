@@ -9,9 +9,9 @@ const LANGUAGE_NAMES: Record<Language, string> = {
 }
 
 // SVG flags: emoji flags are not rendered on Windows (they show as "DE", "ES"...)
-function Flag({ language }: { language: Language }) {
-  const clipId = useId()
+const CLIP_ID = 'unifc-union-jack-clip'
 
+function Flag({ language }: { language: Language }) {
   return (
     <svg
       className="language-flag"
@@ -36,14 +36,14 @@ function Flag({ language }: { language: Language }) {
       )}
       {language === 'en' && (
         <svg viewBox="0 0 60 30" width="24" height="16" preserveAspectRatio="xMidYMid slice">
-          <clipPath id={clipId}>
+          <clipPath id={CLIP_ID}>
             <path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
           </clipPath>
           <path d="M0,0 v30 h60 v-30 z" fill="#012169" />
           <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
           <path
             d="M0,0 L60,30 M60,0 L0,30"
-            clipPath={`url(#${clipId})`}
+            clipPath={`url(#${CLIP_ID})`}
             stroke="#c8102e"
             strokeWidth="4"
           />
@@ -63,6 +63,7 @@ export function LanguageSelector() {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const labelId = useId()
+  const buttonId = useId()
   const listId = useId()
 
   useEffect(() => {
@@ -119,17 +120,26 @@ export function LanguageSelector() {
         setActiveIndex(LANGUAGES.length - 1)
         break
       case 'Enter':
-      case ' ':
         e.preventDefault()
         select(LANGUAGES[activeIndex])
+        break
+      case ' ':
+        e.preventDefault() // selected on keyup, see onListKeyUp
         break
       case 'Escape':
         e.preventDefault()
         close()
         break
       case 'Tab':
-        setOpen(false)
+        close() // refocus the button; the default Tab action then moves on from it
         break
+    }
+  }
+
+  const onListKeyUp = (e: KeyboardEvent) => {
+    if (e.key === ' ') {
+      e.preventDefault()
+      select(LANGUAGES[activeIndex])
     }
   }
 
@@ -142,12 +152,13 @@ export function LanguageSelector() {
       <div className="language-dropdown">
         <button
           ref={buttonRef}
+          id={buttonId}
           type="button"
           className="language-select"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          aria-labelledby={labelId}
+          aria-labelledby={`${labelId} ${buttonId}`}
           onClick={() => (open ? close() : openList())}
           onKeyDown={onButtonKeyDown}
         >
@@ -168,6 +179,7 @@ export function LanguageSelector() {
             aria-labelledby={labelId}
             aria-activedescendant={`${listId}-${LANGUAGES[activeIndex]}`}
             onKeyDown={onListKeyDown}
+            onKeyUp={onListKeyUp}
           >
             {LANGUAGES.map((lang, index) => (
               <li

@@ -11,5 +11,7 @@
   "footerText": "UniFC — Plataforma BIM de código abierto",
   "backHome": "← Volver a inicio",
   "buildingLevels": "Niveles",
-  "loading": "Cargando…"
+  "loading": "Cargando…",
+  "loadError": "No se pudo cargar la aplicación.",
+  "reload": "Recargar"
 }

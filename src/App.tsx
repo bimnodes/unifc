@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
+import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
 import './App.css'
 
@@ -137,12 +138,14 @@ END-ISO-10303-21;
 function App() {
   const [view, setView] = useState<'home' | 'editor'>('home')
   const [loading, setLoading] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [projectName, setProjectName] = useState('')
 
   async function createProject() {
     setProjectName('Nuevo Proyecto')
 
     setLoading(true)
+    setLoadFailed(false)
     let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
 
@@ -171,14 +174,15 @@ function App() {
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
         // Verify structure
-        storey.Name?.value
-        storey.Elevation?.value
+        void storey.Name?.value
+        void storey.Elevation?.value
       }
 
       setView('editor')
 
     } catch (error) {
       console.error('UniFC IFC error:', error)
+      setLoadFailed(true)
 
     } finally {
       setLoading(false)
@@ -192,6 +196,7 @@ function App() {
     setProjectName(file.name)
 
     setLoading(true)
+    setLoadFailed(false)
     let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
 
@@ -220,14 +225,15 @@ function App() {
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
         // Verify structure
-        storey.Name?.value
-        storey.Elevation?.value
+        void storey.Name?.value
+        void storey.Elevation?.value
       }
 
       setView('editor')
 
     } catch (error) {
       console.error('Error opening IFC:', error)
+      setLoadFailed(true)
 
     } finally {
       setLoading(false)
@@ -241,6 +247,10 @@ function App() {
     return <LoadingScreen />
   }
 
+  if (loadFailed) {
+    return <LoadError />
+  }
+
   if (view === 'home') {
     return (
       <HomeScreen
@@ -251,12 +261,14 @@ function App() {
   }
 
   return (
-    <Suspense fallback={<LoadingScreen />}>
-      <IFCViewer
-        projectName={projectName}
-        onBack={() => setView('home')}
-      />
-    </Suspense>
+    <LoadErrorBoundary>
+      <Suspense fallback={<LoadingScreen />}>
+        <IFCViewer
+          projectName={projectName}
+          onBack={() => setView('home')}
+        />
+      </Suspense>
+    </LoadErrorBoundary>
   )
 }
 
