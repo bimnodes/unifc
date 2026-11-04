@@ -1,9 +1,11 @@
 
-import { useState } from 'react'
-import * as WEBIFC from 'web-ifc'
+import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
-import { IFCViewer } from './IFCViewer'
 import './App.css'
+
+const IFCViewer = lazy(() =>
+  import('./IFCViewer').then(m => ({ default: m.IFCViewer }))
+)
 
 type Level = {
   name: string
@@ -139,6 +141,7 @@ function App() {
   async function createProject() {
     setProjectName('Nuevo Proyecto')
 
+    const WEBIFC = await import('web-ifc')
     const api = new WEBIFC.IfcAPI()
     let modelID = -1
 
@@ -184,6 +187,7 @@ function App() {
   async function openProject(file: File) {
     setProjectName(file.name)
 
+    const WEBIFC = await import('web-ifc')
     const api = new WEBIFC.IfcAPI()
     let modelID = -1
 
@@ -236,10 +240,12 @@ function App() {
   }
 
   return (
-    <IFCViewer
-      projectName={projectName}
-      onBack={() => setView('home')}
-    />
+    <Suspense fallback={null}>
+      <IFCViewer
+        projectName={projectName}
+        onBack={() => setView('home')}
+      />
+    </Suspense>
   )
 }
 
