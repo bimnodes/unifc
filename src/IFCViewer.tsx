@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
 import { useLanguage } from './hooks/useLanguage'
+import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
 
 interface IFCViewerProps {
   projectName: string
+  showProjectSetup?: boolean
   onBack: () => void
 }
 
-export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
+export function IFCViewer({ projectName, showProjectSetup = false, onBack }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const { t } = useLanguage()
@@ -84,7 +86,10 @@ export function IFCViewer({ projectName, onBack }: IFCViewerProps) {
         </button>
       </header>
 
-      <div ref={containerRef} style={{ flex: 1, overflow: 'hidden' }} />
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
+        {showProjectSetup && <ProjectSetupPanel />}
+        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+      </div>
     </div>
   )
 }
