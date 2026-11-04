@@ -1,29 +1,23 @@
-import { useState, useEffect } from 'react'
-import de from '../locales/de.json'
-import en from '../locales/en.json'
-import es from '../locales/es.json'
+import { createContext, useContext } from 'react'
 
-type Language = 'de' | 'en' | 'es'
+export type Language = 'de' | 'en' | 'es'
 
-const translations: Record<Language, Record<string, string>> = { de, en, es }
+export const LANGUAGES: Language[] = ['de', 'en', 'es']
 
-export function useLanguage() {
-  const [language, setLanguageState] = useState<Language>('de')
+export interface LanguageContextValue {
+  language: Language
+  setLanguage: (language: Language) => void
+  t: (key: string) => string
+}
 
-  useEffect(() => {
-    document.documentElement.lang = language
-  }, [language])
+export const LanguageContext = createContext<LanguageContextValue | null>(null)
 
-  const t = (key: string): string => {
-    const value = translations[language]?.[key]
+export function useLanguage(): LanguageContextValue {
+  const context = useContext(LanguageContext)
 
-    if (!value) {
-      console.warn(`Missing translation: ${language}.${key}`)
-      return key
-    }
-
-    return value
+  if (!context) {
+    throw new Error('useLanguage must be used within a LanguageProvider')
   }
 
-  return { language, setLanguage: setLanguageState, t }
+  return context
 }
