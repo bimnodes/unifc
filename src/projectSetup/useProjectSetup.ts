@@ -36,7 +36,10 @@ export function useProjectSetup() {
   const [justSaved, setJustSaved] = useState(false)
   const dirty = useRef(false)
   const latest = useRef(values)
-  latest.current = values
+
+  useEffect(() => {
+    latest.current = values
+  }, [values])
 
   // Auto-save shortly after the last keystroke
   useEffect(() => {
