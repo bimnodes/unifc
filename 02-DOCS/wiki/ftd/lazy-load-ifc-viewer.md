@@ -1,6 +1,6 @@
 # Lazy-load IFC viewer and web-ifc (bundle size)
 
-**Status:** ✅ Shipped (pending Cloudflare deploy check)
+**Status:** ✅ Shipped and verified
 **Branch:** `perf/lazy-load-ifc-viewer`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -16,8 +16,8 @@
 - ✅ Lazy-load `IFCViewer` (named export mapped to default)
 - ✅ Dynamic import of `web-ifc` where the IFC API is used
 - ✅ `npm run build` passes (tsc + vite)
-- ⏳ Manual check: create project and open .ifc file in the browser
-- ⏳ Cloudflare redeploy confirmed
+- ✅ Manual check: create project and open .ifc file in the browser (user-verified 2026-11-04)
+- ✅ Cloudflare redeploy confirmed green (user-verified 2026-11-04)
 
 ## Evidence
 | Chunk | Before | After |
@@ -27,5 +27,5 @@
 | `IFCViewer` | in main | 4,549 kB, on demand |
 
 ## Next
-- Verify create/open flows in the browser and the Cloudflare deploy.
+- Verified in browser and Cloudflare; feature complete.
 - Optional: split `three` / `web-ifc-viewer` into separate vendor chunks.

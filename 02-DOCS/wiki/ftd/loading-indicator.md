@@ -1,6 +1,6 @@
 # Loading indicator for lazy-loaded viewer
 
-**Status:** ✅ Shipped (pending manual check and Cloudflare deploy)
+**Status:** ✅ Shipped and verified
 **Branch:** `feat/loading-indicator`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -20,8 +20,8 @@ After lazy-loading `IFCViewer` and `web-ifc` (see `lazy-load-ifc-viewer.md`), cr
 - ✅ Wire into `App.tsx` (loading state + Suspense fallback)
 - ✅ Spinner always cleared in `finally`
 - ✅ `npm run build` passes
-- ⏳ Manual check in browser (throttle network to see it)
-- ⏳ Cloudflare redeploy confirmed
+- ✅ Manual check in browser (Slow 3G, Chrome and Safari): spinner shown and cleared (user-verified 2026-11-04)
+- ✅ Cloudflare redeploy confirmed green (user-verified 2026-11-04)
 
 ## Notes
 - Language is local to `HomeScreen`, so the loading text uses the default (`de`), like `IFCViewer` does today. Lifting language state would fix it for both.
