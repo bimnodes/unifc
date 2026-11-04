@@ -20,7 +20,7 @@ function getInitialLanguage(): Language {
     // localStorage unavailable (private mode, blocked): fall through
   }
 
-  const browser = navigator.language.slice(0, 2)
+  const browser = navigator.language.slice(0, 2).toLowerCase()
   return isLanguage(browser) ? browser : 'de'
 }
 
@@ -29,13 +29,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language
+  }, [language])
+
+  // Persist only explicit choices, so a browser-derived default is not frozen as a saved one
+  const setLanguage = useCallback((next: Language) => {
+    setLanguageState(next)
 
     try {
-      localStorage.setItem(STORAGE_KEY, language)
+      localStorage.setItem(STORAGE_KEY, next)
     } catch {
       // ignore: persistence is best-effort
     }
-  }, [language])
+  }, [])
 
   const t = useCallback(
     (key: string): string => {
@@ -52,8 +57,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ language, setLanguage: setLanguageState, t }),
-    [language, t]
+    () => ({ language, setLanguage, t }),
+    [language, setLanguage, t]
   )
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>

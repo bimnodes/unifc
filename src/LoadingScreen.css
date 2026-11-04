@@ -29,3 +29,17 @@
     animation-duration: 2.4s;
   }
 }
+
+.load-error-button {
+  padding: 8px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.load-error-button:hover {
+  border-color: #3b82f6;
+}

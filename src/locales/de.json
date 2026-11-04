@@ -11,5 +11,7 @@
   "footerText": "UniFC — Open-Source-BIM-Plattform",
   "backHome": "← Zurück zur Startseite",
   "buildingLevels": "Geschosse",
-  "loading": "Wird geladen…"
+  "loading": "Wird geladen…",
+  "loadError": "Die Anwendung konnte nicht geladen werden.",
+  "reload": "Neu laden"
 }
