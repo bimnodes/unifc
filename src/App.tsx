@@ -141,11 +141,9 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [projectName, setProjectName] = useState('')
-  const [isNewProject, setIsNewProject] = useState(false)
 
   async function createProject() {
     setProjectName('Nuevo Proyecto')
-    setIsNewProject(true)
     clearProjectSetup()
 
     setLoading(true)
@@ -198,7 +196,7 @@ function App() {
 
   async function openProject(file: File) {
     setProjectName(file.name)
-    setIsNewProject(false)
+    clearProjectSetup()
 
     setLoading(true)
     setLoadFailed(false)
@@ -270,7 +268,6 @@ function App() {
       <Suspense fallback={<LoadingScreen />}>
         <IFCViewer
           projectName={projectName}
-          showProjectSetup={isNewProject}
           onBack={() => setView('home')}
         />
       </Suspense>
