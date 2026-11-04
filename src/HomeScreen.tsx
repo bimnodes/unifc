@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useLanguage } from './hooks/useLanguage'
+import { LanguageSelector } from './LanguageSelector'
 import './HomeScreen.css'
 
 interface Project {
@@ -17,7 +18,7 @@ interface HomeScreenProps {
 
 export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = [] }: HomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { language, setLanguage, t } = useLanguage()
+  const { language, t } = useLanguage()
 
   const handleOpenClick = () => {
     fileInputRef.current?.click()
@@ -33,12 +34,6 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
     }
   }
 
-  const languageFlags: Record<string, string> = {
-    de: '🇩🇪',
-    en: '🇬🇧',
-    es: '🇪🇸'
-  }
-
   return (
     <div className="home-screen">
       {/* Header */}
@@ -49,22 +44,7 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
             <p className="tagline">{t('appSubtitle')}</p>
           </div>
 
-          {/* Language Selector */}
-          <div className="language-selector">
-            <label htmlFor="language-select" className="language-label">
-              {t('language')}:
-            </label>
-            <select
-              id="language-select"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as 'de' | 'en' | 'es')}
-              className="language-select"
-            >
-              <option value="de">{languageFlags.de} Deutsch</option>
-              <option value="en">{languageFlags.en} English</option>
-              <option value="es">{languageFlags.es} Español</option>
-            </select>
-          </div>
+          <LanguageSelector />
         </div>
       </header>
 
