@@ -1,6 +1,6 @@
 # Language selector: flags in every browser
 
-**Status:** ✅ Shipped (pending manual check and Cloudflare deploy)
+**Status:** ✅ Shipped and verified
 **Branch:** `fix/language-selector-cross-browser`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -20,8 +20,8 @@ The selector used emoji flags (🇩🇪 🇬🇧 🇪🇸) inside a native `<sel
 - ✅ Replace the `<select>` in `HomeScreen.tsx`
 - ✅ Keyboard and outside-click handling
 - ✅ `npm run build` and `oxlint` pass on changed files
-- ⏳ Manual check: Chrome (Windows), Safari (macOS), mobile width: flags visible in button and list, selection persists
-- ⏳ Cloudflare redeploy confirmed
+- ✅ Manual check: Chrome (Windows), Safari and mobile width show flags in button and list (user-verified 2026-11-04)
+- ✅ Cloudflare redeploy confirmed green (user-verified 2026-11-04)
 
 ## Notes
 - The dropdown looks the same everywhere, but it is custom: it does not use the OS-native list (on mobile, no native picker).
