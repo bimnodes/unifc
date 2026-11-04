@@ -4,6 +4,15 @@ export type SetupValues = Record<string, string>
 
 const STORAGE_KEY = 'unifc.projectSetup'
 
+// A new project starts blank: forget whatever the previous one stored
+export function clearProjectSetup() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore: nothing to clear if storage is unavailable
+  }
+}
+
 function load(): SetupValues {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')

@@ -16,6 +16,7 @@
   border-right: 1px solid var(--ps-border);
   box-shadow: 6px 0 24px -12px rgba(30, 58, 138, 0.25);
   color: var(--text-primary);
+  text-align: left;
   transition: width 0.25s ease;
 }
 
@@ -204,6 +205,7 @@
 
 .ps-field label {
   display: block;
+  text-align: left;
   margin-bottom: 5px;
   font-size: 12px;
   font-weight: 600;
@@ -221,7 +223,13 @@
   color: var(--text-primary);
   font: inherit;
   font-size: 14px;
+  text-align: left;
+  text-align-last: left;
   transition: all 0.15s ease;
+}
+
+.ps-field input::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 .ps-field textarea {

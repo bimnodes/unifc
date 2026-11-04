@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
+import { clearProjectSetup } from './projectSetup/useProjectSetup'
 import './App.css'
 
 const IFCViewer = lazy(() =>
@@ -145,6 +146,7 @@ function App() {
   async function createProject() {
     setProjectName('Nuevo Proyecto')
     setIsNewProject(true)
+    clearProjectSetup()
 
     setLoading(true)
     setLoadFailed(false)
