@@ -74,5 +74,7 @@
   "setup.option.hoaiPhase.lp8": "LP 8 – Objektüberwachung",
   "setup.option.hoaiPhase.lp9": "LP 9 – Objektbetreuung",
   "setup.field.internalNotes": "Interne Projektnotizen",
-  "setup.hint.internalNotes": "Nur für das interne Team"
+  "setup.hint.internalNotes": "Nur für das interne Team",
+  "newProjectName": "Neues Projekt",
+  "openRecent": "Öffnen →"
 }

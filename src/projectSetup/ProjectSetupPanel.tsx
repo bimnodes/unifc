@@ -4,11 +4,18 @@ import { SETUP_GROUPS, type SetupField } from './fields'
 import { useProjectSetup } from './useProjectSetup'
 import './ProjectSetupPanel.css'
 
-export function ProjectSetupPanel() {
+interface ProjectSetupPanelProps {
+  isNewProject: boolean
+}
+
+export function ProjectSetupPanel({ isNewProject }: ProjectSetupPanelProps) {
   const { t } = useLanguage()
   const { values, setValue, justSaved } = useProjectSetup()
   const [open, setOpen] = useState(true)
-  const [openGroup, setOpenGroup] = useState<string | null>(SETUP_GROUPS[0].id)
+  const [openGroup, setOpenGroup] = useState<string | null>(
+    // New project: general information open. Opened project: everything collapsed.
+    isNewProject ? SETUP_GROUPS[0].id : null
+  )
   const firstRender = useRef(true)
 
   // The 3D viewer sizes itself on window resize: nudge it once the panel finishes animating

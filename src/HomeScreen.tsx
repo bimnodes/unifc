@@ -100,7 +100,7 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
                       {project.dateModified.toLocaleDateString(language)}
                     </p>
                   </div>
-                  <button className="recent-open">Abrir →</button>
+                  <button className="recent-open">{t('openRecent')}</button>
                 </div>
               ))}
             </div>

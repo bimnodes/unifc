@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
+import { useLanguage } from './hooks/useLanguage'
 import { clearProjectSetup } from './projectSetup/useProjectSetup'
 import './App.css'
 
@@ -137,13 +138,16 @@ END-ISO-10303-21;
 }
 
 function App() {
+  const { t } = useLanguage()
   const [view, setView] = useState<'home' | 'editor'>('home')
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [projectName, setProjectName] = useState('')
+  const [isNewProject, setIsNewProject] = useState(false)
 
   async function createProject() {
-    setProjectName('Nuevo Proyecto')
+    setProjectName(t('newProjectName'))
+    setIsNewProject(true)
     clearProjectSetup()
 
     setLoading(true)
@@ -196,6 +200,7 @@ function App() {
 
   async function openProject(file: File) {
     setProjectName(file.name)
+    setIsNewProject(false)
     clearProjectSetup()
 
     setLoading(true)
@@ -268,6 +273,7 @@ function App() {
       <Suspense fallback={<LoadingScreen />}>
         <IFCViewer
           projectName={projectName}
+          isNewProject={isNewProject}
           onBack={() => setView('home')}
         />
       </Suspense>

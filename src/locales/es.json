@@ -74,5 +74,7 @@
   "setup.option.hoaiPhase.lp8": "Fase 8 – Dirección de obra",
   "setup.option.hoaiPhase.lp9": "Fase 9 – Seguimiento posterior",
   "setup.field.internalNotes": "Notas internas",
-  "setup.hint.internalNotes": "Solo para el equipo interno"
+  "setup.hint.internalNotes": "Solo para el equipo interno",
+  "newProjectName": "Nuevo proyecto",
+  "openRecent": "Abrir →"
 }

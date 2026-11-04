@@ -74,5 +74,7 @@
   "setup.option.hoaiPhase.lp8": "Phase 8 – Site supervision",
   "setup.option.hoaiPhase.lp9": "Phase 9 – Post-completion care",
   "setup.field.internalNotes": "Internal project notes",
-  "setup.hint.internalNotes": "For the internal team only"
+  "setup.hint.internalNotes": "For the internal team only",
+  "newProjectName": "New project",
+  "openRecent": "Open →"
 }
