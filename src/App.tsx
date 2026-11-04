@@ -1,6 +1,6 @@
-
 import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
+import { LoadingScreen } from './LoadingScreen'
 import './App.css'
 
 const IFCViewer = lazy(() =>
@@ -136,16 +136,19 @@ END-ISO-10303-21;
 
 function App() {
   const [view, setView] = useState<'home' | 'editor'>('home')
+  const [loading, setLoading] = useState(false)
   const [projectName, setProjectName] = useState('')
 
   async function createProject() {
     setProjectName('Nuevo Proyecto')
 
-    const WEBIFC = await import('web-ifc')
-    const api = new WEBIFC.IfcAPI()
+    setLoading(true)
+    let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
 
     try {
+      const WEBIFC = await import('web-ifc')
+      api = new WEBIFC.IfcAPI()
       api.SetWasmPath('/wasm/')
       await api.Init()
 
@@ -178,7 +181,8 @@ function App() {
       console.error('UniFC IFC error:', error)
 
     } finally {
-      if (modelID >= 0) {
+      setLoading(false)
+      if (api && modelID >= 0) {
         api.CloseModel(modelID)
       }
     }
@@ -187,11 +191,13 @@ function App() {
   async function openProject(file: File) {
     setProjectName(file.name)
 
-    const WEBIFC = await import('web-ifc')
-    const api = new WEBIFC.IfcAPI()
+    setLoading(true)
+    let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
 
     try {
+      const WEBIFC = await import('web-ifc')
+      api = new WEBIFC.IfcAPI()
       api.SetWasmPath('/wasm/')
       await api.Init()
 
@@ -224,10 +230,15 @@ function App() {
       console.error('Error opening IFC:', error)
 
     } finally {
-      if (modelID >= 0) {
+      setLoading(false)
+      if (api && modelID >= 0) {
         api.CloseModel(modelID)
       }
     }
+  }
+
+  if (loading) {
+    return <LoadingScreen />
   }
 
   if (view === 'home') {
@@ -240,7 +251,7 @@ function App() {
   }
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingScreen />}>
       <IFCViewer
         projectName={projectName}
         onBack={() => setView('home')}

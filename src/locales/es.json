@@ -10,5 +10,6 @@
   "recentProjects": "Proyectos recientes",
   "footerText": "UniFC — Plataforma BIM de código abierto",
   "backHome": "← Volver a inicio",
-  "buildingLevels": "Niveles"
+  "buildingLevels": "Niveles",
+  "loading": "Cargando…"
 }
