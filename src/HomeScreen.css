@@ -116,6 +116,9 @@ body {
 }
 
 .language-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 6px;
