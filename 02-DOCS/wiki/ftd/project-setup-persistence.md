@@ -14,6 +14,7 @@ The Project setup values used to live in `localStorage`: one global set, wiped o
 - **Opening** an IFC that has that set fills the panel from it. An IFC without it (e.g. from Revit) opens empty. A new project starts empty.
 - **Title = file name.** The header title (above "Open BIM Platform") is the *Projektname* field when filled, else the opened file's name without `.ifc`, else "Neues Projekt / New project / Nuevo proyecto". The download is named `<title>.ifc`, made safe for any OS (`safeFileName`).
 - Removed: `localStorage` persistence (`useProjectSetup`), the "Guardado ✓" indicator and the clear-on-entry logic. State lives in memory; the IFC is the single source of truth.
+- Unsaved-changes guard: `beforeunload` prompt and a confirm on "Back" when the panel differs from what was last downloaded/opened.
 - Shared `src/ifcGuid.ts` (moved out of `App.tsx`).
 - `npm test` (`node --test`, no new dependency) with 12 tests for the write/read cycle.
 
@@ -42,7 +43,7 @@ The Project setup values used to live in `localStorage`: one global set, wiped o
 - Reading only understands the property format this app writes (`IfcText`); a set written by another tool with other value types is ignored for those entries.
 - A file with several `IfcProject`s uses the first.
 - Not tested against real Revit/Solibri files (none available): validated with synthetic IFC2x3/IFC4 only. Open the downloaded file in an external viewer before relying on it.
-- Edits are only kept if the IFC is downloaded; closing the tab loses unsaved changes (no warning).
+- Edits are only kept if the IFC is downloaded. Unsaved changes trigger the browser's generic prompt on closing/reloading the tab and a translated confirm on "Back" (the browser does not allow custom text in the first).
 
 ## Notes
 - Phase 3 (not started): map fields with a native IFC home (project name/description, address, units) so other tools read them without knowing our set.

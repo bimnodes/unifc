@@ -366,5 +366,6 @@
   "setup.field.dataRetention": "Datenaufbewahrung",
   "setup.hint.dataRetention": "Aufbewahrung nach Projektende",
   "downloadIfc": "IFC herunterladen",
-  "downloadError": "Die IFC-Datei konnte nicht gespeichert werden."
+  "downloadError": "Die IFC-Datei konnte nicht gespeichert werden.",
+  "unsavedConfirm": "Es gibt nicht gespeicherte Projektdaten. Ohne „IFC herunterladen“ gehen sie verloren. Trotzdem zurück?"
 }

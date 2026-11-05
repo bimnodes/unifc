@@ -30,6 +30,25 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
+  // What the last downloaded (or opened) file contains: anything else is unsaved work
+  const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
+
+  const hasUnsaved = Object.keys({ ...setup, ...savedSetup }).some(
+    id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim()
+  )
+
+  useEffect(() => {
+    if (!hasUnsaved) return
+
+    // The browser shows its own generic prompt; the text itself cannot be customised
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasUnsaved])
+
+  function goBack() {
+    if (!hasUnsaved || window.confirm(t('unsavedConfirm'))) onBack()
+  }
 
   // The title follows the "Projektname" field; it is also the name of the downloaded file
   const title = (setup.projectName ?? '').trim() || fileName || t('newProjectName')
@@ -46,6 +65,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
       // Not right away: some browsers start fetching the blob after click() returns
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       setDownloadFailed(false)
+      setSavedSetup(setup)
     } catch (error) {
       console.error('Could not write IFC:', error)
       setDownloadFailed(true)
@@ -117,7 +137,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
           <button onClick={downloadIfc} style={buttonStyle}>
             {t('downloadIfc')}
           </button>
-          <button onClick={onBack} style={buttonStyle}>
+          <button onClick={goBack} style={buttonStyle}>
             {t('backHome')}
           </button>
         </div>
