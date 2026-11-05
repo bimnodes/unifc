@@ -108,6 +108,33 @@ test('reading never changes the file', () => {
   assert.deepEqual(original, copy)
 })
 
+test('a site on the equator or the prime meridian keeps its coordinates', () => {
+  const equator = ifc("'N',$,$,$,$", '(0,0,0,0),(13,24,18,0),$,$,$', "'B',$,$,$,$,$,$,$")
+  const greenwich = ifc("'N',$,$,$,$", '(51,28,38,0),(0,0,0,0),$,$,$', "'B',$,$,$,$,$,$,$")
+
+  assert.equal(readNative(bytes(equator)).coordinates, '0.000000, 13.405000')
+  assert.equal(readNative(bytes(greenwich)).coordinates, '51.477222, 0.000000')
+})
+
+test('the address is also found on the building when the site has none', () => {
+  const onBuilding = ifc("'N',$,$,$,$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$,$,#3")
+
+  assert.equal(readNative(bytes(onBuilding)).postalCity, '10115 Berlin')
+  assert.equal(readNative(bytes(onBuilding)).street, 'Hauptstraße 1, Hinterhaus')
+})
+
+test('default names are ignored only for names, not for address parts', () => {
+  const town = ifc("'N',$,$,$,$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$").replace("'Berlin','Berlin'", "'Gebäude','Gebäude'")
+
+  assert.equal(readNative(bytes(town)).postalCity, '10115 Gebäude')
+})
+
+test('characters outside the BMP written with X4 are decoded', () => {
+  const emoji = ifc("'N',$,$,'Haus \\X4\\0001F3E0\\X0\\',$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$")
+
+  assert.equal(readNative(bytes(emoji)).projectName, 'Haus \u{1F3E0}')
+})
+
 test('files written in Latin-1 are read correctly too', () => {
   const text = ifc("'N',$,$,'Büro',$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$")
   const latin1 = Uint8Array.from(text, char => char.charCodeAt(0))

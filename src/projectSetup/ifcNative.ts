@@ -7,11 +7,11 @@ import {
   STATEMENT,
   decodeBytes,
   decodeStepString,
-  readSetup,
+  readSetupFromText,
   type SetupValues,
 } from './ifcSetup.ts'
 
-// Default texts that mean "nobody filled this in" (ours and Revit's)
+// Default names that mean "nobody filled this in" (ours and Revit's); applied to names only
 const PLACEHOLDERS = new Set(['UniFC Project', 'Grundstück', 'Gebäude', 'Project Name'])
 
 // Splits the arguments of a STEP entity at top level (commas inside parentheses or strings stay)
@@ -45,9 +45,10 @@ export function splitArgs(statement: string): string[] {
   return args
 }
 
-function entities(text: string, type: string): { id: string; args: string[] }[] {
-  const pattern = new RegExp(AT_START + String.raw`#(\d+)\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'gi')
-  return [...text.matchAll(pattern)].map(match => ({ id: match[1], args: splitArgs(match[0]) }))
+function firstEntity(text: string, type: string): string[] | undefined {
+  const pattern = new RegExp(AT_START + String.raw`#\d+\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'i')
+  const match = text.match(pattern)
+  return match ? splitArgs(match[0]) : undefined
 }
 
 function entityById(text: string, id: string, type: string): string[] | null {
@@ -72,7 +73,11 @@ function rawToText(value: string): string {
 function str(arg: string | undefined): string {
   if (!arg || arg.length < 2 || arg[0] !== "'" || arg[arg.length - 1] !== "'") return ''
 
-  const value = decodeStepString(rawToText(arg.slice(1, -1))).trim()
+  return decodeStepString(rawToText(arg.slice(1, -1))).trim()
+}
+
+function name(arg: string | undefined): string {
+  const value = str(arg)
   return PLACEHOLDERS.has(value) ? '' : value
 }
 
@@ -95,7 +100,7 @@ function angle(arg: string | undefined): number | null {
   const sign = [deg, min, sec, micro].find(part => part !== 0)! < 0 ? -1 : 1
   const value = Math.abs(deg) + Math.abs(min) / 60 + Math.abs(sec) / 3600 + Math.abs(micro) / 3_600_000_000
 
-  return value === 0 ? null : sign * value
+  return sign * value
 }
 
 function put(result: SetupValues, id: string, value: string) {
@@ -103,24 +108,27 @@ function put(result: SetupValues, id: string, value: string) {
 }
 
 export function readNative(bytes: Uint8Array): SetupValues {
+  return readNativeFromText(decodeBytes(bytes))
+}
+
+function readNativeFromText(text: string): SetupValues {
   const result: SetupValues = {}
 
   try {
-    const text = decodeBytes(bytes)
 
     // IfcProject(GlobalId, OwnerHistory, Name, Description, ObjectType, LongName, Phase, ...)
-    const project = entities(text, 'IFCPROJECT')[0]?.args
+    const project = firstEntity(text, 'IFCPROJECT')
     if (project) {
-      put(result, 'projectName', str(project[5]) || str(project[2]))
+      put(result, 'projectName', name(project[5]) || name(project[2]))
       put(result, 'projectDescription', str(project[3]))
     }
 
     // IfcBuilding(..., Name at 2, ...)
-    const building = entities(text, 'IFCBUILDING')[0]?.args
-    if (building) put(result, 'buildingName', str(building[2]))
+    const building = firstEntity(text, 'IFCBUILDING')
+    if (building) put(result, 'buildingName', name(building[2]))
 
     // IfcSite(..., RefLatitude 9, RefLongitude 10, RefElevation 11, LandTitleNumber 12, SiteAddress 13)
-    const site = entities(text, 'IFCSITE')[0]?.args
+    const site = firstEntity(text, 'IFCSITE')
     if (site) {
       put(result, 'plotNumber', str(site[12]))
 
@@ -129,16 +137,17 @@ export function readNative(bytes: Uint8Array): SetupValues {
       if (lat !== null && lon !== null) {
         put(result, 'coordinates', `${lat.toFixed(6)}, ${lon.toFixed(6)}`)
       }
+    }
 
-      // IfcPostalAddress(Purpose, Description, UserDefinedPurpose, InternalLocation,
-      //                  AddressLines 4, PostalBox, Town 6, Region 7, PostalCode 8, Country 9)
-      const ref = site[13]?.match(/^#(\d+)$/)
-      const address = ref ? entityById(text, ref[1], 'IFCPOSTALADDRESS') : null
-      if (address) {
-        put(result, 'street', strList(address[4]).join(', '))
-        put(result, 'postalCity', [str(address[8]), str(address[6])].filter(Boolean).join(' '))
-        put(result, 'stateCountry', [str(address[7]), str(address[9])].filter(Boolean).join(', '))
-      }
+    // IfcPostalAddress(Purpose, Description, UserDefinedPurpose, InternalLocation,
+    //                  AddressLines 4, PostalBox, Town 6, Region 7, PostalCode 8, Country 9)
+    // Exporters attach it to the site (SiteAddress 13) or to the building (BuildingAddress 11)
+    const ref = (site?.[13] ?? '').match(/^#(\d+)$/) ?? (building?.[11] ?? '').match(/^#(\d+)$/)
+    const address = ref ? entityById(text, ref[1], 'IFCPOSTALADDRESS') : null
+    if (address) {
+      put(result, 'street', strList(address[4]).join(', '))
+      put(result, 'postalCity', [str(address[8]), str(address[6])].filter(Boolean).join(' '))
+      put(result, 'stateCountry', [str(address[7]), str(address[9])].filter(Boolean).join(', '))
     }
   } catch {
     // unreadable or foreign data: nothing to pre-fill
@@ -150,8 +159,9 @@ export function readNative(bytes: Uint8Array): SetupValues {
 
 // Values the file carries in standard places fill the panel; our own saved set always wins
 export function readProjectValues(bytes: Uint8Array, allowedIds: ReadonlySet<string>): SetupValues {
-  const native = readNative(bytes)
-  const own = readSetup(bytes, allowedIds)
+  const text = decodeBytes(bytes) // decoded once for both readers
+  const native = readNativeFromText(text)
+  const own = readSetupFromText(text, allowedIds)
   const result: SetupValues = {}
 
   for (const [id, value] of Object.entries(native)) {

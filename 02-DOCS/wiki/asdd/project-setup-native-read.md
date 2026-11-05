@@ -29,14 +29,15 @@ Continúa `asdd/project-setup-persistence.md`; es la primera de las fases de "ca
 | Gebäudename | `IfcBuilding.Name` (primer edificio) |
 | Grundstücksnummer | `IfcSite.LandTitleNumber` (primer terreno) |
 | Geografische Koordinaten | `IfcSite.RefLatitude` / `RefLongitude`, convertidos a grados decimales ("52.520139, 13.405000"). Solo si hay las dos |
-| Straße / Hausnummer | `IfcPostalAddress.AddressLines` unidas con ", " |
+| Straße / Hausnummer | `IfcPostalAddress.AddressLines` unidas con ", " (dirección del terreno o, si no hay, del edificio) |
 | Postleitzahl / Ort | `PostalCode` + `Town` |
 | Bundesland / Land | `Region` + `Country` |
 
 ## Reglas
 - **Prioridad:** lo que la propia app guardó en `Pset_UniFC_ProjectSetup` manda siempre; lo nativo solo rellena lo que el conjunto no trae.
-- Textos vacíos, `$` y valores por defecto que significan "nadie lo rellenó" se ignoran: `UniFC Project`, `Grundstück`, `Gebäude`, `Project Name`.
-- Codificación: `\X2\…\X0\` y `\X\` se decodifican; si el archivo trae UTF-8 en bruto se interpreta como tal; si no es UTF-8 válido se trata como Latin-1.
+- Textos vacíos y `$` se ignoran. Los nombres por defecto que significan "nadie lo rellenó" (`UniFC Project`, `Grundstück`, `Gebäude`, `Project Name`) se ignoran **solo en los nombres** (proyecto, edificio), no en direcciones ni descripciones.
+- Un valor que el usuario borró a propósito no se guarda (los vacíos nunca se escriben), así que al reabrir lo vuelve a rellenar lo nativo.
+- Codificación: `\X2\…\X0\`, `\X4\…\X0\` y `\X\` se decodifican; si el archivo trae UTF-8 en bruto se interpreta como tal; si no es UTF-8 válido se trata como Latin-1.
 - Un archivo sin esas entidades, ilegible o ajeno se comporta como hasta ahora (panel vacío); nunca rompe la pantalla.
 - Solo se leen proyectos abiertos. Un proyecto nuevo sigue empezando vacío.
 - La línea base del aviso de "cambios sin guardar" incluye lo leído: abrir un archivo no genera aviso.
