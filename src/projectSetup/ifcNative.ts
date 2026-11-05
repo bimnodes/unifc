@@ -11,6 +11,9 @@ import {
   type SetupValues,
 } from './ifcSetup.ts'
 
+// Texts that mean "no data" in any field (German Revit writes 'Nicht definiert' everywhere)
+const UNDEFINED = /^(nicht definiert|not defined|undefined|no definido)$/i
+
 // Default names that mean "nobody filled this in" (ours and Revit's); applied to names only
 const PLACEHOLDERS = new Set(['UniFC Project', 'Grundstück', 'Gebäude', 'Project Name'])
 
@@ -73,7 +76,8 @@ function rawToText(value: string): string {
 function str(arg: string | undefined): string {
   if (!arg || arg.length < 2 || arg[0] !== "'" || arg[arg.length - 1] !== "'") return ''
 
-  return decodeStepString(rawToText(arg.slice(1, -1))).trim()
+  const value = decodeStepString(rawToText(arg.slice(1, -1))).trim()
+  return UNDEFINED.test(value) ? '' : value
 }
 
 function name(arg: string | undefined): string {
@@ -119,7 +123,14 @@ function readNativeFromText(text: string): SetupValues {
     // IfcProject(GlobalId, OwnerHistory, Name, Description, ObjectType, LongName, Phase, ...)
     const project = firstEntity(text, 'IFCPROJECT')
     if (project) {
-      put(result, 'projectName', name(project[5]) || name(project[2]))
+      // Revit-style files fill LongName with the project name and Name with the project number;
+      // without a LongName, Name is the project name.
+      if (project[5]?.startsWith("'")) {
+        put(result, 'projectName', name(project[5]))
+        put(result, 'projectNumber', name(project[2]))
+      } else {
+        put(result, 'projectName', name(project[2]))
+      }
       put(result, 'projectDescription', str(project[3]))
     }
 

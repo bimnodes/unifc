@@ -24,7 +24,8 @@ Continúa `asdd/project-setup-persistence.md`; es la primera de las fases de "ca
 ## Qué se lee
 | Campo del panel | Origen en el IFC |
 |---|---|
-| Projektname | `IfcProject.LongName`; si no hay, `IfcProject.Name` |
+| Projektname | `IfcProject.LongName`; si el archivo no tiene `LongName`, `IfcProject.Name` |
+| Projektnummer | `IfcProject.Name`, solo si hay `LongName` (patrón de Revit: Name = número, LongName = nombre) |
 | Projektbeschreibung | `IfcProject.Description` |
 | Gebäudename | `IfcBuilding.Name` (primer edificio) |
 | Grundstücksnummer | `IfcSite.LandTitleNumber` (primer terreno) |
@@ -35,7 +36,7 @@ Continúa `asdd/project-setup-persistence.md`; es la primera de las fases de "ca
 
 ## Reglas
 - **Prioridad:** lo que la propia app guardó en `Pset_UniFC_ProjectSetup` manda siempre; lo nativo solo rellena lo que el conjunto no trae.
-- Textos vacíos y `$` se ignoran. Los nombres por defecto que significan "nadie lo rellenó" (`UniFC Project`, `Grundstück`, `Gebäude`, `Project Name`) se ignoran **solo en los nombres** (proyecto, edificio), no en direcciones ni descripciones.
+- Textos vacíos, `$` y "Nicht definiert" / "Not defined" / "Undefined" / "No definido" se ignoran en cualquier campo (Revit alemán escribe "Nicht definiert" donde no hay dato). Los nombres por defecto que significan "nadie lo rellenó" (`UniFC Project`, `Grundstück`, `Gebäude`, `Project Name`) se ignoran **solo en los nombres** (proyecto, edificio), no en direcciones ni descripciones.
 - Un valor que el usuario borró a propósito no se guarda (los vacíos nunca se escriben), así que al reabrir lo vuelve a rellenar lo nativo.
 - Codificación: `\X2\…\X0\`, `\X4\…\X0\` y `\X\` se decodifican; si el archivo trae UTF-8 en bruto se interpreta como tal; si no es UTF-8 válido se trata como Latin-1.
 - Un archivo sin esas entidades, ilegible o ajeno se comporta como hasta ahora (panel vacío); nunca rompe la pantalla.
@@ -52,7 +53,7 @@ Si el IFC trae nombre de proyecto, la cabecera y el nombre de la descarga pasan 
 - [x] Acentos: escapes STEP, UTF-8 en bruto y Latin-1
 - [x] Leer no modifica el archivo (prueba)
 - [x] `npm run build`, `npm run lint`, `npm test` pasan
-- [ ] Prueba manual con un IFC real de Revit (pendiente: no disponible)
+- [x] Probado con IFC reales de Revit 26 (proyecto TGA de 17 MB, 0,5 s): rellena nombre, número, edificio, coordenadas y dirección
 
 ## Fuera de alcance / riesgos
 - No se sabe cómo cada programa reparte `Name` y `LongName`: la regla (LongName, si no Name) es una suposición razonable, a validar con IFC reales. Si el nombre sale mal, es un cambio de una línea.

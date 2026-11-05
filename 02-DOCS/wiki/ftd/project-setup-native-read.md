@@ -22,7 +22,7 @@ Opening an IFC from another program (Revit…) left the Project setup panel empt
 - ✅ Own set wins; placeholders ignored; unreadable files read as empty; reading never changes the file
 - ✅ `npm run build`, `oxlint` 0 warnings, `npm test` green
 - ✅ `/code-review medium` run: 7 findings, 5 fixed, 2 recorded (see Audit)
-- ⬜ Manual check on the branch preview with a real Revit IFC (none available yet)
+- ✅ Real Revit 26 IFC (German, 17 MB) read in 0.5 s; user opened two IFCs on the preview (2026-11-05) and reported only project name, coordinates and building name filled → follow-up below
 - ⬜ Merge to `main` (human review)
 
 ## Audit (`/code-review medium`, 2026-11-05)
@@ -39,6 +39,10 @@ Opening an IFC from another program (Revit…) left the Project setup panel empt
 - `\S\` (ISO 8859 shift) escapes from very old exporters are not decoded.
 - A project name the user cleared on purpose is not stored (empty values are never written), so a native name fills it again on reopening.
 - Only the first project/site/building is read; the file is still scanned a few times per open (acceptable until a large real file shows otherwise).
+
+## Follow-up from real Revit files (2026-11-05)
+Reading a real Revit file showed: `IfcProject.Name` holds the project **number** and `LongName` the project name; unset values are written as "Nicht definiert"; the postal address comes with shifted slots (street in `Town`, postal code in `Region`, city in `PostalCode`). Fixed: Name → Projektnummer when a LongName exists; "Nicht definiert" ignored everywhere. **Not fixed:** the shifted address slots are Revit's own data; no guess is made.
+Most other panel fields simply do not exist in that file (the only property sets on site and building are `Pset_SiteCommon.Reference` and `Pset_BuildingCommon`).
 
 ## Notes
 - Units of an existing IFC are never touched (changing them changes the geometry). Writing into native entities (3b/3c) and CRS (`IfcMapConversion`, IFC4 only) are separate, later steps.

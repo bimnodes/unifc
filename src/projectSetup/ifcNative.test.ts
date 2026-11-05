@@ -44,6 +44,7 @@ test('splitArgs keeps nested lists, quotes and commas inside strings together', 
 test('reads project, building, site and postal address from their standard places', () => {
   assert.deepEqual(readNative(bytes(full)), {
     projectName: 'Neues Verwaltungsgebäude',
+    projectNumber: '0001',
     projectDescription: 'Bürogebäude; Neubau',
     buildingName: 'Haus A',
     plotNumber: 'DE-123/4',
@@ -54,11 +55,24 @@ test('reads project, building, site and postal address from their standard place
   })
 })
 
-test('LongName wins over Name for the project name, and Name is the fallback', () => {
+test('with a LongName, Name is the project number (Revit style)', () => {
+  assert.equal(readNative(bytes(full)).projectNumber, '0001')
+})
+
+test('"Nicht definiert" means no data in any field', () => {
+  const revit = ifc("'XXXX-X',$,$,'Nicht definiert',$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$").replace("('Hauptstraße 1','Hinterhaus')", "('Nicht definiert')")
+  const values = readNative(bytes(revit))
+
+  assert.equal(values.projectName, undefined)
+  assert.equal(values.projectNumber, 'XXXX-X')
+  assert.equal(values.street, undefined)
+})
+
+test('without a LongName, Name is the project name', () => {
   const noLong = ifc("'Solo Name',$,$,$,$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$")
 
-  assert.equal(readNative(bytes(full)).projectName, 'Neues Verwaltungsgebäude')
   assert.equal(readNative(bytes(noLong)).projectName, 'Solo Name')
+  assert.equal(readNative(bytes(noLong)).projectNumber, undefined)
 })
 
 test('description is read from the project', () => {
