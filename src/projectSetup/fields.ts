@@ -218,3 +218,8 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
     ],
   },
 ]
+
+// Ids accepted when reading a setup back from an IFC file
+export const SETUP_FIELD_IDS: ReadonlySet<string> = new Set(
+  SETUP_GROUPS.flatMap(group => group.fields.map(field => field.id))
+)

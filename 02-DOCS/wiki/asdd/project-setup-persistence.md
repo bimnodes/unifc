@@ -4,7 +4,7 @@ title: Project setup persistence inside the IFC
 description: Guardar y leer los datos del panel Project setup dentro del propio IFC
 tags: [asdd, spec, project-setup, ifc]
 topic: asdd
-status: draft
+status: implemented (pending review)
 branch: feature/project-setup-persistence
 date: 2026-11-05
 ---
@@ -72,6 +72,16 @@ Esta spec cubre las fases 1 y 2. La fase 3 queda anotada, sin diseño.
 - Escribir con web-ifc puede producir un IFC que otros programas rechacen. Mitigación: probar el archivo descargado en un visor externo (p. ej. BIMvision, Solibri o un viewer web) además del propio.
 - Los IFC grandes pueden tardar en guardarse; mostrar el indicador de carga existente durante la descarga.
 
+## Decisiones y desviaciones (2026-11-05)
+Respuestas del propietario:
+1. El título que aparece sobre "Open BIM Platform" en la cabecera es **el título del archivo**: la descarga se llama `<título>.ifc`. El título es el campo *Projektname* si tiene valor; si no, el nombre del IFC abierto (sin `.ifc`); si no, "Neues Projekt / New project / Nuevo proyecto" según el idioma.
+2. No hay IFC reales de Revit disponibles: la lectura se prueba con IFC sintéticos (IFC2x3 y IFC4, con y sin `OwnerHistory`).
+
+Desviaciones respecto al diseño inicial, tomadas al implementar:
+- **Texto en vez de la API de escritura de web-ifc.** Se edita el STEP como texto (`src/projectSetup/ifcSetup.ts`): se añaden tres tipos de líneas y no se toca ningún otro byte. `SaveModel` re-serializa todo el modelo y puede alterar o perder datos; el texto es idéntico en IFC2x3 e IFC4 y se prueba sin WASM. Bytes ↔ texto con `latin1`, así que cualquier codificación desconocida sobrevive. Los textos no ASCII se escriben como `\X2\…\X0\`.
+- **Sin borrador en `localStorage`.** Como el proyecto en sí no se conserva al recargar, un borrador no aporta nada y reintroduce el riesgo de mezclar datos entre proyectos. El estado vive en memoria y el IFC es la única fuente de verdad. Desaparece el aviso "Guardado ✓" (ya no se guarda automáticamente).
+- **Fases 1 y 2 en una sola PR**: el ciclo escribir → leer solo se puede probar entero.
+- Se añadió el script `npm test` (`node --test`, sin dependencias nuevas) para cumplir la constitución §2.
+
 ## Preguntas abiertas
-1. ¿Nombre del archivo descargado: `<Projektname>.ifc` si existe, y si no el nombre original o `UniFC_Project.ifc`? (propuesta: sí.)
-2. ¿Hay IFC reales de ejemplo (Revit) para probar fase 2? Ayudaría a validar la lectura.
+Ninguna.

@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { SETUP_GROUPS, type SetupField } from './fields'
-import { useProjectSetup } from './useProjectSetup'
+import type { SetupValues } from './ifcSetup'
 import './ProjectSetupPanel.css'
 
 interface ProjectSetupPanelProps {
+  values: SetupValues
+  onChange: (id: string, value: string) => void
   isNewProject: boolean
 }
 
-export function ProjectSetupPanel({ isNewProject }: ProjectSetupPanelProps) {
+export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: ProjectSetupPanelProps) {
   const { t } = useLanguage()
-  const { values, setValue, justSaved } = useProjectSetup()
   const [open, setOpen] = useState(true)
   const [openGroup, setOpenGroup] = useState<string | null>(
     // New project: general information open. Opened project: everything collapsed.
@@ -92,9 +93,6 @@ export function ProjectSetupPanel({ isNewProject }: ProjectSetupPanelProps) {
           </svg>
         </button>
         <h2>{t('setup.panelTitle')}</h2>
-        <span className={`ps-saved${justSaved ? ' visible' : ''}`} role="status">
-          {justSaved ? t('setup.saved') : ''}
-        </span>
         <button
           className="ps-toggle"
           tabIndex={-1}

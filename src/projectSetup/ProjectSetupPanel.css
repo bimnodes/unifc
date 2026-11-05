@@ -93,22 +93,8 @@
   white-space: nowrap;
 }
 
-.ps-panel.collapsed .ps-head h2,
-.ps-panel.collapsed .ps-saved {
+.ps-panel.collapsed .ps-head h2 {
   display: none;
-}
-
-.ps-saved {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--secondary);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  white-space: nowrap;
-}
-
-.ps-saved.visible {
-  opacity: 1;
 }
 
 .ps-toggle {
