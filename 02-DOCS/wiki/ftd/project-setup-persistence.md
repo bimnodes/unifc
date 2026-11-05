@@ -1,6 +1,6 @@
 # Project setup saved inside the IFC
 
-**Status:** 🟡 In review (PR open, pending manual check in browser)
+**Status:** ✅ Shipped and verified (PR #18 merged 2026-11-05)
 **Branch:** `feature/project-setup-persistence`
 **Spec:** [`asdd/project-setup-persistence.md`](../asdd/project-setup-persistence.md)
 **Author:** Claude Code
@@ -26,8 +26,9 @@ The Project setup values used to live in `localStorage`: one global set, wiped o
 - ✅ Download button, title logic, three languages (368 keys per file, identical)
 - ✅ `npm run build`, `oxlint` 0 warnings, `npm test` green
 - ✅ `/code-review medium` run: 7 findings, 5 fixed (see Audit), 2 recorded
-- ⬜ Manual check on the branch preview: fill panel → download → open that file → values restored; title/filename follow *Projektname*; open the downloaded file in an external IFC viewer
-- ⬜ Merge to `main` (human review) and production redeploy
+- ✅ Manual check on the branch preview: fill panel → download → open that file → values restored; unsaved-changes guard (user-verified 2026-11-05)
+- ✅ Downloaded file opened in BIMvision: model loads and the `Pset_UniFC_ProjectSetup` parameters are visible (user-verified 2026-11-05)
+- ✅ Merged to `main` (PR #18)
 
 ## Audit (`/code-review medium`, 2026-11-05)
 **Fixed**
@@ -42,7 +43,7 @@ The Project setup values used to live in `localStorage`: one global set, wiped o
 - Old-set removal still scans the whole text; on very large IFCs saving takes noticeable time. Acceptable for now.
 - Reading only understands the property format this app writes (`IfcText`); a set written by another tool with other value types is ignored for those entries.
 - A file with several `IfcProject`s uses the first.
-- Not tested against real Revit/Solibri files (none available): validated with synthetic IFC2x3/IFC4 only. Open the downloaded file in an external viewer before relying on it.
+- No real Revit files available: reading validated with synthetic IFC2x3/IFC4 only. Writing validated in BIMvision with a generated IFC4 project; other viewers (Solibri, Revit) not yet checked.
 - Edits are only kept if the IFC is downloaded. Unsaved changes trigger the browser's generic prompt on closing/reloading the tab and a translated confirm on "Back" (the browser does not allow custom text in the first).
 
 ## Notes

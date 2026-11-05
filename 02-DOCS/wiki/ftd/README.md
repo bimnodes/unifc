@@ -12,7 +12,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Language selector in every browser](language-selector-cross-browser.md) | 2026-11-04 | ✅ Shipped and verified |
 | [Code review hardening](code-review-hardening.md) | 2026-11-04 | ✅ Shipped and verified |
 | [Project setup side panel](project-setup-panel.md) | 2026-11-04 | ✅ Shipped (PR #16) |
-| [Project setup saved inside the IFC](project-setup-persistence.md) | 2026-11-05 | 🟡 In review |
+| [Project setup saved inside the IFC](project-setup-persistence.md) | 2026-11-05 | ✅ Shipped and verified (PR #18) |
 | [Project setup pre-filled from the IFC](project-setup-native-read.md) | 2026-11-05 | 🟡 In review |
 
 ## Open decisions
