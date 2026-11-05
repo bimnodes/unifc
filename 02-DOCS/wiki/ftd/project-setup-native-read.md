@@ -1,6 +1,6 @@
 # Project setup pre-filled from the IFC (phase 3a)
 
-**Status:** 🟡 In review (PR open, pending manual check with a real IFC)
+**Status:** ✅ Shipped (PR #20, verified with a real Revit IFC)
 **Branch:** `feature/project-setup-native-read`
 **Spec:** [`asdd/project-setup-native-read.md`](../asdd/project-setup-native-read.md)
 **Author:** Claude Code
