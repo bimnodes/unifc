@@ -10,14 +10,14 @@ export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
 export type SetupValues = Record<string, string>
 
 // A STEP statement up to its ';' (a ';' inside a quoted string does not end it)
-const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
+export const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
 
 // Start of a statement: not glued to the end of another token
-const AT_START = String.raw`(?<![^;\s])`
+export const AT_START = String.raw`(?<![^;\s])`
 
 // Bytes <-> text one-to-one, so encodings we do not understand survive a round trip unchanged.
 // (TextDecoder's 'latin1' is really windows-1252 and would corrupt bytes 0x80-0x9F.)
-function decodeBytes(bytes: Uint8Array): string {
+export function decodeBytes(bytes: Uint8Array): string {
   const chunk = 0x8000
   let text = ''
 

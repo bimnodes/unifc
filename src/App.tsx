@@ -3,7 +3,8 @@ import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
 import { newGuid } from './ifcGuid'
-import { readSetup, type SetupValues } from './projectSetup/ifcSetup'
+import { readProjectValues } from './projectSetup/ifcNative'
+import type { SetupValues } from './projectSetup/ifcSetup'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
@@ -219,7 +220,7 @@ function App() {
       }
 
       setIfcBytes(data)
-      setInitialSetup(readSetup(data, SETUP_FIELD_IDS))
+      setInitialSetup(readProjectValues(data, SETUP_FIELD_IDS))
       setView('editor')
 
     } catch (error) {
