@@ -1,0 +1,291 @@
+/* Project setup: properties-style side panel next to the 3D viewer */
+.ps-panel {
+  --ps-surface: #eef2f8;
+  --ps-card: #ffffff;
+  --ps-border: #d6e0ee;
+  --ps-input: #f4f7fc;
+  --ps-grad: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 360px;
+  background: var(--ps-surface);
+  border-right: 1px solid var(--ps-border);
+  box-shadow: 6px 0 24px -12px rgba(30, 58, 138, 0.25);
+  color: var(--text-primary);
+  text-align: left;
+  transition: width 0.25s ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ps-panel {
+    --ps-surface: #0f1726;
+    --ps-card: #172031;
+    --ps-border: #2b3850;
+    --ps-input: #0f1726;
+  }
+}
+
+.ps-panel.collapsed {
+  width: 56px;
+}
+
+/* Header */
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 14px 16px;
+  background: var(--ps-card);
+  border-bottom: 1px solid var(--ps-border);
+}
+
+.ps-panel.collapsed .ps-head {
+  flex-direction: column;
+  padding: 12px 0;
+  gap: 14px;
+}
+
+.ps-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ps-grad);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.7);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.ps-icon:hover {
+  transform: scale(1.08);
+}
+
+.ps-icon:focus-visible {
+  outline: 3px solid var(--primary-light);
+}
+
+/* Collapsed: the icon alone expands the panel */
+.ps-panel.collapsed .ps-toggle {
+  display: none;
+}
+
+.ps-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ps-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ps-panel.collapsed .ps-head h2,
+.ps-panel.collapsed .ps-saved {
+  display: none;
+}
+
+.ps-saved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--secondary);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+}
+
+.ps-saved.visible {
+  opacity: 1;
+}
+
+.ps-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ps-border);
+  border-radius: 50%;
+  background: var(--ps-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ps-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.ps-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Body */
+.ps-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.ps-body[hidden] {
+  display: none;
+}
+
+/* Never squeeze a group: the body scrolls instead */
+.ps-group {
+  flex: none;
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.ps-group.expanded {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--ps-border));
+}
+
+.ps-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-group-head:hover {
+  background: var(--primary-light);
+}
+
+.ps-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  transition: transform 0.2s ease;
+}
+
+.expanded .ps-chevron {
+  transform: rotate(90deg);
+  color: var(--primary);
+}
+
+.ps-group-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.ps-count {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ps-input);
+  border: 1px solid var(--ps-border);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* Fields */
+.ps-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 14px 16px;
+  border-top: 1px solid var(--ps-border);
+  padding-top: 16px;
+}
+
+.ps-field label {
+  display: block;
+  text-align: left;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ps-field input,
+.ps-field select,
+.ps-field textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--ps-border);
+  border-radius: 9px;
+  background: var(--ps-input);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-align-last: left;
+  transition: all 0.15s ease;
+}
+
+.ps-field input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.ps-field textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.ps-field input::placeholder,
+.ps-field textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+.ps-field input:focus,
+.ps-field select:focus,
+.ps-field textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--ps-card);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+/* Narrow screens: the panel floats over the viewer */
+@media (max-width: 768px) {
+  .ps-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(360px, 88vw);
+  }
+
+  .ps-panel.collapsed {
+    width: 56px;
+    bottom: auto;
+    border-bottom-right-radius: 14px;
+  }
+}
