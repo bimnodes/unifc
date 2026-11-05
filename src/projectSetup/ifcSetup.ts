@@ -10,14 +10,14 @@ export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
 export type SetupValues = Record<string, string>
 
 // A STEP statement up to its ';' (a ';' inside a quoted string does not end it)
-const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
+export const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
 
 // Start of a statement: not glued to the end of another token
-const AT_START = String.raw`(?<![^;\s])`
+export const AT_START = String.raw`(?<![^;\s])`
 
 // Bytes <-> text one-to-one, so encodings we do not understand survive a round trip unchanged.
 // (TextDecoder's 'latin1' is really windows-1252 and would corrupt bytes 0x80-0x9F.)
-function decodeBytes(bytes: Uint8Array): string {
+export function decodeBytes(bytes: Uint8Array): string {
   const chunk = 0x8000
   let text = ''
 
@@ -64,12 +64,18 @@ export function encodeStepString(value: string): string {
 
 export function decodeStepString(value: string): string {
   return value.replace(
-    /\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\|\\X\\([0-9A-Fa-f]{2})|''|\\\\/g,
-    (match, wide: string | undefined, narrow: string | undefined) => {
+    /\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\|\\X4\\((?:[0-9A-Fa-f]{8})+)\\X0\\|\\X\\([0-9A-Fa-f]{2})|''|\\\\/g,
+    (match, wide: string | undefined, astral: string | undefined, narrow: string | undefined) => {
       if (wide) {
         return wide
           .match(/.{4}/g)!
           .map(hex => String.fromCharCode(parseInt(hex, 16)))
+          .join('')
+      }
+      if (astral) {
+        return astral
+          .match(/.{8}/g)!
+          .map(hex => String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)))
           .join('')
       }
       if (narrow) return String.fromCharCode(parseInt(narrow, 16))
@@ -96,10 +102,13 @@ function findPset(text: string): { id: string; statement: string } | null {
 }
 
 export function readSetup(bytes: Uint8Array, allowedIds: ReadonlySet<string>): SetupValues {
+  return readSetupFromText(decodeBytes(bytes), allowedIds)
+}
+
+export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>): SetupValues {
   const result: SetupValues = {}
 
   try {
-    const text = decodeBytes(bytes)
     const pset = findPset(text)
     if (!pset) return result
 
