@@ -11,7 +11,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Shared language state](shared-language-context.md) | 2026-11-04 | ✅ Shipped and verified |
 | [Language selector in every browser](language-selector-cross-browser.md) | 2026-11-04 | ✅ Shipped and verified |
 | [Code review hardening](code-review-hardening.md) | 2026-11-04 | ✅ Shipped and verified |
-| [Project setup side panel](project-setup-panel.md) | 2026-11-04 | 🟡 In review (PR #16, preview verified) |
+| [Project setup side panel](project-setup-panel.md) | 2026-11-04 | ✅ Shipped (PR #16) |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

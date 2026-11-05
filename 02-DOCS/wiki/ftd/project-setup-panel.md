@@ -1,6 +1,6 @@
 # Project setup side panel
 
-**Status:** 🟡 In review (PR #16; verified on the branch preview, pending merge)
+**Status:** ✅ Shipped (PR #16 merged 2026-11-05)
 **Branch:** `feature/project-setup-panel`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -32,7 +32,8 @@ Let the user enter and read the project's master data (BIM project information) 
 - ✅ `/code-review medium` run, 7 findings: 3 fixed (see Audit), 4 recorded below
 - ✅ Manual check on the branch preview: works correctly (user-verified 2026-11-05)
 - ✅ Cloudflare preview green (`eef9182`)
-- ⬜ Merge to `main` (needs a human review) and production redeploy
+- ✅ Merged to `main` (PR #16)
+- ⬜ Production redeploy confirmed on unifc.bimnodes.app
 
 ## Audit (`/code-review medium`, 2026-11-04)
 **Fixed**
