@@ -1,6 +1,6 @@
 # Project setup side panel
 
-**Status:** 🟡 In review (PR open, pending manual check in browser)
+**Status:** 🟡 In review (PR #16; verified on the branch preview, pending merge)
 **Branch:** `feature/project-setup-panel`
 **Author:** Claude Code
 **Date:** 2026-11-04
@@ -30,8 +30,9 @@ Let the user enter and read the project's master data (BIM project information) 
 - ✅ Left-aligned labels and inputs
 - ✅ `npm run build` passes, `oxlint` 0 warnings
 - ✅ `/code-review medium` run, 7 findings: 3 fixed (see Audit), 4 recorded below
-- ⬜ Manual check in browser (Chrome and Safari; light/dark; narrow screen; ES/DE/EN)
-- ⬜ Cloudflare preview green
+- ✅ Manual check on the branch preview: works correctly (user-verified 2026-11-05)
+- ✅ Cloudflare preview green (`eef9182`)
+- ⬜ Merge to `main` (needs a human review) and production redeploy
 
 ## Audit (`/code-review medium`, 2026-11-04)
 **Fixed**
