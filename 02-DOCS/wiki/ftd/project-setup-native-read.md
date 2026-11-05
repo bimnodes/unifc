@@ -41,7 +41,7 @@ Opening an IFC from another program (Revit…) left the Project setup panel empt
 - Only the first project/site/building is read; the file is still scanned a few times per open (acceptable until a large real file shows otherwise).
 
 ## Follow-up from real Revit files (2026-11-05)
-Reading a real Revit file showed: `IfcProject.Name` holds the project **number** and `LongName` the project name; unset values are written as "Nicht definiert"; the postal address comes with shifted slots (street in `Town`, postal code in `Region`, city in `PostalCode`). Fixed: Name → Projektnummer when a LongName exists; "Nicht definiert" ignored everywhere. **Not fixed:** the shifted address slots are Revit's own data; no guess is made.
+Reading a real Revit file showed: `IfcProject.Name` holds the project **number** and `LongName` the project name; unset values are written as "Nicht definiert"; the postal address comes with shifted slots (street in `Town`, postal code in `Region`, city in `PostalCode`). Fixed: Name → Projektnummer when a LongName exists; "Nicht definiert" ignored everywhere. Also fixed: when `Region` is a 4–5 digit postal code and `PostalCode` is not numeric, the address is read as Revit's shifted layout (street = Town, postal code = Region, city = PostalCode); the state is then left empty because the file does not carry it. Normal addresses are untouched.
 Most other panel fields simply do not exist in that file (the only property sets on site and building are `Pset_SiteCommon.Reference` and `Pset_BuildingCommon`).
 
 ## Notes

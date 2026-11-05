@@ -156,9 +156,21 @@ function readNativeFromText(text: string): SetupValues {
     const ref = (site?.[13] ?? '').match(/^#(\d+)$/) ?? (building?.[11] ?? '').match(/^#(\d+)$/)
     const address = ref ? entityById(text, ref[1], 'IFCPOSTALADDRESS') : null
     if (address) {
-      put(result, 'street', strList(address[4]).join(', '))
-      put(result, 'postalCity', [str(address[8]), str(address[6])].filter(Boolean).join(' '))
-      put(result, 'stateCountry', [str(address[7]), str(address[9])].filter(Boolean).join(', '))
+      const lines = strList(address[4])
+      let town = str(address[6])
+      let region = str(address[7])
+      let postalCode = str(address[8])
+
+      // Revit writes street, postal code and city one slot to the side: Town holds the street,
+      // Region the postal code (digits only) and PostalCode the city. The state is then unknown.
+      if (/^\d{4,5}$/.test(region) && postalCode !== '' && !/^\d+$/.test(postalCode)) {
+        if (lines.length === 0 && town !== '') lines.push(town)
+        ;[town, region, postalCode] = [postalCode, '', region]
+      }
+
+      put(result, 'street', lines.join(', '))
+      put(result, 'postalCity', [postalCode, town].filter(Boolean).join(' '))
+      put(result, 'stateCountry', [region, str(address[9])].filter(Boolean).join(', '))
     }
   } catch {
     // unreadable or foreign data: nothing to pre-fill

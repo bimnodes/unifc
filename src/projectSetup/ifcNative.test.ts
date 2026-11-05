@@ -68,6 +68,25 @@ test('"Nicht definiert" means no data in any field', () => {
   assert.equal(values.street, undefined)
 })
 
+test('Revit address with shifted slots is put back in order', () => {
+  const revit = ifc("'N',$,$,$,$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$").replace(
+    "('Hauptstraße 1','Hinterhaus'),$,'Berlin','Berlin','10115'",
+    "('Nicht definiert'),$,'Schellerdamm','21079','Hamburg'"
+  )
+  const values = readNative(bytes(revit))
+
+  assert.equal(values.street, 'Schellerdamm')
+  assert.equal(values.postalCity, '21079 Hamburg')
+  assert.equal(values.stateCountry, 'Deutschland')
+})
+
+test('a normal address is not reordered', () => {
+  const values = readNative(bytes(full))
+
+  assert.equal(values.postalCity, '10115 Berlin')
+  assert.equal(values.stateCountry, 'Berlin, Deutschland')
+})
+
 test('without a LongName, Name is the project name', () => {
   const noLong = ifc("'Solo Name',$,$,$,$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$")
 
