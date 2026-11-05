@@ -14,6 +14,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Project setup side panel](project-setup-panel.md) | 2026-11-04 | ✅ Shipped (PR #16) |
 | [Project setup saved inside the IFC](project-setup-persistence.md) | 2026-11-05 | ✅ Shipped and verified (PR #18) |
 | [Project setup pre-filled from the IFC](project-setup-native-read.md) | 2026-11-05 | ✅ Shipped (PR #20) |
+| [Project setup written to the IFC's standard places](project-setup-native-write.md) | 2026-11-05 | 🟡 In review |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

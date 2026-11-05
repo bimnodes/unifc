@@ -4,6 +4,7 @@ import { Color } from 'three'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
 import { safeFileName, writeSetup, type SetupValues } from './projectSetup/ifcSetup'
+import { writeNative } from './projectSetup/ifcNativeWrite'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
 
 interface IFCViewerProps {
@@ -55,7 +56,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
 
   function downloadIfc() {
     try {
-      const data = writeSetup(ifcBytes, setup, newGuid)
+      const data = writeSetup(writeNative(ifcBytes, setup), setup, newGuid)
       const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')

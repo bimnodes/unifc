@@ -17,20 +17,20 @@ const UNDEFINED = /^(nicht definiert|not defined|undefined|no definido)$/i
 // Default names that mean "nobody filled this in" (ours and Revit's); applied to names only
 const PLACEHOLDERS = new Set(['UniFC Project', 'Grundstück', 'Gebäude', 'Project Name'])
 
-// Splits the arguments of a STEP entity at top level (commas inside parentheses or strings stay)
-export function splitArgs(statement: string): string[] {
+// Offsets of the top-level arguments of a STEP entity inside its statement (commas inside
+// parentheses or strings stay); the untrimmed text lives between start and end
+export function splitArgRanges(statement: string): Array<[number, number]> {
   const open = statement.indexOf('(')
   const close = statement.lastIndexOf(')')
   if (open < 0 || close < open) return []
 
-  const body = statement.slice(open + 1, close)
-  const args: string[] = []
+  const ranges: Array<[number, number]> = []
   let depth = 0
   let inString = false
-  let start = 0
+  let start = open + 1
 
-  for (let i = 0; i < body.length; i++) {
-    const char = body[i]
+  for (let i = open + 1; i < close; i++) {
+    const char = statement[i]
 
     if (char === "'") {
       inString = !inString // a doubled '' toggles twice, which leaves the state unchanged
@@ -38,26 +38,37 @@ export function splitArgs(statement: string): string[] {
       if (char === '(') depth++
       else if (char === ')') depth--
       else if (char === ',' && depth === 0) {
-        args.push(body.slice(start, i).trim())
+        ranges.push([start, i])
         start = i + 1
       }
     }
   }
 
-  args.push(body.slice(start).trim())
-  return args
+  ranges.push([start, close])
+  return ranges
+}
+
+// Splits the arguments of a STEP entity at top level
+export function splitArgs(statement: string): string[] {
+  return splitArgRanges(statement).map(([start, end]) => statement.slice(start, end).trim())
+}
+
+// The first entity of a type (or the one with a given id) with its position in the text
+export function findEntity(text: string, type: string, id?: string): { start: number; statement: string } | null {
+  const head = id ? `#${id}` : String.raw`#\d+`
+  const pattern = new RegExp(AT_START + head + String.raw`\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'i')
+  const match = pattern.exec(text)
+  return match ? { start: match.index, statement: match[0] } : null
 }
 
 function firstEntity(text: string, type: string): string[] | undefined {
-  const pattern = new RegExp(AT_START + String.raw`#\d+\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'i')
-  const match = text.match(pattern)
-  return match ? splitArgs(match[0]) : undefined
+  const found = findEntity(text, type)
+  return found ? splitArgs(found.statement) : undefined
 }
 
 function entityById(text: string, id: string, type: string): string[] | null {
-  const pattern = new RegExp(AT_START + `#${id}` + String.raw`\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'i')
-  const match = text.match(pattern)
-  return match ? splitArgs(match[0]) : null
+  const found = findEntity(text, type, id)
+  return found ? splitArgs(found.statement) : null
 }
 
 // Some exporters write raw UTF-8 instead of \X2\ escapes. Bytes are kept one-to-one in our text,
@@ -115,7 +126,7 @@ export function readNative(bytes: Uint8Array): SetupValues {
   return readNativeFromText(decodeBytes(bytes))
 }
 
-function readNativeFromText(text: string): SetupValues {
+export function readNativeFromText(text: string): SetupValues {
   const result: SetupValues = {}
 
   try {
