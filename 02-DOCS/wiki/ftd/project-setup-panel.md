@@ -50,5 +50,6 @@ Let the user enter and read the project's master data (BIM project information) 
 - Pre-existing, not touched: `IFCViewer`'s init effect depends on `t`.
 
 ## Notes
+- Update 2026-11-05: per-project data, header title and `localStorage` limits are addressed in [`project-setup-persistence.md`](project-setup-persistence.md).
 - Adding a group or field: edit `fields.ts` and add `setup.group.<id>`, `setup.field.<id>`, `setup.hint.<id>` (and `setup.option.<field>.<value>` for selects) to the three locale files.
 - On narrow screens (≤768 px) the panel floats over the viewer.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PSET_NAME, readSetup, writeSetup } from './ifcSetup.ts'
+import { PSET_NAME, readSetup, safeFileName, writeSetup } from './ifcSetup.ts'
 
 const ALLOWED = new Set(['projectNumber', 'projectName', 'projectDescription', 'buildingUse'])
 
@@ -81,6 +81,44 @@ test('a file without the set, with unknown ids or with garbage reads safely', ()
 
   const out = writeSetup(bytes(ifc('#1')), { projectNumber: 'A', hacked: 'x' }, guid)
   assert.deepEqual(readSetup(out, ALLOWED), { projectNumber: 'A' })
+})
+
+test('bytes outside the new lines are preserved exactly, including 0x80-0x9F', () => {
+  const original = new Uint8Array([...bytes(ifc('#1').replace("'keep me'", "'keep me X'"))])
+  const marker = original.indexOf(0x58) // the "X" placed inside the Other property
+  original[marker] = 0x80
+  const euro = new Uint8Array([0x80, 0x9f, 0xe2, 0x82, 0xac, 0xff])
+  const withRaw = new Uint8Array(original.length + euro.length)
+  withRaw.set(original.subarray(0, marker))
+  withRaw.set(euro, marker)
+  withRaw.set(original.subarray(marker + 1), marker + euro.length)
+
+  const out = writeSetup(withRaw, { projectNumber: 'A' }, guid)
+
+  assert.deepEqual(out.subarray(0, marker + euro.length), withRaw.subarray(0, marker + euro.length))
+})
+
+test('files with CRLF line endings are supported', () => {
+  const out = writeSetup(bytes(ifc('#1').replaceAll('\n', '\r\n')), { projectNumber: 'A' }, guid)
+
+  assert.deepEqual(readSetup(out, ALLOWED), { projectNumber: 'A' })
+})
+
+test('an IFC2x3 project without OwnerHistory borrows the file one', () => {
+  const out = text(writeSetup(bytes(ifc('$')), { projectNumber: 'A' }, guid))
+
+  assert.match(out, /IFCPROPERTYSET\('[^']+',#1,/)
+  assert.match(out, /IFCRELDEFINESBYPROPERTIES\('[^']+',#1,/)
+})
+
+test('file names are made safe for any operating system', () => {
+  assert.equal(safeFileName('Büro Süd'), 'Büro Süd')
+  assert.equal(safeFileName('a/b\\c:d'), 'a-b-c-d')
+  assert.equal(safeFileName('..'), 'UniFC_Project')
+  assert.equal(safeFileName('Haus. '), 'Haus')
+  assert.equal(safeFileName('con'), 'UniFC_Project')
+  assert.equal(safeFileName('   '), 'UniFC_Project')
+  assert.equal(safeFileName('x\ny'), 'x-y')
 })
 
 test('a file without an IfcProject cannot be written', () => {

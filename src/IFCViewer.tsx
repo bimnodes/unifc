@@ -3,7 +3,7 @@ import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
-import { writeSetup, type SetupValues } from './projectSetup/ifcSetup'
+import { safeFileName, writeSetup, type SetupValues } from './projectSetup/ifcSetup'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
 
 interface IFCViewerProps {
@@ -41,9 +41,10 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${title.replace(/[\\/:*?"<>|]/g, '-')}.ifc`
+      link.download = `${safeFileName(title)}.ifc`
       link.click()
-      URL.revokeObjectURL(url)
+      // Not right away: some browsers start fetching the blob after click() returns
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
       setDownloadFailed(false)
     } catch (error) {
       console.error('Could not write IFC:', error)

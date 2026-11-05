@@ -12,8 +12,21 @@ export type SetupValues = Record<string, string>
 // A STEP statement up to its ';' (a ';' inside a quoted string does not end it)
 const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
 
-// Bytes <-> text one-to-one, so encodings we do not understand survive a round trip unchanged
-const decodeBytes = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
+// Start of a statement: not glued to the end of another token
+const AT_START = String.raw`(?<![^;\s])`
+
+// Bytes <-> text one-to-one, so encodings we do not understand survive a round trip unchanged.
+// (TextDecoder's 'latin1' is really windows-1252 and would corrupt bytes 0x80-0x9F.)
+function decodeBytes(bytes: Uint8Array): string {
+  const chunk = 0x8000
+  let text = ''
+
+  for (let i = 0; i < bytes.length; i += chunk) {
+    text += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+
+  return text
+}
 
 function encodeText(text: string): Uint8Array {
   const bytes = new Uint8Array(text.length)
@@ -73,7 +86,7 @@ function propertyIds(psetStatement: string): string[] {
 }
 
 function findPset(text: string): { id: string; statement: string } | null {
-  const pattern = new RegExp(String.raw`#(\d+)\s*=\s*IFCPROPERTYSET\s*\(` + STATEMENT, 'gi')
+  const pattern = new RegExp(AT_START + String.raw`#(\d+)\s*=\s*IFCPROPERTYSET\s*\(` + STATEMENT, 'gi')
 
   for (const match of text.matchAll(pattern)) {
     if (match[0].includes(`'${PSET_NAME}'`)) return { id: match[1], statement: match[0] }
@@ -115,7 +128,9 @@ export function writeSetup(
 ): Uint8Array {
   let text = decodeBytes(bytes)
 
-  const project = text.match(/#(\d+)\s*=\s*IFCPROJECT\s*\(\s*'[^']*'\s*,\s*(#\d+|\$)/i)
+  const project = text.match(
+    new RegExp(AT_START + String.raw`#(\d+)\s*=\s*IFCPROJECT\s*\(\s*'[^']*'\s*,\s*(#\d+|\$)`, 'i')
+  )
 
   if (!project || text.lastIndexOf('ENDSEC;') < 0) {
     throw new Error('No IfcProject found in the IFC file')
@@ -127,7 +142,7 @@ export function writeSetup(
   if (old) {
     for (const ref of propertyIds(old.statement)) {
       const property = new RegExp(
-        String.raw`#${ref.slice(1)}\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`,
+        AT_START + String.raw`#${ref.slice(1)}\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`,
         'i'
       )
       text = text.replace(property, '')
@@ -135,7 +150,7 @@ export function writeSetup(
 
     text = text.replace(old.statement, '')
 
-    const relation = new RegExp(String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+    const relation = new RegExp(AT_START + String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
     const pointsAtOld = new RegExp(`#${old.id}(?!\\d)`)
     text = text.replace(relation, rel => (pointsAtOld.test(rel) ? '' : rel))
   }
@@ -146,7 +161,9 @@ export function writeSetup(
   let maxId = 0
   for (const match of text.matchAll(/^\s*#(\d+)\s*=/gm)) maxId = Math.max(maxId, Number(match[1]))
 
-  const owner = project[2]
+  // IFC2x3 requires an OwnerHistory on every rooted entity: borrow one if the project has none
+  const fallbackOwner = text.match(new RegExp(AT_START + String.raw`(#\d+)\s*=\s*IFCOWNERHISTORY\s*\(`, 'i'))
+  const owner = project[2] === '$' && fallbackOwner ? fallbackOwner[1] : project[2]
   const lines: string[] = []
   const props: string[] = []
 
@@ -168,4 +185,17 @@ export function writeSetup(
   text = `${text.slice(0, end)}${lines.join('\n')}\n${text.slice(end)}`
 
   return encodeText(text)
+}
+
+const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+
+// A title typed by the user, made safe to use as a file name on any OS
+export function safeFileName(title: string, fallback = 'UniFC_Project'): string {
+  const cleaned = [...title]
+    .map(char => (char.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(char) ? '-' : char))
+    .join('')
+    .trim()
+    .replace(/[. ]+$/, '')
+
+  return cleaned === '' || RESERVED_NAMES.test(cleaned) ? fallback : cleaned
 }

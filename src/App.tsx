@@ -143,7 +143,6 @@ function App() {
 
       const ifcContent = generateIFC()
       const data = new TextEncoder().encode(ifcContent)
-      const original = data.slice()
 
       modelID = api.OpenModel(data, {
         COORDINATE_TO_ORIGIN: false
@@ -165,7 +164,7 @@ function App() {
         void storey.Elevation?.value
       }
 
-      setIfcBytes(original)
+      setIfcBytes(data)
       setInitialSetup({})
       setView('editor')
 
@@ -198,7 +197,6 @@ function App() {
 
       const buffer = await file.arrayBuffer()
       const data = new Uint8Array(buffer)
-      const original = data.slice()
 
       modelID = api.OpenModel(data, {
         COORDINATE_TO_ORIGIN: false
@@ -220,8 +218,8 @@ function App() {
         void storey.Elevation?.value
       }
 
-      setIfcBytes(original)
-      setInitialSetup(readSetup(original, SETUP_FIELD_IDS))
+      setIfcBytes(data)
+      setInitialSetup(readSetup(data, SETUP_FIELD_IDS))
       setView('editor')
 
     } catch (error) {
