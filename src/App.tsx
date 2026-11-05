@@ -2,8 +2,9 @@ import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
-import { useLanguage } from './hooks/useLanguage'
-import { clearProjectSetup } from './projectSetup/useProjectSetup'
+import { newGuid } from './ifcGuid'
+import { readSetup, type SetupValues } from './projectSetup/ifcSetup'
+import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
 const IFCViewer = lazy(() =>
@@ -21,27 +22,6 @@ const levels: Level[] = [
   { name: '2.OG', elevation: 6 },
   { name: 'DG', elevation: 9 },
 ]
-
-function newGuid(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  const chars =
-    '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
-
-  let value = 0n
-
-  for (const byte of bytes) {
-    value = (value << 8n) | BigInt(byte)
-  }
-
-  let result = ''
-
-  for (let i = 0; i < 22; i++) {
-    result = chars[Number(value & 63n)] + result
-    value >>= 6n
-  }
-
-  return result
-}
 
 function generateIFC(): string {
   const entities: string[] = []
@@ -138,15 +118,16 @@ END-ISO-10303-21;
 }
 
 function App() {
-  const { t } = useLanguage()
   const [view, setView] = useState<'home' | 'editor'>('home')
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [projectName, setProjectName] = useState('')
+  const [fileName, setFileName] = useState<string | null>(null)
   const [isNewProject, setIsNewProject] = useState(false)
+  const [ifcBytes, setIfcBytes] = useState<Uint8Array>(new Uint8Array())
+  const [initialSetup, setInitialSetup] = useState<SetupValues>({})
 
   async function createProject() {
-    setProjectName(t('newProjectName'))
+    setFileName(null)
     setIsNewProject(true)
 
     setLoading(true)
@@ -183,8 +164,8 @@ function App() {
         void storey.Elevation?.value
       }
 
-      // Only now is the previous project's setup discarded, so a failed load keeps it
-      clearProjectSetup()
+      setIfcBytes(data)
+      setInitialSetup({})
       setView('editor')
 
     } catch (error) {
@@ -200,7 +181,7 @@ function App() {
   }
 
   async function openProject(file: File) {
-    setProjectName(file.name)
+    setFileName(file.name.replace(/[.]ifc$/i, ''))
     setIsNewProject(false)
 
     setLoading(true)
@@ -237,8 +218,8 @@ function App() {
         void storey.Elevation?.value
       }
 
-      // Only now is the previous project's setup discarded, so a failed load keeps it
-      clearProjectSetup()
+      setIfcBytes(data)
+      setInitialSetup(readSetup(data, SETUP_FIELD_IDS))
       setView('editor')
 
     } catch (error) {
@@ -274,7 +255,9 @@ function App() {
     <LoadErrorBoundary>
       <Suspense fallback={<LoadingScreen />}>
         <IFCViewer
-          projectName={projectName}
+          fileName={fileName}
+          ifcBytes={ifcBytes}
+          initialSetup={initialSetup}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
         />

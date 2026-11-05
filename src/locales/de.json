@@ -17,7 +17,6 @@
   "setup.panelTitle": "Project setup",
   "setup.open": "Project setup öffnen",
   "setup.close": "Project setup einklappen",
-  "setup.saved": "Gespeichert ✓",
   "setup.select": "Bitte wählen…",
   "setup.group.general": "Allgemeine Projektinformationen",
   "setup.field.projectNumber": "Projektnummer",
@@ -365,5 +364,8 @@
   "setup.field.handoverFormats": "Übergabeformate",
   "setup.hint.handoverFormats": "Vertragliche Formate",
   "setup.field.dataRetention": "Datenaufbewahrung",
-  "setup.hint.dataRetention": "Aufbewahrung nach Projektende"
+  "setup.hint.dataRetention": "Aufbewahrung nach Projektende",
+  "downloadIfc": "IFC herunterladen",
+  "downloadError": "Die IFC-Datei konnte nicht gespeichert werden.",
+  "unsavedConfirm": "Es gibt nicht gespeicherte Projektdaten. Ohne „IFC herunterladen“ gehen sie verloren. Trotzdem zurück?"
 }

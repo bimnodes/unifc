@@ -17,7 +17,6 @@
   "setup.panelTitle": "Project setup",
   "setup.open": "Open Project setup",
   "setup.close": "Collapse Project setup",
-  "setup.saved": "Saved ✓",
   "setup.select": "Please choose…",
   "setup.group.general": "General project information",
   "setup.field.projectNumber": "Project number",
@@ -365,5 +364,8 @@
   "setup.field.handoverFormats": "Handover formats",
   "setup.hint.handoverFormats": "Contractual formats",
   "setup.field.dataRetention": "Data retention",
-  "setup.hint.dataRetention": "Retention after the project"
+  "setup.hint.dataRetention": "Retention after the project",
+  "downloadIfc": "Download IFC",
+  "downloadError": "The IFC file could not be saved.",
+  "unsavedConfirm": "There is unsaved project data. Without “Download IFC” it will be lost. Go back anyway?"
 }
