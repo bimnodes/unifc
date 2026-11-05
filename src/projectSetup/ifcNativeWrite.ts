@@ -5,6 +5,7 @@
 
 import {
   decodeBytes,
+  decodeStepString,
   encodeStepString,
   encodeText,
   type SetupValues,
@@ -30,7 +31,8 @@ function toAngle(decimal: number): string {
 
 // "52.520139, 13.405000" -> [lat, lon]; anything else is not written
 function parseCoordinates(value: string): [number, number] | null {
-  const numbers = value.match(/-?\d+(?:\.\d+)?/g)
+  // "52,52; 13,40" (decimal comma) is told apart from "52.52, 13.40" by the semicolon
+  const numbers = (value.includes(';') ? value.replaceAll(',', '.') : value).match(/-?\d+(?:\.\d+)?/g)
   if (!numbers || numbers.length !== 2) return null
 
   const [lat, lon] = numbers.map(Number)
@@ -92,10 +94,10 @@ function applyNative(original: string, values: SetupValues): string {
     const changes: Record<number, string> = { 2: step(filled('buildingName')) }
 
     // Revit repeats the name in LongName: keep both in step so programs showing either agree
-    const args = findEntity(text, 'IFCBUILDING')
-    if (args) {
-      const [name, longName] = [splitArgs(args.statement)[2], splitArgs(args.statement)[7]]
-      if (longName && longName === name) changes[7] = changes[2]
+    const found = findEntity(text, 'IFCBUILDING')
+    if (found) {
+      const args = splitArgs(found.statement)
+      if (args[7] && args[7] === args[2]) changes[7] = changes[2]
     }
 
     text = setAttributes(text, 'IFCBUILDING', changes)
@@ -119,25 +121,12 @@ function applyNative(original: string, values: SetupValues): string {
   return text
 }
 
-// Address: reuse the entity the file already points at (site first, then building), else create one
+// Address: reuse the entity the file already points at (site first, then building), else create one.
+// An existing address only gets the parts the user changed, so the rest keeps its original form.
 function writeAddress(text: string, values: SetupValues, current: SetupValues): string {
+  const changed = (id: string) => (values[id] ?? '').trim() !== '' && (values[id] ?? '').trim() !== (current[id] ?? '')
   const pick = (id: string) => (values[id] ?? '').trim() || current[id] || ''
-  const street = pick('street')
-  const postalCity = pick('postalCity')
-  const stateCountry = pick('stateCountry')
-
-  // "21079 Hamburg": the first word with a digit is the postal code
-  const city = postalCity.match(/^(\S*\d\S*)\s+(.+)$/)
-  const postalCode = city ? city[1] : ''
-  const town = city ? city[2] : postalCity
-
-  // "Bayern, Deutschland": the last part is the country, a single one is the country
-  const cut = stateCountry.lastIndexOf(',')
-  const region = cut < 0 ? '' : stateCountry.slice(0, cut).trim()
-  const country = cut < 0 ? stateCountry : stateCountry.slice(cut + 1).trim()
-
   const opt = (value: string) => (value === '' ? '$' : step(value))
-  const lines = street === '' ? '$' : `(${step(street)})`
 
   const site = findEntity(text, 'IFCSITE')
   const building = findEntity(text, 'IFCBUILDING')
@@ -145,14 +134,50 @@ function writeAddress(text: string, values: SetupValues, current: SetupValues): 
     (statement ? splitArgs(statement)[index] ?? '' : '').match(/^#(\d+)$/)?.[1]
 
   const existing = refOf(site?.statement, 13) ?? refOf(building?.statement, 11)
+  const entity = existing ? findEntity(text, 'IFCPOSTALADDRESS', existing) : null
+  const slots = entity ? splitArgs(entity.statement) : []
+  const slotText = (index: number) => (slots[index]?.match(/^'(.*)'$/s)?.[1] ?? '')
 
-  if (existing && findEntity(text, 'IFCPOSTALADDRESS', existing)) {
-    return setAttributes(
-      text,
-      'IFCPOSTALADDRESS',
-      { 4: lines, 6: opt(town), 7: opt(region), 8: opt(postalCode), 9: opt(country) },
-      existing
-    )
+  // "21079 Hamburg": the existing postal code if the text starts with it, else the first word with a digit
+  const splitCity = (value: string): [string, string] => {
+    const known = decodeStepString(slotText(8))
+    if (known && value.startsWith(known + ' ')) return [known, value.slice(known.length + 1).trim()]
+
+    const city = value.match(/^(\S*\d\S*)\s+(.+)$/)
+    return city ? [city[1], city[2]] : ['', value]
+  }
+
+  // "Bayern, Deutschland": the last part is the country; a single part goes where the file keeps one
+  const splitState = (value: string): [string, string] => {
+    const cut = value.lastIndexOf(',')
+    if (cut >= 0) return [value.slice(0, cut).trim(), value.slice(cut + 1).trim()]
+
+    return slots[7] && slots[7] !== '$' && (!slots[9] || slots[9] === '$') ? [value, ''] : ['', value]
+  }
+
+  const lines = (street: string) => (street === '' ? '$' : `(${step(street)})`)
+
+  if (entity && existing) {
+    const changes: Record<number, string> = {}
+    // Revit's layout: Town holds the street, Region the postal code and PostalCode the city
+    const shifted = /^\d{4,5}$/.test(slotText(7)) && slotText(8) !== '' && !/^\d+$/.test(slotText(8))
+    const all = shifted
+
+    if (changed('street') || all) changes[4] = lines(pick('street'))
+
+    if (changed('postalCity') || all) {
+      const [postalCode, town] = splitCity(pick('postalCity'))
+      changes[6] = opt(town)
+      changes[8] = opt(postalCode)
+    }
+
+    if (changed('stateCountry') || all) {
+      const [region, country] = splitState(pick('stateCountry'))
+      changes[7] = opt(region)
+      changes[9] = opt(country)
+    }
+
+    return setAttributes(text, 'IFCPOSTALADDRESS', changes, existing)
   }
 
   // No address yet: needs a site whose address slot is free
@@ -168,6 +193,9 @@ function writeAddress(text: string, values: SetupValues, current: SetupValues): 
   const end = withLink.lastIndexOf('ENDSEC;')
   if (end < 0) return text
 
-  const line = `#${id}=IFCPOSTALADDRESS($,$,$,$,${lines},$,${opt(town)},${opt(region)},${opt(postalCode)},${opt(country)});\n`
+  const [postalCode, town] = splitCity(pick('postalCity'))
+  const [region, country] = splitState(pick('stateCountry'))
+  const line = `#${id}=IFCPOSTALADDRESS($,$,$,$,${lines(pick('street'))},$,${opt(town)},${opt(region)},${opt(postalCode)},${opt(country)});
+`
   return withLink.slice(0, end) + line + withLink.slice(end)
 }

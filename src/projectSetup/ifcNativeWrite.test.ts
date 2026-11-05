@@ -127,3 +127,25 @@ test('a building LongName that repeated the name follows it; a different one is 
   assert.match(text(writeNative(bytes(same), { buildingName: 'Neu' })), /IFCBUILDING\('[^']+',#1,'Neu',\$,\$,\$,\$,'Neu'/)
   assert.match(text(writeNative(bytes(other), { buildingName: 'Neu' })), /'Neu',\$,\$,\$,\$,'Anders'/)
 })
+
+test('changing one address part leaves the others exactly as they were', () => {
+  const nl = ifc("'N',$,$,$,$,$,$,$,$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$,$,$,$,$", "#3=IFCPOSTALADDRESS($,$,$,$,('Hauptstr. 1','Hinterhaus'),$,'Amsterdam','Noord-Holland','1012 AB','Nederland');\n")
+
+  const street = text(writeNative(bytes(nl), { street: 'Neue Str. 5' }))
+  assert.match(street, /\('Neue Str\. 5'\),\$,'Amsterdam','Noord-Holland','1012 AB','Nederland'/)
+
+  const city = text(writeNative(bytes(nl), { postalCity: '1012 AB Rotterdam' }))
+  assert.match(city, /\('Hauptstr\. 1','Hinterhaus'\),\$,'Rotterdam','Noord-Holland','1012 AB','Nederland'/)
+})
+
+test('a single state/country value goes to the slot the file already uses', () => {
+  const region = ifc("'N',$,$,$,$,$,$,$,$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$,$,$,$,$", "#3=IFCPOSTALADDRESS($,$,$,$,$,$,'Ort','Bayern','80331',$);\n")
+
+  assert.match(text(writeNative(bytes(region), { stateCountry: 'Sachsen' })), /'Ort','Sachsen','80331',\$\)/)
+})
+
+test('coordinates with a decimal comma and a semicolon are understood', () => {
+  const out = writeNative(bytes(empty()), { coordinates: '52,520139; 13,405' })
+
+  assert.equal(readNative(out).coordinates, '52.520139, 13.405000')
+})

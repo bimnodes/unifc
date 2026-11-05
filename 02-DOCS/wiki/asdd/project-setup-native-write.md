@@ -33,13 +33,12 @@ escribiendo: nada se pierde y los campos sin sitio estándar siguen ahí.
 | Projektbeschreibung | `IfcProject.Description` |
 | Gebäudename | `IfcBuilding.Name`; si `LongName` repetía el nombre (Revit), también se actualiza |
 | Grundstücksnummer | `IfcSite.LandTitleNumber` |
-| Geografische Koordinaten | `IfcSite.RefLatitude/RefLongitude` (grados decimales → grados/minutos/segundos/millonésimas). Solo "lat, lon" válidos (±90 / ±180) |
+| Geografische Koordinaten | `IfcSite.RefLatitude/RefLongitude` (grados decimales → grados/minutos/segundos/millonésimas). Solo "lat, lon" válidos (±90 / ±180); con `;` como separador se acepta la coma decimal ("52,52; 13,40") |
 | Straße | `IfcPostalAddress.AddressLines` (una línea) |
 | Postleitzahl / Ort | `PostalCode` + `Town` (la primera palabra con un dígito es el código postal) |
 | Bundesland / Land | `Region` + `Country` (la última parte tras la coma es el país; una sola es el país) |
 
-Dirección: se reutiliza la que el archivo ya referencia (terreno y, si no, edificio); al reescribirla
-quedan en su sitio los huecos que Revit desplaza. Si no hay ninguna y el terreno tiene el hueco
+Dirección: se reutiliza la que el archivo ya referencia (terreno y, si no, edificio) y **solo se tocan las partes que el usuario cambió** (el resto conserva su forma, p. ej. varias líneas de calle). Si es la disposición desplazada de Revit, se reescribe entera y quedan en su sitio los huecos. Si no hay ninguna y el terreno tiene el hueco
 libre (`$`), se crea una `IfcPostalAddress` nueva y se enlaza. Sin terreno no se escribe dirección.
 
 ## Criterios de aceptación
@@ -54,4 +53,6 @@ libre (`$`), se crea una `IfcPostalAddress` nueva y se enlaza. Sin terreno no se
 ## Fuera de alcance / riesgos
 - El CRS (`IfcMapConversion`) y cualquier unidad.
 - "Postleitzahl Ort" asume que el código postal es la primera palabra con dígito: códigos postales con espacio (p. ej. Reino Unido) se parten mal.
+- Vaciar un campo no borra el dato nativo (decisión de arriba): al reabrir vuelve a aparecer. Un número de proyecto sin `LongName` solo va al conjunto propio.
+- Archivos muy grandes (cientos de MB): la descarga recorre el texto varias veces y puede congelar la pestaña unos segundos.
 - Se usan el primer `IfcProject`, `IfcSite` e `IfcBuilding`.
