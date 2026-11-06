@@ -175,33 +175,33 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
-          try {
-            const modelID = viewer.IFC.getModelID()
-            if (modelID !== null) {
+          // Store space IDs for filtering during selection
+          const modelID = viewer.IFC.getModelID()
+          if (modelID !== null) {
+            try {
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
-              console.log('Found space IDs:', spaces.length, 'spaces')
-              if (spaces && spaces.length > 0) {
-                // Create a new selection with space IDs and make them invisible
-                const selection = viewer.IFC.selector.selection
-                await viewer.IFC.selector.pickIfcItemsByID(modelID, spaces, false, true)
-                console.log('Selected', spaces.length, 'spaces')
-
-                // Now try to toggle visibility of the selection
-                if (selection.meshes && selection.meshes.size > 0) {
-                  selection.toggleVisibility(false)
-                  console.log('Toggled visibility OFF for', selection.meshes.size, 'meshes')
-                }
-              }
+              ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
+              console.log('Marked', spaces.length, 'spaces as hidden')
+            } catch (err) {
+              console.error('Error getting spaces:', err)
             }
-          } catch (spaceError) {
-            console.error('Error hiding spaces:', spaceError)
           }
 
           const handleCanvasClick = async (event: MouseEvent) => {
             console.log('Canvas clicked at:', event.clientX, event.clientY)
             try {
               console.log('Calling pickIfcItem()')
-              const pickResult = await viewer.IFC.selector.pickIfcItem()
+              const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
+              let pickResult = await viewer.IFC.selector.pickIfcItem()
+
+              // Skip spaces - if picked a space, keep trying
+              let attempts = 0
+              while (pickResult && hiddenSpaces?.has(pickResult.id) && attempts < 5) {
+                console.log('Skipped space ID:', pickResult.id)
+                pickResult = await viewer.IFC.selector.pickIfcItem()
+                attempts++
+              }
+
               console.log('pickIfcItem result:', pickResult)
               if (pickResult) {
                 const { modelID, id } = pickResult
