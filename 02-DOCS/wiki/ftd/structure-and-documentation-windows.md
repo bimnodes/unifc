@@ -14,10 +14,14 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - **Documentation** = `IfcDocumentInformation` (identifier, name, description, revision, status: the metadata ISO 19650 asks for in information containers) plus `IfcDocumentReference` entries that only point at a file or URL. Each document is a card.
 
 ## Scope
-- `PropertiesDock`: one column next to the viewer with three stacked sections, each with a header button (icon, title, fold arrow). Project setup starts open, Structure and Documentation start folded. It is an accordion: opening a section closes the open one (applies to every section of `sections`, present and future). The arrow in the first header collapses the whole column to an icon strip; an icon there reopens it on that section.
+- `PropertiesDock`: one column next to the viewer with three stacked sections, each with a header button (icon, title, fold arrow). Project setup starts open, Structure and Documentation start folded. It is an accordion: opening a section closes the open one (applies to every section of `sections`, present and future). A bar along the whole right edge of the column (chevron) collapses it to an icon strip and opens it again; an icon in the strip reopens it on that section.
 - `ifcStructure.ts` reads both lists from the file (fast `indexOf` scan, IFC2X3 and IFC4); `StructureView.tsx`, `DocumentsView.tsx` render them.
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
+
+## More sections and language check
+- Added **Calculations**, **Objects** and **Plans** (icons, own colours violet / rose / lime). Their bodies are a "coming soon" card with a one-line description until each gets its spec.
+- Language audit of `de`/`en`/`es`: all 391+ keys exist in the three; `setup.panelTitle` was still English in `es` and `de` ("Configuración del proyecto" / "Projekteinstellungen"), the `workStatus` hint too; stray `\r` characters at the end of many values were removed.
 
 ## Section colours
 Every section has its own accent (`accent` in `PropertiesDock.tsx`; required, so new sections must pick one): Project setup blue `#2563eb`, Structure teal `#0d9488`, Documentation orange `#ea580c`. The accent re-points `--primary*` inside the section, so the icon, header tint, left bar, focus rings and counters all follow it, in light and dark mode.

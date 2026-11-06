@@ -10,7 +10,7 @@
   z-index: 2;
   flex: none;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   min-height: 0;
   width: 360px;
   background: var(--ps-surface);
@@ -32,9 +32,50 @@
 
 .ps-panel.collapsed {
   width: 56px;
+}
+
+.ps-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ps-panel.collapsed .ps-stack {
   align-items: center;
   gap: 14px;
   padding: 12px 0;
+}
+
+/* Bar along the whole side: collapses and opens the dock */
+.ps-edge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--ps-border);
+  background: var(--ps-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ps-edge:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.ps-edge:focus-visible {
+  outline: 3px solid var(--primary-light);
+  outline-offset: -3px;
+}
+
+.ps-edge svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Sections: Project setup, Structure and Documentation, one below the other */
@@ -60,31 +101,27 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 0;
-  background: var(--ps-card);
-}
-
-.ps-section.open .ps-head {
-  background: color-mix(in srgb, var(--primary) 9%, var(--ps-card));
-  border-bottom: 1px solid color-mix(in srgb, var(--primary) 30%, var(--ps-border));
-}
-
-.ps-head-main {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px 0 14px 16px;
+  width: 100%;
+  padding: 14px 14px 14px 16px;
   border: none;
-  background: transparent;
+  border-bottom: 1px solid transparent;
+  background: var(--ps-card);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.ps-head-main:hover .ps-icon {
+.ps-section.open .ps-head {
+  background: color-mix(in srgb, var(--primary) 9%, var(--ps-card));
+  border-bottom-color: color-mix(in srgb, var(--primary) 30%, var(--ps-border));
+}
+
+.ps-head:hover .ps-icon {
+  transform: scale(1.08);
+}
+
+.ps-icon {
   transform: scale(1.08);
 }
 
@@ -109,7 +146,7 @@ button.ps-icon:hover {
 }
 
 .ps-icon:focus-visible,
-.ps-head-main:focus-visible {
+.ps-head:focus-visible {
   outline: 3px solid var(--primary-light);
 }
 
@@ -139,32 +176,6 @@ button.ps-icon:hover {
 .ps-section.open .ps-fold {
   transform: none;
   color: var(--primary);
-}
-
-/* Collapses the whole column to an icon strip */
-.ps-toggle {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--ps-border);
-  border-radius: 50%;
-  background: var(--ps-card);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ps-toggle:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-light);
-}
-
-.ps-toggle svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* Body */
@@ -403,4 +414,17 @@ button.ps-icon:hover {
   font-size: 12px;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
+}
+
+.ps-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ps-soon p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
