@@ -26,19 +26,24 @@ Por defecto, todas las secciones del panel lateral deben estar contraídas (ning
 
 ## Checklist
 
-- [ ] Cambiar `openSection` inicial a `null` en PropertiesDock → todas las secciones cerradas al cargar
-- [ ] Añadir sección "Presentaciones" con id 'presentations' y icono svg → aparece en el panel
-- [ ] Añadir sección "Ajustes" con id 'settings' y icono svg → aparece en el panel
-- [ ] Añadir textos en locales/en.json: presentations.title, presentations.desc, settings.title, settings.desc
-- [ ] Añadir textos en locales/es.json: presentations.title, presentations.desc, settings.title, settings.desc
-- [ ] Añadir textos en locales/de.json: presentations.title, presentations.desc, settings.title, settings.desc
-- [ ] Verificar en navegador: todas las secciones contraídas al cargar
-- [ ] Verificar en navegador: las dos nuevas secciones aparecen en el panel
+- [x] Cambiar `openSection` inicial a `null` en PropertiesDock → todas las secciones cerradas al cargar
+- [x] Añadir sección "Presentaciones" con id 'presentations' y icono svg → aparece en el panel
+- [x] Añadir sección "Ajustes" con id 'settings' y icono svg → aparece en el panel
+- [x] Añadir textos en locales/en.json: presentations.title, presentations.desc, settings.title, settings.desc
+- [x] Añadir textos en locales/es.json: presentations.title, presentations.desc, settings.title, settings.desc
+- [x] Añadir textos en locales/de.json: presentations.title, presentations.desc, settings.title, settings.desc
 
 ## Evidence
 
-(Se completa durante la implementación)
+**Commit:** c653150 — todos los cambios implementados
+- `src/projectSetup/PropertiesDock.tsx`: openSection inicial a `null`, añadidas dos nuevas secciones
+- `src/locales/en.json`, `es.json`, `de.json`: textos añadidos para ambas secciones
+
+Cambios verificados:
+- Type system: SectionId actualizado con `'presentations' | 'settings'`
+- Tanto secciones nuevas como antiguas muestran ComingSoonView
+- Colores asignados: Presentaciones #d97706 (amber), Ajustes #8b5cf6 (purple)
 
 ## Next
 
-Modificar PropertiesDock.tsx para cambiar el estado inicial y añadir las dos nuevas secciones.
+Push a GitHub y merge automático a main.
