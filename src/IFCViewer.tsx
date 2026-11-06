@@ -181,45 +181,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
               console.log('Found space IDs:', spaces.length, 'spaces')
               if (spaces && spaces.length > 0) {
-                // Reset any previous highlights first
-                viewer.IFC.selector.unHighlightIfcItems()
+                // Create a new selection with space IDs and make them invisible
+                const selection = viewer.IFC.selector.selection
+                await viewer.IFC.selector.pickIfcItemsByID(modelID, spaces, false, true)
+                console.log('Selected', spaces.length, 'spaces')
 
-                // Get all subsets from the loader
-                const loader = (viewer as any).IFC.loader
-                const allSubsets = loader?.ifcManager?.state?.models?.[modelID]?.meshes ?? []
-                console.log('Available subsets:', allSubsets)
-
-                // Try to hide by removing from parent in scene
-                const threeScene = (viewer as any).context?.scene?.scene
-                if (threeScene) {
-                  const spaceIdSet = new Set(spaces)
-                  const objectsToRemove: any[] = []
-
-                  // Look at all children of the model and try to identify spaces
-                  const modelMesh = threeScene.children.find((child: any) => child.modelID === modelID)
-                  if (modelMesh && modelMesh.children) {
-                    modelMesh.children.forEach((child: any, idx: number) => {
-                      // Log structure of first few to understand it
-                      if (idx === 0) {
-                        console.log('Child 0:', {
-                          name: child.name,
-                          type: child.type,
-                          uuid: child.uuid,
-                          hasGeometry: !!child.geometry,
-                          hasMaterial: !!child.material
-                        })
-                      }
-                      // If this child corresponds to a space, mark it
-                      if (spaceIdSet.has(idx) || (child.name && child.name.includes('Space'))) {
-                        objectsToRemove.push(child)
-                      }
-                    })
-                  }
-
-                  objectsToRemove.forEach(obj => {
-                    if (obj.parent) obj.parent.remove(obj)
-                  })
-                  console.log('Removed', objectsToRemove.length, 'objects from scene')
+                // Now try to toggle visibility of the selection
+                if (selection.meshes && selection.meshes.size > 0) {
+                  selection.toggleVisibility(false)
+                  console.log('Toggled visibility OFF for', selection.meshes.size, 'meshes')
                 }
               }
             }
