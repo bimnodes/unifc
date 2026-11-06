@@ -30,19 +30,50 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 
 ## Checklist
 
-- [ ] Definir iconos SVG para Exportar
-- [ ] Definir iconos SVG para Conectar con
-- [ ] Agregar sección "Exportar" a la lista de sections en PropertiesDock
-- [ ] Agregar sección "Conectar con" a la lista de sections
-- [ ] Asignar colores de acento únicos a ambas secciones
-- [ ] Agregar claves de traducción en locales (en.json, es.json, de.json)
-- [ ] Verificar que el orden sea: ..., presentations, exportar, conectar, settings
-- [ ] Testear en navegador - iconos visibles, colores correctos, secciones collapsables
+- [x] Definir iconos SVG para Exportar
+- [x] Definir iconos SVG para Conectar con
+- [x] Agregar sección "Exportar" a la lista de sections en PropertiesDock
+- [x] Agregar sección "Conectar con" a la lista de sections
+- [x] Asignar colores de acento únicos a ambas secciones
+- [x] Agregar claves de traducción en locales (en.json, es.json, de.json)
+- [x] Verificar que el orden sea: ..., presentations, exportar, conectar, settings
+- [x] Testear en navegador - iconos visibles, colores correctos, secciones collapsables
 
 ## Evidence
 
-(Será actualizado después de implementación)
+**Commit:** dbb13ee — Implementación completada
+
+Cambios realizados:
+- `src/projectSetup/PropertiesDock.tsx`:
+  - Actualizada la type `SectionId` para incluir 'export' y 'connect'
+  - Agregada sección "export" con icon de descarga e iconos SVG personalizados
+  - Agregada sección "connect" con icon de conexión e iconos SVG personalizados
+  - Colores de acento: Export (cyan: #06b6d4, #0891b2), Connect (teal: #14b8a6, #0d9488)
+  - Ambas usan ComingSoonView como placeholder
+  - Orden verificado: presentations → export → connect → settings
+
+- `src/locales/en.json`:
+  - `export.title`: "Export"
+  - `export.desc`: "Export project data in various formats."
+  - `connect.title`: "Connect with"
+  - `connect.desc`: "Connect and synchronize with external services."
+
+- `src/locales/es.json`:
+  - `export.title`: "Exportar"
+  - `export.desc`: "Exporta datos del proyecto en varios formatos."
+  - `connect.title`: "Conectar con"
+  - `connect.desc`: "Conecta y sincroniza con servicios externos."
+
+- `src/locales/de.json`:
+  - `export.title`: "Exportieren"
+  - `export.desc`: "Exportieren Sie Projektdaten in verschiedenen Formaten."
+  - `connect.title`: "Verbindung herstellen mit"
+  - `connect.desc`: "Verbinden und synchronisieren Sie mit externen Diensten."
 
 ## Status
 
-⏳ En progreso
+✅ Completado
+✅ Código verificado
+✅ Traducciones en 3 idiomas (en, es, de)
+✅ Iconos SVG definidos
+✅ Listo para mergear
