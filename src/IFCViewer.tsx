@@ -19,6 +19,8 @@ interface IFCViewerProps {
   initialSetup: SetupValues
   isNewProject: boolean
   onBack: () => void
+  // Opens the file saved under another name, replacing the current session
+  onReopen: (file: File, handle: IfcFileHandle) => void
 }
 
 const buttonStyle = {
@@ -30,7 +32,7 @@ const buttonStyle = {
   fontSize: '14px'
 } as const
 
-export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const { t } = useLanguage()
@@ -65,8 +67,19 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   async function saveIfc(mode: 'overwrite' | 'saveAs' | 'download') {
     setAskOverwrite(false)
     try {
-      const { data, native } = writeProject(ifcBytes, setup, newGuid)
       const fileName = `${safeFileName(title)}.ifc`
+      let values = setup
+      let saved: IfcFileHandle | null = null
+
+      if (mode === 'saveAs') {
+        saved = await pickSaveTarget(fileName, target ?? undefined)
+        if (!saved) return
+        // The new file name becomes the project name, so the reopened file shows it as its title
+        const base = saved.name.replace(/[.]ifc$/i, '')
+        if (base !== safeFileName(title)) values = { ...setup, projectName: base }
+      }
+
+      const { data, native } = writeProject(ifcBytes, values, newGuid)
 
       if (mode === 'download') {
         const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
@@ -79,7 +92,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
       } else {
         // "Save as" opens in the folder of the opened file
-        const handle = mode === 'overwrite' ? target : await pickSaveTarget(fileName, target ?? undefined)
+        const handle = saved ?? target
         if (!handle) return
         await writeToHandle(handle, data)
         setTarget(handle)
@@ -87,7 +100,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
       setDownloadFailed(false)
       setDownloadPartial(!native)
-      setSavedSetup(setup)
+      setSetup(values)
+      setSavedSetup(values)
+
+      // Saved under another name or place: continue working on that file, not on the old one
+      if (saved && target) onReopen(await saved.getFile(), saved)
     } catch (error) {
       console.error('Could not write IFC:', error)
       setDownloadFailed(true)
