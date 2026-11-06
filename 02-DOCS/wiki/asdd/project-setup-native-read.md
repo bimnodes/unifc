@@ -4,7 +4,7 @@ title: Project setup pre-filled from the IFC's standard places (phase 3a)
 description: Al abrir un IFC, el panel Project setup se rellena con los datos que el archivo ya trae
 tags: [asdd, spec, project-setup, ifc]
 topic: asdd
-status: implemented (pending review)
+status: implemented
 branch: feature/project-setup-native-read
 date: 2026-11-05
 ---

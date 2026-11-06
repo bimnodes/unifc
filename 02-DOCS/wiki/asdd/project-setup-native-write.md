@@ -4,7 +4,7 @@ title: Project setup written to the IFC's standard places (phases 3b/3c)
 description: Al descargar, los datos del panel se escriben también en los sitios estándar del IFC, para que cualquier programa los vea
 tags: [asdd, spec, project-setup, ifc]
 topic: asdd
-status: implemented (pending review)
+status: implemented
 branch: feature/project-setup-native-write
 date: 2026-11-05
 ---
