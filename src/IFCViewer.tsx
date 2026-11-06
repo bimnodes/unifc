@@ -181,9 +181,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
-          setModelLoadStage('processing-spaces')
           if (!spacesHiddenRef.current) {
             spacesHiddenRef.current = true
+            setModelLoadStage('processing-spaces')
             const modelID = viewer.IFC.getModelID()
             if (modelID !== null) {
               try {
