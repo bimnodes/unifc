@@ -1,6 +1,7 @@
 import { useLanguage } from '../hooks/useLanguage'
+import type { JSX } from 'react'
 
-export function ExportView() {
+export function ExportView(): JSX.Element {
   const { t } = useLanguage()
 
   const formats = [
