@@ -175,15 +175,18 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
-          // Store space IDs for filtering during selection
+          // Hide spaces geometrically and store IDs for filtering during selection
           const modelID = viewer.IFC.getModelID()
           if (modelID !== null) {
             try {
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
-              console.log('Marked', spaces.length, 'spaces as hidden')
+
+              // Remove spaces from the visible geometry
+              viewer.IFC.removeFromSubset(modelID, spaces)
+              console.log('Removed', spaces.length, 'spaces from visible geometry')
             } catch (err) {
-              console.error('Error getting spaces:', err)
+              console.error('Error hiding spaces:', err)
             }
           }
 
