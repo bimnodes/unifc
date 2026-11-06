@@ -142,9 +142,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     if (!containerRef.current) return
 
     spacesHiddenRef.current = false
+    const listeners: Array<{ elem: HTMLElement; type: string; handler: any }> = []
 
     const initViewer = async () => {
       try {
+        // Dispose previous viewer if it exists
+        if (viewerRef.current && (viewerRef.current as any).dispose) {
+          (viewerRef.current as any).dispose()
+        }
+
         const viewer = new IfcViewerAPI({
           container: containerRef.current as HTMLDivElement
         })
@@ -289,17 +295,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           }
 
           const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
-          console.log('Canvas element after IFC load:', canvas)
           if (canvas) {
-            canvas.addEventListener('click', handleCanvasClick)
-            console.log('Click listener attached after IFC load')
+            canvas.addEventListener('click', handleCanvasClick as any)
+            listeners.push({ elem: canvas, type: 'click', handler: handleCanvasClick })
           } else {
-            console.log('Canvas not found in container. Trying viewer.context.domElement')
             const domElement = (viewer as any).context?.domElement
-            console.log('Viewer domElement:', domElement)
             if (domElement && domElement instanceof HTMLCanvasElement) {
-              domElement.addEventListener('click', handleCanvasClick)
-              console.log('Click listener attached to viewer domElement')
+              domElement.addEventListener('click', handleCanvasClick as any)
+              listeners.push({ elem: domElement, type: 'click', handler: handleCanvasClick })
             }
           }
 
@@ -319,15 +322,31 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         }
 
         window.addEventListener('resize', handleResize)
-        return () => window.removeEventListener('resize', handleResize)
+        return () => {
+          window.removeEventListener('resize', handleResize)
+          listeners.forEach(({ elem, type, handler }) => {
+            elem.removeEventListener(type, handler)
+          })
+          listeners.length = 0
+        }
       } catch (error) {
         console.error('Error initializing IFC Viewer:', error)
+        return () => {
+          listeners.forEach(({ elem, type, handler }) => {
+            elem.removeEventListener(type, handler)
+          })
+          listeners.length = 0
+        }
       }
     }
 
     const cleanup = initViewer().then(cleanupFn => cleanupFn)
     return () => {
       cleanup.then(fn => fn?.())
+      listeners.forEach(({ elem, type, handler }) => {
+        elem.removeEventListener(type, handler)
+      })
+      listeners.length = 0
     }
   }, [t, ifcBytes])
 
