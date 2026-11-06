@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor, Raycaster, Vector2, MeshPhongMaterial } from 'three'
+import { Color as ThreeColor, Raycaster, Vector2 } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -154,6 +154,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     if (!containerRef.current) return
 
     spacesHiddenRef.current = false
+    const listeners: { elem: HTMLCanvasElement; type: string; handler: any }[] = []
 
     const initViewer = async () => {
       try {
@@ -306,13 +307,17 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
           const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
           if (canvas) {
-            canvas.addEventListener('click', handleCanvasClick)
-            canvas.addEventListener('mousemove', handleMouseMove)
+            canvas.addEventListener('click', handleCanvasClick as any)
+            canvas.addEventListener('mousemove', handleMouseMove as any)
+            listeners.push({ elem: canvas, type: 'click', handler: handleCanvasClick })
+            listeners.push({ elem: canvas, type: 'mousemove', handler: handleMouseMove })
           } else {
             const domElement = (viewer as any).context?.domElement
             if (domElement && domElement instanceof HTMLCanvasElement) {
-              domElement.addEventListener('click', handleCanvasClick)
-              domElement.addEventListener('mousemove', handleMouseMove)
+              domElement.addEventListener('click', handleCanvasClick as any)
+              domElement.addEventListener('mousemove', handleMouseMove as any)
+              listeners.push({ elem: domElement, type: 'click', handler: handleCanvasClick })
+              listeners.push({ elem: domElement, type: 'mousemove', handler: handleMouseMove })
             }
           }
 
@@ -337,7 +342,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         const scene = context?.scene?.scene as any
         const camera = context?.camera
 
-        if (scene && camera && raycasterRef.current) {
+        if (scene && camera && raycasterRef.current && typeof context.render === 'function') {
           let lastRaycastTime = 0
           const raycastThrottle = 50
 
@@ -358,16 +363,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                   restoreSelectedMaterial()
 
                   const mesh = target.object as any
-                  if (mesh.material && !mesh.material.emissive) {
+                  if (mesh.material) {
                     const originalMaterial = mesh.material
                     selectedMaterialRef.current = originalMaterial
                     selectedMeshRef.current = mesh
 
-                    const highlightMaterial = new MeshPhongMaterial({
-                      ...originalMaterial,
-                      emissive: new ThreeColor(0x888800),
-                      emissiveIntensity: 0.3
-                    })
+                    // Clone the original material to preserve its properties
+                    const highlightMaterial = originalMaterial.clone() as any
+                    highlightMaterial.emissive = new ThreeColor(0x888800)
+                    highlightMaterial.emissiveIntensity = 0.3
                     mesh.material = highlightMaterial
                   }
                 }
@@ -380,6 +384,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
         return () => {
           window.removeEventListener('resize', handleResize)
+          listeners.forEach(({ elem, type, handler }) => {
+            elem.removeEventListener(type, handler)
+          })
           restoreSelectedMaterial()
         }
       } catch (error) {
