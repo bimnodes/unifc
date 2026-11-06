@@ -33,6 +33,7 @@ test('builds the spatial tree with floors ordered by elevation and element count
   assert.equal(building.name, 'Haus')
   assert.deepEqual(building.children.map(c => c.name), ['EG', '1.OG'])
   assert.equal(building.children[0].elevation, 0)
+  assert.deepEqual(building.children.map(c => c.number), [1, 2])
   assert.equal(building.children[0].elements, 3)
   assert.equal(building.children[0].children[0].name, 'Hall')
   assert.equal(building.children[0].rooms, 1)

@@ -16,7 +16,6 @@
   "calc.desc": "Quantities, areas and measurements of the model.",
   "calc.title": "Calculations",
   "structure.empty": "This file has no spatial structure (project, site, building, storeys).",
-  "structure.elements": "Elements",
   "structure.type.IFCPROJECT": "Project",
   "structure.type.IFCSITE": "Site",
   "structure.type.IFCBUILDING": "Building",

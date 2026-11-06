@@ -17,6 +17,8 @@ export interface StructureNode {
   name: string
   // Storeys only, in the model's length unit
   elevation: number | null
+  // Storeys only: 1 for the lowest of its building, 2 for the next... (needs elevations)
+  number: number | null
   // Elements placed directly in this level (walls, doors, ...)
   elements: number
   // Rooms (IfcSpace) anywhere below this level
@@ -90,6 +92,7 @@ export function readStructureFromText(text: string): StructureNode[] {
         type,
         name: str(args[2]) || str(args[7]),
         elevation: Number.isNaN(elevation) ? null : elevation,
+        number: null,
         elements: 0,
         rooms: 0,
         children: [],
@@ -127,6 +130,9 @@ export function readStructureFromText(text: string): StructureNode[] {
     // Floors bottom to top; everything else keeps the order of the file
     if (node.children.some(child => child.elevation !== null)) {
       node.children.sort((a, b) => (a.elevation ?? Infinity) - (b.elevation ?? Infinity))
+      node.children
+        .filter(child => child.type === 'IFCBUILDINGSTOREY' && child.elevation !== null)
+        .forEach((child, index) => (child.number = index + 1))
     }
   }
 

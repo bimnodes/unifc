@@ -20,7 +20,7 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
 ## Structure rows and scrollbars
-- Each level shows its name on its own line (long names wrap), and under it one box with type, height, number of rooms (`IfcSpace` below that level) and elements. Rooms are counted in `ifcStructure.ts` (`rooms`).
+- Only levels (storeys) get a box: name and level number (1 = lowest of its building, from the elevations) on top, and under them height and number of rooms (`IfcSpace` below that level, counted in `ifcStructure.ts`). Every other row (project, site, building, rooms) is plain text. Long names wrap instead of being cut.
 - The scrollbar of every section is hidden (`.ps-body`); wheel, touch and keyboard scrolling work as before.
 
 ## Selected section goes first
