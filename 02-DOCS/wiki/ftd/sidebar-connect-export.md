@@ -108,23 +108,40 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 ✅ Estilos responsive y accesibles
 ✅ Ready for testing and future implementation
 
-### Diseño - Iteración 2
+### Diseño - Iteración 2: Horizontal layout
 **Commit:** 02dfdfe
 
-**Cambios en layout:**
+**Cambios:**
 - Grid: 2-column → single-column full-width
-- Botones: vertical (icon-label) → horizontal (icon | label)
-- Icon posición: bottom → left
+- Botones: horizontal (icon | label)
 - Icon tamaño: 20px → 24px
-- Padding optimizado: 12px 8px → 12px 14px
-- Transición suave: `translateX(2px)` en hover
-- Alineación: `flex-start` para mejor composición
+- Padding: 12px 8px → 12px 14px
+
+### Diseño - Iteración 3: SVG icons centrados
+**Commit:** 0cf8f99
+
+**Cambios en iconos:**
+- Emoji → SVG custom icons
+- PDF: documento con texto "PDF"
+- CSV: tabla con líneas de datos
+- DWG: grid/matriz de líneas
+- DXF: documento técnico con líneas
+- Package: caja de envío 3D
+
+**Cambios en layout:**
+- Vertical centrado: icon arriba, label abajo
+- Ambos alineados al centro (horizontal y vertical)
+- Icon container: 32x32px con color primary
+- Transición suave: `translateY(-2px)` en hover
+- Padding aumentado: 12px 8px → 14px 12px
+- Gap: 8px entre icon y label
 
 **Resultado:**
-- Botones más prominentes y accesibles
-- Layout moderno pero simple
-- Consistente con estilos del proyecto (ps-head pattern)
-- Mejor aprovechamiento del ancho disponible
+- Iconos más profesionales y claros
+- Layout intuítivo y centrado
+- Mejor representación visual de cada formato
+- Consistencia con sistema de diseño (stroke-based SVG)
+- Accesibilidad mejorada
 
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
