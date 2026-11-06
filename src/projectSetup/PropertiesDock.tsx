@@ -63,17 +63,34 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
 
     const startX = e.clientX
     const startWidth = panelWidth
+    let rafId: number | null = null
+    let lastWidth = startWidth
+
+    if (panelRef.current) {
+      panelRef.current.classList.add('resizing')
+    }
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = moveEvent.clientX - startX
-      const newWidth = Math.max(360, Math.min(startWidth + deltaX, window.innerWidth / 3))
-      setPanelWidth(newWidth)
-      window.dispatchEvent(new Event('resize'))
+      if (rafId !== null) cancelAnimationFrame(rafId)
+
+      rafId = requestAnimationFrame(() => {
+        const deltaX = moveEvent.clientX - startX
+        const newWidth = Math.max(360, Math.min(startWidth + deltaX, window.innerWidth / 3))
+        if (Math.abs(newWidth - lastWidth) > 0.5) {
+          setPanelWidth(newWidth)
+          lastWidth = newWidth
+        }
+      })
     }
 
     const handleMouseUp = () => {
+      if (rafId !== null) cancelAnimationFrame(rafId)
+      if (panelRef.current) {
+        panelRef.current.classList.remove('resizing')
+      }
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
+      window.dispatchEvent(new Event('resize'))
     }
 
     document.addEventListener('mousemove', handleMouseMove)

@@ -19,6 +19,11 @@
   color: var(--text-primary);
   text-align: left;
   transition: width 0.25s ease;
+  will-change: width;
+}
+
+.ps-panel.resizing {
+  transition: none;
 }
 
 @media (prefers-color-scheme: dark) {
