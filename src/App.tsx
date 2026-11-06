@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
+import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
@@ -121,7 +122,7 @@ END-ISO-10303-21;
 
 function App() {
   const [view, setView] = useState<'home' | 'editor'>('home')
-  const [loading, setLoading] = useState(false)
+  const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isNewProject, setIsNewProject] = useState(false)
@@ -134,7 +135,7 @@ function App() {
     setFileHandle(null)
     setIsNewProject(true)
 
-    setLoading(true)
+    setProgressStage('preparing')
     setLoadFailed(false)
     let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
@@ -145,6 +146,7 @@ function App() {
       api.SetWasmPath('/wasm/')
       await api.Init()
 
+      setProgressStage('loading-geometry')
       const ifcContent = generateIFC()
       const data = new TextEncoder().encode(ifcContent)
 
@@ -163,21 +165,21 @@ function App() {
 
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
-        // Verify structure
         void storey.Name?.value
         void storey.Elevation?.value
       }
 
       setIfcBytes(data)
       setInitialSetup({})
+      setProgressStage(null)
       setView('editor')
 
     } catch (error) {
       console.error('UniFC IFC error:', error)
       setLoadFailed(true)
+      setProgressStage(null)
 
     } finally {
-      setLoading(false)
       if (api && modelID >= 0) {
         api.CloseModel(modelID)
       }
@@ -189,7 +191,7 @@ function App() {
     setFileHandle(handle)
     setIsNewProject(false)
 
-    setLoading(true)
+    setProgressStage('preparing')
     setLoadFailed(false)
     let api: import('web-ifc').IfcAPI | undefined
     let modelID = -1
@@ -200,6 +202,7 @@ function App() {
       api.SetWasmPath('/wasm/')
       await api.Init()
 
+      setProgressStage('loading-geometry')
       const buffer = await file.arrayBuffer()
       const data = new Uint8Array(buffer)
 
@@ -211,6 +214,7 @@ function App() {
         throw new Error('Could not open IFC file')
       }
 
+      setProgressStage('processing-spaces')
       const ids = api.GetLineIDsWithType(
         modelID,
         WEBIFC.IFCBUILDINGSTOREY
@@ -218,29 +222,39 @@ function App() {
 
       for (let i = 0; i < ids.size(); i++) {
         const storey = api.GetLine(modelID, ids.get(i))
-        // Verify structure
         void storey.Name?.value
         void storey.Elevation?.value
       }
 
       setIfcBytes(data)
       setInitialSetup(readProjectValues(data, SETUP_FIELD_IDS))
+      setProgressStage(null)
       setView('editor')
 
     } catch (error) {
       console.error('Error opening IFC:', error)
       setLoadFailed(true)
+      setProgressStage(null)
 
     } finally {
-      setLoading(false)
       if (api && modelID >= 0) {
         api.CloseModel(modelID)
       }
     }
   }
 
-  if (loading) {
-    return <LoadingScreen />
+  if (progressStage) {
+    return (
+      <>
+        <ProgressForm stage={progressStage} isVisible={true} />
+        {view === 'home' && (
+          <HomeScreen
+            onCreateProject={createProject}
+            onOpenProject={openProject}
+          />
+        )}
+      </>
+    )
   }
 
   if (loadFailed) {
