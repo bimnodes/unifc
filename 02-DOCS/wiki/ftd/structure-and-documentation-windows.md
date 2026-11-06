@@ -19,6 +19,9 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
+## Selected section goes first
+With a section selected the column shows only two headers: the selected section on top with its body filling the column, and the next section's header at the very bottom. If the selected one is the last section, the previous section's header (folded) is above it and the body runs to the bottom of the screen. The other sections are hidden; clicking the selected header folds it and shows every header again, which is how to reach a section that is not adjacent. Implemented as `visible` in `PropertiesDock.tsx`, so new sections follow it.
+
 ## More sections and language check
 - Added **Calculations**, **Objects** and **Plans** (icons, own colours violet / rose / lime). Their bodies are a "coming soon" card with a one-line description until each gets its spec.
 - Language audit of `de`/`en`/`es`: all 391+ keys exist in the three; `setup.panelTitle` was still English in `es` and `de` ("Configuración del proyecto" / "Projekteinstellungen"), the `workStatus` hint too; stray `\r` characters at the end of many values were removed.
