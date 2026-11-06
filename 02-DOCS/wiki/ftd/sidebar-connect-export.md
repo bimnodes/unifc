@@ -307,6 +307,21 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Easing: cubic-bezier bouncy para suavidad
 - Más visible y mejor call-to-action
 
+### Diseño - Iteración 9: Arrow extendida (el doble de larga)
+**Commit:** b137280
+
+**Arrow refinada:**
+- Símbolo: ↦ (maps-to, el doble de larga que →)
+- Font-size: 16px → 13px (compacto sin aumentar altura)
+- Line-height: 1 (sin espaciado vertical)
+- Letter-spacing: -1px (compacto horizontalmente)
+
+**Resultado:**
+- Arrow es el doble de larga visualmente
+- Mantiene la altura original (no más alta)
+- Más visual sin crecer verticalmente
+- Mejor proporción en el botón
+
 **Resultado final:**
 - Limpio y minimalista (Apple-like)
 - Badges circulares prominentes
