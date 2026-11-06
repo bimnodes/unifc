@@ -34,7 +34,7 @@ Let the user enter and read the project's master data (BIM project information) 
 - ✅ Manual check on the branch preview: works correctly (user-verified 2026-11-05)
 - ✅ Cloudflare preview green (`eef9182`)
 - ✅ Merged to `main` (PR #16)
-- ⬜ Production redeploy confirmed on unifc.bimnodes.app
+- ✅ Production redeploy confirmed on unifc.bimnodes.app (user-verified 2026-11-06)
 
 ## Audit (`/code-review medium`, 2026-11-04)
 **Fixed**
