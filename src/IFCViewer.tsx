@@ -61,22 +61,42 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   useEffect(() => {
     if (!viewerRef.current) return
     const viewer = viewerRef.current
+    console.log('Setting up element selection listener. Viewer:', viewer)
 
     const handleCanvasClick = async (event: MouseEvent) => {
-      if (!viewer.context) return
-      const result = await viewer.IFC.selector.pickIfcItem()
-      if (result) {
-        const { modelID, id } = result
-        const props = await viewer.IFC.getProperties(modelID, id, true)
-        const typeName = props?.type || 'Unknown'
-        const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
-        setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
-        setTimeout(() => setSelectedElement(null), 3000)
+      console.log('Canvas clicked at:', event.clientX, event.clientY)
+      if (!viewer.context) {
+        console.log('No viewer context')
+        return
+      }
+      try {
+        console.log('Calling pickIfcItem()')
+        const result = await viewer.IFC.selector.pickIfcItem()
+        console.log('pickIfcItem result:', result)
+        if (result) {
+          const { modelID, id } = result
+          console.log('Fetching properties for modelID:', modelID, 'id:', id)
+          const props = await viewer.IFC.getProperties(modelID, id, true)
+          console.log('Properties:', props)
+          const typeName = props?.type || 'Unknown'
+          const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
+          console.log('Setting selected element:', typeName, elementName)
+          setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
+          setTimeout(() => setSelectedElement(null), 3000)
+        } else {
+          console.log('No element picked')
+        }
+      } catch (err) {
+        console.error('Error picking element:', err)
       }
     }
 
     const canvas = (viewer.context as any)?.canvas
-    if (canvas) canvas.addEventListener('click', handleCanvasClick)
+    console.log('Canvas element:', canvas)
+    if (canvas) {
+      canvas.addEventListener('click', handleCanvasClick)
+      console.log('Click listener attached')
+    }
     return () => {
       if (canvas) canvas.removeEventListener('click', handleCanvasClick)
     }
