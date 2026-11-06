@@ -1,6 +1,6 @@
 # Home header like the editor, and saving next to the opened file
 
-**Status:** ✅ Shipped (build, lint and tests green; browser check pending by the user)
+**Status:** ✅ Shipped and verified (PRs #30, #31, #32; user-verified 2026-11-06)
 **Branch:** `feat/home-header-save-as`
 **Author:** Claude Code
 **Date:** 2026-11-06
@@ -21,7 +21,7 @@ The home screen header should look like the editor's (logo left, texts left-alig
 - ✅ Overwrite dialog and save-as flow
 - ✅ Home header with logo
 - ✅ `npm run build`, `npm run lint`, `npm test` (53/53)
-- ⬜ Check in Chrome/Edge: open, download, overwrite, save as (user)
+- ✅ Check in Chrome/Edge: open, download, overwrite, save as (user-verified 2026-11-06)
 - ✅ Follow-up: saving under another name reopens the saved file (see below)
 
 ## Notes
