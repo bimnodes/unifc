@@ -222,6 +222,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
                       // Update geometry with filtered indices
                       geometry.setIndex(newIndices)
+                      geometry.index!.needsUpdate = true
+                      geometry.computeBoundingSphere()
                       console.log('Removed', hiddenCount, 'triangles, kept', newIndices.length / 3)
                     }
                   }
