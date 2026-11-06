@@ -142,8 +142,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         })
         viewerRef.current = viewer
 
-        console.log('Setting wasm path to /wasm/')
-        await viewer.IFC.setWasmPath('/wasm/')
+        const wasmPath = new URL('../node_modules/web-ifc/', import.meta.url).href
+        console.log('Setting wasm path to:', wasmPath)
+        await viewer.IFC.setWasmPath(wasmPath)
         console.log('Wasm path set. Adding grid and axes.')
         viewer.grid.setGrid()
         viewer.axes.setAxes()
@@ -168,8 +169,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         console.log('Blob URL created:', blobUrl)
         try {
           console.log('Calling loadIfcUrl with fitToFrame=true')
-          await viewer.IFC.loadIfcUrl(blobUrl, true)
-          console.log('IFC loaded successfully')
+          const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
+          console.log('IFC loaded successfully. Result:', result)
+        } catch (loadError) {
+          console.error('Failed to load IFC via loadIfcUrl:', loadError)
         } finally {
           URL.revokeObjectURL(blobUrl)
           console.log('Blob URL revoked')
