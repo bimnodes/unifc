@@ -187,8 +187,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 console.log('Properties:', props)
 
                 let typeName = 'Unknown'
-                if (props?.type && Array.isArray(props.type) && props.type.length > 0) {
-                  typeName = String(props.type[0]).split('Ifc').pop() || 'Element'
+                if (props?.type) {
+                  const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+                  if (typeObj && typeObj.name) {
+                    typeName = typeObj.name.replace(/^Ifc/, '')
+                  } else if (typeObj && typeof typeObj === 'string') {
+                    typeName = typeObj.replace(/^Ifc/, '')
+                  } else if (typeObj?.constructor?.name) {
+                    typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+                  }
                 }
 
                 let elementName = 'Element'
