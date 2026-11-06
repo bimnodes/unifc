@@ -1,6 +1,6 @@
 # Editable project title and UniFC logo in the header
 
-**Status:** ✅ Shipped (build, lint and tests green; visual check pending by the user)
+**Status:** ✅ Shipped and verified (PR #28)
 **Branch:** `feat/editable-title-logo`
 **Author:** Claude Code
 **Date:** 2026-11-06
@@ -20,7 +20,7 @@ The editor header showed the project title as plain text. The user wants to rena
 - ✅ Header wired in `IFCViewer.tsx`
 - ✅ `editTitle` in the three locales
 - ✅ `npm run build`, `npm run lint`, `npm test` (53/53)
-- ⬜ Visual check in the browser (user)
+- ✅ Visual check in the browser (user-verified 2026-11-06)
 
 ## Notes
 - The home screen keeps its text-only logo; the mark is only in the editor header for now.
