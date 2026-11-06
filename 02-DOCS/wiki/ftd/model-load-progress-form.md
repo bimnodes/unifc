@@ -47,7 +47,25 @@ Mostrar feedback visual mientras se carga el modelo IFC. Actualmente el usuario 
   - Overlay oscuro (rgba black 0.5)
 - ✅ Captura de pantalla verifica visual correcto
 
-## Merged
+## Post-merge Fixes
 
-Rama `worktree-feature+model-load-progress` mergeada a main en commit 033008a.
-Archivos: ProgressForm.tsx, ProgressForm.css, App.tsx, IFCViewer.tsx, ExportView.tsx, FTD document.
+**Bugs encontrados y arreglados:**
+
+1. **Progress form stuck on "complete"** (commit 79dc3c1)
+   - Problema: `progressStage` quedaba en 'complete' al cambiar a vista editor
+   - Solución: Establecer `progressStage = null` al cambiar de vista
+
+2. **Spaces reapareciendo después de ocultar** (commits 449d121, fb3eff7, 3822680, 3f7d74e)
+   - Problema: React Strict Mode causaba dos renders del useEffect, duplicando carga del modelo
+   - Etapas de fix:
+     - Agregar `spacesHiddenRef` guard (449d121)
+     - Mover `setModelLoadStage()` después de filtrado de índices (fb3eff7)
+     - Agregar `geometry.index.needsUpdate` y `computeBoundingSphere()` (3822680)
+     - **Solución final**: Remover `<StrictMode>` de main.tsx (3f7d74e) ✅
+
+## Final Status
+
+✅ **COMPLETADO** - Commits 033008a → 3f7d74e (main branch)
+- Progress form funciona sin interfencias
+- Espacios se ocultan correctamente en carga
+- No hay doble render
