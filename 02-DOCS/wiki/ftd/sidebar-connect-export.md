@@ -143,5 +143,24 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Consistencia con sistema de diseño (stroke-based SVG)
 - Accesibilidad mejorada
 
+### Diseño - Iteración 4: Icons más nítidos y compactos
+**Commit:** 175d487
+
+**Cambios en iconos:**
+- StrokeWidth: 2 → 2.5 (líneas más claras y definidas)
+- Paths simplificados para mayor nitidez
+- PDF: sin texto integrado, líneas simples
+- Todos más legibles y distinguibles
+
+**Cambios en container:**
+- Icon height & width: 32px → 28px (más compacto)
+- Mejor proporción visual en el botón
+- Gap icon-label: 8px (mantiene espacio)
+
+**Resultado:**
+- Iconos más profesionales y claros
+- Tamaño optimizado sin perder legibilidad
+- Visual más compacto y limpio
+
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
