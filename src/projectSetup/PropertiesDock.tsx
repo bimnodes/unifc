@@ -192,7 +192,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
     </svg>
   )
 
-  const panelStyle: CSSProperties = open ? { width: `${panelWidth}px` } : undefined
+  const panelStyle: CSSProperties | undefined = open ? { width: `${panelWidth}px` } : undefined
 
   return (
     <aside ref={panelRef} className={`ps-panel${open ? '' : ' collapsed'}`} style={panelStyle}>
