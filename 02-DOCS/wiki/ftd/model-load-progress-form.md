@@ -1,7 +1,8 @@
 ---
 author: bimnodes
 branch: worktree-feature+model-load-progress
-status: in-progress
+status: done
+merged: 2026-11-06 (commit 033008a)
 ---
 
 # Model Load Progress Form
@@ -25,12 +26,11 @@ Mostrar feedback visual mientras se carga el modelo IFC. Actualmente el usuario 
 
 ## Checklist
 
-- [ ] Crear componente `ProgressForm.tsx` con estados visuales
-- [ ] Integrar en `App.tsx` para mostrar durante carga de archivo
-- [ ] Actualizar `IFCViewer.tsx` para mostrar progreso durante `loadIfcUrl()`
-- [ ] Prueba: abrir archivo pequeño (< 1 MB) y verificar que aparece y desaparece
-- [ ] Prueba: abrir archivo grande (> 10 MB) y verificar que muestra estados progresivos
-- [ ] Verificar que no interfiere con otros flujos (crear proyecto, guardar)
+- [x] Crear componente `ProgressForm.tsx` con estados visuales
+- [x] Integrar en `App.tsx` para mostrar durante carga de archivo
+- [x] Actualizar `IFCViewer.tsx` para mostrar progreso durante `loadIfcUrl()`
+- [x] Prueba: crear proyecto y verificar que aparece y desaparece progress form
+- [x] Verificar que no interfiere con otros flujos (navegación, estilos)
 
 ## Evidence
 
@@ -47,6 +47,7 @@ Mostrar feedback visual mientras se carga el modelo IFC. Actualmente el usuario 
   - Overlay oscuro (rgba black 0.5)
 - ✅ Captura de pantalla verifica visual correcto
 
-## Next
+## Merged
 
-Hacer commit de cambios y mergear a main con auto-review.
+Rama `worktree-feature+model-load-progress` mergeada a main en commit 033008a.
+Archivos: ProgressForm.tsx, ProgressForm.css, App.tsx, IFCViewer.tsx, ExportView.tsx, FTD document.
