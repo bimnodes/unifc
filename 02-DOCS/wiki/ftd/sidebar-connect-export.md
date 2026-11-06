@@ -307,19 +307,19 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Easing: cubic-bezier bouncy para suavidad
 - Más visible y mejor call-to-action
 
-### Diseño - Iteración 9: Arrow extendida (el doble de larga)
-**Commit:** b340e2a
+### Diseño - Iteración 9: Arrow única y larga
+**Commit:** 92257ab
 
 **Arrow final:**
-- Símbolo: →→ (dos flechas, el doble de larga)
+- Símbolo: ⟶ (long arrow, una única flecha larga)
 - Font-size: 16px (altura original restaurada)
 - Line-height: 1 (sin espaciado vertical)
-- Letter-spacing: -2px (compacto pero natural)
+- Sin letter-spacing extra (ancho natural)
 
 **Resultado:**
-- Arrow es el doble de larga (→→ vs →)
+- Única flecha visualmente más larga que →
 - Altura igual que antes (16px)
-- Más prominente y visible
+- Más elegante y limpio que doble flecha
 - Proporciones perfectas en el botón
 
 **Resultado final:**
