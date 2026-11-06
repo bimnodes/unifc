@@ -1,6 +1,6 @@
 # Structure and Documentation panels
 
-**Status:** ✅ Shipped (build, lint and tests green; browser check pending by the user)
+**Status:** ✅ Shipped and verified (PRs #33–#41; user-reviewed in the browser step by step, 2026-11-06)
 **Branch:** `feat/structure-documentation-panels`
 **Author:** Claude Code
 **Date:** 2026-11-06
@@ -38,7 +38,13 @@ Every section has its own accent (`accent` in `PropertiesDock.tsx`; required, so
 - ✅ Structure tree and document cards
 - ✅ Reader with tests (3 new, 56/56 total)
 - ✅ `npm run build`, `npm run lint`
-- ⬜ Check in the browser with a real IFC (user)
+- ✅ Check in the browser (user, each iteration)
+
+## Audit (2026-11-06)
+- No open PRs and no merge conflicts; every feature branch of this work was squash-merged and deleted (remote has only `main`).
+- `npm run build`, `npm run lint`, `npm test` (56/56) green on `main`.
+- Languages: `de`, `en`, `es` have the same keys; every key used in code exists. Unused leftovers: `buildingLevels` (older than this work). The `calc`/`objects`/`plans` sections are placeholders ("coming soon") until each has a spec.
+- Known limits: the Structure and Documentation windows read the file as opened (not unsaved edits); the entity scan assumes upper-case `#id=IFCTYPE(` formatting, like the rest of the file reading.
 
 ## Next step
 - Editing: add documents and rename levels, writing them back into the IFC (`IfcRelAssociatesDocument` to the project for documents).
