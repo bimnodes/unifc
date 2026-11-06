@@ -184,26 +184,29 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 const threeScene = (viewer as any).context?.scene?.scene
                 if (threeScene) {
                   const spaceIds = new Set(spaces)
-                  const toRemove: any[] = []
+                  let hidCount = 0
                   threeScene.traverse((obj: any) => {
-                    if (obj.userData?.expressID && spaceIds.has(obj.userData.expressID)) {
-                      toRemove.push(obj)
-                    }
-                  })
-                  toRemove.forEach(obj => {
-                    if (obj.parent) {
-                      obj.parent.remove(obj)
-                      if (obj.geometry) obj.geometry.dispose()
-                      if (obj.material) {
-                        if (Array.isArray(obj.material)) {
-                          obj.material.forEach((m: any) => m.dispose?.())
-                        } else {
-                          obj.material.dispose?.()
+                    if (obj.isMesh && obj.userData) {
+                      const id = obj.userData.expressID || obj.userData.id
+                      if (id && spaceIds.has(id)) {
+                        // Mark for batch operation by setting high render order
+                        obj.renderOrder = -1000
+                        if (obj.material) {
+                          if (Array.isArray(obj.material)) {
+                            obj.material.forEach((m: any) => {
+                              m.transparent = true
+                              m.opacity = 0
+                            })
+                          } else {
+                            obj.material.transparent = true
+                            obj.material.opacity = 0
+                          }
                         }
+                        hidCount++
                       }
                     }
                   })
-                  console.log('Removed', toRemove.length, 'space meshes from scene')
+                  console.log('Made transparent', hidCount, 'space meshes')
                 }
               }
             }
