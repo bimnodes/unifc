@@ -234,6 +234,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
       <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
         <ProjectSetupPanel
+          ifcBytes={ifcBytes}
           values={setup}
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}

@@ -36,7 +36,7 @@ function rawToText(value: string): string {
 }
 
 // 'text' -> decoded text; $ , *, numbers and anything else -> ''
-function str(arg: string | undefined): string {
+export function str(arg: string | undefined): string {
   if (!arg || arg.length < 2 || arg[0] !== "'" || arg[arg.length - 1] !== "'") return ''
 
   const value = decodeStepString(rawToText(arg.slice(1, -1))).trim()

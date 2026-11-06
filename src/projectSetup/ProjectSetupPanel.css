@@ -275,3 +275,149 @@
     border-bottom-right-radius: 14px;
   }
 }
+
+/* Window tabs: Project setup, Structure, Documentation */
+.ps-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--ps-card);
+  border-bottom: 1px solid var(--ps-border);
+}
+
+.ps-panel.collapsed .ps-tabs {
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.ps-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ps-tab:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.ps-tab.active {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--ps-border));
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.ps-tab svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.ps-panel.collapsed .ps-tab {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.ps-panel.collapsed .ps-tab span {
+  display: none;
+}
+
+/* Structure tree and document cards */
+.ps-card {
+  flex: none;
+  padding: 10px;
+  background: var(--ps-card);
+  border: 1px solid var(--ps-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.ps-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ps-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 0;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ps-node:hover {
+  background: var(--primary-light);
+}
+
+.ps-node-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--text-secondary);
+}
+
+.ps-node-ifcproject { background: var(--primary); }
+.ps-node-ifcsite { background: #16a34a; }
+.ps-node-ifcbuilding { background: #d97706; }
+.ps-node-ifcbuildingstorey { background: #7c3aed; }
+
+.ps-node-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ps-node-type {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ps-empty {
+  margin: 8px 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ps-doc h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.ps-doc p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.ps-doc .ps-doc-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.ps-doc .ps-doc-location {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}

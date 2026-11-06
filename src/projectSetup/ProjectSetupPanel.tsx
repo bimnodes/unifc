@@ -2,17 +2,44 @@ import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { SETUP_GROUPS, type SetupField } from './fields'
 import type { SetupValues } from './ifcSetup'
+import { DocumentsView } from './DocumentsView'
+import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
+type Tab = 'setup' | 'structure' | 'docs'
+
+// Stroke icons (24x24 viewBox) of the three windows
+const TABS: ReadonlyArray<{ id: Tab; titleKey: string; icon: string[] }> = [
+  {
+    id: 'setup',
+    titleKey: 'setup.panelTitle',
+    icon: ['M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0', 'M16 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+  },
+  {
+    // Spatial hierarchy: project > site > building > storeys
+    id: 'structure',
+    titleKey: 'tab.structure',
+    icon: ['M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6z', 'M12 8v4M6 16v-2a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2'],
+  },
+  {
+    id: 'docs',
+    titleKey: 'tab.docs',
+    icon: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5M9 13h6M9 17h6'],
+  },
+]
+
 interface ProjectSetupPanelProps {
+  ifcBytes: Uint8Array
   values: SetupValues
   onChange: (id: string, value: string) => void
   isNewProject: boolean
 }
 
-export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: ProjectSetupPanelProps) {
+export function ProjectSetupPanel({ ifcBytes, values, onChange: setValue, isNewProject }: ProjectSetupPanelProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
+  const [tab, setTab] = useState<Tab>('setup')
+  const current = TABS.find(item => item.id === tab) ?? TABS[0]
   const [openGroup, setOpenGroup] = useState<string | null>(
     // New project: general information open. Opened project: everything collapsed.
     isNewProject ? SETUP_GROUPS[0].id : null
@@ -86,13 +113,12 @@ export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: 
           title={open ? t('setup.close') : t('setup.open')}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
-            <circle cx="16" cy="6" r="2" />
-            <circle cx="10" cy="12" r="2" />
-            <circle cx="18" cy="18" r="2" />
+            {current.icon.map(d => (
+              <path key={d} d={d} />
+            ))}
           </svg>
         </button>
-        <h2>{t('setup.panelTitle')}</h2>
+        <h2>{t(current.titleKey)}</h2>
         <button
           className="ps-toggle"
           tabIndex={-1}
@@ -106,8 +132,32 @@ export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: 
         </button>
       </div>
 
+      <nav className="ps-tabs" aria-label={t('setup.panelTitle')}>
+        {TABS.map(item => (
+          <button
+            key={item.id}
+            className={`ps-tab${item.id === tab ? ' active' : ''}`}
+            aria-pressed={item.id === tab}
+            title={t(item.titleKey)}
+            onClick={() => {
+              setTab(item.id)
+              setOpen(true)
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              {item.icon.map(d => (
+                <path key={d} d={d} />
+              ))}
+            </svg>
+            <span>{t(item.titleKey)}</span>
+          </button>
+        ))}
+      </nav>
+
       <div className="ps-body" hidden={!open}>
-        {SETUP_GROUPS.map(group => {
+        {tab === 'structure' && <StructureView ifcBytes={ifcBytes} />}
+        {tab === 'docs' && <DocumentsView ifcBytes={ifcBytes} />}
+        {tab === 'setup' && SETUP_GROUPS.map(group => {
           const expanded = openGroup === group.id
           const filled = group.fields.filter(f => (values[f.id] ?? '').trim() !== '').length
 
