@@ -182,9 +182,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
 
-              // Remove spaces from the visible geometry
-              viewer.IFC.removeFromSubset(modelID, spaces)
-              console.log('Removed', spaces.length, 'spaces from visible geometry')
+              // Remove spaces from the visible geometry using the internal loader's IFCManager
+              const loader = (viewer.IFC as any).loader
+              if (loader?.ifcManager) {
+                loader.ifcManager.removeFromSubset(modelID, spaces)
+                console.log('Removed', spaces.length, 'spaces from visible geometry')
+              }
             } catch (err) {
               console.error('Error hiding spaces:', err)
             }
