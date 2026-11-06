@@ -242,35 +242,31 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               if (pickResult) {
                 const { modelID, id } = pickResult
                 console.log('Fetching properties for modelID:', modelID, 'id:', id)
-                try {
-                  const props = await viewer.IFC.getProperties(modelID, id, true)
-                  console.log('Properties:', props)
+                const props = await viewer.IFC.getProperties(modelID, id, true)
+                console.log('Properties:', props)
 
-                  let typeName = 'Unknown'
-                  if (props?.type) {
-                    const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-                    if (typeObj && typeObj.name) {
-                      typeName = typeObj.name.replace(/^Ifc/, '')
-                    } else if (typeObj && typeof typeObj === 'string') {
-                      typeName = typeObj.replace(/^Ifc/, '')
-                    } else if (typeObj?.constructor?.name) {
-                      typeName = typeObj.constructor.name.replace(/^Ifc/, '')
-                    }
+                let typeName = 'Unknown'
+                if (props?.type) {
+                  const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+                  if (typeObj && typeObj.name) {
+                    typeName = typeObj.name.replace(/^Ifc/, '')
+                  } else if (typeObj && typeof typeObj === 'string') {
+                    typeName = typeObj.replace(/^Ifc/, '')
+                  } else if (typeObj?.constructor?.name) {
+                    typeName = typeObj.constructor.name.replace(/^Ifc/, '')
                   }
-
-                  let elementName = 'Element'
-                  if (props?.Name?.value) {
-                    elementName = String(props.Name.value)
-                  } else if (props?.Name) {
-                    elementName = String(props.Name)
-                  }
-
-                  console.log('Setting selected element:', typeName, elementName)
-                  setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
-                  setTimeout(() => setSelectedElement(null), 3000)
-                } catch (propErr) {
-                  console.warn('Could not fetch properties (geometry may have been modified):', propErr)
                 }
+
+                let elementName = 'Element'
+                if (props?.Name?.value) {
+                  elementName = String(props.Name.value)
+                } else if (props?.Name) {
+                  elementName = String(props.Name)
+                }
+
+                console.log('Setting selected element:', typeName, elementName)
+                setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
+                setTimeout(() => setSelectedElement(null), 3000)
               } else {
                 console.log('No element picked')
               }
