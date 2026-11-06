@@ -8,10 +8,13 @@ import { writeProject } from './projectSetup/ifcNativeWrite'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
+import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
 
 interface IFCViewerProps {
   // File name without extension; null for a project created in the app
   fileName: string | null
+  // Where the opened file lives; null for new projects and browsers without the File System Access API
+  fileHandle: IfcFileHandle | null
   ifcBytes: Uint8Array
   initialSetup: SetupValues
   isNewProject: boolean
@@ -27,13 +30,15 @@ const buttonStyle = {
   fontSize: '14px'
 } as const
 
-export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBack }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
   const [downloadPartial, setDownloadPartial] = useState(false)
+  const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
+  const [askOverwrite, setAskOverwrite] = useState(false)
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
@@ -57,17 +62,29 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
   // The title follows the "Projektname" field; it is also the name of the downloaded file
   const title = (setup.projectName ?? '').trim() || fileName || t('newProjectName')
 
-  function downloadIfc() {
+  async function saveIfc(mode: 'overwrite' | 'saveAs' | 'download') {
+    setAskOverwrite(false)
     try {
       const { data, native } = writeProject(ifcBytes, setup, newGuid)
-      const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${safeFileName(title)}.ifc`
-      link.click()
-      // Not right away: some browsers start fetching the blob after click() returns
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      const fileName = `${safeFileName(title)}.ifc`
+
+      if (mode === 'download') {
+        const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = fileName
+        link.click()
+        // Not right away: some browsers start fetching the blob after click() returns
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      } else {
+        // "Save as" opens in the folder of the opened file
+        const handle = mode === 'overwrite' ? target : await pickSaveTarget(fileName, target ?? undefined)
+        if (!handle) return
+        await writeToHandle(handle, data)
+        setTarget(handle)
+      }
+
       setDownloadFailed(false)
       setDownloadPartial(!native)
       setSavedSetup(setup)
@@ -75,6 +92,13 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
       console.error('Could not write IFC:', error)
       setDownloadFailed(true)
     }
+  }
+
+  function downloadIfc() {
+    if (!canUsePickers()) void saveIfc('download')
+    // A file that already lives somewhere is overwritten only after asking
+    else if (target) setAskOverwrite(true)
+    else void saveIfc('saveAs')
   }
 
   useEffect(() => {
@@ -154,6 +178,23 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
           </button>
         </div>
       </header>
+
+      {askOverwrite && target && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="overwrite-title" style={{ background: 'white', borderRadius: '10px', padding: '24px', maxWidth: '420px', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
+            <h2 id="overwrite-title" style={{ margin: '0 0 8px', fontSize: '17px' }}>{t('overwriteTitle')}</h2>
+            <p style={{ margin: '0 0 4px', fontWeight: 600, wordBreak: 'break-all' }}>{target.name}</p>
+            <p style={{ margin: '0 0 20px', fontSize: '14px', color: '#6b7280' }}>{t('overwriteBody')}</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button onClick={() => setAskOverwrite(false)} style={buttonStyle}>{t('cancel')}</button>
+              <button onClick={() => void saveIfc('saveAs')} style={buttonStyle}>{t('saveAs')}</button>
+              <button autoFocus onClick={() => void saveIfc('overwrite')} style={{ ...buttonStyle, background: '#2563eb', borderColor: '#2563eb', color: 'white' }}>{t('overwrite')}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
         <ProjectSetupPanel

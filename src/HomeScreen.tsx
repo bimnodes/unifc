@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useLanguage } from './hooks/useLanguage'
 import { LanguageSelector } from './LanguageSelector'
+import { UniFCLogo } from './UniFCLogo'
+import { canUsePickers, pickIfcFile, type IfcFileHandle } from './fileAccess'
 import './HomeScreen.css'
 
 interface Project {
@@ -12,7 +14,7 @@ interface Project {
 
 interface HomeScreenProps {
   onCreateProject: () => void
-  onOpenProject: (file: File) => void
+  onOpenProject: (file: File, handle: IfcFileHandle | null) => void
   recentProjects?: Project[]
 }
 
@@ -20,14 +22,21 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { language, t } = useLanguage()
 
-  const handleOpenClick = () => {
-    fileInputRef.current?.click()
+  const handleOpenClick = async () => {
+    if (!canUsePickers()) {
+      fileInputRef.current?.click()
+      return
+    }
+
+    // The handle lets the editor save back into the folder the file came from
+    const picked = await pickIfcFile()
+    if (picked) onOpenProject(picked.file, picked.handle)
   }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      onOpenProject(file)
+      onOpenProject(file, null)
     }
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -39,9 +48,12 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
       {/* Header */}
       <header className="home-header">
         <div className="logo-section">
-          <div className="logo-text">
-            <h1 className="logo">{t('appTitle')}</h1>
-            <p className="tagline">{t('appSubtitle')}</p>
+          <div className="logo-group">
+            <UniFCLogo size={48} />
+            <div className="logo-text">
+              <h1 className="logo">{t('appTitle')}</h1>
+              <p className="tagline">{t('appSubtitle')}</p>
+            </div>
           </div>
 
           <LanguageSelector />

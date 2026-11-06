@@ -77,9 +77,16 @@ body {
   justify-content: space-between;
 }
 
+.logo-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .logo-text {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
 }
 

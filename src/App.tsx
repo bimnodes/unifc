@@ -4,6 +4,7 @@ import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
 import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
+import type { IfcFileHandle } from './fileAccess'
 import type { SetupValues } from './projectSetup/ifcSetup'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
@@ -124,11 +125,13 @@ function App() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isNewProject, setIsNewProject] = useState(false)
+  const [fileHandle, setFileHandle] = useState<IfcFileHandle | null>(null)
   const [ifcBytes, setIfcBytes] = useState<Uint8Array>(new Uint8Array())
   const [initialSetup, setInitialSetup] = useState<SetupValues>({})
 
   async function createProject() {
     setFileName(null)
+    setFileHandle(null)
     setIsNewProject(true)
 
     setLoading(true)
@@ -181,8 +184,9 @@ function App() {
     }
   }
 
-  async function openProject(file: File) {
+  async function openProject(file: File, handle: IfcFileHandle | null) {
     setFileName(file.name.replace(/[.]ifc$/i, ''))
+    setFileHandle(handle)
     setIsNewProject(false)
 
     setLoading(true)
@@ -257,6 +261,7 @@ function App() {
       <Suspense fallback={<LoadingScreen />}>
         <IFCViewer
           fileName={fileName}
+          fileHandle={fileHandle}
           ifcBytes={ifcBytes}
           initialSetup={initialSetup}
           isNewProject={isNewProject}
