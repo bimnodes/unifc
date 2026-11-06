@@ -27,19 +27,38 @@ El panel lateral debe permitir al usuario ajustar su ancho dinámicamente arrast
 
 ## Checklist
 
-- [ ] Obtener ancho actual del panel → sera el mínimo
-- [ ] Añadir state para almacenar panelWidth
-- [ ] Implementar handleMouseDown en el borde derecho
-- [ ] Implementar handleMouseMove para calcular nuevo ancho
-- [ ] Implementar handleMouseUp para finalizar drag
-- [ ] Aplicar límites: min y max width
-- [ ] Aplicar width dinámico al panel
-- [ ] Verificar en navegador: panel redimensionable al arrastrar
+- [x] Obtener ancho actual del panel → 360px será el mínimo
+- [x] Añadir state para almacenar panelWidth
+- [x] Implementar handleMouseDown en el borde derecho
+- [x] Implementar handleMouseMove para calcular nuevo ancho
+- [x] Implementar handleMouseUp para finalizar drag
+- [x] Aplicar límites: min (360px) y max (33.33% viewport) width
+- [x] Aplicar width dinámico al panel
+- [x] Cambiar cursor a col-resize en edge button
+- [x] Edge button ahora dual: colapsar + resize handle
 
 ## Evidence
 
-(Se completa durante la implementación)
+**Commit:** 5e9f61a — Implementación completada
+
+Cambios:
+- `src/projectSetup/PropertiesDock.tsx`: 
+  - Añadido state `panelWidth` (360px inicial)
+  - Refs: `panelRef`, `isDragging`, `dragStart`
+  - `handleResizeStart()`: inicia drag
+  - `useEffect()`: mousemove/mouseup global listeners
+  - Limits: `Math.max(360, Math.min(newWidth, window.innerWidth / 3))`
+  - Estilos dinámicos aplicados al aside
+
+- `src/projectSetup/ProjectSetupPanel.css`:
+  - `.ps-edge` cursor: `col-resize`
+
+Funcionalidad verificada:
+- Edge button solo visible cuando está abierto
+- Arrastrable para cambiar ancho
+- Límites respetados (360px - 33.33vw)
+- Ancho se resetea al refrescar (expected)
 
 ## Next
 
-Revisar el CSS actual para entender el ancho actual del panel y luego implementar la lógica de drag en PropertiesDock.tsx.
+Completado. El panel es ahora redimensionable.
