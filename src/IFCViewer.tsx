@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor } from 'three'
+import { Color as ThreeColor, Raycaster, Vector2, MeshPhongMaterial } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -38,6 +38,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const spacesHiddenRef = useRef(false)
+  const raycasterRef = useRef<Raycaster | null>(null)
+  const mouseRef = useRef<Vector2>(new Vector2())
+  const selectedMeshRef = useRef<any>(null)
+  const selectedMaterialRef = useRef<any>(null)
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -138,6 +142,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     else void saveIfc('saveAs')
   }
 
+  const restoreSelectedMaterial = () => {
+    if (selectedMeshRef.current && selectedMaterialRef.current) {
+      selectedMeshRef.current.material = selectedMaterialRef.current
+      selectedMeshRef.current = null
+      selectedMaterialRef.current = null
+    }
+  }
+
   useEffect(() => {
     if (!containerRef.current) return
 
@@ -157,11 +169,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
-        const context = (viewer as any).context
-        const scene = context?.scene
+        const viewerContext = (viewer as any).context
+        const sceneWrapper = viewerContext?.scene
 
-        if (scene) {
-          const threeScene = (scene as any)?.scene
+        if (sceneWrapper) {
+          const threeScene = (sceneWrapper as any)?.scene
           if (threeScene) {
             threeScene.background = new ThreeColor(0xffffff)
           }
@@ -192,15 +204,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 console.log('Found', spaces.length, 'spaces to hide')
 
               // Use selector's pickIfcItemsByID to remove spaces from visibility
-              const context = (viewer as any).context
-              const scene = context?.scene?.scene as any
+              const spaceContext = (viewer as any).context
+              const spaceScene = spaceContext?.scene?.scene as any
 
-              if (scene && spaces.length > 0) {
+              if (spaceScene && spaces.length > 0) {
                 const spaceSet = new Set(spaces)
                 let hiddenCount = 0
 
                 // Find all meshes and hide space geometry
-                scene.traverse((child: any) => {
+                spaceScene.traverse((child: any) => {
                   if (child.isMesh && child.geometry?.attributes?.expressID) {
                     const geometry = child.geometry
                     const expressIds = geometry.attributes.expressID.array as Uint32Array
@@ -237,26 +249,22 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
           setModelLoadStage(null)
 
+          raycasterRef.current = new Raycaster()
+          const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
+
           const handleCanvasClick = async (event: MouseEvent) => {
-            console.log('Canvas clicked at:', event.clientX, event.clientY)
             try {
-              console.log('Calling pickIfcItem()')
-              const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
               const pickResult = await viewer.IFC.selector.pickIfcItem()
 
-              console.log('pickIfcItem result:', pickResult)
-
-              // Skip if it's a space - don't show tooltip
+              // Skip if it's a space
               if (pickResult && hiddenSpaces?.has(pickResult.id)) {
-                console.log('Clicked on space ID:', pickResult.id, '- ignoring')
+                restoreSelectedMaterial()
                 return
               }
 
               if (pickResult) {
                 const { modelID, id } = pickResult
-                console.log('Fetching properties for modelID:', modelID, 'id:', id)
                 const props = await viewer.IFC.getProperties(modelID, id, true)
-                console.log('Properties:', props)
 
                 let typeName = 'Unknown'
                 if (props?.type) {
@@ -277,29 +285,34 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                   elementName = String(props.Name)
                 }
 
-                console.log('Setting selected element:', typeName, elementName)
                 setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
                 setTimeout(() => setSelectedElement(null), 3000)
               } else {
-                console.log('No element picked')
+                restoreSelectedMaterial()
               }
             } catch (err) {
               console.error('Error picking element:', err)
             }
           }
 
+          const handleMouseMove = (event: MouseEvent) => {
+            const canvas = (viewer as any).context?.domElement as HTMLCanvasElement | undefined
+            if (!canvas || !raycasterRef.current) return
+
+            const rect = canvas.getBoundingClientRect()
+            mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+            mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+          }
+
           const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
-          console.log('Canvas element after IFC load:', canvas)
           if (canvas) {
             canvas.addEventListener('click', handleCanvasClick)
-            console.log('Click listener attached after IFC load')
+            canvas.addEventListener('mousemove', handleMouseMove)
           } else {
-            console.log('Canvas not found in container. Trying viewer.context.domElement')
             const domElement = (viewer as any).context?.domElement
-            console.log('Viewer domElement:', domElement)
             if (domElement && domElement instanceof HTMLCanvasElement) {
               domElement.addEventListener('click', handleCanvasClick)
-              console.log('Click listener attached to viewer domElement')
+              domElement.addEventListener('mousemove', handleMouseMove)
             }
           }
 
@@ -319,7 +332,56 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         }
 
         window.addEventListener('resize', handleResize)
-        return () => window.removeEventListener('resize', handleResize)
+
+        const context = (viewer as any).context
+        const scene = context?.scene?.scene as any
+        const camera = context?.camera
+
+        if (scene && camera && raycasterRef.current) {
+          let lastRaycastTime = 0
+          const raycastThrottle = 50
+
+          const originalRender = context.render
+          context.render = function(this: any) {
+            originalRender.call(this)
+
+            const now = Date.now()
+            if (now - lastRaycastTime > raycastThrottle) {
+              lastRaycastTime = now
+
+              raycasterRef.current!.setFromCamera(mouseRef.current, camera)
+              const intersects = raycasterRef.current!.intersectObjects(scene.children, true)
+
+              if (intersects.length > 0) {
+                const target = intersects.find((obj: any) => obj.object.isMesh)
+                if (target && target.object !== selectedMeshRef.current) {
+                  restoreSelectedMaterial()
+
+                  const mesh = target.object as any
+                  if (mesh.material && !mesh.material.emissive) {
+                    const originalMaterial = mesh.material
+                    selectedMaterialRef.current = originalMaterial
+                    selectedMeshRef.current = mesh
+
+                    const highlightMaterial = new MeshPhongMaterial({
+                      ...originalMaterial,
+                      emissive: new ThreeColor(0x888800),
+                      emissiveIntensity: 0.3
+                    })
+                    mesh.material = highlightMaterial
+                  }
+                }
+              } else {
+                restoreSelectedMaterial()
+              }
+            }
+          }
+        }
+
+        return () => {
+          window.removeEventListener('resize', handleResize)
+          restoreSelectedMaterial()
+        }
       } catch (error) {
         console.error('Error initializing IFC Viewer:', error)
       }
