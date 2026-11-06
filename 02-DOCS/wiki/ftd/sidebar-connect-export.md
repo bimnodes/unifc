@@ -307,21 +307,23 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Easing: cubic-bezier bouncy para suavidad
 - Más visible y mejor call-to-action
 
-### Diseño - Iteración 9: Arrow única, larga y prominente
-**Commit:** d036fa5
+### Diseño - Iteración 9: Arrow única, larga, prominente y centrada
+**Commits:** d036fa5, 54b9014
 
 **Arrow final:**
 - Símbolo: ⟶ (long arrow, una única flecha larga)
 - Font-size: 32px (el doble de altura, escala proporcional)
 - Line-height: 1 (mantiene proporciones)
-- Sin letter-spacing extra (ancho natural escala con altura)
+- Display: flex con align-items/justify-content center
+- Height: 44px (alineado con altura del botón)
 
 **Resultado:**
 - Única flecha el doble de grande (altura y ancho)
+- **Perfectamente centrada verticalmente** en el botón
 - Mucho más prominente y visible
 - Proporciones perfectas (2x en ambas dimensiones)
-- Elegante y profesional
-- Mejor visual balance en el botón
+- Elegante, profesional y bien alineada
+- Excelente visual balance
 
 **Resultado final:**
 - Limpio y minimalista (Apple-like)
