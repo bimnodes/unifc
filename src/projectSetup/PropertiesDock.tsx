@@ -7,7 +7,7 @@ import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
-type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans'
+type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans' | 'presentations' | 'settings'
 
 interface PropertiesDockProps {
   ifcBytes: Uint8Array
@@ -33,7 +33,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
-  const [openSection, setOpenSection] = useState<SectionId | null>('setup')
+  const [openSection, setOpenSection] = useState<SectionId | null>(null)
   const firstRender = useRef(true)
 
   // The 3D viewer sizes itself on window resize: nudge it once the dock finishes animating
@@ -96,6 +96,20 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       icon: ['M3 4h18v16H3z', 'M3 9h18M9 4v16M13 14h4M13 17h4'],
       accent: ['#65a30d', '#4d7c0f'],
       content: <ComingSoonView descriptionKey="plans.desc" />,
+    },
+    {
+      id: 'presentations',
+      title: t('presentations.title'),
+      icon: ['M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z', 'M13 3v6h6M9 12h6M9 15h6'],
+      accent: ['#d97706', '#b45309'],
+      content: <ComingSoonView descriptionKey="presentations.desc" />,
+    },
+    {
+      id: 'settings',
+      title: t('settings.title'),
+      icon: ['M12 3a9 9 0 0 1 0 18 9 9 0 0 1 0-18z', 'M12 8v.01M12 12v.01M12 16v.01'],
+      accent: ['#8b5cf6', '#7c3aed'],
+      content: <ComingSoonView descriptionKey="settings.desc" />,
     },
   ]
 
