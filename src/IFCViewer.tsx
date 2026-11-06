@@ -3,8 +3,8 @@ import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
-import { safeFileName, writeSetup, type SetupValues } from './projectSetup/ifcSetup'
-import { writeNative } from './projectSetup/ifcNativeWrite'
+import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
+import { writeProject } from './projectSetup/ifcNativeWrite'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
 
 interface IFCViewerProps {
@@ -31,6 +31,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
+  const [downloadPartial, setDownloadPartial] = useState(false)
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
@@ -56,7 +57,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
 
   function downloadIfc() {
     try {
-      const data = writeSetup(writeNative(ifcBytes, setup), setup, newGuid)
+      const { data, native } = writeProject(ifcBytes, setup, newGuid)
       const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -66,6 +67,7 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
       // Not right away: some browsers start fetching the blob after click() returns
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       setDownloadFailed(false)
+      setDownloadPartial(!native)
       setSavedSetup(setup)
     } catch (error) {
       console.error('Could not write IFC:', error)
@@ -130,9 +132,9 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
           <p style={{ margin: 0, fontSize: '13px', color: '#6b7280' }}>{t('appSubtitle')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {downloadFailed && (
+          {(downloadFailed || downloadPartial) && (
             <span role="alert" style={{ fontSize: '13px', color: '#b45309' }}>
-              {t('downloadError')}
+              {t(downloadFailed ? 'downloadError' : 'downloadPartial')}
             </span>
           )}
           <button onClick={downloadIfc} style={buttonStyle}>

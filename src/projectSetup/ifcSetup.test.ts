@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PSET_NAME, readSetup, safeFileName, writeSetup } from './ifcSetup.ts'
+import { PSET_NAME, decodeBytes, encodeText, readSetup, safeFileName, writeSetup } from './ifcSetup.ts'
 
 const ALLOWED = new Set(['projectNumber', 'projectName', 'projectDescription', 'buildingUse'])
 
@@ -123,4 +123,38 @@ test('file names are made safe for any operating system', () => {
 
 test('a file without an IfcProject cannot be written', () => {
   assert.throws(() => writeSetup(bytes('DATA;\n#1=IFCWALL($);\nENDSEC;'), { projectNumber: 'A' }, guid))
+})
+
+test('every byte value survives decode and encode unchanged', () => {
+  const all = Uint8Array.from({ length: 256 }, (_, i) => i)
+
+  assert.deepEqual(encodeText(decodeBytes(all)), all)
+  assert.equal(decodeBytes(all).charCodeAt(0x80), 0x80)
+  assert.equal(decodeBytes(all).charCodeAt(0x9f), 0x9f)
+})
+
+test('a set written with extra spaces (another program re-saved it) is still read and replaced', () => {
+  const written = text(writeSetup(bytes(ifc('#1')), { projectNumber: 'A' }, guid))
+  const spaced = written.replace(/#(\d+)=IFCPROPERTYSINGLEVALUE\(/, '#$1 = IFCPROPERTYSINGLEVALUE (')
+
+  assert.deepEqual(readSetup(bytes(spaced), ALLOWED), { projectNumber: 'A' })
+
+  const again = text(writeSetup(bytes(spaced), { projectNumber: 'B' }, guid))
+  assert.deepEqual(readSetup(bytes(again), ALLOWED), { projectNumber: 'B' })
+  assert.equal(again.match(/IFCPROPERTYSET\(/g)?.length, 1)
+})
+
+test('every relation pointing at the old set is removed, not just the last one', () => {
+  const written = text(writeSetup(bytes(ifc('#1')), { projectNumber: 'A' }, guid))
+  const relation = written.match(/#\d+=IFCRELDEFINESBYPROPERTIES\([^;]*;/)![0]
+  const doubled = written.replace(relation, relation + '\n' + relation.replace(/^#\d+/, '#99'))
+  const again = text(writeSetup(bytes(doubled), { projectNumber: 'B' }, guid))
+
+  assert.equal(again.match(/IFCRELDEFINESBYPROPERTIES\(/g)?.length, 1)
+})
+
+test('a type name that is only the start of another type is not mistaken for it', () => {
+  const storeyOnly = ifc('$', '$', '$').replace(/#5=IFCBUILDING\(.*\);/, "#5=IFCBUILDINGSTOREY('x',$,'Level 1');")
+
+  assert.deepEqual(readSetup(bytes(storeyOnly), ALLOWED), {})
 })

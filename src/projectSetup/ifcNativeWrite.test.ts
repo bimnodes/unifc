@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readNative } from './ifcNative.ts'
-import { writeNative } from './ifcNativeWrite.ts'
+import { writeNative, writeProject } from './ifcNativeWrite.ts'
 import { decodeBytes } from './ifcSetup.ts'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -100,10 +100,41 @@ test('only what changed is touched; an unchanged file stays identical', () => {
   unchanged(writeNative(bytes(full), {}), full)
 })
 
-test('empty values never blank out what the file already has', () => {
-  const full = ifc("'0001',$,$,'Neu',$,$,$,$,$", '$,$,$,$,$', "'Haus A',$,$,$,$,$,$,$,$,$,$,$")
+test('a field the user emptied is emptied in the file; fields not mentioned are left alone', () => {
+  const full = ifc("'0001','Alt',$,'Neu',$,$,$,$,$", "(52,31,12,500000),(13,24,18,0),$,'P-1',$", "'Haus A',$,$,$,$,$,$,$,$,$,$,$")
+  const out = readNative(writeNative(bytes(full), { projectName: '  ', buildingName: '', coordinates: '', plotNumber: '' }))
 
-  unchanged(writeNative(bytes(full), { projectName: '  ', buildingName: '' }), full)
+  assert.deepEqual(out, { projectNumber: '0001', projectDescription: 'Alt' })
+  assert.deepEqual(readNative(writeNative(bytes(full), { projectDescription: '' })).projectDescription, undefined)
+  assert.equal(readNative(writeNative(bytes(full), { projectDescription: '' })).buildingName, 'Haus A')
+})
+
+test('emptying the project name keeps the Revit number as a number', () => {
+  const revit = ifc("'XXXX-X',$,$,'Alt',$,$,$,$,$", '$,$,$,$,$', "'B',$,$,$,$,$,$,$,$,$,$,$")
+  const read = readNative(writeNative(bytes(revit), { projectName: '' }))
+
+  assert.equal(read.projectName, undefined)
+  assert.equal(read.projectNumber, 'XXXX-X')
+})
+
+test('emptying one address part leaves the others', () => {
+  const addr = ifc("'N',$,$,$,$,$,$,$,$", '$,$,$,$,#3', "'B',$,$,$,$,$,$,$,$,$,$,$", "#3=IFCPOSTALADDRESS($,$,$,$,('Hauptstr. 1'),$,'Berlin','Berlin','10115','Deutschland');\n")
+  const read = readNative(writeNative(bytes(addr), { street: '' }))
+
+  assert.equal(read.street, undefined)
+  assert.equal(read.postalCity, '10115 Berlin')
+  assert.equal(read.stateCountry, 'Berlin, Deutschland')
+})
+
+test('writeProject writes the standard places and the own set in one go', () => {
+  const guid = () => 'GUID000000000000000000'
+  const { data: out, native } = writeProject(bytes(empty()), { projectName: 'Büro', projectNumber: 'P-9' }, guid)
+
+  assert.equal(native, true)
+
+  assert.equal(readNative(out).projectName, 'Büro')
+  assert.match(text(out), /Pset_UniFC_ProjectSetup/)
+  assert.match(text(out), /'projectNumber'/)
 })
 
 test('a file without the entities, or garbage, comes back unchanged', () => {
