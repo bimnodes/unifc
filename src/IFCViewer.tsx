@@ -183,25 +183,37 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
               console.log('Found', spaces.length, 'spaces to hide')
 
-              // Create an invisible material for spaces
-              const invisibleMaterial = new MeshBasicMaterial({
-                color: 0x000000,
-                opacity: 0,
-                transparent: true,
-                wireframe: false
-              })
+              // Access Three.js scene to remove space geometries
+              const context = (viewer as any).context
+              const scene = context?.scene?.scene as any
+              if (scene && spaces.length > 0) {
+                const spaceSet = new Set(spaces)
+                scene.traverse((child: any) => {
+                  if (child.isMesh && child.geometry?.attributes?.expressID) {
+                    const expressIds = child.geometry.attributes.expressID.array as Uint32Array
+                    const facesToRemove: number[] = []
 
-              // Access the internal loader to create a subset of spaces with invisible material
-              const loader = (viewer.IFC as any).loader
-              if (loader?.ifcManager?.subsets && spaces.length > 0) {
-                const spaceSubset = loader.ifcManager.createSubset({
-                  modelID,
-                  ids: spaces,
-                  removePrevious: false,
-                  material: invisibleMaterial,
-                  customID: 'hidden-spaces'
+                    // Mark faces belonging to spaces for removal
+                    for (let i = 0; i < expressIds.length; i += 3) {
+                      if (spaceSet.has(expressIds[i])) {
+                        facesToRemove.push(i / 3)
+                      }
+                    }
+
+                    console.log('Marked', facesToRemove.length, 'faces for removal from mesh')
+
+                    // Remove marked faces by deleting geometry groups
+                    if (facesToRemove.length > 0 && child.geometry.groups?.length > 0) {
+                      for (const groupIndex of facesToRemove.reverse()) {
+                        const group = child.geometry.groups[groupIndex]
+                        if (group) {
+                          group.count = 0
+                        }
+                      }
+                      child.geometry.attributes.position.needsUpdate = true
+                    }
+                  }
                 })
-                console.log('Created invisible subset for', spaces.length, 'spaces, mesh:', spaceSubset?.name)
               }
             } catch (err) {
               console.error('Error hiding spaces:', err)
