@@ -28,7 +28,7 @@ export function ExportView() {
           >
             <div className="ps-export-badge">{renderFormatIcon(format.id)}</div>
             <span className="ps-export-label">{format.label}</span>
-            <span className="ps-export-arrow">→→</span>
+            <span className="ps-export-arrow">⟶</span>
           </button>
         ))}
       </div>
