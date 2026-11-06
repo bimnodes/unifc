@@ -50,18 +50,19 @@
 
 /* Resize handle: thin vertical line on the right edge to drag and expand/collapse */
 .ps-resize {
-  flex: none;
-  width: 4px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
   cursor: col-resize;
   background: transparent;
-  border-left: 1px solid var(--ps-border);
-  border-right: 1px solid transparent;
+  border-right: 2px solid transparent;
   transition: all 0.15s ease;
 }
 
 .ps-resize:hover {
   background: var(--primary-light);
-  border-left-color: var(--primary);
   border-right-color: var(--primary);
 }
 
