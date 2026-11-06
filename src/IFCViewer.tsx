@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color, MeshBasicMaterial } from 'three'
+import { Color } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
