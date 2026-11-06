@@ -2,6 +2,7 @@
   "appTitle": "UniFC",
   "appSubtitle": "Plataforma BIM Abierta",
   "editTitle": "Haz clic para renombrar el proyecto",
+  "noChanges": "No hay cambios que guardar",
   "overwriteTitle": "¿Sobrescribir el archivo?",
   "overwriteBody": "Ya existe en su ubicación original. Puedes sobrescribirlo o guardarlo con otro nombre o en otra carpeta.",
   "overwrite": "Sobrescribir",
