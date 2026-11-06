@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: worktree-feature+ifc-geometry-visualization
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
+---
+
 # Load IFC Geometry in Viewer
 
 **Status:** 🚀 In Progress  
@@ -30,9 +38,7 @@ Currently, the IFC Viewer component initializes a 3D canvas with grid and axes b
 - Error handling via try-catch (existing)
 
 ## Next
-- Verify 3D geometry renders correctly
-- Test with different IFC file types
-- Consider adding loading progress indicator
+Fusionado en main el 2026-11-06 (771da4b).
 
 ## Technical Notes
 - `web-ifc-viewer` provides `viewer.IFC.loadIfc(ifcBytes)` method
