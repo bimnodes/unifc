@@ -28,7 +28,7 @@ export function decodeBytes(bytes: Uint8Array): string {
   return text
 }
 
-function encodeText(text: string): Uint8Array {
+export function encodeText(text: string): Uint8Array {
   const bytes = new Uint8Array(text.length)
 
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff
