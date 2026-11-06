@@ -33,23 +33,28 @@ Make IFCSPACE (room/space) elements completely invisible in the 3D viewer. Space
 
 ## Evidence
 
-**Implementation in src/IFCViewer.tsx (lines 178-188):**
+**Implementation in src/IFCViewer.tsx (lines 178-192):**
 ```typescript
 const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
 ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
 
-// Remove spaces from the visible geometry
-viewer.IFC.removeFromSubset(modelID, spaces)
-console.log('Removed', spaces.length, 'spaces from visible geometry')
+// Remove spaces from the visible geometry using the internal loader's IFCManager
+const loader = (viewer.IFC as any).loader
+if (loader?.ifcManager) {
+  loader.ifcManager.removeFromSubset(modelID, spaces)
+  console.log('Removed', spaces.length, 'spaces from visible geometry')
+}
 ```
 
-**API Used:** `IfcManager.removeFromSubset(modelID, ids, customID?, material?)`
-- Source: `web-ifc-three/IFC/components/IFCManager`
+**API Used:** `IFCLoader.ifcManager.removeFromSubset(modelID, ids, customID?, material?)`
+- Source: `web-ifc-three` via internal `viewer.IFC.loader` property
+- Accesses the underlying IFCManager that exposes subset manipulation
 - Removes specified element IDs from the default subset's geometry
 - Result: space geometry no longer renders on screen
 
 **Why This Works:**
-- web-ifc-viewer renders all IFC geometry through a subset system
+- web-ifc-viewer (v1.0.218) wraps web-ifc-three but doesn't expose `removeFromSubset` directly
+- Access is via the internal `loader.ifcManager` property (type IFCManager from web-ifc-three)
 - `removeFromSubset()` removes faces belonging to specified IDs from the visible mesh
 - Unlike prior attempts (Three.js flags, opacity), this manipulates the actual geometry data
 - More performant than creating an inverse subset (excludes rather than includes)
