@@ -259,83 +259,36 @@
   box-shadow: 0 0 0 3px var(--primary-light);
 }
 
-/* Narrow screens: the panel floats over the viewer */
+/* Panels sit side by side next to the viewer */
+.ps-dock {
+  flex: none;
+  display: flex;
+  min-height: 0;
+}
+
+/* Narrow screens: the panels float over the viewer */
 @media (max-width: 768px) {
-  .ps-panel {
+  .ps-dock {
     position: absolute;
+    z-index: 2;
     top: 0;
     bottom: 0;
     left: 0;
+    max-width: 100%;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .ps-panel {
+    pointer-events: auto;
     width: min(360px, 88vw);
+    max-height: 100%;
   }
 
   .ps-panel.collapsed {
     width: 56px;
-    bottom: auto;
     border-bottom-right-radius: 14px;
   }
-}
-
-/* Window tabs: Project setup, Structure, Documentation */
-.ps-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 8px 12px;
-  background: var(--ps-card);
-  border-bottom: 1px solid var(--ps-border);
-}
-
-.ps-panel.collapsed .ps-tabs {
-  flex-direction: column;
-  align-items: center;
-  padding: 10px 0;
-}
-
-.ps-tab {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 6px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ps-tab:hover {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-.ps-tab.active {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--ps-border));
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-.ps-tab svg {
-  flex: none;
-  width: 17px;
-  height: 17px;
-}
-
-.ps-panel.collapsed .ps-tab {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-}
-
-.ps-panel.collapsed .ps-tab span {
-  display: none;
 }
 
 /* Structure tree and document cards */

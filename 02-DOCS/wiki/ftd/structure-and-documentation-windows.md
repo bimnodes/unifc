@@ -1,4 +1,4 @@
-# Structure and Documentation windows in the properties panel
+# Structure and Documentation panels
 
 **Status:** ✅ Shipped (build, lint and tests green; browser check pending by the user)
 **Branch:** `feat/structure-documentation-panels`
@@ -6,7 +6,7 @@
 **Date:** 2026-11-06
 
 ## Intent
-The properties panel only had Project setup. It gets two more windows, each with its own icon: **Structure** (how the model is organised) and **Documentation** (which documents it refers to).
+The editor only had the Project setup panel. It gets two more panels of the same kind, each with its own icon: **Structure** (how the model is organised) and **Documentation** (which documents it refers to). They are separate panels next to Project setup, not groups or tabs inside it.
 
 ## How it is organised (BIM reasoning)
 The repo has no BIM reference documents beyond its own specs, so the layout follows the IFC schema and ISO 19650 practice:
@@ -14,13 +14,13 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - **Documentation** = `IfcDocumentInformation` (identifier, name, description, revision, status: the metadata ISO 19650 asks for in information containers) plus `IfcDocumentReference` entries that only point at a file or URL. Each document is a card.
 
 ## Scope
-- Tabs under the panel header (icon + label; icons only when collapsed). The header icon and title follow the active window. Clicking a tab of the collapsed panel opens it there.
+- `SidePanel` (header icon, title, collapse toggle) is the shared shell of the three panels; they sit side by side in a dock. Project setup starts open, Structure and Documentation start collapsed (icon strip).
 - `ifcStructure.ts` reads both lists from the file (fast `indexOf` scan, IFC2X3 and IFC4); `StructureView.tsx`, `DocumentsView.tsx` render them.
 - Read-only for now; empty files show an explanatory message.
-- Translations (`tab.*`, `structure.*`, `docs.*`) in `de`, `en`, `es`.
+- Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
 ## Checklist
-- ✅ Tabs with icons in `ProjectSetupPanel.tsx`
+- ✅ `SidePanel`, `StructurePanel`, `DocumentsPanel`, dock layout (first version used tabs inside Project setup; replaced because they must be independent panels)
 - ✅ Structure tree and document cards
 - ✅ Reader with tests (3 new, 56/56 total)
 - ✅ `npm run build`, `npm run lint`

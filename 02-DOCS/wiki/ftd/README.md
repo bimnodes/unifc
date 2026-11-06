@@ -18,7 +18,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Project setup: clearing data and large files](project-setup-clear-and-speed.md) | 2026-11-06 | ✅ Shipped (PR #24) |
 | [Editable project title and UniFC logo](editable-title-and-logo.md) | 2026-11-06 | ✅ Shipped and verified (PR #28) |
 | [Home header like the editor, and saving next to the opened file](home-header-and-save-location.md) | 2026-11-06 | ✅ Shipped (browser check pending) |
-| [Structure and Documentation windows in the properties panel](structure-and-documentation-windows.md) | 2026-11-06 | ✅ Shipped (browser check pending) |
+| [Structure and Documentation panels](structure-and-documentation-windows.md) | 2026-11-06 | ✅ Shipped (browser check pending) |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.
