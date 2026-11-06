@@ -44,6 +44,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [askOverwrite, setAskOverwrite] = useState(false)
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
+  const [selectedElement, setSelectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
@@ -56,6 +57,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     const timer = setTimeout(() => setNoChanges(false), 3000)
     return () => clearTimeout(timer)
   }, [noChanges])
+
 
   useEffect(() => {
     if (!hasUnsaved) return
@@ -143,7 +145,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         })
         viewerRef.current = viewer
 
-        await viewer.IFC.setWasmPath('/wasm/')
+        const wasmPath = '/node_modules/web-ifc-viewer/node_modules/web-ifc/'
+        console.log('Setting wasm path to:', wasmPath)
+        await viewer.IFC.setWasmPath(wasmPath)
+        console.log('Wasm path set. Adding grid and axes.')
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
@@ -159,6 +164,79 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
         if (containerRef.current) {
           containerRef.current.style.backgroundColor = 'white'
+        }
+
+        console.log('Loading IFC bytes:', ifcBytes.length, 'bytes')
+        const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
+        const blobUrl = URL.createObjectURL(blob)
+        console.log('Blob URL created:', blobUrl)
+        try {
+          console.log('Calling loadIfcUrl with fitToFrame=true')
+          const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
+          console.log('IFC loaded successfully. Result:', result)
+
+          const handleCanvasClick = async (event: MouseEvent) => {
+            console.log('Canvas clicked at:', event.clientX, event.clientY)
+            try {
+              console.log('Calling pickIfcItem()')
+              const pickResult = await viewer.IFC.selector.pickIfcItem()
+              console.log('pickIfcItem result:', pickResult)
+              if (pickResult) {
+                const { modelID, id } = pickResult
+                console.log('Fetching properties for modelID:', modelID, 'id:', id)
+                const props = await viewer.IFC.getProperties(modelID, id, true)
+                console.log('Properties:', props)
+
+                let typeName = 'Unknown'
+                if (props?.type) {
+                  const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+                  if (typeObj && typeObj.name) {
+                    typeName = typeObj.name.replace(/^Ifc/, '')
+                  } else if (typeObj && typeof typeObj === 'string') {
+                    typeName = typeObj.replace(/^Ifc/, '')
+                  } else if (typeObj?.constructor?.name) {
+                    typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+                  }
+                }
+
+                let elementName = 'Element'
+                if (props?.Name?.value) {
+                  elementName = String(props.Name.value)
+                } else if (props?.Name) {
+                  elementName = String(props.Name)
+                }
+
+                console.log('Setting selected element:', typeName, elementName)
+                setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
+                setTimeout(() => setSelectedElement(null), 3000)
+              } else {
+                console.log('No element picked')
+              }
+            } catch (err) {
+              console.error('Error picking element:', err)
+            }
+          }
+
+          const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
+          console.log('Canvas element after IFC load:', canvas)
+          if (canvas) {
+            canvas.addEventListener('click', handleCanvasClick)
+            console.log('Click listener attached after IFC load')
+          } else {
+            console.log('Canvas not found in container. Trying viewer.context.domElement')
+            const domElement = (viewer as any).context?.domElement
+            console.log('Viewer domElement:', domElement)
+            if (domElement && domElement instanceof HTMLCanvasElement) {
+              domElement.addEventListener('click', handleCanvasClick)
+              console.log('Click listener attached to viewer domElement')
+            }
+          }
+
+        } catch (loadError) {
+          console.error('Failed to load IFC via loadIfcUrl:', loadError)
+        } finally {
+          URL.revokeObjectURL(blobUrl)
+          console.log('Blob URL revoked')
         }
 
         const handleResize = () => {
@@ -180,7 +258,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     return () => {
       cleanup.then(fn => fn?.())
     }
-  }, [t])
+  }, [t, ifcBytes])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
@@ -241,6 +319,27 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           isNewProject={isNewProject}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+        {selectedElement && (
+          <div
+            style={{
+              position: 'fixed',
+              left: selectedElement.x + 10,
+              top: selectedElement.y + 10,
+              background: 'rgba(0,0,0,0.8)',
+              color: 'white',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              fontSize: '13px',
+              pointerEvents: 'none',
+              zIndex: 50,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+            }}
+          >
+            <div style={{ fontWeight: 600 }}>{selectedElement.type}</div>
+            <div style={{ fontSize: '12px', color: '#ccc' }}>{selectedElement.name}</div>
+          </div>
+        )}
       </div>
     </div>
   )
