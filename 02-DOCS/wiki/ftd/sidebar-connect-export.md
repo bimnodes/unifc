@@ -308,19 +308,19 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Más visible y mejor call-to-action
 
 ### Diseño - Iteración 9: Arrow extendida (el doble de larga)
-**Commit:** b137280
+**Commit:** b340e2a
 
-**Arrow refinada:**
-- Símbolo: ↦ (maps-to, el doble de larga que →)
-- Font-size: 16px → 13px (compacto sin aumentar altura)
+**Arrow final:**
+- Símbolo: →→ (dos flechas, el doble de larga)
+- Font-size: 16px (altura original restaurada)
 - Line-height: 1 (sin espaciado vertical)
-- Letter-spacing: -1px (compacto horizontalmente)
+- Letter-spacing: -2px (compacto pero natural)
 
 **Resultado:**
-- Arrow es el doble de larga visualmente
-- Mantiene la altura original (no más alta)
-- Más visual sin crecer verticalmente
-- Mejor proporción en el botón
+- Arrow es el doble de larga (→→ vs →)
+- Altura igual que antes (16px)
+- Más prominente y visible
+- Proporciones perfectas en el botón
 
 **Resultado final:**
 - Limpio y minimalista (Apple-like)
