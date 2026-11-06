@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: worktree-feature+hide-spaces-v2
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
+---
+
 # Hide Spaces/Rooms from 3D View (v2)
 
 **Status:** 🚀 In Progress  
@@ -36,7 +44,7 @@ Hide all IFCSPACE (room/space) elements from the 3D view to reduce visual clutte
 8. Building elements (walls, doors, windows) render without visual clutter from spaces
 
 ## Next
-Implement space hiding via Three.js scene traversal → test visibility → merge
+Fusionado en main el 2026-11-06 (64682e2).
 
 ## Technical Notes
 - Spaces are loaded as Three.js Object3D in the scene
