@@ -188,17 +188,19 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       </div>
 
       {/* Bar along the whole edge: collapses the dock to the icon strip and back */}
-      <button
-        className="ps-edge"
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        aria-label={open ? t('dock.close') : t('dock.open')}
-        title={open ? t('dock.close') : t('dock.open')}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-          <path d={open ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
-        </svg>
-      </button>
+      {open && (
+        <button
+          className="ps-edge"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          aria-label={t('dock.close')}
+          title={t('dock.close')}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+      )}
     </aside>
   )
 }
