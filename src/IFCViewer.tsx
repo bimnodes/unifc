@@ -6,6 +6,8 @@ import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
+import { EditableTitle } from './EditableTitle'
+import { UniFCLogo } from './UniFCLogo'
 
 interface IFCViewerProps {
   // File name without extension; null for a project created in the app
@@ -127,9 +129,16 @@ export function IFCViewer({ fileName, ifcBytes, initialSetup, isNewProject, onBa
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       <header style={{ padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 600 }}>{title}</h1>
-          <p style={{ margin: 0, fontSize: '13px', color: '#6b7280' }}>{t('appSubtitle')}</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+          <UniFCLogo size={40} />
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', minWidth: 0 }}>
+            <EditableTitle
+              value={title}
+              tooltip={t('editTitle')}
+              onCommit={name => setSetup(prev => ({ ...prev, projectName: name }))}
+            />
+            <p style={{ margin: 0, fontSize: '13px', color: '#6b7280' }}>{t('appSubtitle')}</p>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {(downloadFailed || downloadPartial) && (
