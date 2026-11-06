@@ -14,7 +14,7 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - **Documentation** = `IfcDocumentInformation` (identifier, name, description, revision, status: the metadata ISO 19650 asks for in information containers) plus `IfcDocumentReference` entries that only point at a file or URL. Each document is a card.
 
 ## Scope
-- `PropertiesDock`: one column next to the viewer with three stacked sections, each with a header button (icon, title, fold arrow). Project setup starts open, Structure and Documentation start folded; open sections share the height. The arrow in the first header collapses the whole column to an icon strip; an icon there reopens it on that section.
+- `PropertiesDock`: one column next to the viewer with three stacked sections, each with a header button (icon, title, fold arrow). Project setup starts open, Structure and Documentation start folded. It is an accordion: opening a section closes the open one (applies to every section of `sections`, present and future). The arrow in the first header collapses the whole column to an icon strip; an icon there reopens it on that section.
 - `ifcStructure.ts` reads both lists from the file (fast `indexOf` scan, IFC2X3 and IFC4); `StructureView.tsx`, `DocumentsView.tsx` render them.
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.

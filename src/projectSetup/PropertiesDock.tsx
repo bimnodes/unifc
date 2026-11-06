@@ -24,16 +24,13 @@ interface Section {
 }
 
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
-// windows, each its own section with its own button. A section opens and closes on its own; the
-// whole column can shrink to an icon strip.
+// windows, each its own section with its own button. Opening a section closes the one that was
+// open; the whole column can shrink to an icon strip.
 export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
-  const [openSections, setOpenSections] = useState<Record<SectionId, boolean>>({
-    setup: true,
-    structure: false,
-    docs: false,
-  })
+  // Accordion: at most one section is open, whichever sections the dock has
+  const [openSection, setOpenSection] = useState<SectionId | null>('setup')
   const firstRender = useRef(true)
 
   // The 3D viewer sizes itself on window resize: nudge it once the dock finishes animating
@@ -91,7 +88,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
             title={section.title}
             aria-label={section.title}
             onClick={() => {
-              setOpenSections(prev => ({ ...prev, [section.id]: true }))
+              setOpenSection(section.id)
               setOpen(true)
             }}
           >
@@ -105,7 +102,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
   return (
     <aside className="ps-panel">
       {sections.map((section, index) => {
-        const expanded = openSections[section.id]
+        const expanded = openSection === section.id
 
         return (
           <section className={`ps-section${expanded ? ' open' : ''}`} key={section.id}>
@@ -113,7 +110,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
               <button
                 className="ps-head-main"
                 aria-expanded={expanded}
-                onClick={() => setOpenSections(prev => ({ ...prev, [section.id]: !expanded }))}
+                onClick={() => setOpenSection(expanded ? null : section.id)}
               >
                 <span className="ps-icon">{icon(section)}</span>
                 <h2>{section.title}</h2>
