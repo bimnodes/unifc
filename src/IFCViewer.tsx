@@ -5,7 +5,9 @@ import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
+import { DocumentsPanel } from './projectSetup/DocumentsPanel'
 import { ProjectSetupPanel } from './projectSetup/ProjectSetupPanel'
+import { StructurePanel } from './projectSetup/StructurePanel'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
@@ -233,12 +235,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       )}
 
       <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
-        <ProjectSetupPanel
-          ifcBytes={ifcBytes}
-          values={setup}
-          onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
-          isNewProject={isNewProject}
-        />
+        <div className="ps-dock">
+          <ProjectSetupPanel
+            values={setup}
+            onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
+            isNewProject={isNewProject}
+          />
+          <StructurePanel ifcBytes={ifcBytes} />
+          <DocumentsPanel ifcBytes={ifcBytes} />
+        </div>
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
       </div>
     </div>
