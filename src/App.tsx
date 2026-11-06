@@ -266,6 +266,7 @@ function App() {
           initialSetup={initialSetup}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
+          onReopen={openProject}
         />
       </Suspense>
     </LoadErrorBoundary>
