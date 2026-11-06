@@ -178,11 +178,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
-<<<<<<< HEAD
-          // Hide spaces geometrically and store IDs for filtering during selection
-=======
           setModelLoadStage('processing-spaces')
->>>>>>> worktree-feature+model-load-progress
           const modelID = viewer.IFC.getModelID()
           if (modelID !== null) {
             try {
