@@ -26,8 +26,9 @@ export function ExportView() {
             onClick={() => handleExport(format.id)}
             title={t(`export.format.${format.id}.desc`)}
           >
-            <div className="ps-export-icon">{renderFormatIcon(format.id)}</div>
+            <div className="ps-export-badge">{renderFormatIcon(format.id)}</div>
             <span className="ps-export-label">{format.label}</span>
+            <span className="ps-export-arrow">→</span>
           </button>
         ))}
       </div>
@@ -39,8 +40,8 @@ function renderFormatIcon(format: string) {
   const iconProps = {
     viewBox: '0 0 24 24',
     fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: '1.8',
+    stroke: 'white',
+    strokeWidth: '2',
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   }
@@ -48,68 +49,40 @@ function renderFormatIcon(format: string) {
   const icons: Record<string, JSX.Element> = {
     pdf: (
       <svg {...iconProps}>
-        {/* 3D isometric document */}
-        <path d="M4 5h12v13H4z" fill="currentColor" opacity="0.1" />
-        <path d="M6 3h10v12H6z" />
-        <path d="M16 3l2 2v12l-2-2z" />
-        <path d="M18 5v12" />
-        {/* Content lines */}
-        <line x1="9" y1="8" x2="13" y2="8" strokeWidth="1.5" />
-        <line x1="9" y1="11" x2="13" y2="11" strokeWidth="1.5" />
-        <line x1="9" y1="14" x2="12" y2="14" strokeWidth="1.5" />
-        {/* Red accent for PDF */}
-        <circle cx="8" cy="9" r="1.5" fill="currentColor" opacity="0.6" />
+        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+        <polyline points="13 2 13 9 20 9" />
+        <path d="M9 16h6M9 12h4" />
       </svg>
     ),
     csv: (
       <svg {...iconProps}>
-        {/* 3D isometric grid/table */}
-        <path d="M4 6h14v10H4z" fill="currentColor" opacity="0.1" />
-        <path d="M4 6h14M4 10h14M4 14h14M8 6v10M12 6v10M16 6v10" strokeWidth="1.5" />
-        {/* 3D depth */}
-        <path d="M18 4l1 2v10l-1-2z" opacity="0.4" />
-        <line x1="19" y1="6" x2="19" y2="16" opacity="0.4" />
+        <rect x="4" y="4" width="16" height="16" rx="1" />
+        <line x1="8" y1="9" x2="8" y2="15" />
+        <line x1="12" y1="9" x2="12" y2="15" />
+        <line x1="16" y1="9" x2="16" y2="15" />
+        <line x1="4" y1="12" x2="20" y2="12" />
       </svg>
     ),
     dwg: (
       <svg {...iconProps}>
-        {/* 3D isometric blueprint */}
-        <path d="M3 7h16v11H3z" fill="currentColor" opacity="0.08" />
-        <rect x="3" y="7" width="16" height="11" />
-        {/* Grid lines */}
-        <line x1="7" y1="7" x2="7" y2="18" strokeWidth="1.2" opacity="0.7" />
-        <line x1="11" y1="7" x2="11" y2="18" strokeWidth="1.2" opacity="0.7" />
-        <line x1="15" y1="7" x2="15" y2="18" strokeWidth="1.2" opacity="0.7" />
-        <line x1="3" y1="11" x2="19" y2="11" strokeWidth="1.2" opacity="0.7" />
-        <line x1="3" y1="14" x2="19" y2="14" strokeWidth="1.2" opacity="0.7" />
-        {/* Corner accent */}
-        <circle cx="5" cy="9" r="1" fill="currentColor" />
+        <rect x="3" y="5" width="18" height="14" rx="1" />
+        <line x1="6" y1="5" x2="6" y2="19" />
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="18" y1="5" x2="18" y2="19" />
+        <line x1="3" y1="12" x2="21" y2="12" />
       </svg>
     ),
     dxf: (
       <svg {...iconProps}>
-        {/* 3D isometric technical */}
-        <path d="M4 5h14v13H4z" fill="currentColor" opacity="0.08" />
-        <rect x="4" y="5" width="14" height="13" />
-        {/* Technical lines */}
-        <path d="M7 9l3-2l3 2l-3 2z" strokeWidth="1.5" />
-        <path d="M7 13l3-2l3 2l-3 2z" strokeWidth="1.5" />
-        <line x1="10" y1="11" x2="10" y2="11" strokeWidth="2" />
-        {/* 3D depth lines */}
-        <line x1="18" y1="5" x2="19" y2="4" opacity="0.4" />
-        <line x1="18" y1="18" x2="19" y2="17" opacity="0.4" />
+        <rect x="3" y="3" width="18" height="18" rx="1" />
+        <path d="M7 9h3M7 12h2M7 15h3M12 9h4v6h-4" />
       </svg>
     ),
     package: (
       <svg {...iconProps}>
-        {/* 3D isometric box */}
-        <path d="M12 2l7 4v8l-7 4-7-4V6z" />
-        <path d="M12 10L5 6M12 10l7-4" strokeWidth="1.5" />
-        <path d="M12 2v8" strokeWidth="1.5" />
-        {/* Fold detail */}
-        <path d="M9 5h6" opacity="0.5" strokeWidth="1.2" />
-        {/* 3D shading */}
-        <path d="M5 6l7 4v8l-7-4z" fill="currentColor" opacity="0.05" />
+        <path d="M12 2L3 7v10a2 2 0 0 0 1 1.73l8 4.6a2 2 0 0 0 2 0l8-4.6a2 2 0 0 0 1-1.73V7l-9-5z" />
+        <polyline points="3.27 6.96 12 11.01 20.73 6.96" />
+        <line x1="12" y1="22" x2="12" y2="12" />
       </svg>
     ),
   }
