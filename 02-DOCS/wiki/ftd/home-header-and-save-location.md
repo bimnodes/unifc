@@ -30,3 +30,6 @@ The home screen header should look like the editor's (logo left, texts left-alig
 
 ## Follow-up: reopen after "Save as"
 Saving an opened file under another name (or folder) now reopens the saved file, so the session, the title and later overwrites all point at it. The new file name is written as the project name so the reopened title matches. Branch `fix/reopen-after-save-as`.
+
+## Follow-up: nothing is saved without changes
+"Descargar IFC" does nothing but show "No changes to save" for 3 s when the setup equals what the file already holds. A new project that was never saved still saves the first time. Branch `fix/skip-save-without-changes`.

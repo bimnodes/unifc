@@ -41,12 +41,20 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [downloadPartial, setDownloadPartial] = useState(false)
   const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
   const [askOverwrite, setAskOverwrite] = useState(false)
+  const [savedOnce, setSavedOnce] = useState(false)
+  const [noChanges, setNoChanges] = useState(false)
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
   const hasUnsaved = Object.keys({ ...setup, ...savedSetup }).some(
     id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim()
   )
+
+  useEffect(() => {
+    if (!noChanges) return
+    const timer = setTimeout(() => setNoChanges(false), 3000)
+    return () => clearTimeout(timer)
+  }, [noChanges])
 
   useEffect(() => {
     if (!hasUnsaved) return
@@ -102,6 +110,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       setDownloadPartial(!native)
       setSetup(values)
       setSavedSetup(values)
+      setSavedOnce(true)
 
       // Saved under another name or place: continue working on that file, not on the old one
       if (saved && target) onReopen(await saved.getFile(), saved)
@@ -112,6 +121,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   }
 
   function downloadIfc() {
+    // Nothing to save when the file is unchanged; a new project still needs its first save
+    if (!hasUnsaved && (!isNewProject || savedOnce)) {
+      setNoChanges(true)
+      return
+    }
     if (!canUsePickers()) void saveIfc('download')
     // A file that already lives somewhere is overwritten only after asking
     else if (target) setAskOverwrite(true)
@@ -182,6 +196,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {noChanges && (
+            <span role="status" style={{ fontSize: '13px', color: '#6b7280' }}>
+              {t('noChanges')}
+            </span>
+          )}
           {(downloadFailed || downloadPartial) && (
             <span role="alert" style={{ fontSize: '13px', color: '#b45309' }}>
               {t(downloadFailed ? 'downloadError' : 'downloadPartial')}
