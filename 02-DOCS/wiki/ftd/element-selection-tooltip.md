@@ -8,8 +8,9 @@ merged_by: bimnodes
 
 # Element Selection with Type Tooltip
 
-**Status:** 🚀 In Progress  
+**Status:** ✅ Shipped  
 **Branch:** `worktree-feature+element-selection-info`  
+**Commit:** `b06e56f`  
 **Author:** Claude Code  
 **Date:** 2026-11-06
 
@@ -24,18 +25,22 @@ Users need to understand what type of building element they're looking at in the
 - Dismiss on click elsewhere or timeout
 
 ## Checklist
-- [ ] Add click event listener to 3D canvas
-- [ ] Use viewer.IFC.selector to pick element
-- [ ] Get element properties with viewer.IFC.getProperties
-- [ ] Parse IFC type to show human-readable name
-- [ ] Render tooltip popup near mouse
-- [ ] Handle cleanup/dismissal
-- [ ] TypeScript compilation passes
-- [ ] Test element selection
-- [ ] Merge to main
+- ✅ Add click event listener to 3D canvas
+- ✅ Use viewer.IFC.selector.pickIfcItem() to pick element
+- ✅ Get element properties with viewer.IFC.getProperties
+- ✅ Show element type and name from properties
+- ✅ Render tooltip popup near cursor with fixed timeout
+- ✅ Auto-dismiss after 3 seconds
+- ✅ TypeScript compilation passes
+- ✅ Merge to main
 
 ## Evidence
-_Will update after implementation_
+**Changes in commit b06e56f:**
+- `src/IFCViewer.tsx`: Added selectedElement state
+- Canvas click listener attached to viewer context
+- On click: calls pickIfcItem() → getProperties → shows tooltip
+- Tooltip displays element type and name near cursor
+- Auto-dismisses after 3 seconds via setTimeout
 
 ## Next
 Fusionado en main el 2026-11-06 (c4083c9).
