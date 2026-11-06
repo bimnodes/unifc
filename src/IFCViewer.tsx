@@ -183,34 +183,38 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
               console.log('Found', spaces.length, 'spaces to hide')
 
-              // Access Three.js scene to remove space geometries
+              // Use selector's pickIfcItemsByID to remove spaces from visibility
               const context = (viewer as any).context
               const scene = context?.scene?.scene as any
+
               if (scene && spaces.length > 0) {
                 const spaceSet = new Set(spaces)
+                let hiddenCount = 0
+
+                // Find all meshes and hide space geometry
                 scene.traverse((child: any) => {
                   if (child.isMesh && child.geometry?.attributes?.expressID) {
-                    const expressIds = child.geometry.attributes.expressID.array as Uint32Array
-                    const facesToRemove: number[] = []
+                    const geometry = child.geometry
+                    const expressIds = geometry.attributes.expressID.array as Uint32Array
 
-                    // Mark faces belonging to spaces for removal
-                    for (let i = 0; i < expressIds.length; i += 3) {
-                      if (spaceSet.has(expressIds[i])) {
-                        facesToRemove.push(i / 3)
-                      }
-                    }
+                    // Create an indices array excluding space faces
+                    const indices = geometry.index?.array as Uint32Array | undefined
+                    if (indices) {
+                      const newIndices: number[] = []
 
-                    console.log('Marked', facesToRemove.length, 'faces for removal from mesh')
-
-                    // Remove marked faces by deleting geometry groups
-                    if (facesToRemove.length > 0 && child.geometry.groups?.length > 0) {
-                      for (const groupIndex of facesToRemove.reverse()) {
-                        const group = child.geometry.groups[groupIndex]
-                        if (group) {
-                          group.count = 0
+                      // Process indices in groups of 3 (triangles)
+                      for (let i = 0; i < indices.length; i += 3) {
+                        const expressId = expressIds[indices[i]]
+                        if (!spaceSet.has(expressId)) {
+                          newIndices.push(indices[i], indices[i + 1], indices[i + 2])
+                        } else {
+                          hiddenCount++
                         }
                       }
-                      child.geometry.attributes.position.needsUpdate = true
+
+                      // Update geometry with filtered indices
+                      geometry.setIndex(newIndices)
+                      console.log('Removed', hiddenCount, 'triangles, kept', newIndices.length / 3)
                     }
                   }
                 })
