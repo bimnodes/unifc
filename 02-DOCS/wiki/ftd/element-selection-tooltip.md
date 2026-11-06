@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: worktree-feature+element-selection-info
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
+---
+
 # Element Selection with Type Tooltip
 
 **Status:** 🚀 In Progress  
@@ -30,7 +38,7 @@ Users need to understand what type of building element they're looking at in the
 _Will update after implementation_
 
 ## Next
-Implement click handler → fetch properties → show tooltip → merge
+Fusionado en main el 2026-11-06 (c4083c9).
 
 ## Technical Notes
 - Use viewer.IFC.selector.pickIfcItem() or pickIfcItemsByID
