@@ -21,7 +21,7 @@ escribiendo: nada se pierde y los campos sin sitio estándar siguen ahí.
 - **3b** = nombre, número, descripción, edificio, parcela. **3c** = coordenadas y dirección postal.
 - Se escribe **al descargar**, editando el texto STEP (como el conjunto propio): lo que no se toca queda byte a byte igual.
 - Solo se tocan los atributos cuyo valor **cambió** respecto a lo que el archivo ya dice (lo que lee `readNative`). Un archivo sin cambios sale idéntico.
-- Un campo **vacío nunca borra** un dato nativo (coherente con la lectura: lo vacío no se guarda).
+- ~~Un campo vacío nunca borra un dato nativo~~ → sustituido: vaciar un campo **sí** lo borra (ver `asdd/project-setup-clear-and-speed.md`).
 - **Unidades y geometría no se tocan jamás.** El sistema de coordenadas (`IfcMapConversion`, solo IFC4) queda fuera.
 - Si algo falla al mapear, se devuelve el archivo original (el conjunto propio sigue guardando todo).
 

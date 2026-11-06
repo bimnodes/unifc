@@ -367,5 +367,6 @@
   "setup.hint.dataRetention": "Retention after the project",
   "downloadIfc": "Download IFC",
   "downloadError": "The IFC file could not be saved.",
+  "downloadPartial": "The IFC file was saved, but the project data could not be written to the standard IFC fields.",
   "unsavedConfirm": "There is unsaved project data. Without “Download IFC” it will be lost. Go back anyway?"
 }

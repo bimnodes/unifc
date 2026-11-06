@@ -367,5 +367,6 @@
   "setup.hint.dataRetention": "Conservación posterior\r",
   "downloadIfc": "Descargar IFC",
   "downloadError": "No se pudo guardar el archivo IFC.",
+  "downloadPartial": "El archivo IFC se guardó, pero los datos del proyecto no pudieron escribirse en los campos estándar del IFC.",
   "unsavedConfirm": "Hay datos del proyecto sin guardar. Si no pulsas «Descargar IFC» se perderán. ¿Volver igualmente?"
 }

@@ -2,64 +2,16 @@
 // building), so the Project setup panel opens pre-filled for files made by other programs.
 // Read-only: the file is never modified here.
 
-import {
-  AT_START,
-  STATEMENT,
-  decodeBytes,
-  decodeStepString,
-  readSetupFromText,
-  type SetupValues,
-} from './ifcSetup.ts'
+import { decodeBytes, decodeStepString, readSetupFromText, type SetupValues } from './ifcSetup.ts'
+import { findEntity, splitArgs } from './stepText.ts'
+
+export { findEntity, splitArgRanges, splitArgs } from './stepText.ts'
 
 // Texts that mean "no data" in any field (German Revit writes 'Nicht definiert' everywhere)
 const UNDEFINED = /^(nicht definiert|not defined|undefined|no definido)$/i
 
 // Default names that mean "nobody filled this in" (ours and Revit's); applied to names only
 const PLACEHOLDERS = new Set(['UniFC Project', 'Grundstück', 'Gebäude', 'Project Name'])
-
-// Offsets of the top-level arguments of a STEP entity inside its statement (commas inside
-// parentheses or strings stay); the untrimmed text lives between start and end
-export function splitArgRanges(statement: string): Array<[number, number]> {
-  const open = statement.indexOf('(')
-  const close = statement.lastIndexOf(')')
-  if (open < 0 || close < open) return []
-
-  const ranges: Array<[number, number]> = []
-  let depth = 0
-  let inString = false
-  let start = open + 1
-
-  for (let i = open + 1; i < close; i++) {
-    const char = statement[i]
-
-    if (char === "'") {
-      inString = !inString // a doubled '' toggles twice, which leaves the state unchanged
-    } else if (!inString) {
-      if (char === '(') depth++
-      else if (char === ')') depth--
-      else if (char === ',' && depth === 0) {
-        ranges.push([start, i])
-        start = i + 1
-      }
-    }
-  }
-
-  ranges.push([start, close])
-  return ranges
-}
-
-// Splits the arguments of a STEP entity at top level
-export function splitArgs(statement: string): string[] {
-  return splitArgRanges(statement).map(([start, end]) => statement.slice(start, end).trim())
-}
-
-// The first entity of a type (or the one with a given id) with its position in the text
-export function findEntity(text: string, type: string, id?: string): { start: number; statement: string } | null {
-  const head = id ? `#${id}` : String.raw`#\d+`
-  const pattern = new RegExp(AT_START + head + String.raw`\s*=\s*` + type + String.raw`\s*\(` + STATEMENT, 'i')
-  const match = pattern.exec(text)
-  return match ? { start: match.index, statement: match[0] } : null
-}
 
 function firstEntity(text: string, type: string): string[] | undefined {
   const found = findEntity(text, type)
@@ -193,7 +145,14 @@ export function readNativeFromText(text: string): SetupValues {
 
 // Values the file carries in standard places fill the panel; our own saved set always wins
 export function readProjectValues(bytes: Uint8Array, allowedIds: ReadonlySet<string>): SetupValues {
-  const text = decodeBytes(bytes) // decoded once for both readers
+  let text: string
+
+  try {
+    text = decodeBytes(bytes) // decoded once for both readers
+  } catch {
+    return {} // too big to hold as text (browsers cap strings at about 512 MB)
+  }
+
   const native = readNativeFromText(text)
   const own = readSetupFromText(text, allowedIds)
   const result: SetupValues = {}

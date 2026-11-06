@@ -367,5 +367,6 @@
   "setup.hint.dataRetention": "Aufbewahrung nach Projektende",
   "downloadIfc": "IFC herunterladen",
   "downloadError": "Die IFC-Datei konnte nicht gespeichert werden.",
+  "downloadPartial": "Die IFC-Datei wurde gespeichert, aber die Projektdaten konnten nicht in die Standardfelder geschrieben werden.",
   "unsavedConfirm": "Es gibt nicht gespeicherte Projektdaten. Ohne „IFC herunterladen“ gehen sie verloren. Trotzdem zurück?"
 }

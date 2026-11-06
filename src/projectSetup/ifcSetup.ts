@@ -5,27 +5,28 @@
 // re-serialised through web-ifc: every byte we do not touch stays exactly as the author wrote it,
 // and the same lines are valid in IFC2x3 and IFC4.
 
+import { AT_START, STATEMENT, findEntity, splitArgs, statementEnd } from './stepText.ts'
+
 export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
 
 export type SetupValues = Record<string, string>
 
-// A STEP statement up to its ';' (a ';' inside a quoted string does not end it)
-export const STATEMENT = String.raw`(?:[^;']|'(?:[^']|'')*')*;`
-
-// Start of a statement: not glued to the end of another token
-export const AT_START = String.raw`(?<![^;\s])`
-
 // Bytes <-> text one-to-one, so encodings we do not understand survive a round trip unchanged.
-// (TextDecoder's 'latin1' is really windows-1252 and would corrupt bytes 0x80-0x9F.)
-export function decodeBytes(bytes: Uint8Array): string {
-  const chunk = 0x8000
-  let text = ''
+// The browser's 'windows-1252' decoder is native and fast (a 250 MB file in well under a second),
+// but it maps bytes 0x80-0x9F to other characters ('€', '…'): those are mapped back afterwards.
+const WINDOWS_1252 = new TextDecoder('windows-1252')
+const REMAPPED = /[-Ā-￿]/
 
-  for (let i = 0; i < bytes.length; i += chunk) {
-    text += String.fromCharCode(...bytes.subarray(i, i + chunk))
+export function decodeBytes(bytes: Uint8Array): string {
+  const text = WINDOWS_1252.decode(bytes)
+  if (!REMAPPED.test(text)) return text
+
+  const back = new Map<string, string>()
+  for (let code = 0x80; code <= 0x9f; code++) {
+    back.set(WINDOWS_1252.decode(Uint8Array.of(code)), String.fromCharCode(code))
   }
 
-  return text
+  return text.replace(/[-Ā-￿]/g, char => back.get(char) ?? char)
 }
 
 export function encodeText(text: string): Uint8Array {
@@ -92,10 +93,25 @@ function propertyIds(psetStatement: string): string[] {
 }
 
 function findPset(text: string): { id: string; statement: string } | null {
+  const mark = `'${PSET_NAME}'`
+  const at = text.lastIndexOf(mark)
+  if (at < 0) return null // the file never had our set: no scan needed
+
+  // Fast path: the set this app wrote sits at the end of the file
+  const type = text.lastIndexOf('IFCPROPERTYSET(', at)
+  if (type >= 0) {
+    const head = /#(\d+)\s*=\s*$/.exec(text.slice(Math.max(0, type - 24), type))
+    const end = head ? statementEnd(text, type + 15) : -1
+
+    if (head && end > at) {
+      return { id: head[1], statement: text.slice(type - head[0].length, end) }
+    }
+  }
+
   const pattern = new RegExp(AT_START + String.raw`#(\d+)\s*=\s*IFCPROPERTYSET\s*\(` + STATEMENT, 'gi')
 
   for (const match of text.matchAll(pattern)) {
-    if (match[0].includes(`'${PSET_NAME}'`)) return { id: match[1], statement: match[0] }
+    if (match[0].includes(mark)) return { id: match[1], statement: match[0] }
   }
 
   return null
@@ -105,6 +121,9 @@ export function readSetup(bytes: Uint8Array, allowedIds: ReadonlySet<string>): S
   return readSetupFromText(decodeBytes(bytes), allowedIds)
 }
 
+const PROPERTY =
+  /#(\d+)\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(\s*'((?:[^']|'')*)'\s*,\s*(?:\$|'(?:[^']|'')*')\s*,\s*IFCTEXT\s*\(\s*'((?:[^']|'')*)'\s*\)/i
+
 export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>): SetupValues {
   const result: SetupValues = {}
 
@@ -112,13 +131,27 @@ export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>)
     const pset = findPset(text)
     if (!pset) return result
 
-    const wanted = new Set(propertyIds(pset.statement))
-    const pattern =
-      /#(\d+)\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(\s*'((?:[^']|'')*)'\s*,\s*(?:\$|'(?:[^']|'')*')\s*,\s*IFCTEXT\s*\(\s*'((?:[^']|'')*)'\s*\)/gi
+    const wanted = propertyIds(pset.statement)
+    const found: RegExpExecArray[] = []
 
-    for (const match of text.matchAll(pattern)) {
-      if (!wanted.has(`#${match[1]}`)) continue
+    // Fast path: look each property up by id, from the end of the file
+    for (const ref of wanted) {
+      const entity = findEntity(text, 'IFCPROPERTYSINGLEVALUE', ref.slice(1), true)
+      const match = entity ? PROPERTY.exec(entity.statement) : null
+      if (!match) break
+      found.push(match)
+    }
 
+    // Unusual formatting: one scan over the whole file
+    if (found.length < wanted.length) {
+      found.length = 0
+      const ids = new Set(wanted)
+      for (const match of text.matchAll(new RegExp(PROPERTY.source, 'gi'))) {
+        if (ids.has(`#${match[1]}`)) found.push(match)
+      }
+    }
+
+    for (const match of found) {
       const name = decodeStepString(match[2])
       if (allowedIds.has(name)) result[name] = decodeStepString(match[3])
     }
@@ -130,18 +163,48 @@ export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>)
   return result
 }
 
+// Removes every IFCRELDEFINESBYPROPERTIES that ends with `,#<psetId>);` (our relation)
+function removeRelation(text: string, psetId: string): string {
+  const needle = `,#${psetId});`
+  let out = text
+
+  while (out.includes(needle)) {
+    const at = out.lastIndexOf(needle)
+    const type = out.lastIndexOf('IFCRELDEFINESBYPROPERTIES(', at)
+    const head = type < 0 ? null : /#\d+\s*=\s*$/.exec(out.slice(Math.max(0, type - 24), type))
+
+    if (!head || statementEnd(out, type + 26) !== at + needle.length) break
+
+    let end = at + needle.length
+    while (end < out.length && /\s/.test(out[end])) end++
+    out = out.slice(0, type - head[0].length) + out.slice(end)
+  }
+
+  if (!out.includes(needle)) return out
+
+  // Unusual formatting: scan every relation
+  const relation = new RegExp(AT_START + String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+  const pointsAtOld = new RegExp(`#${psetId}(?![0-9])`)
+  return out.replace(relation, rel => (pointsAtOld.test(rel) ? '' : rel))
+}
+
 export function writeSetup(
   bytes: Uint8Array,
   values: SetupValues,
   newGuid: () => string
 ): Uint8Array {
-  let text = decodeBytes(bytes)
+  return encodeText(writeSetupText(decodeBytes(bytes), values, newGuid))
+}
 
-  const project = text.match(
-    new RegExp(AT_START + String.raw`#(\d+)\s*=\s*IFCPROJECT\s*\(\s*'[^']*'\s*,\s*(#\d+|\$)`, 'i')
-  )
+// Same as writeSetup on the decoded text (so callers chaining several edits decode only once)
+export function writeSetupText(source: string, values: SetupValues, newGuid: () => string): string {
+  let text = source
 
-  if (!project || text.lastIndexOf('ENDSEC;') < 0) {
+  const project = findEntity(text, 'IFCPROJECT')
+  const projectId = project?.statement.match(/^#(\d+)/)?.[1]
+  const projectOwner = project ? splitArgs(project.statement)[1] : undefined
+
+  if (!project || !projectId || !/^(#\d+|\$)$/.test(projectOwner ?? '') || text.lastIndexOf('ENDSEC;') < 0) {
     throw new Error('No IfcProject found in the IFC file')
   }
 
@@ -149,30 +212,30 @@ export function writeSetup(
   const old = findPset(text)
 
   if (old) {
-    for (const ref of propertyIds(old.statement)) {
-      const property = new RegExp(
-        AT_START + String.raw`#${ref.slice(1)}\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`,
-        'i'
+    const ids = propertyIds(old.statement).map(ref => ref.slice(1))
+
+    // One scan removes every property (a scan per property would be hundreds of passes)
+    if (ids.length > 0) {
+      const properties = new RegExp(String.raw`#(?:${ids.join('|')})\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+      const whole = text
+      text = whole.replace(properties, (match, offset: number) =>
+        offset === 0 || /[\s;]/.test(whole[offset - 1]) ? '' : match
       )
-      text = text.replace(property, '')
     }
 
     text = text.replace(old.statement, '')
-
-    const relation = new RegExp(AT_START + String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
-    const pointsAtOld = new RegExp(`#${old.id}(?!\\d)`)
-    text = text.replace(relation, rel => (pointsAtOld.test(rel) ? '' : rel))
+    text = removeRelation(text, old.id)
   }
 
   const entries = Object.entries(values).filter(([, value]) => value.trim() !== '')
-  if (entries.length === 0) return encodeText(text)
+  if (entries.length === 0) return text
 
   let maxId = 0
   for (const match of text.matchAll(/^\s*#(\d+)\s*=/gm)) maxId = Math.max(maxId, Number(match[1]))
 
   // IFC2x3 requires an OwnerHistory on every rooted entity: borrow one if the project has none
-  const fallbackOwner = text.match(new RegExp(AT_START + String.raw`(#\d+)\s*=\s*IFCOWNERHISTORY\s*\(`, 'i'))
-  const owner = project[2] === '$' && fallbackOwner ? fallbackOwner[1] : project[2]
+  const fallbackOwner = findEntity(text, 'IFCOWNERHISTORY')?.statement.match(/^#(\d+)/)?.[1]
+  const owner = projectOwner === '$' && fallbackOwner ? `#${fallbackOwner}` : projectOwner
   const lines: string[] = []
   const props: string[] = []
 
@@ -187,13 +250,11 @@ export function writeSetup(
   const psetId = ++maxId
   lines.push(`#${psetId}=IFCPROPERTYSET('${newGuid()}',${owner},'${PSET_NAME}',$,(${props.join(',')}));`)
   lines.push(
-    `#${++maxId}=IFCRELDEFINESBYPROPERTIES('${newGuid()}',${owner},$,$,(#${project[1]}),#${psetId});`
+    `#${++maxId}=IFCRELDEFINESBYPROPERTIES('${newGuid()}',${owner},$,$,(#${projectId}),#${psetId});`
   )
 
   const end = text.lastIndexOf('ENDSEC;')
-  text = `${text.slice(0, end)}${lines.join('\n')}\n${text.slice(end)}`
-
-  return encodeText(text)
+  return `${text.slice(0, end)}${lines.join('\n')}\n${text.slice(end)}`
 }
 
 const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
