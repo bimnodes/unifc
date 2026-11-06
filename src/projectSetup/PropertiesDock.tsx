@@ -34,7 +34,11 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
   const [openSection, setOpenSection] = useState<SectionId | null>(null)
+  const [panelWidth, setPanelWidth] = useState(360)
   const firstRender = useRef(true)
+  const panelRef = useRef<HTMLElement>(null)
+  const isDragging = useRef(false)
+  const dragStart = useRef(0)
 
   // The 3D viewer sizes itself on window resize: nudge it once the dock finishes animating
   useEffect(() => {
@@ -46,6 +50,36 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
     const timer = setTimeout(() => window.dispatchEvent(new Event('resize')), 260)
     return () => clearTimeout(timer)
   }, [open])
+
+  // Drag resize: track mouse movement and update width
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging.current) return
+
+      const deltaX = e.clientX - dragStart.current
+      const newWidth = Math.max(360, Math.min(panelWidth + deltaX, window.innerWidth / 3))
+      setPanelWidth(newWidth)
+    }
+
+    const handleMouseUp = () => {
+      isDragging.current = false
+    }
+
+    if (isDragging.current) {
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove)
+        document.removeEventListener('mouseup', handleMouseUp)
+      }
+    }
+  }, [panelWidth])
+
+  const handleResizeStart = (e: React.MouseEvent) => {
+    isDragging.current = true
+    dragStart.current = e.clientX
+    e.preventDefault()
+  }
 
   const sections: Section[] = [
     {
@@ -142,8 +176,10 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
     </svg>
   )
 
+  const panelStyle: CSSProperties = open ? { width: `${panelWidth}px` } : undefined
+
   return (
-    <aside className={`ps-panel${open ? '' : ' collapsed'}`}>
+    <aside ref={panelRef} className={`ps-panel${open ? '' : ' collapsed'}`} style={panelStyle}>
       <div className="ps-stack">
         {open
           ? visible.map(section => {
@@ -187,11 +223,12 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
             ))}
       </div>
 
-      {/* Bar along the whole edge: collapses the dock to the icon strip and back */}
+      {/* Bar along the whole edge: collapses the dock to the icon strip and back, also used for resize drag */}
       {open && (
         <button
           className="ps-edge"
           onClick={() => setOpen(o => !o)}
+          onMouseDown={handleResizeStart}
           aria-expanded={open}
           aria-label={t('dock.close')}
           title={t('dock.close')}
