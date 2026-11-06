@@ -23,7 +23,7 @@ Opening an IFC from another program (Revit…) left the Project setup panel empt
 - ✅ `npm run build`, `oxlint` 0 warnings, `npm test` green
 - ✅ `/code-review medium` run: 7 findings, 5 fixed, 2 recorded (see Audit)
 - ✅ Real Revit 26 IFC (German, 17 MB) read in 0.5 s; user opened two IFCs on the preview (2026-11-05) and reported only project name, coordinates and building name filled → follow-up below
-- ⬜ Merge to `main` (human review)
+- ✅ Merged to `main` (PR #20)
 
 ## Audit (`/code-review medium`, 2026-11-05)
 **Fixed**

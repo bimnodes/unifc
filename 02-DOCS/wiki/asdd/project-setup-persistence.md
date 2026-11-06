@@ -4,7 +4,7 @@ title: Project setup persistence inside the IFC
 description: Guardar y leer los datos del panel Project setup dentro del propio IFC
 tags: [asdd, spec, project-setup, ifc]
 topic: asdd
-status: implemented (pending review)
+status: implemented
 branch: feature/project-setup-persistence
 date: 2026-11-05
 ---
