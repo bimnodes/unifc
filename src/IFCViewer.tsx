@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color } from 'three'
+import { Color, MeshBasicMaterial } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -183,24 +183,25 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
               console.log('Found', spaces.length, 'spaces to hide')
 
-              // Access the internal loader to get all element IDs
+              // Create an invisible material for spaces
+              const invisibleMaterial = new MeshBasicMaterial({
+                color: 0x000000,
+                opacity: 0,
+                transparent: true,
+                wireframe: false
+              })
+
+              // Access the internal loader to create a subset of spaces with invisible material
               const loader = (viewer.IFC as any).loader
-              if (loader?.ifcManager?.state?.models?.[modelID]) {
-                const model = loader.ifcManager.state.models[modelID]
-                const allIds = Object.keys(model.types).map(id => parseInt(id, 10))
-                const nonSpaceIds = allIds.filter(id => !spaces.includes(id))
-
-                console.log('Total elements:', allIds.length, 'Non-space:', nonSpaceIds.length)
-
-                // Create a subset with all non-space elements, replacing the original geometry
-                if (nonSpaceIds.length > 0 && loader.ifcManager.subsets) {
-                  const subset = loader.ifcManager.createSubset({
-                    modelID,
-                    ids: nonSpaceIds,
-                    removePrevious: true
-                  })
-                  console.log('Created subset hiding spaces, mesh:', subset?.name)
-                }
+              if (loader?.ifcManager?.subsets && spaces.length > 0) {
+                const spaceSubset = loader.ifcManager.createSubset({
+                  modelID,
+                  ids: spaces,
+                  removePrevious: false,
+                  material: invisibleMaterial,
+                  customID: 'hidden-spaces'
+                })
+                console.log('Created invisible subset for', spaces.length, 'spaces, mesh:', spaceSubset?.name)
               }
             } catch (err) {
               console.error('Error hiding spaces:', err)
