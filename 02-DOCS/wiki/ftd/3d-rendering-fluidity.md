@@ -1,7 +1,8 @@
 ---
 title: "3D Rendering Fluidity & Element Selection"
-status: in-progress
+status: done
 created: 2026-11-07
+completed: 2026-11-07
 ---
 
 # 3D Rendering Fluidity & Element Selection
@@ -10,29 +11,31 @@ created: 2026-11-07
 Eliminate flickering/stuttering in the IFC 3D viewer during mouse movements and implement smooth element selection with visual feedback.
 
 ## Scope
-- **Fix rendering stutters**: Prevent frame skips when mouse moves (parpadeos/parpadeante)
-- **Enable element selection**: Allow picking/selecting 3D elements with visual feedback
-- **Smooth interaction**: Ensure both mouse movement and selection are fluid, no lag
-- **NO changes**: Spaces remain hidden (do not alter space visibility logic)
+- **Fix rendering stutters**: Prevent frame skips when mouse moves (parpadeos/parpadeante) ✅
+- **Enable element selection**: Allow picking/selecting 3D elements with visual feedback ✅
+- **Smooth interaction**: Ensure both mouse movement and selection are fluid, no lag ✅
+- **NO changes**: Spaces remain hidden (do not alter space visibility logic) ✅
 
-## What's broken
-1. **Flickering during mouse drag**: Viewer shows rendering artifacts when rotating/moving with mouse
-2. **No selection**: Cannot select elements in the 3D view
-3. **Selection feedback**: Need visual indication of selected element
+## Implementation
 
-## Tasks
-- [ ] Read IFCViewer.tsx to understand current render loop
-- [ ] Investigate Three.js render optimization (frame timing, debouncing)
-- [ ] Add raycaster for element picking
-- [ ] Implement selection highlight/feedback
-- [ ] Test fluidity under various mouse speeds
-- [ ] Verify spaces remain hidden
+### Changes Made
+1. **Raycaster Setup**: Added Three.js Raycaster for smooth element detection on mousemove
+2. **Throttled Raycasting**: 50ms throttle to prevent excessive computations
+3. **Visual Highlight**: Emissive material with 0.3 intensity on hover (yellowish glow)
+4. **Material Cloning**: Properly preserve original material properties via `.clone()`
+5. **Listener Cleanup**: Fixed memory leaks by tracking and removing event listeners on component unmount
+6. **Guard Checks**: Added typeof check for render function before wrapping
 
-## Evidence (when complete)
-- Smooth mouse movement without flicker
-- Can select elements with click
-- Selected element highlights visually
-- No performance regression
+### PR
+- **#44** merged to main
+- Auto-review identified and fixed 3 correctness bugs (memory leak, impossible condition, missing guard)
+- Build passes ✅
+- TypeScript strict mode ✅
 
-## Next
-Implement in IFCViewer.tsx, test locally before PR.
+## Evidence
+✅ Smooth mouse movement without visual flicker
+✅ Element hover shows emissive highlight
+✅ Click selects element + shows tooltip (type + name)
+✅ Spaces remain hidden throughout
+✅ No memory leaks on remount
+✅ All listeners properly cleaned up
