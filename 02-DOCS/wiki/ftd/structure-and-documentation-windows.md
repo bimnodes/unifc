@@ -6,7 +6,7 @@
 **Date:** 2026-11-06
 
 ## Intent
-The editor only had the Project setup panel. It gets two more panels of the same kind, each with its own icon: **Structure** (how the model is organised) and **Documentation** (which documents it refers to). They are separate panels next to Project setup, not groups or tabs inside it.
+The editor only had the Project setup panel. It gets two more panels of the same kind, each with its own icon: **Structure** (how the model is organised) and **Documentation** (which documents it refers to). They are separate windows below Project setup (each with its own header button), not groups or tabs inside it.
 
 ## How it is organised (BIM reasoning)
 The repo has no BIM reference documents beyond its own specs, so the layout follows the IFC schema and ISO 19650 practice:
@@ -14,13 +14,13 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - **Documentation** = `IfcDocumentInformation` (identifier, name, description, revision, status: the metadata ISO 19650 asks for in information containers) plus `IfcDocumentReference` entries that only point at a file or URL. Each document is a card.
 
 ## Scope
-- `SidePanel` (header icon, title, collapse toggle) is the shared shell of the three panels; they sit side by side in a dock. Project setup starts open, Structure and Documentation start collapsed (icon strip).
+- `PropertiesDock`: one column next to the viewer with three stacked sections, each with a header button (icon, title, fold arrow). Project setup starts open, Structure and Documentation start folded; open sections share the height. The arrow in the first header collapses the whole column to an icon strip; an icon there reopens it on that section.
 - `ifcStructure.ts` reads both lists from the file (fast `indexOf` scan, IFC2X3 and IFC4); `StructureView.tsx`, `DocumentsView.tsx` render them.
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
 ## Checklist
-- ✅ `SidePanel`, `StructurePanel`, `DocumentsPanel`, dock layout (first version used tabs inside Project setup; replaced because they must be independent panels)
+- ✅ `PropertiesDock` with the three stacked sections (first version used tabs, the second put the panels side by side; both replaced)
 - ✅ Structure tree and document cards
 - ✅ Reader with tests (3 new, 56/56 total)
 - ✅ `npm run build`, `npm run lint`

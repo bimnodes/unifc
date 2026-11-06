@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { SETUP_GROUPS, type SetupField } from './fields'
 import type { SetupValues } from './ifcSetup'
-import { SidePanel } from './SidePanel'
 
-interface ProjectSetupPanelProps {
+interface ProjectSetupFieldsProps {
   values: SetupValues
   onChange: (id: string, value: string) => void
   isNewProject: boolean
 }
 
-export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: ProjectSetupPanelProps) {
+export function ProjectSetupFields({ values, onChange: setValue, isNewProject }: ProjectSetupFieldsProps) {
   const { t } = useLanguage()
   const [openGroup, setOpenGroup] = useState<string | null>(
     // New project: general information open. Opened project: everything collapsed.
@@ -63,15 +62,7 @@ export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: 
   }
 
   return (
-    <SidePanel
-      icon={[
-        'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0',
-        'M16 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
-      ]}
-      title={t('setup.panelTitle')}
-      openLabel={t('setup.open')}
-      closeLabel={t('setup.close')}
-    >
+    <>
       {SETUP_GROUPS.map(group => {
         const expanded = openGroup === group.id
         const filled = group.fields.filter(f => (values[f.id] ?? '').trim() !== '').length
@@ -96,6 +87,6 @@ export function ProjectSetupPanel({ values, onChange: setValue, isNewProject }: 
           </section>
         )
       })}
-    </SidePanel>
+    </>
   )
 }
