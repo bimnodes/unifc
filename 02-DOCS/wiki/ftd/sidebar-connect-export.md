@@ -108,5 +108,23 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 ✅ Estilos responsive y accesibles
 ✅ Ready for testing and future implementation
 
+### Diseño - Iteración 2
+**Commit:** 02dfdfe
+
+**Cambios en layout:**
+- Grid: 2-column → single-column full-width
+- Botones: vertical (icon-label) → horizontal (icon | label)
+- Icon posición: bottom → left
+- Icon tamaño: 20px → 24px
+- Padding optimizado: 12px 8px → 12px 14px
+- Transición suave: `translateX(2px)` en hover
+- Alineación: `flex-start` para mejor composición
+
+**Resultado:**
+- Botones más prominentes y accesibles
+- Layout moderno pero simple
+- Consistente con estilos del proyecto (ps-head pattern)
+- Mejor aprovechamiento del ancho disponible
+
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
