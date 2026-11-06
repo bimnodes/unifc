@@ -199,5 +199,51 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Sensación de profundidad 3D
 - Fiel al estilo del proyecto pero con más presencia
 
+### Diseño - Iteración 6: Opción B - Badge-style con layout horizontal limpio
+**Commit:** 8eed53e
+
+**Cambios en layout:**
+- Vertical centrado → Horizontal
+- Badge circular (36px) a la izquierda
+- Label flexible en el centro
+- Arrow indicator a la derecha (hidden by default)
+
+**Iconos rediseñados:**
+- Todos con stroke blanco (2px)
+- Simplificados para legibilidad dentro de badge
+- SVG 18px dentro de 36px badge
+
+**Badge circular:**
+- Background: primary color
+- Border-radius: 50% (círculo perfecto)
+- Icono: white 18px stroke
+- Hover: scale 1.15 + soft shadow
+
+**Botón base:**
+- Minimal border: subtle, sin énfasis
+- Background: ps-card (blanco/claro)
+- Gap: 12px espaciado
+- Padding: 12px 14px
+- Border-radius: 10px
+
+**Efectos en hover:**
+- Badge: expande a 1.15 + sombra
+- Arrow: aparece animado (fade + slide in)
+- Background: tint primary muy sutil (5%)
+- Border: color primary más visible (25%)
+
+**Arrow indicator:**
+- Flecha → a la derecha
+- Opacity: 0 → 1 en hover
+- Transform: translateX(-4px) → translateX(0)
+- Color: primary
+
+**Resultado:**
+- Limpio y minimalista (Apple-like)
+- Iconos circulares prominentes
+- Layout horizontal intuitivo
+- Interactividad clara y delightful
+- Profesional sin ser ostentatious
+
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
