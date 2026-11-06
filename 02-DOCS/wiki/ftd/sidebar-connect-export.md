@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: worktree-sidebar-sections
-status: in_progress
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
 ---
 
 # Nuevas secciones en el panel lateral: Conectar con y Exportar
@@ -77,3 +79,6 @@ Cambios realizados:
 ✅ Traducciones en 3 idiomas (en, es, de)
 ✅ Iconos SVG definidos
 ✅ Listo para mergear
+
+## Next
+Fusionado en main el 2026-11-06 (e67531a).
