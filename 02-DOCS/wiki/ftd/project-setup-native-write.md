@@ -1,6 +1,6 @@
 # Project setup written to the IFC's standard places (phases 3b/3c)
 
-**Status:** 🟡 In review
+**Status:** ✅ Shipped (PR #22, verified in another IFC program)
 **Branch:** `feature/project-setup-native-write`
 **Spec:** [`asdd/project-setup-native-write.md`](../asdd/project-setup-native-write.md)
 **Author:** Claude Code
@@ -27,8 +27,8 @@ The panel values lived only in `Pset_UniFC_ProjectSetup`, so other IFC programs 
 - ✅ `npm run build`, `oxlint`, `npm test` green
 - ✅ Run in memory on a real Revit 26 IFC: values land in the right attributes, original not modified
 - ✅ `/code-review medium`: 7 findings, 4 fixed, 3 recorded (see Audit)
-- ⬜ Manual check: download from the preview and open in another IFC program
-- ⬜ Merge to `main` (human review)
+- ✅ Manual check: downloaded from the preview and opened in another IFC program
+- ✅ Merged to `main` (PR #22)
 
 ## Audit (`/code-review medium`, 2026-11-05)
 **Fixed**
