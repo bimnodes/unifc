@@ -18,67 +18,95 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 
 ## Scope
 
-**Dentro:**
-- Agregar sección "Exportar" con ComingSoonView (placeholder)
-- Agregar sección "Conectar con" con ComingSoonView (placeholder)
-- Posicionar ambas justo antes de "Ajustes" en el orden de secciones
-- Crear iconos SVG para ambas secciones
-- Asignar colores de acento únicos a cada sección
+**Parte 1 - Secciones principales:**
+- [x] Agregar sección "Exportar" al panel lateral
+- [x] Agregar sección "Conectar con" al panel lateral
+- [x] Posicionar ambas justo antes de "Ajustes"
+- [x] Crear iconos SVG para ambas secciones
+- [x] Asignar colores de acento únicos
+
+**Parte 2 - Subsecciones de Exportar:**
+- [x] Crear componente ExportView con 5 formatos
+- [x] Implementar botones para: PDF, CSV, DWG, DXF, Paquete
+- [x] Agregar iconos emoji para cada formato
+- [x] Agregar estilos CSS para grid y botones
+- [x] Agregar claves de traducción para descriptions
 
 **Fuera:**
 - Implementar funcionalidad real de exportación (futura)
 - Implementar funcionalidad real de conexión con servicios (futura)
-- Cambios en CSS más allá de lo necesario para las nuevas secciones
 
 ## Checklist
 
+### Secciones principales
 - [x] Definir iconos SVG para Exportar
 - [x] Definir iconos SVG para Conectar con
-- [x] Agregar sección "Exportar" a la lista de sections en PropertiesDock
-- [x] Agregar sección "Conectar con" a la lista de sections
-- [x] Asignar colores de acento únicos a ambas secciones
-- [x] Agregar claves de traducción en locales (en.json, es.json, de.json)
-- [x] Verificar que el orden sea: ..., presentations, exportar, conectar, settings
-- [x] Testear en navegador - iconos visibles, colores correctos, secciones collapsables
+- [x] Agregar ambas secciones a PropertiesDock
+- [x] Asignar colores de acento únicos
+- [x] Verificar orden: presentations → export → connect → settings
+
+### Subsecciones de Exportación
+- [x] Crear componente ExportView.tsx
+- [x] Implementar 5 formatos: PDF, CSV, DWG, DXF, Package
+- [x] Agregar iconos emoji únicos para cada formato
+- [x] Agregar estilos CSS para grid 2-column
+- [x] Agregar estilos para botones con hover/focus/active
+- [x] Agregar claves de traducción para todas las descripciones
+- [x] Traducir descripciones a 3 idiomas (en, es, de)
+- [x] Integrar ExportView en sección "export"
 
 ## Evidence
 
-**Commit:** dbb13ee — Implementación completada
+### Parte 1: Secciones principales
+**Commits:** dbb13ee, e67531a
 
-Cambios realizados:
-- `src/projectSetup/PropertiesDock.tsx`:
-  - Actualizada la type `SectionId` para incluir 'export' y 'connect'
-  - Agregada sección "export" con icon de descarga e iconos SVG personalizados
-  - Agregada sección "connect" con icon de conexión e iconos SVG personalizados
-  - Colores de acento: Export (cyan: #06b6d4, #0891b2), Connect (teal: #14b8a6, #0d9488)
-  - Ambas usan ComingSoonView como placeholder
-  - Orden verificado: presentations → export → connect → settings
+**Cambios en PropertiesDock.tsx:**
+- Actualizada type `SectionId` con 'export' y 'connect'
+- Agregadas 2 nuevas secciones con iconos SVG y colores únicos
+- Colores: Export (cyan: #06b6d4, #0891b2), Connect (teal: #14b8a6, #0d9488)
+- Orden: presentations → export → connect → settings
 
-- `src/locales/en.json`:
-  - `export.title`: "Export"
-  - `export.desc`: "Export project data in various formats."
-  - `connect.title`: "Connect with"
-  - `connect.desc`: "Connect and synchronize with external services."
+**Traducciones agregadas en 3 idiomas:**
+- `export.title`, `export.desc`, `connect.title`, `connect.desc`
 
-- `src/locales/es.json`:
-  - `export.title`: "Exportar"
-  - `export.desc`: "Exporta datos del proyecto en varios formatos."
-  - `connect.title`: "Conectar con"
-  - `connect.desc`: "Conecta y sincroniza con servicios externos."
+### Parte 2: Subsecciones de Exportación
+**Commit:** bdd0051
 
-- `src/locales/de.json`:
-  - `export.title`: "Exportieren"
-  - `export.desc`: "Exportieren Sie Projektdaten in verschiedenen Formaten."
-  - `connect.title`: "Verbindung herstellen mit"
-  - `connect.desc`: "Verbinden und synchronisieren Sie mit externen Diensten."
+**Nuevos archivos:**
+- `src/projectSetup/ExportView.tsx`: Componente con 5 botones de exportación
+
+**Cambios en PropertiesDock.tsx:**
+- Import de ExportView
+- Sección "export" usa ExportView en lugar de ComingSoonView
+- handleExport callback ready para implementación futura
+
+**Nuevos estilos en ProjectSetupPanel.css:**
+- `.ps-export`: Contenedor flex
+- `.ps-export-grid`: Grid 2-column con gap de 8px
+- `.ps-export-btn`: Botón con hover/focus/active effects
+- `.ps-export-label`, `.ps-export-icon`: Estilos para texto e icono
+
+**Formatos de exportación (5 opciones):**
+1. PDF 📄 - Document export
+2. CSV 📊 - Spreadsheet export
+3. DWG 🏗️ - AutoCAD drawing
+4. DXF 🎨 - AutoCAD interchange
+5. Package 📦 - Complete project package
+
+**Traducciones agregadas (15 nuevas claves):**
+- `export.format.{pdf,csv,dwg,dxf,package}.desc`
+- `export.format.package`: "Package" (en inglés)
+- Igual en español e alemán
 
 ## Status
 
-✅ Completado
-✅ Código verificado
+✅ Completado en 2 fases
+✅ Secciones principales (fase 1) - merged
+✅ Subsecciones de exportación (fase 2) - merged
+✅ Código verificado - sin errores TypeScript
 ✅ Traducciones en 3 idiomas (en, es, de)
-✅ Iconos SVG definidos
-✅ Listo para mergear
+✅ Estilos responsive y accesibles
+✅ Ready for testing and future implementation
 
 ## Next
-Fusionado en main el 2026-11-06 (e67531a).
+Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
