@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color } from 'three'
+import { Color as ThreeColor } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -9,6 +9,7 @@ import { writeProject } from './projectSetup/ifcNativeWrite'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
+import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
 
 interface IFCViewerProps {
@@ -45,6 +46,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
   const [selectedElement, setSelectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
+  const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
@@ -158,7 +160,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         if (scene) {
           const threeScene = (scene as any)?.scene
           if (threeScene) {
-            threeScene.background = new Color(0xffffff)
+            threeScene.background = new ThreeColor(0xffffff)
           }
         }
 
@@ -171,11 +173,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         const blobUrl = URL.createObjectURL(blob)
         console.log('Blob URL created:', blobUrl)
         try {
+          setModelLoadStage('loading-geometry')
           console.log('Calling loadIfcUrl with fitToFrame=true')
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
-          // Store space IDs for filtering during selection
+          setModelLoadStage('processing-spaces')
           const modelID = viewer.IFC.getModelID()
           if (modelID !== null) {
             try {
@@ -186,6 +189,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               console.error('Error getting spaces:', err)
             }
           }
+
+          setModelLoadStage(null)
 
           const handleCanvasClick = async (event: MouseEvent) => {
             console.log('Canvas clicked at:', event.clientX, event.clientY)
@@ -314,6 +319,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           </button>
         </div>
       </header>
+
+      <ProgressForm stage={modelLoadStage || 'preparing'} isVisible={modelLoadStage !== null} />
 
       {askOverwrite && target && (
         <div
