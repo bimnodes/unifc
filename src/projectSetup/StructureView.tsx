@@ -8,16 +8,29 @@ function Node({ node, level }: { node: StructureNode; level: number }) {
 
   return (
     <li>
-      <div className="ps-node" style={{ paddingLeft: 10 + level * 16 }}>
+      <div className="ps-node" style={{ paddingLeft: 10 + level * 14 }}>
         <span className={`ps-node-dot ps-node-${node.type.toLowerCase()}`} aria-hidden="true" />
-        <span className="ps-node-name">{node.name || typeLabel}</span>
-        {node.name && <span className="ps-node-type">{typeLabel}</span>}
-        {node.elevation !== null && <span className="ps-count">{node.elevation.toFixed(2)} m</span>}
-        {node.elements > 0 && (
-          <span className="ps-count" title={t('structure.elements')}>
-            {node.elements}
-          </span>
-        )}
+        <div className="ps-node-main">
+          <span className="ps-node-name">{node.name || typeLabel}</span>
+          <div className="ps-node-meta">
+            <span>{typeLabel}</span>
+            {node.elevation !== null && (
+              <span>
+                {t('structure.height')} <b>{node.elevation.toFixed(2)} m</b>
+              </span>
+            )}
+            {node.rooms > 0 && (
+              <span>
+                {t('structure.rooms')} <b>{node.rooms}</b>
+              </span>
+            )}
+            {node.elements > 0 && (
+              <span>
+                {t('structure.elements')} <b>{node.elements}</b>
+              </span>
+            )}
+          </div>
+        </div>
       </div>
       {node.children.length > 0 && (
         <ul className="ps-tree">

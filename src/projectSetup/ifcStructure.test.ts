@@ -35,6 +35,9 @@ test('builds the spatial tree with floors ordered by elevation and element count
   assert.equal(building.children[0].elevation, 0)
   assert.equal(building.children[0].elements, 3)
   assert.equal(building.children[0].children[0].name, 'Hall')
+  assert.equal(building.children[0].rooms, 1)
+  assert.equal(building.rooms, 1)
+  assert.equal(tree[0].rooms, 1)
 })
 
 test('files without relations list each spatial entity as a root; no structure gives an empty list', () => {

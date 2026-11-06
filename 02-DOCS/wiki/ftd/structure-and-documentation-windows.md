@@ -19,6 +19,10 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
+## Structure rows and scrollbars
+- Each level shows its name on its own line (long names wrap), and under it one box with type, height, number of rooms (`IfcSpace` below that level) and elements. Rooms are counted in `ifcStructure.ts` (`rooms`).
+- The scrollbar of every section is hidden (`.ps-body`); wheel, touch and keyboard scrolling work as before.
+
 ## Selected section goes first
 With a section selected the column shows only two headers: the selected section on top with its body filling the column, and the next section's header at the very bottom. If the selected one is the last section, the previous section's header (folded) is above it and the body runs to the bottom of the screen. The other sections are hidden; clicking the selected header folds it and shows every header again, which is how to reach a section that is not adjacent. Implemented as `visible` in `PropertiesDock.tsx`, so new sections follow it.
 

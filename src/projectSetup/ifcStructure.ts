@@ -19,6 +19,8 @@ export interface StructureNode {
   elevation: number | null
   // Elements placed directly in this level (walls, doors, ...)
   elements: number
+  // Rooms (IfcSpace) anywhere below this level
+  rooms: number
   children: StructureNode[]
 }
 
@@ -89,6 +91,7 @@ export function readStructureFromText(text: string): StructureNode[] {
         name: str(args[2]) || str(args[7]),
         elevation: Number.isNaN(elevation) ? null : elevation,
         elements: 0,
+        rooms: 0,
         children: [],
       })
     }
@@ -114,6 +117,12 @@ export function readStructureFromText(text: string): StructureNode[] {
     if (holder) holder.elements += refs(args[4]).length
   }
 
+  // Parents hold no cycles (every node has at most one parent), so this terminates
+  const countRooms = (node: StructureNode): number => {
+    node.rooms = node.children.reduce((sum, child) => sum + (child.type === 'IFCSPACE' ? 1 : 0) + countRooms(child), 0)
+    return node.rooms
+  }
+
   for (const node of nodes.values()) {
     // Floors bottom to top; everything else keeps the order of the file
     if (node.children.some(child => child.elevation !== null)) {
@@ -121,7 +130,9 @@ export function readStructureFromText(text: string): StructureNode[] {
     }
   }
 
-  return [...nodes.values()].filter(node => !hasParent.has(node.id))
+  const roots = [...nodes.values()].filter(node => !hasParent.has(node.id))
+  roots.forEach(countRooms)
+  return roots
 }
 
 export function readDocuments(bytes: Uint8Array): DocumentInfo[] {
