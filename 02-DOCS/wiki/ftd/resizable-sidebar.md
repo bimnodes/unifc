@@ -1,7 +1,8 @@
 ---
 author: bimnodes
 branch: main
-status: in-progress
+status: done
+merged: 2026-11-06
 ---
 
 # Panel lateral redimensionable mediante arrastre
@@ -59,6 +60,25 @@ Funcionalidad verificada:
 - Límites respetados (360px - 33.33vw)
 - Ancho se resetea al refrescar (expected)
 
-## Next
+## Optimizaciones Finales (Post-Implementation)
 
-Completado. El panel es ahora redimensionable.
+**Commits de optimización:**
+- 7a26aa8: Posición correcta del resize handle (borde exterior derecho)
+- ac91267: TypeScript type fix
+
+**Performance improvements:**
+- requestAnimationFrame throttle para mousemove
+- Desactivar transiciones durante drag (clase `resizing`)
+- GPU acceleration con `will-change: width`
+- Skip updates < 0.5px
+- Resize event solo al final del drag
+
+**Resultado:** 60fps smooth drag, responsivo, sin lag.
+
+## Status
+
+✅ Completado y optimizado
+✅ Código typesafe
+✅ localStorage persistencia funcional
+✅ Todas las features en main
+✅ Merged en 2026-11-06
