@@ -10,27 +10,30 @@ function Node({ node, level }: { node: StructureNode; level: number }) {
     <li>
       <div className="ps-node" style={{ paddingLeft: 10 + level * 14 }}>
         <span className={`ps-node-dot ps-node-${node.type.toLowerCase()}`} aria-hidden="true" />
-        <div className="ps-node-main">
-          <span className="ps-node-name">{node.name || typeLabel}</span>
-          <div className="ps-node-meta">
-            <span>{typeLabel}</span>
-            {node.elevation !== null && (
-              <span>
-                {t('structure.height')} <b>{node.elevation.toFixed(2)} m</b>
-              </span>
-            )}
-            {node.rooms > 0 && (
+        {node.type === 'IFCBUILDINGSTOREY' ? (
+          // Levels are the only rows with a box: name and number, and under them height and rooms
+          <div className="ps-level">
+            <div className="ps-level-head">
+              <span className="ps-node-name">{node.name || typeLabel}</span>
+              {node.number !== null && <span className="ps-level-number">{node.number}</span>}
+            </div>
+            <div className="ps-level-meta">
+              {node.elevation !== null && (
+                <span>
+                  {t('structure.height')} <b>{node.elevation.toFixed(2)} m</b>
+                </span>
+              )}
               <span>
                 {t('structure.rooms')} <b>{node.rooms}</b>
               </span>
-            )}
-            {node.elements > 0 && (
-              <span>
-                {t('structure.elements')} <b>{node.elements}</b>
-              </span>
-            )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <span className="ps-node-name">{node.name || typeLabel}</span>
+            {node.name && <span className="ps-node-type">{typeLabel}</span>}
+          </>
+        )}
       </div>
       {node.children.length > 0 && (
         <ul className="ps-tree">

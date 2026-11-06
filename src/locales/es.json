@@ -16,7 +16,6 @@
   "calc.desc": "Cantidades, superficies y mediciones del modelo.",
   "calc.title": "Cálculos",
   "structure.empty": "Este archivo no contiene estructura espacial (proyecto, parcela, edificio, plantas).",
-  "structure.elements": "Elementos",
   "structure.type.IFCPROJECT": "Proyecto",
   "structure.type.IFCSITE": "Parcela",
   "structure.type.IFCBUILDING": "Edificio",
