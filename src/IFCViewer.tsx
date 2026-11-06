@@ -142,7 +142,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         })
         viewerRef.current = viewer
 
+        console.log('Setting wasm path to /wasm/')
         await viewer.IFC.setWasmPath('/wasm/')
+        console.log('Wasm path set. Adding grid and axes.')
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
@@ -160,9 +162,18 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
+        console.log('Loading IFC bytes:', ifcBytes.length, 'bytes')
         const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
-        const ifcFile = new File([blob], 'model.ifc', { type: 'application/x-step' })
-        await viewer.IFC.loadIfc(ifcFile, true)
+        const blobUrl = URL.createObjectURL(blob)
+        console.log('Blob URL created:', blobUrl)
+        try {
+          console.log('Calling loadIfcUrl with fitToFrame=true')
+          await viewer.IFC.loadIfcUrl(blobUrl, true)
+          console.log('IFC loaded successfully')
+        } finally {
+          URL.revokeObjectURL(blobUrl)
+          console.log('Blob URL revoked')
+        }
 
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
