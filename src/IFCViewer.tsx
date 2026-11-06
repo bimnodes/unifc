@@ -43,6 +43,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [askOverwrite, setAskOverwrite] = useState(false)
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
+  const [selectedElement, setSelectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
 
@@ -55,6 +56,30 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     const timer = setTimeout(() => setNoChanges(false), 3000)
     return () => clearTimeout(timer)
   }, [noChanges])
+
+  useEffect(() => {
+    if (!viewerRef.current) return
+    const viewer = viewerRef.current
+
+    const handleCanvasClick = async (event: MouseEvent) => {
+      if (!viewer.context) return
+      const result = await viewer.IFC.selector.pickIfcItem()
+      if (result) {
+        const { modelID, id } = result
+        const props = await viewer.IFC.getProperties(modelID, id, true)
+        const typeName = props?.type || 'Unknown'
+        const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
+        setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
+        setTimeout(() => setSelectedElement(null), 3000)
+      }
+    }
+
+    const canvas = (viewer.context as any)?.canvas
+    if (canvas) canvas.addEventListener('click', handleCanvasClick)
+    return () => {
+      if (canvas) canvas.removeEventListener('click', handleCanvasClick)
+    }
+  }, [viewerRef.current])
 
   useEffect(() => {
     if (!hasUnsaved) return
@@ -240,6 +265,27 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           isNewProject={isNewProject}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+        {selectedElement && (
+          <div
+            style={{
+              position: 'fixed',
+              left: selectedElement.x + 10,
+              top: selectedElement.y + 10,
+              background: 'rgba(0,0,0,0.8)',
+              color: 'white',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              fontSize: '13px',
+              pointerEvents: 'none',
+              zIndex: 50,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+            }}
+          >
+            <div style={{ fontWeight: 600 }}>{selectedElement.type}</div>
+            <div style={{ fontSize: '12px', color: '#ccc' }}>{selectedElement.name}</div>
+          </div>
+        )}
       </div>
     </div>
   )
