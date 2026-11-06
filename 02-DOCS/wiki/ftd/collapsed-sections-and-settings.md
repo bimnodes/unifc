@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: feat/collapsed-sections-and-settings
-status: in-progress
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
 ---
 
 # Panel lateral: secciones contraídas por defecto + Presentaciones y Ajustes
@@ -45,5 +47,4 @@ Cambios verificados:
 - Colores asignados: Presentaciones #d97706 (amber), Ajustes #8b5cf6 (purple)
 
 ## Next
-
-Push a GitHub y merge automático a main.
+Fusionado en main el 2026-11-06 (06be600).
