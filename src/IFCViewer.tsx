@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
-import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
@@ -58,49 +57,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     return () => clearTimeout(timer)
   }, [noChanges])
 
-  useEffect(() => {
-    if (!viewerRef.current) return
-    const viewer = viewerRef.current
-    console.log('Setting up element selection listener. Viewer:', viewer)
-
-    const handleCanvasClick = async (event: MouseEvent) => {
-      console.log('Canvas clicked at:', event.clientX, event.clientY)
-      if (!viewer.context) {
-        console.log('No viewer context')
-        return
-      }
-      try {
-        console.log('Calling pickIfcItem()')
-        const result = await viewer.IFC.selector.pickIfcItem()
-        console.log('pickIfcItem result:', result)
-        if (result) {
-          const { modelID, id } = result
-          console.log('Fetching properties for modelID:', modelID, 'id:', id)
-          const props = await viewer.IFC.getProperties(modelID, id, true)
-          console.log('Properties:', props)
-          const typeName = props?.type || 'Unknown'
-          const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
-          console.log('Setting selected element:', typeName, elementName)
-          setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
-          setTimeout(() => setSelectedElement(null), 3000)
-        } else {
-          console.log('No element picked')
-        }
-      } catch (err) {
-        console.error('Error picking element:', err)
-      }
-    }
-
-    const canvas = (viewer.context as any)?.canvas
-    console.log('Canvas element:', canvas)
-    if (canvas) {
-      canvas.addEventListener('click', handleCanvasClick)
-      console.log('Click listener attached')
-    }
-    return () => {
-      if (canvas) canvas.removeEventListener('click', handleCanvasClick)
-    }
-  }, [viewerRef.current])
 
   useEffect(() => {
     if (!hasUnsaved) return
@@ -217,6 +173,37 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           console.log('Calling loadIfcUrl with fitToFrame=true')
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
+
+          const handleCanvasClick = async (event: MouseEvent) => {
+            console.log('Canvas clicked at:', event.clientX, event.clientY)
+            try {
+              console.log('Calling pickIfcItem()')
+              const pickResult = await viewer.IFC.selector.pickIfcItem()
+              console.log('pickIfcItem result:', pickResult)
+              if (pickResult) {
+                const { modelID, id } = pickResult
+                console.log('Fetching properties for modelID:', modelID, 'id:', id)
+                const props = await viewer.IFC.getProperties(modelID, id, true)
+                console.log('Properties:', props)
+                const typeName = props?.type || 'Unknown'
+                const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
+                console.log('Setting selected element:', typeName, elementName)
+                setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
+                setTimeout(() => setSelectedElement(null), 3000)
+              } else {
+                console.log('No element picked')
+              }
+            } catch (err) {
+              console.error('Error picking element:', err)
+            }
+          }
+
+          const canvas = (viewer as any).context?.canvas
+          console.log('Canvas element after IFC load:', canvas)
+          if (canvas) {
+            canvas.addEventListener('click', handleCanvasClick)
+            console.log('Click listener attached after IFC load')
+          }
 
         } catch (loadError) {
           console.error('Failed to load IFC via loadIfcUrl:', loadError)
