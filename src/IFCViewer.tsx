@@ -192,17 +192,16 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             try {
               console.log('Calling pickIfcItem()')
               const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
-              let pickResult = await viewer.IFC.selector.pickIfcItem()
-
-              // Skip spaces - if picked a space, keep trying
-              let attempts = 0
-              while (pickResult && hiddenSpaces?.has(pickResult.id) && attempts < 5) {
-                console.log('Skipped space ID:', pickResult.id)
-                pickResult = await viewer.IFC.selector.pickIfcItem()
-                attempts++
-              }
+              const pickResult = await viewer.IFC.selector.pickIfcItem()
 
               console.log('pickIfcItem result:', pickResult)
+
+              // Skip if it's a space - don't show tooltip
+              if (pickResult && hiddenSpaces?.has(pickResult.id)) {
+                console.log('Clicked on space ID:', pickResult.id, '- ignoring')
+                return
+              }
+
               if (pickResult) {
                 const { modelID, id } = pickResult
                 console.log('Fetching properties for modelID:', modelID, 'id:', id)
