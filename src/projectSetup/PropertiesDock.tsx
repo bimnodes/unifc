@@ -34,11 +34,20 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
   const [openSection, setOpenSection] = useState<SectionId | null>(null)
-  const [panelWidth, setPanelWidth] = useState(360)
+  const [panelWidth, setPanelWidth] = useState(() => {
+    const saved = localStorage.getItem('unifc-panel-width')
+    return saved ? Math.max(360, Math.min(parseFloat(saved), window.innerWidth / 3)) : 360
+  })
   const firstRender = useRef(true)
   const panelRef = useRef<HTMLElement>(null)
   const isDragging = useRef(false)
-  const dragStart = useRef(0)
+  const dragStartX = useRef(0)
+  const dragStartWidth = useRef(0)
+
+  // Save panel width to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('unifc-panel-width', panelWidth.toString())
+  }, [panelWidth])
 
   // The 3D viewer sizes itself on window resize: nudge it once the dock finishes animating
   useEffect(() => {
@@ -56,29 +65,35 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging.current) return
 
-      const deltaX = e.clientX - dragStart.current
-      const newWidth = Math.max(360, Math.min(panelWidth + deltaX, window.innerWidth / 3))
+      const deltaX = e.clientX - dragStartX.current
+      const newWidth = Math.max(360, Math.min(dragStartWidth.current + deltaX, window.innerWidth / 3))
       setPanelWidth(newWidth)
+      window.dispatchEvent(new Event('resize'))
     }
 
     const handleMouseUp = () => {
       isDragging.current = false
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
     }
 
     if (isDragging.current) {
       document.addEventListener('mousemove', handleMouseMove)
       document.addEventListener('mouseup', handleMouseUp)
-      return () => {
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
-      }
     }
-  }, [panelWidth])
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [])
 
   const handleResizeStart = (e: React.MouseEvent) => {
-    isDragging.current = true
-    dragStart.current = e.clientX
     e.preventDefault()
+    e.stopPropagation()
+    isDragging.current = true
+    dragStartX.current = e.clientX
+    dragStartWidth.current = panelWidth
   }
 
   const sections: Section[] = [
@@ -223,12 +238,14 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
             ))}
       </div>
 
-      {/* Bar along the whole edge: collapses the dock to the icon strip and back, also used for resize drag */}
+      {/* Resize handle: vertical line on the right edge to drag and resize */}
+      {open && <div className="ps-resize" onMouseDown={handleResizeStart} title="Drag to resize" />}
+
+      {/* Bar along the whole edge: collapses the dock to the icon strip and back */}
       {open && (
         <button
           className="ps-edge"
           onClick={() => setOpen(o => !o)}
-          onMouseDown={handleResizeStart}
           aria-expanded={open}
           aria-label={t('dock.close')}
           title={t('dock.close')}
