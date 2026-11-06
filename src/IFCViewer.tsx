@@ -181,12 +181,26 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             try {
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
               ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
+              console.log('Found', spaces.length, 'spaces to hide')
 
-              // Remove spaces from the visible geometry using the internal loader's IFCManager
+              // Access the internal loader to get all element IDs
               const loader = (viewer.IFC as any).loader
-              if (loader?.ifcManager) {
-                loader.ifcManager.removeFromSubset(modelID, spaces)
-                console.log('Removed', spaces.length, 'spaces from visible geometry')
+              if (loader?.ifcManager?.state?.models?.[modelID]) {
+                const model = loader.ifcManager.state.models[modelID]
+                const allIds = Object.keys(model.types).map(id => parseInt(id, 10))
+                const nonSpaceIds = allIds.filter(id => !spaces.includes(id))
+
+                console.log('Total elements:', allIds.length, 'Non-space:', nonSpaceIds.length)
+
+                // Create a subset with all non-space elements, replacing the original geometry
+                if (nonSpaceIds.length > 0 && loader.ifcManager.subsets) {
+                  const subset = loader.ifcManager.createSubset({
+                    modelID,
+                    ids: nonSpaceIds,
+                    removePrevious: true
+                  })
+                  console.log('Created subset hiding spaces, mesh:', subset?.name)
+                }
               }
             } catch (err) {
               console.error('Error hiding spaces:', err)
