@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useLanguage } from '../hooks/useLanguage'
 import { ComingSoonView } from './ComingSoonView'
 import { DocumentsView } from './DocumentsView'
+import { ExportView } from './ExportView'
 import type { SetupValues } from './ifcSetup'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
@@ -159,7 +160,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       title: t('export.title'),
       icon: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5M12 15V3'],
       accent: ['#06b6d4', '#0891b2'],
-      content: <ComingSoonView descriptionKey="export.desc" />,
+      content: <ExportView />,
     },
     {
       id: 'connect',

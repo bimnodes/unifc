@@ -506,3 +506,60 @@ button.ps-icon:hover {
   font-size: 13px;
   color: var(--text-secondary);
 }
+
+/* Export view: grid of export format buttons */
+.ps-export {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ps-export-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ps-export-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--ps-border);
+  border-radius: 10px;
+  background: var(--ps-input);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.ps-export-btn:hover {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ps-export-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.ps-export-btn:active {
+  transform: scale(0.96);
+}
+
+.ps-export-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ps-export-icon {
+  font-size: 20px;
+  line-height: 1;
+}
