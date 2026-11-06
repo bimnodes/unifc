@@ -160,9 +160,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
-        const ifcBlob = new Blob([ifcBytes as BlobPart], { type: 'application/x-step' })
-        const ifcFile = new File([ifcBlob], 'model.ifc')
-        await (viewer.IFC as any).loadIfc(ifcFile)
+        const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
+        const ifcFile = new File([blob], 'model.ifc', { type: 'application/x-step' })
+        await viewer.IFC.loadIfc(ifcFile, true)
 
         const handleResize = () => {
           const canvas = (viewer as any).context?.canvas
