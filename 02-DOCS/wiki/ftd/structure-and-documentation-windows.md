@@ -19,6 +19,9 @@ The repo has no BIM reference documents beyond its own specs, so the layout foll
 - Read-only for now; empty files show an explanatory message.
 - Translations (`structure.*`, `docs.*`) in `de`, `en`, `es`.
 
+## Section colours
+Every section has its own accent (`accent` in `PropertiesDock.tsx`; required, so new sections must pick one): Project setup blue `#2563eb`, Structure teal `#0d9488`, Documentation orange `#ea580c`. The accent re-points `--primary*` inside the section, so the icon, header tint, left bar, focus rings and counters all follow it, in light and dark mode.
+
 ## Checklist
 - ✅ `PropertiesDock` with the three stacked sections (first version used tabs, the second put the panels side by side; both replaced)
 - ✅ Structure tree and document cards

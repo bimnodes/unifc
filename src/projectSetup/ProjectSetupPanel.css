@@ -47,6 +47,7 @@
 
 .ps-section.open {
   flex: 1 1 0;
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .ps-section:not(.open) {
@@ -64,7 +65,8 @@
 }
 
 .ps-section.open .ps-head {
-  border-bottom: 1px solid var(--ps-border);
+  background: color-mix(in srgb, var(--primary) 9%, var(--ps-card));
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 30%, var(--ps-border));
 }
 
 .ps-head-main {
@@ -95,7 +97,7 @@
   border-radius: 10px;
   background: var(--ps-grad);
   color: #fff;
-  box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.7);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--primary) 75%, transparent);
   border: none;
   padding: 0;
   cursor: pointer;
@@ -136,6 +138,7 @@ button.ps-icon:hover {
 
 .ps-section.open .ps-fold {
   transform: none;
+  color: var(--primary);
 }
 
 /* Collapses the whole column to an icon strip */
