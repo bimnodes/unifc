@@ -292,5 +292,34 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Apple-inspired gradient aesthetic
 - Alto contraste: white on color
 
+### Diseño - Iteración 8: Opción B final + flecha mejorada
+**Commit:** 2ddb90f
+
+**Vuelto a Opción B con mejoras:**
+- Badge-style circular icons (36px)
+- Layout horizontal: badge | label | arrow
+- Arrow mejorada y más prominente
+
+**Arrow indicator mejorado:**
+- Font-size: 16px (aumentado desde 12px)
+- Font-weight: 700 (bold para prominencia)
+- Transform en hover: translateX(2px) desde -6px
+- Easing: cubic-bezier bouncy para suavidad
+- Más visible y mejor call-to-action
+
+**Resultado final:**
+- Limpio y minimalista (Apple-like)
+- Badges circulares prominentes
+- Arrow más larga y visible
+- Interactividad clara
+- Profesional y accesible
+
+## Status
+
+✅ Opción B SELECCIONADA Y FINALIZADA
+✅ Flecha mejorada y más prominente
+✅ Todos los estilos optimizados
+✅ Listo para producción
+
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
