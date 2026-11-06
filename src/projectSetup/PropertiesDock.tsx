@@ -7,7 +7,7 @@ import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
-type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans' | 'presentations' | 'settings'
+type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans' | 'presentations' | 'export' | 'connect' | 'settings'
 
 interface PropertiesDockProps {
   ifcBytes: Uint8Array
@@ -153,6 +153,20 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       icon: ['M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z', 'M13 3v6h6M9 12h6M9 15h6'],
       accent: ['#d97706', '#b45309'],
       content: <ComingSoonView descriptionKey="presentations.desc" />,
+    },
+    {
+      id: 'export',
+      title: t('export.title'),
+      icon: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5M12 15V3'],
+      accent: ['#06b6d4', '#0891b2'],
+      content: <ComingSoonView descriptionKey="export.desc" />,
+    },
+    {
+      id: 'connect',
+      title: t('connect.title'),
+      icon: ['M12 3v6m0 0v6M3 9h6m0 0h6', 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z'],
+      accent: ['#14b8a6', '#0d9488'],
+      content: <ComingSoonView descriptionKey="connect.desc" />,
     },
     {
       id: 'settings',
