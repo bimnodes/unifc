@@ -198,11 +198,19 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             }
           }
 
-          const canvas = (viewer as any).context?.canvas
+          const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
           console.log('Canvas element after IFC load:', canvas)
           if (canvas) {
             canvas.addEventListener('click', handleCanvasClick)
             console.log('Click listener attached after IFC load')
+          } else {
+            console.log('Canvas not found in container. Trying viewer.context.domElement')
+            const domElement = (viewer as any).context?.domElement
+            console.log('Viewer domElement:', domElement)
+            if (domElement && domElement instanceof HTMLCanvasElement) {
+              domElement.addEventListener('click', handleCanvasClick)
+              console.log('Click listener attached to viewer domElement')
+            }
           }
 
         } catch (loadError) {
