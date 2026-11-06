@@ -171,7 +171,7 @@ function App() {
 
       setIfcBytes(data)
       setInitialSetup({})
-      setProgressStage('complete')
+      setProgressStage(null)
       setView('editor')
 
     } catch (error) {
@@ -228,7 +228,7 @@ function App() {
 
       setIfcBytes(data)
       setInitialSetup(readProjectValues(data, SETUP_FIELD_IDS))
-      setProgressStage('complete')
+      setProgressStage(null)
       setView('editor')
 
     } catch (error) {
