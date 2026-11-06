@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
+import { ComingSoonView } from './ComingSoonView'
 import { DocumentsView } from './DocumentsView'
 import type { SetupValues } from './ifcSetup'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
-type SectionId = 'setup' | 'structure' | 'docs'
+type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans'
 
 interface PropertiesDockProps {
   ifcBytes: Uint8Array
@@ -72,6 +73,30 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       accent: ['#ea580c', '#c2410c'],
       content: <DocumentsView ifcBytes={ifcBytes} />,
     },
+    {
+      id: 'calc',
+      title: t('calc.title'),
+      icon: [
+        'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
+        'M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01',
+      ],
+      accent: ['#7c3aed', '#6d28d9'],
+      content: <ComingSoonView descriptionKey="calc.desc" />,
+    },
+    {
+      id: 'objects',
+      title: t('objects.title'),
+      icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M12 12l8-4.5M12 12v9M12 12L4 7.5'],
+      accent: ['#e11d48', '#be123c'],
+      content: <ComingSoonView descriptionKey="objects.desc" />,
+    },
+    {
+      id: 'plans',
+      title: t('plans.title'),
+      icon: ['M3 4h18v16H3z', 'M3 9h18M9 4v16M13 14h4M13 17h4'],
+      accent: ['#65a30d', '#4d7c0f'],
+      content: <ComingSoonView descriptionKey="plans.desc" />,
+    },
   ]
 
   // Re-points the theme colours, so everything inside the section (icon, focus rings, counters) follows
@@ -84,70 +109,70 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
     }) as CSSProperties
 
   const icon = (section: Section) => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       {section.icon.map(d => (
         <path key={d} d={d} />
       ))}
     </svg>
   )
 
-  if (!open) {
-    // Icon strip: an icon opens the dock on that section
-    return (
-      <aside className="ps-panel collapsed">
-        {sections.map(section => (
-          <button
-            key={section.id}
-            className="ps-icon"
-            style={accentStyle(section)}
-            title={section.title}
-            aria-label={section.title}
-            onClick={() => {
-              setOpenSection(section.id)
-              setOpen(true)
-            }}
-          >
-            {icon(section)}
-          </button>
-        ))}
-      </aside>
-    )
-  }
-
   return (
-    <aside className="ps-panel">
-      {sections.map((section, index) => {
-        const expanded = openSection === section.id
+    <aside className={`ps-panel${open ? '' : ' collapsed'}`}>
+      <div className="ps-stack">
+        {open
+          ? sections.map(section => {
+              const expanded = openSection === section.id
 
-        return (
-          <section className={`ps-section${expanded ? ' open' : ''}`} key={section.id} style={accentStyle(section)}>
-            <div className="ps-head">
+              return (
+                <section className={`ps-section${expanded ? ' open' : ''}`} key={section.id} style={accentStyle(section)}>
+                  <button
+                    className="ps-head"
+                    aria-expanded={expanded}
+                    onClick={() => setOpenSection(expanded ? null : section.id)}
+                  >
+                    <span className="ps-icon">{icon(section)}</span>
+                    <h2>{section.title}</h2>
+                    <svg className="ps-fold" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  <div className="ps-body" hidden={!expanded}>
+                    {section.content}
+                  </div>
+                </section>
+              )
+            })
+          : // Icon strip: an icon opens the dock on that section
+            sections.map(section => (
               <button
-                className="ps-head-main"
-                aria-expanded={expanded}
-                onClick={() => setOpenSection(expanded ? null : section.id)}
+                key={section.id}
+                className="ps-icon"
+                style={accentStyle(section)}
+                title={section.title}
+                aria-label={section.title}
+                onClick={() => {
+                  setOpenSection(section.id)
+                  setOpen(true)
+                }}
               >
-                <span className="ps-icon">{icon(section)}</span>
-                <h2>{section.title}</h2>
-                <svg className="ps-fold" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                {icon(section)}
               </button>
-              {index === 0 && (
-                <button className="ps-toggle" onClick={() => setOpen(false)} aria-label={t('setup.close')} title={t('setup.close')}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <path d="M15 6l-6 6 6 6" />
-                  </svg>
-                </button>
-              )}
-            </div>
+            ))}
+      </div>
 
-            <div className="ps-body" hidden={!expanded}>
-              {section.content}
-            </div>
-          </section>
-        )
-      })}
+      {/* Bar along the whole edge: collapses the dock to the icon strip and back */}
+      <button
+        className="ps-edge"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-label={open ? t('dock.close') : t('dock.open')}
+        title={open ? t('dock.close') : t('dock.open')}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+          <path d={open ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+        </svg>
+      </button>
     </aside>
   )
 }
