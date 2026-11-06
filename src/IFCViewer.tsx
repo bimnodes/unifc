@@ -142,7 +142,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         })
         viewerRef.current = viewer
 
-        const wasmPath = '/node_modules/web-ifc/'
+        const wasmPath = '/node_modules/web-ifc-viewer/node_modules/web-ifc/'
         console.log('Setting wasm path to:', wasmPath)
         await viewer.IFC.setWasmPath(wasmPath)
         console.log('Wasm path set. Adding grid and axes.')
