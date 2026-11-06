@@ -308,14 +308,14 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Más visible y mejor call-to-action
 
 ### Diseño - Iteración 9: Arrow única, larga, prominente y centrada
-**Commits:** d036fa5, 54b9014
+**Commits:** d036fa5, 54b9014, 8a52db3
 
 **Arrow final:**
 - Símbolo: ⟶ (long arrow, una única flecha larga)
 - Font-size: 32px (el doble de altura, escala proporcional)
 - Line-height: 1 (mantiene proporciones)
-- Display: flex con align-items/justify-content center
-- Height: 44px (alineado con altura del botón)
+- align-self: center (flexbox vertical centering)
+- Sin altura fija (escala con contenedor)
 
 **Resultado:**
 - Única flecha el doble de grande (altura y ancho)
