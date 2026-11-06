@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
+import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
@@ -171,6 +172,28 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           console.log('Calling loadIfcUrl with fitToFrame=true')
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
+
+          const modelID = viewer.IFC.getModelID()
+          if (modelID !== null) {
+            console.log('Model ID:', modelID)
+            try {
+              const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
+              console.log('Found spaces:', spaces.length)
+              if (spaces && spaces.length > 0) {
+                const context = (viewer as any).context
+                const scene = context?.scene
+                if (scene) {
+                  spaces.forEach((spaceId: number) => {
+                    const mesh = (viewer as any).IFC.loader.ifcManager.ifcModels[modelID].getObjectById(spaceId)
+                    if (mesh) mesh.visible = false
+                  })
+                  console.log('Hid', spaces.length, 'space elements')
+                }
+              }
+            } catch (spaceError) {
+              console.error('Error hiding spaces:', spaceError)
+            }
+          }
         } catch (loadError) {
           console.error('Failed to load IFC via loadIfcUrl:', loadError)
         } finally {
