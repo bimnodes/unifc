@@ -1,6 +1,7 @@
 {
   "appTitle": "UniFC",
   "appSubtitle": "Plataforma BIM Abierta",
+  "editTitle": "Haz clic para renombrar el proyecto",
   "language": "Idioma",
   "welcomeText": "¿Qué quieres hacer?",
   "createProjectTitle": "Crear nuevo proyecto",
