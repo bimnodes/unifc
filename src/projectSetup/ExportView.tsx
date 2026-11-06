@@ -26,8 +26,8 @@ export function ExportView() {
             onClick={() => handleExport(format.id)}
             title={t(`export.format.${format.id}.desc`)}
           >
-            <span className="ps-export-label">{format.label}</span>
             <span className="ps-export-icon">{getFormatIcon(format.id)}</span>
+            <span className="ps-export-label">{format.label}</span>
           </button>
         ))}
       </div>
