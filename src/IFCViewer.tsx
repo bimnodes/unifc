@@ -184,13 +184,24 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 const threeScene = (viewer as any).context?.scene?.scene
                 if (threeScene) {
                   const spaceIds = new Set(spaces)
+                  let sampleLogged = false
                   let hidCount = 0
                   threeScene.traverse((obj: any) => {
-                    if (obj.isMesh && obj.userData) {
-                      const id = obj.userData.expressID || obj.userData.id
-                      if (id && spaceIds.has(id)) {
-                        // Mark for batch operation by setting high render order
-                        obj.renderOrder = -1000
+                    if (obj.isMesh) {
+                      // Log first few objects to understand structure
+                      if (!sampleLogged) {
+                        console.log('Sample mesh userData:', obj.userData)
+                        console.log('Sample mesh keys:', Object.keys(obj))
+                        sampleLogged = true
+                      }
+
+                      // Try different ways to find spaces
+                      const userData = obj.userData
+                      if (userData && (
+                        spaceIds.has(userData.expressID) ||
+                        spaceIds.has(userData.id) ||
+                        (userData.data && spaceIds.has(userData.data.expressID))
+                      )) {
                         if (obj.material) {
                           if (Array.isArray(obj.material)) {
                             obj.material.forEach((m: any) => {
