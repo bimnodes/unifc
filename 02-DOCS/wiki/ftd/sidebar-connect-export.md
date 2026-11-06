@@ -245,5 +245,52 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Interactividad clara y delightful
 - Profesional sin ser ostentatious
 
+### Diseño - Iteración 7: Opción A - Gradientes coloridos + iconos detallados
+**Commit:** 660acc4
+
+**Layout:**
+- Vertical centrado (icon arriba, label abajo)
+- Padding aumentado: 16px 14px
+- Gap: 9px
+- Border-radius: 12px
+
+**Colores únicos por formato:**
+- PDF: Rojo gradient (#ef4444 → #dc2626)
+- CSV: Verde gradient (#10b981 → #059669)
+- DWG: Azul gradient (#3b82f6 → #1d4ed8)
+- DXF: Naranja gradient (#f59e0b → #d97706)
+- Package: Púrpura gradient (#8b5cf6 → #7c3aed)
+
+**Background & Border:**
+- Gradient 135deg (primary → primary-hover)
+- Border: white opacity 0.2 (sutil, elegante)
+- Box-shadow: 0 4px 12px (elevation inicial)
+
+**Iconos mejorados:**
+- Fills sutiles (opacity 0.05) para profundidad
+- Líneas adicionales de detalle
+- Círculos/acentos únicos por tipo
+- Stroke variations para énfasis
+- Color: white
+
+**Efectos en hover:**
+- Elevación: translateY(-4px)
+- Shadow aumenta: 0 12px 24px
+- Border opacity: 0.2 → 0.4 (más visible)
+- Icon scale: 1.15x
+- Easing: cubic-bezier bouncy
+
+**Efectos en active:**
+- Transform: translateY(-2px) scale(0.98)
+- Shadow reducida: 0 6px 16px
+
+**Resultado:**
+- Vibrant y colorido
+- Cada formato diferenciado por color
+- Iconos sofisticados con detalle
+- Elevación y sombra profesional
+- Apple-inspired gradient aesthetic
+- Alto contraste: white on color
+
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
