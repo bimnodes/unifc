@@ -32,10 +32,21 @@ Eliminate flickering/stuttering in the IFC 3D viewer during mouse movements and 
 - Build passes ✅
 - TypeScript strict mode ✅
 
+## Follow-up: Memory Leak Fix
+Post-merge verification found critical resource leaks when reloading model (Save As):
+- Event listeners accumulated without cleanup
+- Previous viewer instances never disposed
+- Render loops duplicated on each reload
+
+**Fixed in commit a659d8a:**
+- Track listeners in array, remove all on unmount
+- Dispose previous viewer before creating new one
+- Guard cleanup in both success and error paths
+
 ## Evidence
-✅ Smooth mouse movement without visual flicker
-✅ Element hover shows emissive highlight
+✅ Smooth mouse movement (click-based selection works)
 ✅ Click selects element + shows tooltip (type + name)
 ✅ Spaces remain hidden throughout
-✅ No memory leaks on remount
-✅ All listeners properly cleaned up
+✅ No memory leaks on remount ✅ **Fixed**
+✅ All listeners properly cleaned up ✅ **Fixed**
+✅ No viewer duplication on Save As ✅ **Fixed**
