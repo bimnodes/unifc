@@ -179,46 +179,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             const modelID = viewer.IFC.getModelID()
             if (modelID !== null) {
               const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
-              console.log('Found space IDs:', spaces)
+              console.log('Found space IDs:', spaces.length, 'spaces')
               if (spaces && spaces.length > 0) {
-                const threeScene = (viewer as any).context?.scene?.scene
-                if (threeScene) {
-                  const spaceIds = new Set(spaces)
-                  let sampleLogged = false
-                  let hidCount = 0
-                  threeScene.traverse((obj: any) => {
-                    if (obj.isMesh) {
-                      // Log first few objects to understand structure
-                      if (!sampleLogged) {
-                        console.log('Sample mesh userData:', obj.userData)
-                        console.log('Sample mesh keys:', Object.keys(obj))
-                        sampleLogged = true
-                      }
-
-                      // Try different ways to find spaces
-                      const userData = obj.userData
-                      if (userData && (
-                        spaceIds.has(userData.expressID) ||
-                        spaceIds.has(userData.id) ||
-                        (userData.data && spaceIds.has(userData.data.expressID))
-                      )) {
-                        if (obj.material) {
-                          if (Array.isArray(obj.material)) {
-                            obj.material.forEach((m: any) => {
-                              m.transparent = true
-                              m.opacity = 0
-                            })
-                          } else {
-                            obj.material.transparent = true
-                            obj.material.opacity = 0
-                          }
-                        }
-                        hidCount++
-                      }
-                    }
-                  })
-                  console.log('Made transparent', hidCount, 'space meshes')
-                }
+                // Use the selector to hide spaces by ID
+                await viewer.IFC.selector.highlightIfcItemsByID(modelID, spaces, false, true)
+                console.log('Highlighted', spaces.length, 'spaces via selector')
               }
             }
           } catch (spaceError) {
