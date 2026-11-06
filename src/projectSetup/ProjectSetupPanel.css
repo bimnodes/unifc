@@ -32,22 +32,58 @@
 
 .ps-panel.collapsed {
   width: 56px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+/* Sections: Project setup, Structure and Documentation, one below the other */
+.ps-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--ps-border);
+}
+
+.ps-section.open {
+  flex: 1 1 0;
+}
+
+.ps-section:not(.open) {
+  flex: none;
 }
 
 /* Header */
 .ps-head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 12px 14px 16px;
+  padding: 0 12px 0 0;
   background: var(--ps-card);
+}
+
+.ps-section.open .ps-head {
   border-bottom: 1px solid var(--ps-border);
 }
 
-.ps-panel.collapsed .ps-head {
-  flex-direction: column;
-  padding: 12px 0;
-  gap: 14px;
+.ps-head-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 0 14px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-head-main:hover .ps-icon {
+  transform: scale(1.08);
 }
 
 .ps-icon {
@@ -66,17 +102,13 @@
   transition: transform 0.15s ease;
 }
 
-.ps-icon:hover {
+button.ps-icon:hover {
   transform: scale(1.08);
 }
 
-.ps-icon:focus-visible {
+.ps-icon:focus-visible,
+.ps-head-main:focus-visible {
   outline: 3px solid var(--primary-light);
-}
-
-/* Collapsed: the icon alone expands the panel */
-.ps-panel.collapsed .ps-toggle {
-  display: none;
 }
 
 .ps-icon svg {
@@ -93,10 +125,20 @@
   white-space: nowrap;
 }
 
-.ps-panel.collapsed .ps-head h2 {
-  display: none;
+.ps-fold {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
 }
 
+.ps-section.open .ps-fold {
+  transform: none;
+}
+
+/* Collapses the whole column to an icon strip */
 .ps-toggle {
   flex: none;
   display: grid;
@@ -259,34 +301,19 @@
   box-shadow: 0 0 0 3px var(--primary-light);
 }
 
-/* Panels sit side by side next to the viewer */
-.ps-dock {
-  flex: none;
-  display: flex;
-  min-height: 0;
-}
-
-/* Narrow screens: the panels float over the viewer */
+/* Narrow screens: the dock floats over the viewer */
 @media (max-width: 768px) {
-  .ps-dock {
+  .ps-panel {
     position: absolute;
-    z-index: 2;
     top: 0;
     bottom: 0;
     left: 0;
-    max-width: 100%;
-    align-items: flex-start;
-    pointer-events: none;
-  }
-
-  .ps-panel {
-    pointer-events: auto;
     width: min(360px, 88vw);
-    max-height: 100%;
   }
 
   .ps-panel.collapsed {
     width: 56px;
+    bottom: auto;
     border-bottom-right-radius: 14px;
   }
 }
