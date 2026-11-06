@@ -37,6 +37,7 @@ const buttonStyle = {
 export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
+  const spacesHiddenRef = useRef(false)
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -140,6 +141,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   useEffect(() => {
     if (!containerRef.current) return
 
+    spacesHiddenRef.current = false
+
     const initViewer = async () => {
       try {
         const viewer = new IfcViewerAPI({
@@ -179,12 +182,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           console.log('IFC loaded successfully. Result:', result)
 
           setModelLoadStage('processing-spaces')
-          const modelID = viewer.IFC.getModelID()
-          if (modelID !== null) {
-            try {
-              const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
-              ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
-              console.log('Found', spaces.length, 'spaces to hide')
+          if (!spacesHiddenRef.current) {
+            spacesHiddenRef.current = true
+            const modelID = viewer.IFC.getModelID()
+            if (modelID !== null) {
+              try {
+                const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
+                ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
+                console.log('Found', spaces.length, 'spaces to hide')
 
               // Use selector's pickIfcItemsByID to remove spaces from visibility
               const context = (viewer as any).context
@@ -222,8 +227,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                   }
                 })
               }
-            } catch (err) {
-              console.error('Error hiding spaces:', err)
+              } catch (err) {
+                console.error('Error hiding spaces:', err)
+              }
             }
           }
 
