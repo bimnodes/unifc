@@ -157,10 +157,47 @@ Ambas secciones se posicionan antes de "Ajustes", con Exportar encima de Conecta
 - Mejor proporción visual en el botón
 - Gap icon-label: 8px (mantiene espacio)
 
+### Diseño - Iteración 5: Opción C - Iconos 3D isométricos + efectos sofisticados
+**Commit:** b40d128
+
+**Iconos rediseñados 3D isométricos:**
+- PDF: documento isométrico con líneas de contenido y punto rojo de acento
+- CSV: tabla 3D con grid lines y profundidad
+- DWG: blueprint con grid técnico y círculo de detalle
+- DXF: formas geométricas técnicas con líneas de profundidad
+- Package: caja 3D isométrica con pliegue y sombreado
+
+**Características de iconos:**
+- Fills sutiles con opacidad para profundidad (0.05-0.1)
+- Líneas de perspectiva para efecto 3D
+- Detalles técnicos y acentos únicos
+- StrokeWidth: 1.8 (equilibrio entre nitidez y sofisticación)
+
+**Estilos de botón sofisticados:**
+- Gradient background: dark → light con tint de primary (4-12% opacity)
+- Box-shadow: 0 4px 12px (profundidad inicial)
+- Border: primary color sutil (15% opacity)
+- Gap aumentado: 8px → 9px
+- Padding: 14px 12px → 16px 14px
+- Border-radius: 10px → 12px
+
+**Efectos en hover:**
+- Elevation: sombra aumenta 0 12px 24px (+ glow color primary)
+- Icon: translateY(-2px) scale(1.1) + drop-shadow(0 2px 4px)
+- Background: gradient más saturado con primary (8-12%)
+- Border: color primario más visible (40%)
+- Easing: cubic-bezier(0.34, 1.56, 0.64, 1) — bouncy, sofisticado
+
+**Efectos en active:**
+- Transform: translateY(-2px) scale(0.98)
+- Sombra reducida: 0 6px 16px
+
 **Resultado:**
-- Iconos más profesionales y claros
-- Tamaño optimizado sin perder legibilidad
-- Visual más compacto y limpio
+- Visual profesional y sofisticado
+- Iconos técnicos con carácter
+- Interactividad smooth y delightful
+- Sensación de profundidad 3D
+- Fiel al estilo del proyecto pero con más presencia
 
 ## Next
 Listo para que el usuario pruebe en navegador (npm run dev). La funcionalidad real de exportación está lista para ser implementada en el callback handleExport().
