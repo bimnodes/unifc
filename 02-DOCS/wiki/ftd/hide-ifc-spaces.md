@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: worktree-feature+hide-spaces
+status: done
+merged: 2026-11-06
+merged_by: bimnodes
+---
+
 # Hide IFC Spaces/Rooms from 3D View
 
 **Status:** 🚀 In Progress  
@@ -27,7 +35,7 @@ IFC files include space/room elements (IfcSpace) that are typically invisible in
 _Will update after implementation_
 
 ## Next
-Load successful → implement space filtering → test visibility → merge
+Fusionado en main el 2026-11-06 (5131d63).
 
 ## Technical Notes
 - IFCSPACE type ID in web-ifc needs to be imported
