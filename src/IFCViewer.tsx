@@ -185,8 +185,19 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 console.log('Fetching properties for modelID:', modelID, 'id:', id)
                 const props = await viewer.IFC.getProperties(modelID, id, true)
                 console.log('Properties:', props)
-                const typeName = props?.type || 'Unknown'
-                const elementName = props?.psets?.[0]?.hasProperties?.find((p: any) => p.name === 'Name')?.value || props?.Name || 'Element'
+
+                let typeName = 'Unknown'
+                if (props?.type && Array.isArray(props.type) && props.type.length > 0) {
+                  typeName = String(props.type[0]).split('Ifc').pop() || 'Element'
+                }
+
+                let elementName = 'Element'
+                if (props?.Name?.value) {
+                  elementName = String(props.Name.value)
+                } else if (props?.Name) {
+                  elementName = String(props.Name)
+                }
+
                 console.log('Setting selected element:', typeName, elementName)
                 setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
                 setTimeout(() => setSelectedElement(null), 3000)
