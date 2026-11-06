@@ -175,6 +175,42 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
           console.log('IFC loaded successfully. Result:', result)
 
+          try {
+            const modelID = viewer.IFC.getModelID()
+            if (modelID !== null) {
+              const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
+              console.log('Found space IDs:', spaces)
+              if (spaces && spaces.length > 0) {
+                const threeScene = (viewer as any).context?.scene?.scene
+                if (threeScene) {
+                  const spaceIds = new Set(spaces)
+                  const toRemove: any[] = []
+                  threeScene.traverse((obj: any) => {
+                    if (obj.userData?.expressID && spaceIds.has(obj.userData.expressID)) {
+                      toRemove.push(obj)
+                    }
+                  })
+                  toRemove.forEach(obj => {
+                    if (obj.parent) {
+                      obj.parent.remove(obj)
+                      if (obj.geometry) obj.geometry.dispose()
+                      if (obj.material) {
+                        if (Array.isArray(obj.material)) {
+                          obj.material.forEach((m: any) => m.dispose?.())
+                        } else {
+                          obj.material.dispose?.()
+                        }
+                      }
+                    }
+                  })
+                  console.log('Removed', toRemove.length, 'space meshes from scene')
+                }
+              }
+            }
+          } catch (spaceError) {
+            console.error('Error hiding spaces:', spaceError)
+          }
+
           const handleCanvasClick = async (event: MouseEvent) => {
             console.log('Canvas clicked at:', event.clientX, event.clientY)
             try {
