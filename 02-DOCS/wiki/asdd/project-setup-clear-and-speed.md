@@ -4,7 +4,7 @@ title: Project setup — borrar datos del IFC y archivos grandes
 description: Vaciar un campo borra el dato también en el IFC; abrir y guardar archivos grandes sin bloquear la pestaña
 tags: [asdd, spec, project-setup, ifc, performance]
 topic: asdd
-status: implemented (pending review)
+status: implemented
 branch: feature/project-setup-clear-and-speed
 date: 2026-11-06
 ---

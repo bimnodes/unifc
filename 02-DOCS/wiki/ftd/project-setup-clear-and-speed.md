@@ -1,6 +1,6 @@
 # Project setup: clearing data and large files
 
-**Status:** 🟡 In review
+**Status:** ✅ Shipped (PR #24, verified on the preview)
 **Branch:** `feature/project-setup-clear-and-speed`
 **Spec:** [`asdd/project-setup-clear-and-speed.md`](../asdd/project-setup-clear-and-speed.md)
 **Author:** Claude Code
@@ -26,8 +26,8 @@ Open 6.9 s → 0.17 s; download 14.7 s → 2.2 s (two saves).
 - ✅ `npm run build`, `oxlint`, `npm test` green
 - ✅ Real Revit IFC: open, edit + clear, re-save verified in memory
 - ✅ `/code-review medium`: 8 findings, 5 fixed, 3 recorded (see Audit)
-- ⬜ Manual check on the preview (clear a field, download, reopen)
-- ⬜ Merge to `main` (human review)
+- ✅ Manual check on the preview: cleared fields stay cleared after reopening
+- ✅ Merged to `main` (PR #24)
 
 ## Audit (`/code-review medium`, 2026-11-06)
 **Fixed**
