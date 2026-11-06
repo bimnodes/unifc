@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
+import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
