@@ -1,7 +1,11 @@
 ---
 title: "Premium Element Selection System"
-status: in-progress
+status: done
 created: 2026-11-07
+author: bimnodes
+branch: feat/premium-element-selection
+merged: 2026-11-07
+pr: #45
 ---
 
 # Premium Element Selection System
@@ -60,4 +64,4 @@ Implement world-class element selection UX matching or exceeding Revit/ArchiCAD 
 - No memory leaks
 
 ## Next
-Implement in phases: raycaster → visual feedback → selection panel → search.
+Fusionado en main el 2026-11-07 (e22898b).
