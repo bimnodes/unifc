@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor } from 'three'
+import { Color as ThreeColor, Raycaster, Vector2 } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -34,10 +34,24 @@ const buttonStyle = {
   fontSize: '14px'
 } as const
 
+interface SelectedElement {
+  id: number
+  modelID: number
+  type: string
+  name: string
+  mesh?: any
+  originalMaterial?: any
+  outlineBox?: any
+}
+
 export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const spacesHiddenRef = useRef(false)
+  const raycasterRef = useRef<Raycaster | null>(null)
+  const mouseRef = useRef<Vector2>(new Vector2())
+  const hoveredElementRef = useRef<SelectedElement | null>(null)
+  const selectedElementsRef = useRef<Map<string, SelectedElement>>(new Map())
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -46,7 +60,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [askOverwrite, setAskOverwrite] = useState(false)
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
-  const [selectedElement, setSelectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
+  const [selectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
+  const [selectedElements, setSelectedElements] = useState<SelectedElement[]>([])
+  const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null)
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
@@ -136,6 +152,38 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     // A file that already lives somewhere is overwritten only after asking
     else if (target) setAskOverwrite(true)
     else void saveIfc('saveAs')
+  }
+
+  const applyHoverHighlight = (mesh: any) => {
+    if (!mesh?.material) return
+    const mat = mesh.material as any
+    mat.emissive = new ThreeColor(0xffaa00)
+    mat.emissiveIntensity = 0.4
+    mat.needsUpdate = true
+  }
+
+  const clearHoverHighlight = (mesh: any) => {
+    if (!mesh?.material) return
+    const mat = mesh.material as any
+    mat.emissive = new ThreeColor(0x000000)
+    mat.emissiveIntensity = 0
+    mat.needsUpdate = true
+  }
+
+  const applySelectionHighlight = (mesh: any) => {
+    if (!mesh?.material) return
+    const mat = mesh.material as any
+    mat.emissive = new ThreeColor(0x0088ff)
+    mat.emissiveIntensity = 0.6
+    mat.needsUpdate = true
+  }
+
+  const clearSelectionHighlight = (mesh: any) => {
+    if (!mesh?.material) return
+    const mat = mesh.material as any
+    mat.emissive = new ThreeColor(0x000000)
+    mat.emissiveIntensity = 0
+    mat.needsUpdate = true
   }
 
   useEffect(() => {
@@ -243,68 +291,167 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
           setModelLoadStage(null)
 
+          // Setup raycaster
+          raycasterRef.current = new Raycaster()
+          const context = (viewer as any).context
+          const scene = context?.scene?.scene as any
+          const camera = context?.camera
+
+          const handleMouseMove = (event: MouseEvent) => {
+            if (!raycasterRef.current || !camera || !scene) return
+            const canvas = (viewer as any).context?.domElement as HTMLCanvasElement
+            if (!canvas) return
+
+            const rect = canvas.getBoundingClientRect()
+            mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+            mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+
+            raycasterRef.current.setFromCamera(mouseRef.current, camera)
+            const intersects = raycasterRef.current.intersectObjects(scene.children, true)
+
+            const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
+            let found: any = null
+
+            for (const intersection of intersects) {
+              const obj = intersection.object as any
+              if (obj.isMesh && obj.geometry?.attributes?.expressID) {
+                const expressIds = obj.geometry.attributes.expressID.array as Uint32Array
+                // Get first vertex's express ID
+                const expressId = expressIds[0]
+                if (!hiddenSpaces?.has(expressId)) {
+                  found = { mesh: obj, expressId }
+                  break
+                }
+              }
+            }
+
+            // Update hovered element
+            if (found && (!hoveredElementRef.current || hoveredElementRef.current.mesh !== found.mesh)) {
+              // Remove previous hover
+              if (hoveredElementRef.current?.mesh) {
+                clearHoverHighlight(hoveredElementRef.current.mesh)
+              }
+              // Apply new hover
+              hoveredElementRef.current = { ...found, id: found.expressId, modelID: 0, type: '', name: '' }
+              applyHoverHighlight(found.mesh)
+              setHoveredElement(hoveredElementRef.current)
+            } else if (!found && hoveredElementRef.current?.mesh) {
+              clearHoverHighlight(hoveredElementRef.current.mesh)
+              hoveredElementRef.current = null
+              setHoveredElement(null)
+            }
+          }
+
           const handleCanvasClick = async (event: MouseEvent) => {
-            console.log('Canvas clicked at:', event.clientX, event.clientY)
             try {
-              console.log('Calling pickIfcItem()')
               const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
               const pickResult = await viewer.IFC.selector.pickIfcItem()
 
-              console.log('pickIfcItem result:', pickResult)
-
-              // Skip if it's a space - don't show tooltip
               if (pickResult && hiddenSpaces?.has(pickResult.id)) {
-                console.log('Clicked on space ID:', pickResult.id, '- ignoring')
                 return
               }
 
-              if (pickResult) {
-                const { modelID, id } = pickResult
-                console.log('Fetching properties for modelID:', modelID, 'id:', id)
-                const props = await viewer.IFC.getProperties(modelID, id, true)
-                console.log('Properties:', props)
+              if (!pickResult) {
+                // Click on empty space
+                if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                  selectedElementsRef.current.forEach(el => {
+                    if (el.mesh) clearSelectionHighlight(el.mesh)
+                  })
+                  selectedElementsRef.current.clear()
+                  setSelectedElements([])
+                }
+                return
+              }
 
-                let typeName = 'Unknown'
-                if (props?.type) {
-                  const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-                  if (typeObj && typeObj.name) {
-                    typeName = typeObj.name.replace(/^Ifc/, '')
-                  } else if (typeObj && typeof typeObj === 'string') {
-                    typeName = typeObj.replace(/^Ifc/, '')
-                  } else if (typeObj?.constructor?.name) {
-                    typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+              const { modelID, id } = pickResult
+              const key = `${modelID}-${id}`
+              const props = await viewer.IFC.getProperties(modelID, id, true)
+
+              let typeName = 'Unknown'
+              if (props?.type) {
+                const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+                if (typeObj && typeObj.name) {
+                  typeName = typeObj.name.replace(/^Ifc/, '')
+                } else if (typeObj && typeof typeObj === 'string') {
+                  typeName = typeObj.replace(/^Ifc/, '')
+                } else if (typeObj?.constructor?.name) {
+                  typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+                }
+              }
+
+              let elementName = 'Element'
+              if (props?.Name?.value) {
+                elementName = String(props.Name.value)
+              } else if (props?.Name) {
+                elementName = String(props.Name)
+              }
+
+              // Handle multi-select with Shift/Ctrl
+              if (event.shiftKey || event.ctrlKey || event.metaKey) {
+                // Toggle selection
+                if (selectedElementsRef.current.has(key)) {
+                  const el = selectedElementsRef.current.get(key)!
+                  if (el.mesh) clearSelectionHighlight(el.mesh)
+                  selectedElementsRef.current.delete(key)
+                } else {
+                  const el: SelectedElement = { id, modelID, type: typeName, name: elementName }
+                  selectedElementsRef.current.set(key, el)
+                  // Try to highlight if we have mesh from hover
+                  if (hoveredElementRef.current?.mesh) {
+                    applySelectionHighlight(hoveredElementRef.current.mesh)
+                    el.mesh = hoveredElementRef.current.mesh
                   }
                 }
-
-                let elementName = 'Element'
-                if (props?.Name?.value) {
-                  elementName = String(props.Name.value)
-                } else if (props?.Name) {
-                  elementName = String(props.Name)
-                }
-
-                console.log('Setting selected element:', typeName, elementName)
-                setSelectedElement({ type: typeName, name: elementName, x: event.clientX, y: event.clientY })
-                setTimeout(() => setSelectedElement(null), 3000)
               } else {
-                console.log('No element picked')
+                // Single selection
+                selectedElementsRef.current.forEach(el => {
+                  if (el.mesh) clearSelectionHighlight(el.mesh)
+                })
+                selectedElementsRef.current.clear()
+
+                const el: SelectedElement = { id, modelID, type: typeName, name: elementName }
+                if (hoveredElementRef.current?.mesh) {
+                  applySelectionHighlight(hoveredElementRef.current.mesh)
+                  el.mesh = hoveredElementRef.current.mesh
+                }
+                selectedElementsRef.current.set(key, el)
               }
+
+              const selected = Array.from(selectedElementsRef.current.values())
+              setSelectedElements(selected)
             } catch (err) {
               console.error('Error picking element:', err)
+            }
+          }
+
+          const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+              selectedElementsRef.current.forEach(el => {
+                if (el.mesh) clearSelectionHighlight(el.mesh)
+              })
+              selectedElementsRef.current.clear()
+              setSelectedElements([])
             }
           }
 
           const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
           if (canvas) {
             canvas.addEventListener('click', handleCanvasClick as any)
+            canvas.addEventListener('mousemove', handleMouseMove as any)
             listeners.push({ elem: canvas, type: 'click', handler: handleCanvasClick })
+            listeners.push({ elem: canvas, type: 'mousemove', handler: handleMouseMove })
           } else {
             const domElement = (viewer as any).context?.domElement
             if (domElement && domElement instanceof HTMLCanvasElement) {
               domElement.addEventListener('click', handleCanvasClick as any)
+              domElement.addEventListener('mousemove', handleMouseMove as any)
               listeners.push({ elem: domElement, type: 'click', handler: handleCanvasClick })
+              listeners.push({ elem: domElement, type: 'mousemove', handler: handleMouseMove })
             }
           }
+
+          window.addEventListener('keydown', handleKeyDown as any)
+          listeners.push({ elem: window as any, type: 'keydown', handler: handleKeyDown })
 
         } catch (loadError) {
           console.error('Failed to load IFC via loadIfcUrl:', loadError)
@@ -411,6 +558,70 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           isNewProject={isNewProject}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+        {hoveredElement && !selectedElements.length && (
+          <div
+            style={{
+              position: 'fixed',
+              right: 20,
+              top: 100,
+              background: 'rgba(0,0,0,0.9)',
+              color: 'white',
+              padding: '12px 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              pointerEvents: 'none',
+              zIndex: 40,
+              border: '1px solid rgba(255,165,0,0.5)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+            }}
+          >
+            <div style={{ fontSize: '11px', color: '#999', marginBottom: '4px' }}>Hover Preview</div>
+            <div style={{ fontWeight: 600, color: '#ffaa00' }}>{hoveredElement.type}</div>
+            <div style={{ fontSize: '12px', color: '#ccc', marginTop: '2px' }}>{hoveredElement.name}</div>
+          </div>
+        )}
+
+        {selectedElements.length > 0 && (
+          <div
+            style={{
+              position: 'fixed',
+              right: 20,
+              top: 100,
+              background: 'rgba(0,0,0,0.95)',
+              color: 'white',
+              padding: '12px 16px',
+              borderRadius: '8px',
+              fontSize: '12px',
+              pointerEvents: 'auto',
+              zIndex: 40,
+              border: '1px solid rgba(0,136,255,0.5)',
+              boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
+              maxWidth: '280px',
+              maxHeight: '400px',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ fontSize: '11px', color: '#999', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Selected: {selectedElements.length}</span>
+              <button onClick={() => {
+                selectedElementsRef.current.forEach(el => {
+                  if (el.mesh) clearSelectionHighlight(el.mesh)
+                })
+                selectedElementsRef.current.clear()
+                setSelectedElements([])
+              }} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: '12px', padding: '0' }}>
+                Clear
+              </button>
+            </div>
+            {selectedElements.map((el, idx) => (
+              <div key={idx} style={{ paddingBottom: '8px', borderBottom: idx < selectedElements.length - 1 ? '1px solid rgba(255,255,255,0.1)' : 'none', marginBottom: '8px' }}>
+                <div style={{ fontWeight: 600, color: '#0088ff', fontSize: '12px' }}>{el.type}</div>
+                <div style={{ fontSize: '11px', color: '#bbb', marginTop: '2px' }}>{el.name}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {selectedElement && (
           <div
             style={{
