@@ -39,4 +39,8 @@ Allow users to modify building level (floor) properties directly in the Structur
 - Changes persist when navigating away and returning to Structure section
 - Levels saved in SetupValues under 'buildingLevels' key
 - Multiple level edits collected and saved together
-- Second commit adds persistence via onChange callback (147a3a8)
+- Commits:
+  - ce84f7d: Inline editable building levels in Structure view
+  - 147a3a8: Add persistence via onChange callback
+  - 41ec6a4: Document persistence implementation
+  - 390ec61: Add code comments for clarity
