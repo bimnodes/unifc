@@ -34,22 +34,32 @@ const buttonStyle = {
   fontSize: '14px'
 } as const
 
+/** Represents a selected IFC element with its properties */
 interface SelectedElement {
   id: number
   modelID: number
   type: string
   name: string
-  mesh?: any
-  originalMaterial?: any
-  outlineBox?: any
 }
 
+/**
+ * IFC 3D viewer component with element selection and space hiding.
+ * - Loads IFC models using web-ifc-viewer
+ * - Hides IFCSPACE entities to show only building elements
+ * - Provides element selection with hover preview and multi-select (Shift/Ctrl)
+ * - Manages project properties (name, custom fields) from the loaded model
+ * - Supports save/download in browser and File System Access API
+ */
 export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
+  // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const spacesHiddenRef = useRef(false)
+
+  // Element selection state
   const hoveredElementRef = useRef<SelectedElement | null>(null)
   const selectedElementsRef = useRef<Map<string, SelectedElement>>(new Map())
+
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -58,7 +68,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [askOverwrite, setAskOverwrite] = useState(false)
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
-  const [selectedElement] = useState<{ type: string; name: string; x: number; y: number } | null>(null)
   const [selectedElements, setSelectedElements] = useState<SelectedElement[]>([])
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null)
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
@@ -172,9 +181,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         viewerRef.current = viewer
 
         const wasmPath = '/node_modules/web-ifc-viewer/node_modules/web-ifc/'
-        console.log('Setting wasm path to:', wasmPath)
         await viewer.IFC.setWasmPath(wasmPath)
-        console.log('Wasm path set. Adding grid and axes.')
         viewer.grid.setGrid()
         viewer.axes.setAxes()
 
@@ -192,15 +199,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
-        console.log('Loading IFC bytes:', ifcBytes.length, 'bytes')
         const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
         const blobUrl = URL.createObjectURL(blob)
-        console.log('Blob URL created:', blobUrl)
         try {
           setModelLoadStage('loading-geometry')
-          console.log('Calling loadIfcUrl with fitToFrame=true')
-          const result = await viewer.IFC.loadIfcUrl(blobUrl, true)
-          console.log('IFC loaded successfully. Result:', result)
+          await viewer.IFC.loadIfcUrl(blobUrl, true)
 
           if (!spacesHiddenRef.current) {
             spacesHiddenRef.current = true
@@ -210,7 +213,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               try {
                 const spaces = await viewer.IFC.getAllItemsOfType(modelID, IFCSPACE)
                 ;(viewer as any).__hiddenSpaceIds = new Set(spaces)
-                console.log('Found', spaces.length, 'spaces to hide')
 
               // Use selector's pickIfcItemsByID to remove spaces from visibility
               const context = (viewer as any).context
@@ -245,7 +247,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                       geometry.setIndex(newIndices)
                       geometry.index!.needsUpdate = true
                       geometry.computeBoundingSphere()
-                      console.log('Removed', hiddenCount, 'triangles, kept', newIndices.length / 3)
                     }
                   }
                 })
@@ -396,7 +397,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           console.error('Failed to load IFC via loadIfcUrl:', loadError)
         } finally {
           URL.revokeObjectURL(blobUrl)
-          console.log('Blob URL revoked')
         }
 
         const handleResize = () => {
@@ -555,28 +555,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 <div style={{ fontSize: '11px', color: '#bbb', marginTop: '2px' }}>{el.name}</div>
               </div>
             ))}
-          </div>
-        )}
-
-        {selectedElement && (
-          <div
-            style={{
-              position: 'fixed',
-              left: selectedElement.x + 10,
-              top: selectedElement.y + 10,
-              background: 'rgba(0,0,0,0.8)',
-              color: 'white',
-              padding: '8px 12px',
-              borderRadius: '6px',
-              fontSize: '13px',
-              pointerEvents: 'none',
-              zIndex: 50,
-              whiteSpace: 'nowrap',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-            }}
-          >
-            <div style={{ fontWeight: 600 }}>{selectedElement.type}</div>
-            <div style={{ fontSize: '12px', color: '#ccc' }}>{selectedElement.name}</div>
           </div>
         )}
       </div>
