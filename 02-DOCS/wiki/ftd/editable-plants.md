@@ -26,13 +26,17 @@ Allow users to modify building level (floor) properties directly in the Structur
 - [x] Add help text translations for all languages
 - [x] Test keyboard shortcuts (Enter to save, Escape to cancel)
 - [x] Verify layout responsive and accessible
+- [x] **Add persistence**: Save changes to SetupValues
+- [x] **Pass onChange callback**: Through PropertiesDock → StructureView
+- [x] **Collect level changes**: Build map of all modified levels
+- [x] **Store as JSON**: Under 'buildingLevels' key for recovery on reload
 
 ## Evidence
 - StructureView shows levels with hover highlight on editable fields
 - Click name to edit, press Enter/Escape or click away to confirm/cancel
 - Click height value to edit, step by 0.5m increments
 - All 3 language translations present and working
-- Changes integrate seamlessly with existing structure display
-
-## Next Step
-Fusionado en main el 2026-11-10 (ce84f7d).
+- Changes persist when navigating away and returning to Structure section
+- Levels saved in SetupValues under 'buildingLevels' key
+- Multiple level edits collected and saved together
+- Second commit adds persistence via onChange callback (147a3a8)
