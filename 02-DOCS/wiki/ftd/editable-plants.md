@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: feature/editable-plants
+status: done
+merged: 2026-11-10
+merged_by: bimnodes
+---
+
 # Feature: Editable Building Levels (Plants)
 
 ## Intent
@@ -27,4 +35,4 @@ Allow users to modify building level (floor) properties directly in the Structur
 - Changes integrate seamlessly with existing structure display
 
 ## Next Step
-Merge to main
+Fusionado en main el 2026-11-10 (ce84f7d).
