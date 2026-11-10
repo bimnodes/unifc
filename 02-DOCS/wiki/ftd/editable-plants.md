@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: feature/editable-plants
+status: done
+merged: 2026-11-10
+merged_by: bimnodes
+---
+
 # Feature: Editable Building Levels (Plants)
 
 ## Intent
@@ -26,4 +34,4 @@ Allow users to modify building level (floor) properties: name and elevation heig
 - UI integrates cleanly with existing PropertiesDock
 
 ## Next Step
-Implement PlanView component
+Fusionado en main el 2026-11-10 (68a40dd).
