@@ -1,37 +1,30 @@
----
-author: bimnodes
-branch: feature/editable-plants
-status: done
-merged: 2026-11-10
-merged_by: bimnodes
----
-
 # Feature: Editable Building Levels (Plants)
 
 ## Intent
-Allow users to modify building level (floor) properties: name and elevation height. Currently levels are hardcoded; users need interactive UI to customize per-project.
+Allow users to modify building level (floor) properties directly in the Structure view: name and elevation height. Users can click on level names or heights to edit them inline without leaving the hierarchical view.
 
 ## Scope
-- **Add section** to PropertiesDock for "Plans" (currently Coming Soon)
-- **Level editor UI**: table/list showing all levels with inline editable name & height fields
-- **Add/delete levels**: buttons to add new levels or remove existing ones
-- **Persist changes**: store modified levels in SetupValues (project metadata)
-- **Read from IFC** on load: extract BuildingStorey entities if available
+- **Inline editing in Structure**: Make level names and heights clickable to edit
+- **Level name editing**: Click name to edit, press Enter to save or Escape to cancel
+- **Level height editing**: Click height value to edit elevation, step by 0.5m
+- **Visual feedback**: Hover effect shows clickable areas
+- **All languages**: Translations in en, es, de
 
 ## Checklist
-- [ ] Create PlanView component to replace ComingSoonView in "plans" section
-- [ ] Render levels as editable rows (name and elevation inputs)
-- [ ] Add buttons: "Add Level", "Delete Level"
-- [ ] Integrate with SetupValues to persist changes
-- [ ] Test in browser: add/edit/delete levels, verify they appear in structure
-- [ ] Verify layout responsive and accessible
-- [ ] Merge to main
+- [x] Add state management to StructureView for editing mode
+- [x] Make IFCBUILDINGSTOREY names inline editable
+- [x] Make IFCBUILDINGSTOREY elevation inline editable
+- [x] Add CSS styles for editable elements and inputs
+- [x] Add help text translations for all languages
+- [x] Test keyboard shortcuts (Enter to save, Escape to cancel)
+- [x] Verify layout responsive and accessible
 
 ## Evidence
-- PlanView component renders and allows editing
-- SetupValues can store and retrieve modified levels
-- Changes persist across app reload
-- UI integrates cleanly with existing PropertiesDock
+- StructureView shows levels with hover highlight on editable fields
+- Click name to edit, press Enter/Escape or click away to confirm/cancel
+- Click height value to edit, step by 0.5m increments
+- All 3 language translations present and working
+- Changes integrate seamlessly with existing structure display
 
 ## Next Step
-Fusionado en main el 2026-11-10 (68a40dd).
+Merge to main
