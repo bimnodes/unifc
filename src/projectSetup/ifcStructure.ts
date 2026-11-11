@@ -6,7 +6,7 @@
 // Entities are found with indexOf, like the rest of the file reading, so big files stay fast.
 
 import { str } from './ifcNative.ts'
-import { decodeBytes } from './ifcSetup.ts'
+import { decodeForReading } from './ifcSetup.ts'
 import { splitArgs, statementEnd } from './stepText.ts'
 
 export const SPATIAL_TYPES = ['IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCSPACE'] as const
@@ -77,7 +77,7 @@ function refs(arg: string | undefined): string[] {
 }
 
 export function readStructure(bytes: Uint8Array): StructureNode[] {
-  return readStructureFromText(decodeBytes(bytes))
+  return readStructureFromText(decodeForReading(bytes))
 }
 
 export function readStructureFromText(text: string): StructureNode[] {
@@ -142,7 +142,7 @@ export function readStructureFromText(text: string): StructureNode[] {
 }
 
 export function readDocuments(bytes: Uint8Array): DocumentInfo[] {
-  return readDocumentsFromText(decodeBytes(bytes))
+  return readDocumentsFromText(decodeForReading(bytes))
 }
 
 export function readDocumentsFromText(text: string): DocumentInfo[] {

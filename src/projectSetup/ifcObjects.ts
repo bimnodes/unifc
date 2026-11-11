@@ -6,7 +6,7 @@
 // when there is no colon the type has no family level.
 
 import { str } from './ifcNative.ts'
-import { decodeBytes } from './ifcSetup.ts'
+import { decodeForReading } from './ifcSetup.ts'
 import { splitArgs, statementEnd } from './stepText.ts'
 
 export interface ObjectType {
@@ -66,7 +66,7 @@ export function splitTypeName(name: string): { family: string; type: string } {
 }
 
 export function readObjects(bytes: Uint8Array): ObjectCategory[] {
-  return readObjectsFromText(decodeBytes(bytes))
+  return readObjectsFromText(decodeForReading(bytes))
 }
 
 export function readObjectsFromText(text: string): ObjectCategory[] {
