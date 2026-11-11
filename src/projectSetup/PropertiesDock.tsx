@@ -7,7 +7,6 @@ import type { SetupValues } from './ifcSetup'
 import { findObject, readObjects } from './ifcObjects'
 import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
 import { ProjectSetupFields } from './ProjectSetupFields'
-import { SelectionBar, type SelectedInfo } from './SelectionBar'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
@@ -22,8 +21,8 @@ interface PropertiesDockProps {
   onSelectObjects: (ids: number[], label: string) => void
   // The user picked this element in the 3D view: show it in the Objects section (n tells repeats apart)
   reveal: { id: number; n: number } | null
-  // What is selected in the viewer: shown pinned on top, and the tree stops marking a node once empty
-  selected: SelectedInfo[]
+  // False once the selection is gone: the tree stops marking a node
+  hasSelection: boolean
 }
 
 interface Section {
@@ -39,7 +38,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, selected }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -68,8 +67,8 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   }, [reveal, categories])
 
   useEffect(() => {
-    if (selected.length === 0) setObjectsUi(ui => (ui.active === null ? ui : { ...ui, active: null }))
-  }, [selected.length])
+    if (!hasSelection) setObjectsUi(ui => (ui.active === null ? ui : { ...ui, active: null }))
+  }, [hasSelection])
 
   // Save panel width to localStorage whenever it changes
   useEffect(() => {
@@ -241,7 +240,6 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   return (
     <aside ref={panelRef} className={`ps-panel${open ? '' : ' collapsed'}`} style={panelStyle}>
       <div className="ps-stack">
-        {open && <SelectionBar categories={categories} selected={selected} />}
         {open
           ? visible.map(section => {
               const expanded = openSection === section.id

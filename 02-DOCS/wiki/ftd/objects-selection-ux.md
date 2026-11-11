@@ -1,36 +1,33 @@
 ---
-title: "Objects selection: single-element zoom, hand button, selection bar"
+title: "Objects selection: single-element zoom and count-as-select"
 status: in-progress
 created: 2026-11-11
 author: bimnodes
 branch: feat/objects-selection-ux
 ---
 
-# Objects selection: single-element zoom, hand button, selection bar
+# Objects selection: single-element zoom and count-as-select
 
 ## Intent
-Three refinements of selecting from the Objects section (see `select-objects-from-tree.md`).
+Two refinements of selecting from the Objects section (see `select-objects-from-tree.md`).
 
 ## Scope
 - A single selected element is framed with twice the margin (a third of the panel width x 2): filling the view made it look washed out. Several elements keep the normal margin.
-- The "select all" button of a category or family is the classic pointing hand, sits to the right of the element count, and takes the colour of the selection marking in the viewer (`#ff33ff`) while its node is the selected one.
-- A selection bar is pinned on top of the sections panel whenever something is selected, from the tree or by clicking in the viewer: hierarchy `category > family > type` that all selected elements share, then the element name, or the count when several.
+- The element count of a category, family or type is the select button: while the mouse is over it the number becomes "Select" (Auswählen / Seleccionar) and clicking it selects; once that node is the selection the text reads "Selected" (Ausgewählt / Seleccionado), pink on hover like the marking in the viewer. Away from the badge the number is back.
+- Tried and dropped: a pointing-hand button next to the count, and a selection bar pinned above the sections.
 
 ## Non-Goals
-- Editing anything from the selection bar.
-- Showing the bar when the dock is collapsed to the icon strip.
+- Showing the selection's hierarchy outside the Objects section.
 
 ## Tasks
 - [x] Margin factor 2 for one element (`frameSelection`)
-- [x] Hand icon, moved after the count, selection colour when active
-- [x] `SelectionBar` + `locateObject` (nodes of an element in the tree) + labels shared with the tree
-- [x] Single element selected from the tree gets its real name (not `#id`)
+- [x] Count badge turns into select / selected on hover (all three levels); hand button and selection bar removed
 - [x] `tsc -b` clean, 65 tests pass
-- [x] Checked in headless Chromium: single-element margins 239/240 px vs 120 px for two elements, bar text for one element, one type, one family, hand colour and position
+- [x] Checked in headless Chromium: single-element margins 239/240 px vs 120 px for two elements; badge text idle "3", hover "Auswählen", after click "Ausgewählt", away "3"; bar and hand button gone
 - [ ] Checked by the user with a real IFC
 
 ## Evidence
-Margins measured from the pink pixels: single element left 429 / right 430 / top 239 / bottom 240; two elements 212 / 213 / 120 / 121. Bar showed "Wände > Basic Wall > Generic 100 / W3", then "... / 2 Elemente", then "Wände > Basic Wall / 3 Elemente".
+Margins measured from the pink pixels: single element left 429 / right 430 / top 239 / bottom 240; two elements 212 / 213 / 120 / 121.
 
 ## Next step
 User check with a real IFC, then merge.

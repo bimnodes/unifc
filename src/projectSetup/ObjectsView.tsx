@@ -26,6 +26,30 @@ interface Tree {
   select: (key: string, label: string, ids: number[]) => void
 }
 
+// The element count. Where something can be selected it turns into the select button while the
+// mouse is over it, and reads "selected" once that node is the selection. Inside a row that is
+// itself a button the badge is only a label (the row takes the click).
+function CountBadge({ count, selectable, active, onSelect }: { count: number; selectable: boolean; active: boolean; onSelect?: () => void }) {
+  const { t } = useLanguage()
+  if (!selectable) return <span className="ps-obj-count">{count}</span>
+
+  const content = (
+    <>
+      <span className="ps-obj-num">{count}</span>
+      <span className="ps-obj-pick">{t(active ? 'objects.selected' : 'objects.select')}</span>
+    </>
+  )
+  const className = `ps-obj-count pick${active ? ' active' : ''}`
+
+  return onSelect ? (
+    <button className={className} onClick={onSelect}>
+      {content}
+    </button>
+  ) : (
+    <span className={className}>{content}</span>
+  )
+}
+
 function TypeRow({ type, selectable, tree }: { type: ObjectType; selectable: boolean; tree: Tree }) {
   const key = typeKey(type)
   const label = type.name || '—'
@@ -38,7 +62,7 @@ function TypeRow({ type, selectable, tree }: { type: ObjectType; selectable: boo
         onClick={() => tree.select(key, label, type.instanceIds)}
       >
         <span className="ps-node-name">{label}</span>
-        <span className="ps-obj-count">{type.instances}</span>
+        <CountBadge count={type.instances} selectable={selectable && type.instanceIds.length > 0} active={tree.ui.active === key} />
       </button>
     </li>
   )
@@ -54,8 +78,6 @@ interface BranchProps {
 }
 
 function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps) {
-  const { t } = useLanguage()
-
   const toggle = (open: boolean) =>
     tree.setUi(ui => {
       if (ui.open.has(nodeKey) === open) return ui
@@ -73,23 +95,12 @@ function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps
             <path d="M9 6l6 6-6 6" />
           </svg>
           <span className="ps-node-name">{label}</span>
-          <span className="ps-obj-count">{ids.length}</span>
-          {selectable && ids.length > 0 && (
-            <button
-              className={`ps-obj-select${tree.ui.active === nodeKey ? ' active' : ''}`}
-              title={t('objects.selectAll')}
-              aria-label={`${t('objects.selectAll')}: ${label}`}
-              onClick={() => tree.select(nodeKey, label, ids)}
-            >
-              {/* The classic pointing hand */}
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5" />
-                <path d="M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5" />
-                <path d="M14 10.5a1.5 1.5 0 0 1 3 0v1.5" />
-                <path d="M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-2h.208a6 6 0 0 1-5.012-2.7a70 70 0 0 1-.196-.3c-.312-.479-1.407-2.388-3.286-5.728a1.5 1.5 0 0 1 .536-2.022a1.867 1.867 0 0 1 2.28.28l1.47 1.47" />
-              </svg>
-            </button>
-          )}
+          <CountBadge
+            count={ids.length}
+            selectable={selectable && ids.length > 0}
+            active={tree.ui.active === nodeKey}
+            onSelect={() => tree.select(nodeKey, label, ids)}
+          />
         </summary>
         <ul className="ps-tree ps-obj-children">{children}</ul>
       </details>

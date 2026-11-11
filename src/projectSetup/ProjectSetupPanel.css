@@ -534,70 +534,9 @@ button.ps-icon:hover {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
-.ps-obj-select {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-/* Same colour as the selection marking in the viewer */
-.ps-obj-select.active,
-.ps-obj-select.active:hover {
-  color: #ff33ff;
-}
-
-.ps-obj-select:hover {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-.ps-obj-select svg {
-  width: 17px;
-  height: 17px;
-}
-
-/* Hierarchy of the selection, pinned above the sections */
-.ps-selbar {
-  flex: none;
-  padding: 10px 14px 11px;
-  background: var(--ps-card);
-  border-bottom: 1px solid var(--ps-border);
-  box-shadow: 0 1px 0 #ff33ff inset;
-}
-
-.ps-selbar-path {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.ps-selbar-path span + span::before {
-  content: '›';
-  margin-right: 6px;
-  opacity: 0.6;
-}
-
-.ps-selbar-name {
-  margin-top: 3px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-}
-
 .ps-obj-count {
+  border: 0;
+  font-family: inherit;
   flex: none;
   min-width: 20px;
   padding: 0 6px;
@@ -609,6 +548,33 @@ button.ps-icon:hover {
   line-height: 20px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* The count turns into the select button when the mouse is over it, and says so once selected */
+.ps-obj-count .ps-obj-pick {
+  display: none;
+}
+
+.ps-obj-count.pick {
+  cursor: pointer;
+}
+
+.ps-obj-count.pick:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.ps-obj-count.pick:hover .ps-obj-num {
+  display: none;
+}
+
+.ps-obj-count.pick:hover .ps-obj-pick {
+  display: inline;
+}
+
+/* Selected: the same pink as the marking in the viewer */
+.ps-obj-count.pick.active:hover {
+  background: #ff33ff;
 }
 
 .ps-empty {

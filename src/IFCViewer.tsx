@@ -267,8 +267,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       selectionSourceRef.current = 'tree'
       selectedElementsRef.current.clear()
       ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
-      // A single element shows its own name (the selection bar names it); many only need the count
-      if (ids.length === 1) selectedElementsRef.current.set(`${modelID}-${ids[0]}`, await describeElement(viewer, modelID, ids[0]))
       setSelectedElements(Array.from(selectedElementsRef.current.values()))
     } catch (err) {
       console.error('Error selecting objects:', err)
@@ -604,7 +602,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           isNewProject={isNewProject}
           onSelectObjects={(ids, label) => void selectObjects(ids, label)}
           reveal={reveal}
-          selected={selectedElements}
+          hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
         {hoveredElement && !selectedElements.length && (
