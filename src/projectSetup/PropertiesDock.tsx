@@ -219,13 +219,13 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   // the column, and the next one at the very bottom. The last section has no next one, so the
   // previous one (folded) sits above it and its body runs down to the bottom of the screen.
   // With nothing selected every header shows.
-  const selected = sections.findIndex(section => section.id === openSection)
+  const selectedIndex = sections.findIndex(section => section.id === openSection)
   const visible =
-    selected < 0
+    selectedIndex < 0
       ? sections
-      : selected === sections.length - 1
-        ? sections.slice(Math.max(0, selected - 1))
-        : sections.slice(selected, selected + 2)
+      : selectedIndex === sections.length - 1
+        ? sections.slice(Math.max(0, selectedIndex - 1))
+        : sections.slice(selectedIndex, selectedIndex + 2)
 
   const icon = (section: Section) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

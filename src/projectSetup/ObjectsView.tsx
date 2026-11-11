@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
+import { categoryLabel } from './objectLabels'
 import {
-  KNOWN_CATEGORIES,
   categoryKey,
   familyKey,
   typeKey,
@@ -20,13 +20,34 @@ export interface ObjectsUi {
 
 export const EMPTY_OBJECTS_UI: ObjectsUi = { active: null, open: new Set(), scroll: 0 }
 
-// 'IFCBUILDINGELEMENTPROXY' -> 'Buildingelementproxy' for classes without a translation
-const plainName = (className: string) => className.slice(3).charAt(0) + className.slice(4).toLowerCase()
-
 interface Tree {
   ui: ObjectsUi
   setUi: (update: (ui: ObjectsUi) => ObjectsUi) => void
   select: (key: string, label: string, ids: number[]) => void
+}
+
+// The element count. Where something can be selected it turns into the select button while the
+// mouse is over it, and reads "selected" once that node is the selection. Inside a row that is
+// itself a button the badge is only a label (the row takes the click).
+function CountBadge({ count, selectable, active, onSelect }: { count: number; selectable: boolean; active: boolean; onSelect?: () => void }) {
+  const { t } = useLanguage()
+  if (!selectable) return <span className="ps-obj-count">{count}</span>
+
+  const content = (
+    <>
+      <span className="ps-obj-num">{count}</span>
+      <span className="ps-obj-pick">{t(active ? 'objects.selected' : 'objects.select')}</span>
+    </>
+  )
+  const className = `ps-obj-count pick${active ? ' active' : ''}`
+
+  return onSelect ? (
+    <button className={className} onClick={onSelect}>
+      {content}
+    </button>
+  ) : (
+    <span className={className}>{content}</span>
+  )
 }
 
 function TypeRow({ type, selectable, tree }: { type: ObjectType; selectable: boolean; tree: Tree }) {
@@ -41,7 +62,7 @@ function TypeRow({ type, selectable, tree }: { type: ObjectType; selectable: boo
         onClick={() => tree.select(key, label, type.instanceIds)}
       >
         <span className="ps-node-name">{label}</span>
-        <span className="ps-obj-count">{type.instances}</span>
+        <CountBadge count={type.instances} selectable={selectable && type.instanceIds.length > 0} active={tree.ui.active === key} />
       </button>
     </li>
   )
@@ -57,8 +78,6 @@ interface BranchProps {
 }
 
 function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps) {
-  const { t } = useLanguage()
-
   const toggle = (open: boolean) =>
     tree.setUi(ui => {
       if (ui.open.has(nodeKey) === open) return ui
@@ -76,19 +95,12 @@ function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps
             <path d="M9 6l6 6-6 6" />
           </svg>
           <span className="ps-node-name">{label}</span>
-          {selectable && ids.length > 0 && (
-            <button
-              className="ps-obj-select"
-              title={t('objects.selectAll')}
-              aria-label={`${t('objects.selectAll')}: ${label}`}
-              onClick={() => tree.select(nodeKey, label, ids)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                <path d="M5 3l14 8-6 2-2 6z" />
-              </svg>
-            </button>
-          )}
-          <span className="ps-obj-count">{ids.length}</span>
+          <CountBadge
+            count={ids.length}
+            selectable={selectable && ids.length > 0}
+            active={tree.ui.active === nodeKey}
+            onSelect={() => tree.select(nodeKey, label, ids)}
+          />
         </summary>
         <ul className="ps-tree ps-obj-children">{children}</ul>
       </details>
@@ -147,7 +159,7 @@ export function ObjectsView({ categories, ui, setUi, onSelect }: ObjectsViewProp
             <Branch
               key={category.className}
               nodeKey={categoryKey(category)}
-              label={KNOWN_CATEGORIES.has(category.className) ? t(`objects.cat.${category.className}`) : plainName(category.className)}
+              label={categoryLabel(category.className, t)}
               ids={category.instanceIds}
               selectable={selectable}
               tree={tree}

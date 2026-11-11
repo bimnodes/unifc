@@ -534,31 +534,9 @@ button.ps-icon:hover {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
-.ps-obj-select {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.ps-obj-select:hover {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-.ps-obj-select svg {
-  width: 14px;
-  height: 14px;
-}
-
 .ps-obj-count {
+  border: 0;
+  font-family: inherit;
   flex: none;
   min-width: 20px;
   padding: 0 6px;
@@ -570,6 +548,33 @@ button.ps-icon:hover {
   line-height: 20px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* The count turns into the select button when the mouse is over it, and says so once selected */
+.ps-obj-count .ps-obj-pick {
+  display: none;
+}
+
+.ps-obj-count.pick {
+  cursor: pointer;
+}
+
+.ps-obj-count.pick:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.ps-obj-count.pick:hover .ps-obj-num {
+  display: none;
+}
+
+.ps-obj-count.pick:hover .ps-obj-pick {
+  display: inline;
+}
+
+/* Selected: the same pink as the marking in the viewer */
+.ps-obj-count.pick.active:hover {
+  background: #ff33ff;
 }
 
 .ps-empty {

@@ -43,6 +43,32 @@ interface SelectedElement {
   name: string
 }
 
+/** Type and name of an element, read from its IFC properties */
+async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number): Promise<SelectedElement> {
+  const props = await viewer.IFC.getProperties(modelID, id, true)
+
+  let typeName = 'Unknown'
+  if (props?.type) {
+    const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+    if (typeObj?.name) {
+      typeName = typeObj.name.replace(/^Ifc/, '')
+    } else if (typeof typeObj === 'string') {
+      typeName = typeObj.replace(/^Ifc/, '')
+    } else if (typeObj?.constructor?.name) {
+      typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+    }
+  }
+
+  let elementName = 'Element'
+  if (props?.Name?.value) {
+    elementName = String(props.Name.value)
+  } else if (props?.Name) {
+    elementName = String(props.Name)
+  }
+
+  return { id, modelID, type: typeName, name: elementName }
+}
+
 /**
  * IFC 3D viewer component with element selection and space hiding.
  * - Loads IFC models using web-ifc-viewer
@@ -165,7 +191,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   // Moves the camera over the selection, looking the same way, so it sits in the middle of the
   // viewer with the same free margin on every side whatever the zoom was: a third of the width
   // of the sections panel (the limiting side gets exactly that margin)
-  async function frameSelection(context: any, controls: any, subset: any) {
+  async function frameSelection(context: any, controls: any, subset: any, marginFactor: number) {
     const camera = context.getCamera()
     // A subset shares the vertices of the whole model and only lists its own triangles in the
     // index, so Box3.setFromObject would measure the entire model: use the indexed vertices only
@@ -208,7 +234,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         fov: camera.fov,
         width: container.clientWidth,
         height: container.clientHeight,
-        margin: panelWidth / 3,
+        margin: (panelWidth / 3) * marginFactor,
       })
       eye = center.clone().add(new Vector3(...view.eye))
       look = eye.clone().add(forward.multiplyScalar(Math.max(view.distance, camera.near * 2)))
@@ -234,7 +260,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       const subset = [...selector.selection.meshes][0]
 
       if (controls && subset) {
-        await frameSelection(context, controls, subset)
+        // One element alone is framed with twice the margin: filling the view makes it look washed out
+        await frameSelection(context, controls, subset, ids.length === 1 ? 2 : 1)
       }
 
       selectionSourceRef.current = 'tree'
@@ -363,56 +390,56 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           // The element under the mouse, found with the viewer's own raycast but WITHOUT selecting it:
           // IFC.selector.pickIfcItem() selects as a side effect, which would replace the user's selection
           // on every mouse move (and returns null for a face that is already selected)
-          const elementUnderCursor = (): { modelID: number; id: number } | null => {
+          const elementUnderCursor = (): { modelID: number; id: number; found: any } | null => {
             const found = context.castRayIfc()
             if (!found || found.faceIndex === undefined) return null
 
             const id = ifcManager.getExpressId(found.object.geometry, found.faceIndex)
             if (id === undefined || hiddenSpaces()?.has(id)) return null
-            return { modelID: found.object.modelID, id }
+            return { modelID: found.object.modelID, id, found }
           }
 
-          const describe = async (modelID: number, id: number): Promise<SelectedElement> => {
-            const props = await viewer.IFC.getProperties(modelID, id, true)
-
-            let typeName = 'Unknown'
-            if (props?.type) {
-              const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-              if (typeObj?.name) {
-                typeName = typeObj.name.replace(/^Ifc/, '')
-              } else if (typeof typeObj === 'string') {
-                typeName = typeObj.replace(/^Ifc/, '')
-              } else if (typeObj?.constructor?.name) {
-                typeName = typeObj.constructor.name.replace(/^Ifc/, '')
-              }
-            }
-
-            let elementName = 'Element'
-            if (props?.Name?.value) {
-              elementName = String(props.Name.value)
-            } else if (props?.Name) {
-              elementName = String(props.Name)
-            }
-
-            return { id, modelID, type: typeName, name: elementName }
-          }
+          const describe = (modelID: number, id: number) => describeElement(viewer, modelID, id)
 
           // Hover: marks the element under the mouse on the preselection layer, which does not
-          // touch the selection, and fills the preview tooltip
-          const handleMouseMove = async () => {
+          // touch the selection, and fills the preview tooltip. It is kept cheap because mouse
+          // moves arrive all the time: nothing while a button is down (orbiting and panning move
+          // the scene under the cursor on every frame), one raycast, and one run at a time.
+          let hoverBusy = false
+          const clearHover = () => {
+            viewer.IFC.selector.preselection.toggleVisibility(false)
+            if (hoveredElementRef.current) {
+              hoveredElementRef.current = null
+              setHoveredElement(null)
+            }
+          }
+
+          const handleMouseMove = async (event: MouseEvent) => {
+            if (event.buttons !== 0 || hoverBusy) return
+
+            hoverBusy = true
             try {
-              await viewer.IFC.selector.prePickIfcItem()
               const hit = elementUnderCursor()
 
-              if (hit && hoveredElementRef.current?.id !== hit.id) {
-                hoveredElementRef.current = await describe(hit.modelID, hit.id)
-                setHoveredElement(hoveredElementRef.current)
-              } else if (!hit && hoveredElementRef.current) {
-                hoveredElementRef.current = null
-                setHoveredElement(null)
+              if (!hit) {
+                clearHover()
+              } else {
+                await viewer.IFC.selector.preselection.pick(hit.found)
+                // The tooltip only shows while nothing is selected: skip the property lookup otherwise
+                if (selectedElementsRef.current.size > 0) {
+                  if (hoveredElementRef.current) {
+                    hoveredElementRef.current = null
+                    setHoveredElement(null)
+                  }
+                } else if (hoveredElementRef.current?.id !== hit.id) {
+                  hoveredElementRef.current = await describe(hit.modelID, hit.id)
+                  setHoveredElement(hoveredElementRef.current)
+                }
               }
             } catch {
               // Silent fail on hover - don't block interaction
+            } finally {
+              hoverBusy = false
             }
           }
 
