@@ -149,6 +149,22 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     }
   }
 
+  // Selection coming from the Objects tree: highlights the ids in the viewer and frames them
+  async function selectObjects(ids: number[], label: string) {
+    const viewer = viewerRef.current
+    const modelID = viewer?.IFC.getModelID()
+    if (!viewer || modelID === null || modelID === undefined || ids.length === 0) return
+
+    try {
+      await viewer.IFC.selector.pickIfcItemsByID(modelID, ids, true)
+      selectedElementsRef.current.clear()
+      ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
+      setSelectedElements(Array.from(selectedElementsRef.current.values()))
+    } catch (err) {
+      console.error('Error selecting objects:', err)
+    }
+  }
+
   function downloadIfc() {
     // Nothing to save when the file is unchanged; a new project still needs its first save
     if (!hasUnsaved && (!isNewProject || savedOnce)) {
@@ -495,6 +511,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           values={setup}
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}
+          onSelectObjects={(ids, label) => void selectObjects(ids, label)}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
         {hoveredElement && !selectedElements.length && (

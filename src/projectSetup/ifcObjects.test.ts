@@ -33,6 +33,10 @@ test('groups types by category and family and counts instances, unused types inc
   assert.equal(wall.families.length, 1)
   assert.equal(wall.families[0].name, 'Basic Wall')
   assert.deepEqual(wall.families[0].types.map(t => [t.name, t.instances]), [['Generic 100', 0], ['Generic 200', 3]])
+  // Express ids, so the viewer can select them; categories and families gather their types' ids
+  assert.deepEqual(wall.families[0].types[1].instanceIds, [10, 11, 12])
+  assert.deepEqual(wall.instanceIds, [10, 11, 12])
+  assert.deepEqual(tree[0].instanceIds, [13])
 })
 
 test('IFC2X3 door styles count as door types; no types gives an empty list', () => {

@@ -16,6 +16,8 @@ interface PropertiesDockProps {
   values: SetupValues
   onChange: (id: string, value: string) => void
   isNewProject: boolean
+  // Selects these express ids in the 3D view
+  onSelectObjects: (ids: number[], label: string) => void
 }
 
 interface Section {
@@ -31,7 +33,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -140,7 +142,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       title: t('objects.title'),
       icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M12 12l8-4.5M12 12v9M12 12L4 7.5'],
       accent: ['#e11d48', '#be123c'],
-      content: <ObjectsView ifcBytes={ifcBytes} />,
+      content: <ObjectsView ifcBytes={ifcBytes} onSelect={onSelectObjects} />,
     },
     {
       id: 'plans',

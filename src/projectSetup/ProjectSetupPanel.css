@@ -508,7 +508,54 @@ button.ps-icon:hover {
 }
 
 .ps-obj-row {
+  width: 100%;
   padding-left: 22px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-obj-row:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.ps-obj-row:disabled:hover {
+  background: none;
+}
+
+/* The node whose objects are selected in the viewer */
+.ps-obj > summary.active,
+.ps-obj-row.active {
+  background: var(--primary-light);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ps-obj-select {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.ps-obj-select:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.ps-obj-select svg {
+  width: 14px;
+  height: 14px;
 }
 
 .ps-obj-count {

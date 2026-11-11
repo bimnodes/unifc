@@ -13,6 +13,8 @@ export interface ObjectType {
   id: string
   name: string
   instances: number
+  // Express ids of the instances: what the 3D viewer selects
+  instanceIds: number[]
 }
 
 export interface ObjectFamily {
@@ -20,6 +22,7 @@ export interface ObjectFamily {
   name: string
   types: ObjectType[]
   instances: number
+  instanceIds: number[]
 }
 
 export interface ObjectCategory {
@@ -27,6 +30,7 @@ export interface ObjectCategory {
   className: string
   families: ObjectFamily[]
   instances: number
+  instanceIds: number[]
 }
 
 // Classes the UI has a translation for (objects.cat.<CLASS>)
@@ -66,7 +70,7 @@ export function readObjects(bytes: Uint8Array): ObjectCategory[] {
 }
 
 export function readObjectsFromText(text: string): ObjectCategory[] {
-  const types = new Map<string, { className: string; name: string; instances: number }>()
+  const types = new Map<string, { className: string; name: string; instanceIds: number[] }>()
 
   for (const match of text.matchAll(TYPE_ENTITY)) {
     const [head, id, typeClass] = match
@@ -78,7 +82,7 @@ export function readObjectsFromText(text: string): ObjectCategory[] {
 
     // IfcTypeObject: GlobalId, OwnerHistory, Name, ...
     const args = splitArgs(text.slice(open, end))
-    types.set(id, { className: categoryOf(typeClass), name: str(args[2]), instances: 0 })
+    types.set(id, { className: categoryOf(typeClass), name: str(args[2]), instanceIds: [] })
   }
 
   const relation = '=IFCRELDEFINESBYTYPE('
@@ -92,7 +96,12 @@ export function readObjectsFromText(text: string): ObjectCategory[] {
     // GlobalId, OwnerHistory, Name, Description, RelatedObjects, RelatingType
     const args = splitArgs(text.slice(open, end))
     const type = types.get(args[5]?.startsWith('#') ? args[5].slice(1) : '')
-    if (type && args[4]?.startsWith('(')) type.instances += splitArgs(args[4]).length
+    if (type && args[4]?.startsWith('(')) {
+      for (const related of splitArgs(args[4])) {
+        const expressId = Number.parseInt(related.slice(1), 10)
+        if (related.startsWith('#') && !Number.isNaN(expressId)) type.instanceIds.push(expressId)
+      }
+    }
 
     at = text.indexOf(relation, end)
   }
@@ -102,10 +111,11 @@ export function readObjectsFromText(text: string): ObjectCategory[] {
   for (const [id, type] of types) {
     const { family, type: typeName } = splitTypeName(type.name)
     const families = categories.get(type.className) ?? new Map<string, ObjectFamily>()
-    const entry = families.get(family) ?? { name: family, types: [], instances: 0 }
+    const entry = families.get(family) ?? { name: family, types: [], instances: 0, instanceIds: [] }
 
-    entry.types.push({ id, name: typeName, instances: type.instances })
-    entry.instances += type.instances
+    entry.types.push({ id, name: typeName, instances: type.instanceIds.length, instanceIds: type.instanceIds })
+    entry.instances += type.instanceIds.length
+    entry.instanceIds.push(...type.instanceIds)
     families.set(family, entry)
     categories.set(type.className, families)
   }
@@ -116,7 +126,12 @@ export function readObjectsFromText(text: string): ObjectCategory[] {
     .map(([className, families]) => {
       const list = [...families.values()].sort(byName)
       list.forEach(family => family.types.sort(byName))
-      return { className, families: list, instances: list.reduce((sum, family) => sum + family.instances, 0) }
+      return {
+        className,
+        families: list,
+        instances: list.reduce((sum, family) => sum + family.instances, 0),
+        instanceIds: list.flatMap(family => family.instanceIds),
+      }
     })
     .sort((a, b) => a.className.localeCompare(b.className))
 }

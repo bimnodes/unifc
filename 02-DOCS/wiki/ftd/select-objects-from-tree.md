@@ -1,0 +1,35 @@
+---
+title: "Select objects from the Objects tree"
+status: in-progress
+created: 2026-11-11
+author: bimnodes
+branch: feat/select-objects-from-tree
+---
+
+# Select objects from the Objects tree
+
+## Intent
+The Objects tree (category > family > type) was read-only. Its entries now select the matching elements in the 3D view.
+
+## Scope
+- Click a type: selects all its instances in the viewer and frames them.
+- Arrow button on a family or category: selects every instance below it.
+- The selected node stays marked in the tree; the viewer's selection panel lists the selected elements.
+- Types with no instances are disabled. Rooms (IfcSpace) are not selectable: they are hidden in the 3D view.
+
+## Non-Goals
+- Selecting in the 3D view and highlighting the node in the tree (the other direction).
+- Isolating or hiding elements.
+
+## Tasks
+- [x] Reader returns the express ids of each type, family and category (test added)
+- [x] `ObjectsView` selects through `onSelect`, wired through `PropertiesDock` to `IFCViewer.selectObjects` (`selector.pickIfcItemsByID`)
+- [x] Styles and "select all" translation in de/en/es
+- [x] `tsc -b` clean, 59 tests pass
+- [ ] Checked in the browser with a real IFC
+
+## Evidence
+Id collection covered by `ifcObjects.test.ts`. The selection itself (viewer highlight and camera framing) has not been checked in a browser yet.
+
+## Next step
+Check it in the browser, then merge.
