@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor } from 'three'
+import { Box3, Color as ThreeColor, Vector3 } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
+import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
@@ -59,6 +60,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   // Element selection state
   const hoveredElementRef = useRef<SelectedElement | null>(null)
   const selectedElementsRef = useRef<Map<string, SelectedElement>>(new Map())
+  // Who made the current selection: a selection from the Objects tree stays until the user makes another
+  const selectionSourceRef = useRef<'tree' | 'viewer' | null>(null)
 
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
@@ -69,6 +72,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
   const [selectedElements, setSelectedElements] = useState<SelectedElement[]>([])
+  // Last element picked in the 3D view, for the Objects section to show
+  const [reveal, setReveal] = useState<{ id: number; n: number } | null>(null)
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null)
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
@@ -146,6 +151,98 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     } catch (error) {
       console.error('Could not write IFC:', error)
       setDownloadFailed(true)
+    }
+  }
+
+  // Removes the selection: the marking in the viewer and the list
+  function clearSelection() {
+    viewerRef.current?.IFC.selector.unpickIfcItems()
+    selectionSourceRef.current = null
+    selectedElementsRef.current.clear()
+    setSelectedElements([])
+  }
+
+  // Moves the camera over the selection, looking the same way, so it sits in the middle of the
+  // viewer with the same free margin on every side whatever the zoom was: a third of the width
+  // of the sections panel (the limiting side gets exactly that margin)
+  async function frameSelection(context: any, controls: any, subset: any) {
+    const camera = context.getCamera()
+    // A subset shares the vertices of the whole model and only lists its own triangles in the
+    // index, so Box3.setFromObject would measure the entire model: use the indexed vertices only
+    const box = new Box3()
+    const positions = subset.geometry?.attributes?.position
+    const index = subset.geometry?.index?.array as ArrayLike<number> | undefined
+    subset.updateWorldMatrix(true, false)
+    if (positions && index) {
+      const point = new Vector3()
+      for (let i = 0; i < index.length; i++) {
+        box.expandByPoint(point.fromBufferAttribute(positions, index[i]).applyMatrix4(subset.matrixWorld))
+      }
+    }
+    const container = containerRef.current
+    if (box.isEmpty() || !container) return
+
+    const center = box.getCenter(new Vector3())
+    const target = controls.getTarget(new Vector3()) as Vector3
+    const position = controls.getPosition(new Vector3()) as Vector3
+    const forward = target.clone().sub(position).normalize()
+    let eye = position.clone().add(center.clone().sub(target))
+    let look = center.clone()
+
+    if (camera.isPerspectiveCamera) {
+      const axis = (x: number, y: number, z: number): Vec3 => {
+        const v = new Vector3(x, y, z).applyQuaternion(camera.quaternion)
+        return [v.x, v.y, v.z]
+      }
+      const corners: Vec3[] = []
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z]) corners.push([x - center.x, y - center.y, z - center.z])
+
+      const panelWidth = Math.max(360, Number.parseFloat(localStorage.getItem('unifc-panel-width') ?? '') || 360)
+      const view = fitView({
+        corners,
+        right: axis(1, 0, 0),
+        up: axis(0, 1, 0),
+        forward: [forward.x, forward.y, forward.z],
+        fov: camera.fov,
+        width: container.clientWidth,
+        height: container.clientHeight,
+        margin: panelWidth / 3,
+      })
+      eye = center.clone().add(new Vector3(...view.eye))
+      look = eye.clone().add(forward.multiplyScalar(Math.max(view.distance, camera.near * 2)))
+    }
+
+    await controls.setLookAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, true)
+  }
+
+  // Selection coming from the Objects tree: marks the ids like a click in the viewer does (the
+  // rest of the model stays as it is) and moves the camera over them without turning or zooming
+  async function selectObjects(ids: number[], label: string) {
+    const viewer = viewerRef.current
+    // Not IFC.getModelID(): that one is the model under the mouse cursor, which is the dock here
+    const modelID: number | undefined = (viewer as any)?.context?.items?.ifcModels?.[0]?.modelID
+    if (!viewer || modelID === undefined || ids.length === 0) return
+
+    try {
+      const selector = viewer.IFC.selector
+      await selector.pickIfcItemsByID(modelID, ids, false)
+
+      const context = (viewer as any).context
+      const controls = context?.ifcCamera?.cameraControls
+      const subset = [...selector.selection.meshes][0]
+
+      if (controls && subset) {
+        await frameSelection(context, controls, subset)
+      }
+
+      selectionSourceRef.current = 'tree'
+      selectedElementsRef.current.clear()
+      ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
+      setSelectedElements(Array.from(selectedElementsRef.current.values()))
+    } catch (err) {
+      console.error('Error selecting objects:', err)
     }
   }
 
@@ -259,134 +356,138 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
           setModelLoadStage(null)
 
+          const context = (viewer as any).context
+          const ifcManager = (viewer as any).IFC.loader.ifcManager
+          const hiddenSpaces = () => (viewer as any).__hiddenSpaceIds as Set<number> | undefined
+
+          // The element under the mouse, found with the viewer's own raycast but WITHOUT selecting it:
+          // IFC.selector.pickIfcItem() selects as a side effect, which would replace the user's selection
+          // on every mouse move (and returns null for a face that is already selected)
+          const elementUnderCursor = (): { modelID: number; id: number } | null => {
+            const found = context.castRayIfc()
+            if (!found || found.faceIndex === undefined) return null
+
+            const id = ifcManager.getExpressId(found.object.geometry, found.faceIndex)
+            if (id === undefined || hiddenSpaces()?.has(id)) return null
+            return { modelID: found.object.modelID, id }
+          }
+
+          const describe = async (modelID: number, id: number): Promise<SelectedElement> => {
+            const props = await viewer.IFC.getProperties(modelID, id, true)
+
+            let typeName = 'Unknown'
+            if (props?.type) {
+              const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+              if (typeObj?.name) {
+                typeName = typeObj.name.replace(/^Ifc/, '')
+              } else if (typeof typeObj === 'string') {
+                typeName = typeObj.replace(/^Ifc/, '')
+              } else if (typeObj?.constructor?.name) {
+                typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+              }
+            }
+
+            let elementName = 'Element'
+            if (props?.Name?.value) {
+              elementName = String(props.Name.value)
+            } else if (props?.Name) {
+              elementName = String(props.Name)
+            }
+
+            return { id, modelID, type: typeName, name: elementName }
+          }
+
+          // Hover: marks the element under the mouse on the preselection layer, which does not
+          // touch the selection, and fills the preview tooltip
           const handleMouseMove = async () => {
             try {
-              // Non-blocking hover preview using web-ifc-viewer's selector
-              const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
-              const pickResult = await viewer.IFC.selector.pickIfcItem()
+              await viewer.IFC.selector.prePickIfcItem()
+              const hit = elementUnderCursor()
 
-              if (pickResult && !hiddenSpaces?.has(pickResult.id)) {
-                if (!hoveredElementRef.current || hoveredElementRef.current.id !== pickResult.id) {
-                  // Get properties for tooltip
-                  const props = await viewer.IFC.getProperties(pickResult.modelID, pickResult.id, true)
-                  let typeName = 'Unknown'
-                  if (props?.type) {
-                    const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-                    if (typeObj?.name) {
-                      typeName = typeObj.name.replace(/^Ifc/, '')
-                    } else if (typeof typeObj === 'string') {
-                      typeName = typeObj.replace(/^Ifc/, '')
-                    } else if (typeObj?.constructor?.name) {
-                      typeName = typeObj.constructor.name.replace(/^Ifc/, '')
-                    }
-                  }
-
-                  let elementName = 'Element'
-                  if (props?.Name?.value) {
-                    elementName = String(props.Name.value)
-                  } else if (props?.Name) {
-                    elementName = String(props.Name)
-                  }
-
-                  hoveredElementRef.current = {
-                    id: pickResult.id,
-                    modelID: pickResult.modelID,
-                    type: typeName,
-                    name: elementName,
-                  }
-                  setHoveredElement(hoveredElementRef.current)
-                }
-              } else if (hoveredElementRef.current) {
+              if (hit && hoveredElementRef.current?.id !== hit.id) {
+                hoveredElementRef.current = await describe(hit.modelID, hit.id)
+                setHoveredElement(hoveredElementRef.current)
+              } else if (!hit && hoveredElementRef.current) {
                 hoveredElementRef.current = null
                 setHoveredElement(null)
               }
-            } catch (err) {
+            } catch {
               // Silent fail on hover - don't block interaction
             }
           }
 
+          // A drag (orbiting the camera) also ends in a click: it must not change the selection
+          let pressedAt: { x: number; y: number } | null = null
+          const handleMouseDown = (event: MouseEvent) => {
+            pressedAt = { x: event.clientX, y: event.clientY }
+          }
+
           const handleCanvasClick = async (event: MouseEvent) => {
+            if (pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 4) return
+
             try {
-              const hiddenSpaces = (viewer as any).__hiddenSpaceIds as Set<number> | undefined
-              const pickResult = await viewer.IFC.selector.pickIfcItem()
+              const hit = elementUnderCursor()
 
-              if (pickResult && hiddenSpaces?.has(pickResult.id)) {
-                return
-              }
-
-              if (!pickResult) {
-                // Click on empty space - clear selection if not multi-select
-                if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
-                  selectedElementsRef.current.clear()
-                  setSelectedElements([])
+              if (!hit) {
+                // Click on empty space - clear the selection unless multi-selecting; a selection
+                // made from the Objects tree stays
+                if (!event.shiftKey && !event.ctrlKey && !event.metaKey && selectionSourceRef.current !== 'tree') {
+                  clearSelection()
                 }
                 return
               }
 
-              const { modelID, id } = pickResult
+              const { modelID, id } = hit
               const key = `${modelID}-${id}`
-              const props = await viewer.IFC.getProperties(modelID, id, true)
+              const multi = event.shiftKey || event.ctrlKey || event.metaKey
+              const picked = selectionSourceRef.current === 'viewer' ? selectedElementsRef.current : new Map<string, SelectedElement>()
 
-              let typeName = 'Unknown'
-              if (props?.type) {
-                const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-                if (typeObj?.name) {
-                  typeName = typeObj.name.replace(/^Ifc/, '')
-                } else if (typeof typeObj === 'string') {
-                  typeName = typeObj.replace(/^Ifc/, '')
-                } else if (typeObj?.constructor?.name) {
-                  typeName = typeObj.constructor.name.replace(/^Ifc/, '')
-                }
-              }
-
-              let elementName = 'Element'
-              if (props?.Name?.value) {
-                elementName = String(props.Name.value)
-              } else if (props?.Name) {
-                elementName = String(props.Name)
-              }
-
-              // Handle multi-select with Shift/Ctrl
-              if (event.shiftKey || event.ctrlKey || event.metaKey) {
-                // Toggle selection
-                if (selectedElementsRef.current.has(key)) {
-                  selectedElementsRef.current.delete(key)
-                } else {
-                  const el: SelectedElement = { id, modelID, type: typeName, name: elementName }
-                  selectedElementsRef.current.set(key, el)
-                }
+              if (multi && picked.has(key)) {
+                picked.delete(key)
               } else {
-                // Single selection
-                selectedElementsRef.current.clear()
-                const el: SelectedElement = { id, modelID, type: typeName, name: elementName }
-                selectedElementsRef.current.set(key, el)
+                const element = await describe(modelID, id)
+                if (!multi) picked.clear()
+                picked.set(key, element)
               }
 
-              const selected = Array.from(selectedElementsRef.current.values())
-              setSelectedElements(selected)
+              selectedElementsRef.current = picked
+              selectionSourceRef.current = picked.size > 0 ? 'viewer' : null
+
+              if (picked.size > 0) {
+                await viewer.IFC.selector.pickIfcItemsByID(modelID, Array.from(picked.values(), element => element.id), false)
+              } else {
+                viewer.IFC.selector.unpickIfcItems()
+              }
+              setSelectedElements(Array.from(picked.values()))
             } catch (err) {
               console.error('Error picking element:', err)
             }
           }
 
-          const handleKeyDown = () => {
-            selectedElementsRef.current.clear()
-            setSelectedElements([])
+          // Double click on an element: show it in the Objects section; on empty space: deselect
+          // (whoever made the selection, the tree included)
+          const handleDoubleClick = () => {
+            const hit = elementUnderCursor()
+            if (hit) setReveal(previous => ({ id: hit.id, n: (previous?.n ?? 0) + 1 }))
+            else clearSelection()
           }
 
-          const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
-          if (canvas) {
-            canvas.addEventListener('click', handleCanvasClick as any)
-            canvas.addEventListener('mousemove', handleMouseMove as any)
-            listeners.push({ elem: canvas, type: 'click', handler: handleCanvasClick })
-            listeners.push({ elem: canvas, type: 'mousemove', handler: handleMouseMove })
-          } else {
-            const domElement = (viewer as any).context?.domElement
-            if (domElement && domElement instanceof HTMLCanvasElement) {
-              domElement.addEventListener('click', handleCanvasClick as any)
-              domElement.addEventListener('mousemove', handleMouseMove as any)
-              listeners.push({ elem: domElement, type: 'click', handler: handleCanvasClick })
-              listeners.push({ elem: domElement, type: 'mousemove', handler: handleMouseMove })
+          // Escape is the only key that deselects (typing elsewhere must not)
+          const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') clearSelection()
+          }
+
+          const canvas = (containerRef.current?.querySelector('canvas') ?? context?.domElement) as HTMLCanvasElement | null
+          if (canvas instanceof HTMLCanvasElement) {
+            const handlers: Array<[string, (event: any) => void]> = [
+              ['mousedown', handleMouseDown],
+              ['click', handleCanvasClick],
+              ['dblclick', handleDoubleClick],
+              ['mousemove', handleMouseMove],
+            ]
+            for (const [type, handler] of handlers) {
+              canvas.addEventListener(type, handler)
+              listeners.push({ elem: canvas, type, handler })
             }
           }
 
@@ -495,6 +596,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           values={setup}
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}
+          onSelectObjects={(ids, label) => void selectObjects(ids, label)}
+          reveal={reveal}
+          hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
         {hoveredElement && !selectedElements.length && (
@@ -542,10 +646,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           >
             <div style={{ fontSize: '11px', color: '#999', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>Selected: {selectedElements.length}</span>
-              <button onClick={() => {
-                selectedElementsRef.current.clear()
-                setSelectedElements([])
-              }} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: '12px', padding: '0' }}>
+              <button onClick={clearSelection} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: '12px', padding: '0' }}>
                 Clear
               </button>
             </div>
