@@ -20,7 +20,13 @@ The Objects tree (category > family > type) was read-only. Its entries now selec
 ## Persistence and reverse reveal
 - A selection made from the tree stays until the user makes another selection (in the tree or by clicking an element in the viewer), presses Escape or uses "Clear". Clicking empty space or pressing other keys no longer clears it (before, any key cleared the selection).
 - Clearing also removes the marking in the viewer and the marked node in the tree.
-- Picking an element in the 3D view opens the Objects section, unfolds category and family and marks the element's type, scrolled into view. Elements without a type are not listed, so nothing is revealed for them. The tree's open branches and marked node live in `PropertiesDock`, so they survive switching sections.
+- Double-clicking an element in the 3D view opens the Objects section, unfolds category and family and marks the element's type, scrolled into view. Elements without a type are not listed, so nothing is revealed for them. A single click only selects. The tree's open branches and marked node live in `PropertiesDock`, so they survive switching sections.
+
+## Why the selection was not staying
+The viewer's hover code called `selector.pickIfcItem()` on every mouse move, which really selects the element under the cursor (and replaces the current selection). Now:
+- Hover uses the separate preselection layer (`prePickIfcItem`) and a raycast that does not select.
+- Click finds the element with the raycast and selects by id (`pickIfcItemsByID`); `pickIfcItem` also returned null for an already-selected face, which was read as a click on empty space.
+- A drag (orbit) that ends in a click is ignored.
 
 ## Framing
 - Independent of the current zoom: the camera distance only depends on the selection's box, the view direction, the field of view and the viewer size (`fitCamera.ts`, with tests).
@@ -42,7 +48,7 @@ The Objects tree (category > family > type) was read-only. Its entries now selec
 - [x] Checked in a headless Chromium with a 3-wall IFC: turquoise marking, view centred, same orientation
 - [x] Framing: measured in headless Chromium with a 3-wall IFC; same margins (left 328 / right 329, top 120 / bottom 121 px) from the full view and from a zoomed-in view
 - [x] Pink colour restored (the turquoise override was removed)
-- [x] Persistence and reveal checked in headless Chromium (reveal through a temporary hook: the viewer's raycast does not hit anything without a GPU, so a real click on a wall could not be simulated)
+- [x] Checked in headless Chromium with real mouse events (hover, click, double click, tree select, empty click, drag, Escape)
 - [ ] Checked by the user with a real IFC
 
 ## Evidence
