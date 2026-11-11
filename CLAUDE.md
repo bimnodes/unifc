@@ -19,3 +19,13 @@ Project instructions for Claude Code go below.
   rsc removes this file on uninstall while it is still untouched. Edit it and it is yours —
   rsc then leaves it alone, and it keeps doing its job just as well.
 -->
+
+## Sincronización con GitHub (obligatorio)
+
+GitHub (`origin/main`) es la fuente de verdad. Local nunca debe quedar con commits sin subir ni con ramas sobrantes.
+
+1. **Al empezar cualquier sesión con cambios:** `git fetch --prune` y `git pull --rebase`. Si local y remoto han divergido, parar y avisar antes de tocar nada.
+2. **Al cerrar un FTD (último paso, no opcional):** `git push`. Un FTD no está cerrado mientras `git rev-list --left-right --count main...origin/main` no dé `0 0`.
+3. **Si se usó rama y PR:** tras el merge, borrar la rama en GitHub y en local (`git push origin --delete <rama>`, `git branch -d <rama>`) y quitar su worktree (`git worktree remove`).
+4. **Nunca** `git reset --hard`, `git push --force` ni descartar cambios sin commitear sin pedir confirmación explícita. Antes de cualquier operación destructiva, guardar un respaldo.
+5. **Al terminar:** informar del estado final (ahead/behind y árbol de trabajo) en una línea.
