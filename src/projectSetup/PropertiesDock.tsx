@@ -7,6 +7,7 @@ import type { SetupValues } from './ifcSetup'
 import { findObject, readObjects } from './ifcObjects'
 import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
 import { ProjectSetupFields } from './ProjectSetupFields'
+import { SelectionBar, type SelectedInfo } from './SelectionBar'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
@@ -21,8 +22,8 @@ interface PropertiesDockProps {
   onSelectObjects: (ids: number[], label: string) => void
   // The user picked this element in the 3D view: show it in the Objects section (n tells repeats apart)
   reveal: { id: number; n: number } | null
-  // False once the selection is gone: the tree stops marking a node
-  hasSelection: boolean
+  // What is selected in the viewer: shown pinned on top, and the tree stops marking a node once empty
+  selected: SelectedInfo[]
 }
 
 interface Section {
@@ -38,7 +39,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, selected }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -67,8 +68,8 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   }, [reveal, categories])
 
   useEffect(() => {
-    if (!hasSelection) setObjectsUi(ui => (ui.active === null ? ui : { ...ui, active: null }))
-  }, [hasSelection])
+    if (selected.length === 0) setObjectsUi(ui => (ui.active === null ? ui : { ...ui, active: null }))
+  }, [selected.length])
 
   // Save panel width to localStorage whenever it changes
   useEffect(() => {
@@ -219,13 +220,13 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   // the column, and the next one at the very bottom. The last section has no next one, so the
   // previous one (folded) sits above it and its body runs down to the bottom of the screen.
   // With nothing selected every header shows.
-  const selected = sections.findIndex(section => section.id === openSection)
+  const selectedIndex = sections.findIndex(section => section.id === openSection)
   const visible =
-    selected < 0
+    selectedIndex < 0
       ? sections
-      : selected === sections.length - 1
-        ? sections.slice(Math.max(0, selected - 1))
-        : sections.slice(selected, selected + 2)
+      : selectedIndex === sections.length - 1
+        ? sections.slice(Math.max(0, selectedIndex - 1))
+        : sections.slice(selectedIndex, selectedIndex + 2)
 
   const icon = (section: Section) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -240,6 +241,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
   return (
     <aside ref={panelRef} className={`ps-panel${open ? '' : ' collapsed'}`} style={panelStyle}>
       <div className="ps-stack">
+        {open && <SelectionBar categories={categories} selected={selected} />}
         {open
           ? visible.map(section => {
               const expanded = openSection === section.id

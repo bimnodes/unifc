@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
+import { categoryLabel } from './objectLabels'
 import {
-  KNOWN_CATEGORIES,
   categoryKey,
   familyKey,
   typeKey,
@@ -19,9 +19,6 @@ export interface ObjectsUi {
 }
 
 export const EMPTY_OBJECTS_UI: ObjectsUi = { active: null, open: new Set(), scroll: 0 }
-
-// 'IFCBUILDINGELEMENTPROXY' -> 'Buildingelementproxy' for classes without a translation
-const plainName = (className: string) => className.slice(3).charAt(0) + className.slice(4).toLowerCase()
 
 interface Tree {
   ui: ObjectsUi
@@ -76,19 +73,23 @@ function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps
             <path d="M9 6l6 6-6 6" />
           </svg>
           <span className="ps-node-name">{label}</span>
+          <span className="ps-obj-count">{ids.length}</span>
           {selectable && ids.length > 0 && (
             <button
-              className="ps-obj-select"
+              className={`ps-obj-select${tree.ui.active === nodeKey ? ' active' : ''}`}
               title={t('objects.selectAll')}
               aria-label={`${t('objects.selectAll')}: ${label}`}
               onClick={() => tree.select(nodeKey, label, ids)}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                <path d="M5 3l14 8-6 2-2 6z" />
+              {/* The classic pointing hand */}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5" />
+                <path d="M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5" />
+                <path d="M14 10.5a1.5 1.5 0 0 1 3 0v1.5" />
+                <path d="M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-2h.208a6 6 0 0 1-5.012-2.7a70 70 0 0 1-.196-.3c-.312-.479-1.407-2.388-3.286-5.728a1.5 1.5 0 0 1 .536-2.022a1.867 1.867 0 0 1 2.28.28l1.47 1.47" />
               </svg>
             </button>
           )}
-          <span className="ps-obj-count">{ids.length}</span>
         </summary>
         <ul className="ps-tree ps-obj-children">{children}</ul>
       </details>
@@ -147,7 +148,7 @@ export function ObjectsView({ categories, ui, setUi, onSelect }: ObjectsViewProp
             <Branch
               key={category.className}
               nodeKey={categoryKey(category)}
-              label={KNOWN_CATEGORIES.has(category.className) ? t(`objects.cat.${category.className}`) : plainName(category.className)}
+              label={categoryLabel(category.className, t)}
               ids={category.instanceIds}
               selectable={selectable}
               tree={tree}

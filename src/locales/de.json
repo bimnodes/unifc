@@ -447,5 +447,6 @@
   "objects.cat.IFCSPACE": "Räume",
   "objects.cat.IFCOPENINGELEMENT": "Öffnungen",
   "objects.cat.IFCTRANSPORTELEMENT": "Fördertechnik",
-  "objects.selectAll": "Alle auswählen"
+  "objects.selectAll": "Alle auswählen",
+  "objects.elements": "Elemente"
 }

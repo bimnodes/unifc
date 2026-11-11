@@ -43,6 +43,32 @@ interface SelectedElement {
   name: string
 }
 
+/** Type and name of an element, read from its IFC properties */
+async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number): Promise<SelectedElement> {
+  const props = await viewer.IFC.getProperties(modelID, id, true)
+
+  let typeName = 'Unknown'
+  if (props?.type) {
+    const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
+    if (typeObj?.name) {
+      typeName = typeObj.name.replace(/^Ifc/, '')
+    } else if (typeof typeObj === 'string') {
+      typeName = typeObj.replace(/^Ifc/, '')
+    } else if (typeObj?.constructor?.name) {
+      typeName = typeObj.constructor.name.replace(/^Ifc/, '')
+    }
+  }
+
+  let elementName = 'Element'
+  if (props?.Name?.value) {
+    elementName = String(props.Name.value)
+  } else if (props?.Name) {
+    elementName = String(props.Name)
+  }
+
+  return { id, modelID, type: typeName, name: elementName }
+}
+
 /**
  * IFC 3D viewer component with element selection and space hiding.
  * - Loads IFC models using web-ifc-viewer
@@ -165,7 +191,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   // Moves the camera over the selection, looking the same way, so it sits in the middle of the
   // viewer with the same free margin on every side whatever the zoom was: a third of the width
   // of the sections panel (the limiting side gets exactly that margin)
-  async function frameSelection(context: any, controls: any, subset: any) {
+  async function frameSelection(context: any, controls: any, subset: any, marginFactor: number) {
     const camera = context.getCamera()
     // A subset shares the vertices of the whole model and only lists its own triangles in the
     // index, so Box3.setFromObject would measure the entire model: use the indexed vertices only
@@ -208,7 +234,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         fov: camera.fov,
         width: container.clientWidth,
         height: container.clientHeight,
-        margin: panelWidth / 3,
+        margin: (panelWidth / 3) * marginFactor,
       })
       eye = center.clone().add(new Vector3(...view.eye))
       look = eye.clone().add(forward.multiplyScalar(Math.max(view.distance, camera.near * 2)))
@@ -234,12 +260,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       const subset = [...selector.selection.meshes][0]
 
       if (controls && subset) {
-        await frameSelection(context, controls, subset)
+        // One element alone is framed with twice the margin: filling the view makes it look washed out
+        await frameSelection(context, controls, subset, ids.length === 1 ? 2 : 1)
       }
 
       selectionSourceRef.current = 'tree'
       selectedElementsRef.current.clear()
       ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
+      // A single element shows its own name (the selection bar names it); many only need the count
+      if (ids.length === 1) selectedElementsRef.current.set(`${modelID}-${ids[0]}`, await describeElement(viewer, modelID, ids[0]))
       setSelectedElements(Array.from(selectedElementsRef.current.values()))
     } catch (err) {
       console.error('Error selecting objects:', err)
@@ -372,30 +401,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             return { modelID: found.object.modelID, id }
           }
 
-          const describe = async (modelID: number, id: number): Promise<SelectedElement> => {
-            const props = await viewer.IFC.getProperties(modelID, id, true)
-
-            let typeName = 'Unknown'
-            if (props?.type) {
-              const typeObj = Array.isArray(props.type) ? props.type[0] : props.type
-              if (typeObj?.name) {
-                typeName = typeObj.name.replace(/^Ifc/, '')
-              } else if (typeof typeObj === 'string') {
-                typeName = typeObj.replace(/^Ifc/, '')
-              } else if (typeObj?.constructor?.name) {
-                typeName = typeObj.constructor.name.replace(/^Ifc/, '')
-              }
-            }
-
-            let elementName = 'Element'
-            if (props?.Name?.value) {
-              elementName = String(props.Name.value)
-            } else if (props?.Name) {
-              elementName = String(props.Name)
-            }
-
-            return { id, modelID, type: typeName, name: elementName }
-          }
+          const describe = (modelID: number, id: number) => describeElement(viewer, modelID, id)
 
           // Hover: marks the element under the mouse on the preselection layer, which does not
           // touch the selection, and fills the preview tooltip
@@ -598,7 +604,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           isNewProject={isNewProject}
           onSelectObjects={(ids, label) => void selectObjects(ids, label)}
           reveal={reveal}
-          hasSelection={selectedElements.length > 0}
+          selected={selectedElements}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
         {hoveredElement && !selectedElements.length && (

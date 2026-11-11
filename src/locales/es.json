@@ -447,5 +447,6 @@
   "objects.cat.IFCSPACE": "Espacios",
   "objects.cat.IFCOPENINGELEMENT": "Aberturas",
   "objects.cat.IFCTRANSPORTELEMENT": "Elementos de transporte",
-  "objects.selectAll": "Seleccionar todo"
+  "objects.selectAll": "Seleccionar todo",
+  "objects.elements": "elementos"
 }

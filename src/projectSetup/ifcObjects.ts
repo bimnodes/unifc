@@ -141,17 +141,28 @@ export const categoryKey = (category: ObjectCategory) => `category-${category.cl
 export const familyKey = (family: ObjectFamily) => `family-${family.name}-${family.types[0]?.id}`
 export const typeKey = (type: ObjectType) => `type-${type.id}`
 
-// Where an element sits in the tree: the keys of the branches to open and the key of its type.
-// null when the element has no type (it is not listed).
-export function findObject(categories: ObjectCategory[], expressId: number): { open: string[]; type: string } | null {
+// Where an element sits in the tree, as the nodes themselves; null when it has no type (not listed)
+export function locateObject(
+  categories: ObjectCategory[],
+  expressId: number,
+): { category: ObjectCategory; family: ObjectFamily; type: ObjectType } | null {
   for (const category of categories) {
     if (!category.instanceIds.includes(expressId)) continue
 
     for (const family of category.families) {
       const type = family.types.find(candidate => candidate.instanceIds.includes(expressId))
-      if (type) return { open: family.name ? [categoryKey(category), familyKey(family)] : [categoryKey(category)], type: typeKey(type) }
+      if (type) return { category, family, type }
     }
   }
 
   return null
+}
+
+// The keys of the branches to open to see an element and the key of its type
+export function findObject(categories: ObjectCategory[], expressId: number): { open: string[]; type: string } | null {
+  const found = locateObject(categories, expressId)
+  if (!found) return null
+
+  const { category, family, type } = found
+  return { open: family.name ? [categoryKey(category), familyKey(family)] : [categoryKey(category)], type: typeKey(type) }
 }
