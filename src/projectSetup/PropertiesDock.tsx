@@ -60,7 +60,8 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
     const found = findObject(categories, reveal.id)
     if (!found) return
 
-    setObjectsUi(ui => ({ active: found.type, open: new Set([...ui.open, ...found.open]), scroll: ui.scroll + 1 }))
+    // Only the branches that lead to the element stay open; every other list folds
+    setObjectsUi(ui => ({ active: found.type, open: new Set(found.open), scroll: ui.scroll + 1 }))
     setOpenSection('objects')
     setOpen(true)
   }, [reveal, categories])

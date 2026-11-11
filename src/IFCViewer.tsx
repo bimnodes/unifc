@@ -464,10 +464,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             }
           }
 
-          // Double click on an element: show it in the Objects section
+          // Double click on an element: show it in the Objects section; on empty space: deselect
+          // (whoever made the selection, the tree included)
           const handleDoubleClick = () => {
             const hit = elementUnderCursor()
             if (hit) setReveal(previous => ({ id: hit.id, n: (previous?.n ?? 0) + 1 }))
+            else clearSelection()
           }
 
           // Escape is the only key that deselects (typing elsewhere must not)
