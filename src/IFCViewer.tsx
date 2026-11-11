@@ -390,33 +390,56 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           // The element under the mouse, found with the viewer's own raycast but WITHOUT selecting it:
           // IFC.selector.pickIfcItem() selects as a side effect, which would replace the user's selection
           // on every mouse move (and returns null for a face that is already selected)
-          const elementUnderCursor = (): { modelID: number; id: number } | null => {
+          const elementUnderCursor = (): { modelID: number; id: number; found: any } | null => {
             const found = context.castRayIfc()
             if (!found || found.faceIndex === undefined) return null
 
             const id = ifcManager.getExpressId(found.object.geometry, found.faceIndex)
             if (id === undefined || hiddenSpaces()?.has(id)) return null
-            return { modelID: found.object.modelID, id }
+            return { modelID: found.object.modelID, id, found }
           }
 
           const describe = (modelID: number, id: number) => describeElement(viewer, modelID, id)
 
           // Hover: marks the element under the mouse on the preselection layer, which does not
-          // touch the selection, and fills the preview tooltip
-          const handleMouseMove = async () => {
+          // touch the selection, and fills the preview tooltip. It is kept cheap because mouse
+          // moves arrive all the time: nothing while a button is down (orbiting and panning move
+          // the scene under the cursor on every frame), one raycast, and one run at a time.
+          let hoverBusy = false
+          const clearHover = () => {
+            viewer.IFC.selector.preselection.toggleVisibility(false)
+            if (hoveredElementRef.current) {
+              hoveredElementRef.current = null
+              setHoveredElement(null)
+            }
+          }
+
+          const handleMouseMove = async (event: MouseEvent) => {
+            if (event.buttons !== 0 || hoverBusy) return
+
+            hoverBusy = true
             try {
-              await viewer.IFC.selector.prePickIfcItem()
               const hit = elementUnderCursor()
 
-              if (hit && hoveredElementRef.current?.id !== hit.id) {
-                hoveredElementRef.current = await describe(hit.modelID, hit.id)
-                setHoveredElement(hoveredElementRef.current)
-              } else if (!hit && hoveredElementRef.current) {
-                hoveredElementRef.current = null
-                setHoveredElement(null)
+              if (!hit) {
+                clearHover()
+              } else {
+                await viewer.IFC.selector.preselection.pick(hit.found)
+                // The tooltip only shows while nothing is selected: skip the property lookup otherwise
+                if (selectedElementsRef.current.size > 0) {
+                  if (hoveredElementRef.current) {
+                    hoveredElementRef.current = null
+                    setHoveredElement(null)
+                  }
+                } else if (hoveredElementRef.current?.id !== hit.id) {
+                  hoveredElementRef.current = await describe(hit.modelID, hit.id)
+                  setHoveredElement(hoveredElementRef.current)
+                }
               }
             } catch {
               // Silent fail on hover - don't block interaction
+            } finally {
+              hoverBusy = false
             }
           }
 
