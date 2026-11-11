@@ -153,8 +153,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   // rest of the model stays as it is) and moves the camera over them without turning or zooming
   async function selectObjects(ids: number[], label: string) {
     const viewer = viewerRef.current
-    const modelID = viewer?.IFC.getModelID()
-    if (!viewer || modelID === null || modelID === undefined || ids.length === 0) return
+    // Not IFC.getModelID(): that one is the model under the mouse cursor, which is the dock here
+    const modelID: number | undefined = (viewer as any)?.context?.items?.ifcModels?.[0]?.modelID
+    if (!viewer || modelID === undefined || ids.length === 0) return
 
     try {
       const selector = viewer.IFC.selector
