@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor, Vector3 } from 'three'
+import { Box3, Color as ThreeColor, Vector3 } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
+import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
@@ -149,6 +150,61 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     }
   }
 
+  // Moves the camera over the selection, looking the same way, so it sits in the middle of the
+  // viewer with the same free margin on every side whatever the zoom was: a third of the width
+  // of the sections panel (the limiting side gets exactly that margin)
+  async function frameSelection(context: any, controls: any, subset: any) {
+    const camera = context.getCamera()
+    // A subset shares the vertices of the whole model and only lists its own triangles in the
+    // index, so Box3.setFromObject would measure the entire model: use the indexed vertices only
+    const box = new Box3()
+    const positions = subset.geometry?.attributes?.position
+    const index = subset.geometry?.index?.array as ArrayLike<number> | undefined
+    subset.updateWorldMatrix(true, false)
+    if (positions && index) {
+      const point = new Vector3()
+      for (let i = 0; i < index.length; i++) {
+        box.expandByPoint(point.fromBufferAttribute(positions, index[i]).applyMatrix4(subset.matrixWorld))
+      }
+    }
+    const container = containerRef.current
+    if (box.isEmpty() || !container) return
+
+    const center = box.getCenter(new Vector3())
+    const target = controls.getTarget(new Vector3()) as Vector3
+    const position = controls.getPosition(new Vector3()) as Vector3
+    const forward = target.clone().sub(position).normalize()
+    let eye = position.clone().add(center.clone().sub(target))
+    let look = center.clone()
+
+    if (camera.isPerspectiveCamera) {
+      const axis = (x: number, y: number, z: number): Vec3 => {
+        const v = new Vector3(x, y, z).applyQuaternion(camera.quaternion)
+        return [v.x, v.y, v.z]
+      }
+      const corners: Vec3[] = []
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z]) corners.push([x - center.x, y - center.y, z - center.z])
+
+      const panelWidth = Math.max(360, Number.parseFloat(localStorage.getItem('unifc-panel-width') ?? '') || 360)
+      const view = fitView({
+        corners,
+        right: axis(1, 0, 0),
+        up: axis(0, 1, 0),
+        forward: [forward.x, forward.y, forward.z],
+        fov: camera.fov,
+        width: container.clientWidth,
+        height: container.clientHeight,
+        margin: panelWidth / 3,
+      })
+      eye = center.clone().add(new Vector3(...view.eye))
+      look = eye.clone().add(forward.multiplyScalar(Math.max(view.distance, camera.near * 2)))
+    }
+
+    await controls.setLookAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, true)
+  }
+
   // Selection coming from the Objects tree: marks the ids like a click in the viewer does (the
   // rest of the model stays as it is) and moves the camera over them without turning or zooming
   async function selectObjects(ids: number[], label: string) {
@@ -166,13 +222,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
       const subset = [...selector.selection.meshes][0]
 
       if (controls && subset) {
-        // Same view direction and distance: camera and target move by the same offset
-        const center: Vector3 = context.getCenter(subset)
-        const target = controls.getTarget(new Vector3()) as Vector3
-        const position = controls.getPosition(new Vector3()) as Vector3
-        const shift = center.clone().sub(target)
-        position.add(shift)
-        await controls.setLookAt(position.x, position.y, position.z, center.x, center.y, center.z, true)
+        await frameSelection(context, controls, subset)
       }
 
       selectedElementsRef.current.clear()

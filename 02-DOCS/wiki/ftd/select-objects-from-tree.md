@@ -12,10 +12,16 @@ branch: feat/select-objects-from-tree
 The Objects tree (category > family > type) was read-only. Its entries now select the matching elements in the 3D view.
 
 ## Scope
-- Click a type: marks all its instances in the viewer in turquoise (the rest of the model stays gray, unfaded) and moves the camera over them keeping direction and zoom.
+- Click a type: marks all its instances in the viewer in turquoise (the rest of the model stays gray, unfaded) and frames them: same view direction, selection centred in the viewer area, always at the same zoom (see Framing).
 - Arrow button on a family or category: selects every instance below it.
 - The selected node stays marked in the tree; the viewer's selection panel lists the selected elements.
 - Types with no instances are disabled. Rooms (IfcSpace) are not selectable: they are hidden in the 3D view.
+
+## Framing
+- Independent of the current zoom: the camera distance only depends on the selection's box, the view direction, the field of view and the viewer size (`fitCamera.ts`, with tests).
+- The free margin to the edges of the viewer area is a third of the width of the sections panel (120 px at the default 360 px). The side that limits the fit gets exactly that margin; the other axis is centred.
+- Perspective is accounted for by projecting the box corners and centring the silhouette, not the box centre.
+- The box is measured from the subset's indexed vertices only (a subset shares the vertices of the whole model).
 
 ## Non-Goals
 - Selecting in the 3D view and highlighting the node in the tree (the other direction).
@@ -29,6 +35,7 @@ The Objects tree (category > family > type) was read-only. Its entries now selec
 - [x] Fix: no zoom/rotation on select (camera and target shift by the same offset), selection colour turquoise like a click
 - [x] Root cause of "nothing happens": `IFC.getModelID()` is the model under the mouse cursor (null over the dock); now the loaded model's id is used
 - [x] Checked in a headless Chromium with a 3-wall IFC: turquoise marking, view centred, same orientation
+- [x] Framing: measured in headless Chromium with a 3-wall IFC; same margins (left 328 / right 329, top 120 / bottom 121 px) from the full view and from a zoomed-in view
 - [ ] Checked by the user with a real IFC
 
 ## Evidence
