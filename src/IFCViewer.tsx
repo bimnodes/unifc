@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color as ThreeColor } from 'three'
+import { Color as ThreeColor, Vector3 } from 'three'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { newGuid } from './ifcGuid'
@@ -149,14 +149,31 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     }
   }
 
-  // Selection coming from the Objects tree: highlights the ids in the viewer and frames them
+  // Selection coming from the Objects tree: marks the ids like a click in the viewer does (the
+  // rest of the model stays as it is) and moves the camera over them without turning or zooming
   async function selectObjects(ids: number[], label: string) {
     const viewer = viewerRef.current
     const modelID = viewer?.IFC.getModelID()
     if (!viewer || modelID === null || modelID === undefined || ids.length === 0) return
 
     try {
-      await viewer.IFC.selector.pickIfcItemsByID(modelID, ids, true)
+      const selector = viewer.IFC.selector
+      await selector.pickIfcItemsByID(modelID, ids, false)
+
+      const context = (viewer as any).context
+      const controls = context?.ifcCamera?.cameraControls
+      const subset = [...selector.selection.meshes][0]
+
+      if (controls && subset) {
+        // Same view direction and distance: camera and target move by the same offset
+        const center: Vector3 = context.getCenter(subset)
+        const target = controls.getTarget(new Vector3()) as Vector3
+        const position = controls.getPosition(new Vector3()) as Vector3
+        const shift = center.clone().sub(target)
+        position.add(shift)
+        await controls.setLookAt(position.x, position.y, position.z, center.x, center.y, center.z, true)
+      }
+
       selectedElementsRef.current.clear()
       ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
       setSelectedElements(Array.from(selectedElementsRef.current.values()))
@@ -272,6 +289,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
               }
             }
           }
+
+          // Selected elements in turquoise (the viewer's default is magenta)
+          const selectionMaterial = (viewer.IFC.selector.selection as any).material
+          selectionMaterial?.color?.set(0x14b8a6)
 
           setModelLoadStage(null)
 
