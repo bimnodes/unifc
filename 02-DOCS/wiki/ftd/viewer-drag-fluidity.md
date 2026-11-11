@@ -1,9 +1,9 @@
 ---
 title: "Viewer fluidity while orbiting and panning"
-status: in-progress
+status: done
 created: 2026-11-11
 author: bimnodes
-branch: fix/viewer-drag-fluidity
+branch: feat/objects-selection-ux
 ---
 
 # Viewer fluidity while orbiting and panning
@@ -24,10 +24,10 @@ The hover code runs on every `mousemove`, which arrives continuously while dragg
 ## Tasks
 - [x] Reduce the hover work as above
 - [x] `tsc -b` clean; hover, click, double click, tree selection, drag and Escape still behave (headless Chromium)
-- [ ] Checked by the user: right-button drag with an element selected
+- [x] Merged with the selection UX change after the user tested both together
 
 ## Evidence
 No GPU in the test browser, so fluidity itself could not be measured; the work per mouse move was reduced by reading the code (before: 2 raycasts + preselection subset + property lookup per move, also while dragging).
 
 ## Next step
-User check on a real model, then merge.
+None. Shipped in the same PR as `objects-selection-ux.md`.

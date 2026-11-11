@@ -1,6 +1,6 @@
 ---
 title: "Objects selection: single-element zoom and count-as-select"
-status: in-progress
+status: done
 created: 2026-11-11
 author: bimnodes
 branch: feat/objects-selection-ux
@@ -24,10 +24,10 @@ Two refinements of selecting from the Objects section (see `select-objects-from-
 - [x] Count badge turns into select / selected on hover (all three levels); hand button and selection bar removed
 - [x] `tsc -b` clean, 65 tests pass
 - [x] Checked in headless Chromium: single-element margins 239/240 px vs 120 px for two elements; badge text idle "3", hover "Auswählen", after click "Ausgewählt", away "3"; bar and hand button gone
-- [ ] Checked by the user with a real IFC
+- [x] Checked by the user with a real IFC
 
 ## Evidence
 Margins measured from the pink pixels: single element left 429 / right 430 / top 239 / bottom 240; two elements 212 / 213 / 120 / 121.
 
 ## Next step
-User check with a real IFC, then merge.
+None. Merged together with `viewer-drag-fluidity.md`.
