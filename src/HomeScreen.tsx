@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useLanguage } from './hooks/useLanguage'
 import { LanguageSelector } from './LanguageSelector'
 import { UniFCLogo } from './UniFCLogo'
-import { canUsePickers, pickIfcFile, type IfcFileHandle } from './fileAccess'
+import type { IfcFileHandle } from './fileAccess'
 import './HomeScreen.css'
 
 interface Project {
@@ -22,15 +22,10 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { language, t } = useLanguage()
 
-  const handleOpenClick = async () => {
-    if (!canUsePickers()) {
-      fileInputRef.current?.click()
-      return
-    }
-
-    // The handle lets the editor save back into the folder the file came from
-    const picked = await pickIfcFile()
-    if (picked) onOpenProject(picked.file, picked.handle)
+  // Always the plain <input type="file">: showOpenFilePicker silently did nothing in some Chrome
+  // setups (worked in Edge and Safari), so opening no longer depends on it. Saving still uses it.
+  const handleOpenClick = () => {
+    fileInputRef.current?.click()
   }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
