@@ -4,6 +4,7 @@ import { ComingSoonView } from './ComingSoonView'
 import { DocumentsView } from './DocumentsView'
 import { ExportView } from './ExportView'
 import type { SetupValues } from './ifcSetup'
+import { ObjectsView } from './ObjectsView'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
@@ -139,7 +140,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject }: Pro
       title: t('objects.title'),
       icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M12 12l8-4.5M12 12v9M12 12L4 7.5'],
       accent: ['#e11d48', '#be123c'],
-      content: <ComingSoonView descriptionKey="objects.desc" />,
+      content: <ObjectsView ifcBytes={ifcBytes} />,
     },
     {
       id: 'plans',
