@@ -60,6 +60,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   // Element selection state
   const hoveredElementRef = useRef<SelectedElement | null>(null)
   const selectedElementsRef = useRef<Map<string, SelectedElement>>(new Map())
+  // Who made the current selection: a selection from the Objects tree stays until the user makes another
+  const selectionSourceRef = useRef<'tree' | 'viewer' | null>(null)
 
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
@@ -70,6 +72,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const [savedOnce, setSavedOnce] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
   const [selectedElements, setSelectedElements] = useState<SelectedElement[]>([])
+  // Last element picked in the 3D view, for the Objects section to show
+  const [reveal, setReveal] = useState<{ id: number; n: number } | null>(null)
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null)
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
@@ -150,6 +154,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
     }
   }
 
+  // Removes the selection: the marking in the viewer and the list
+  function clearSelection() {
+    viewerRef.current?.IFC.selector.unpickIfcItems()
+    selectionSourceRef.current = null
+    selectedElementsRef.current.clear()
+    setSelectedElements([])
+  }
+
   // Moves the camera over the selection, looking the same way, so it sits in the middle of the
   // viewer with the same free margin on every side whatever the zoom was: a third of the width
   // of the sections panel (the limiting side gets exactly that margin)
@@ -225,6 +237,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
         await frameSelection(context, controls, subset)
       }
 
+      selectionSourceRef.current = 'tree'
       selectedElementsRef.current.clear()
       ids.forEach(id => selectedElementsRef.current.set(`${modelID}-${id}`, { id, modelID, type: label, name: `#${id}` }))
       setSelectedElements(Array.from(selectedElementsRef.current.values()))
@@ -341,10 +354,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
             }
           }
 
-          // Selected elements in turquoise (the viewer's default is magenta)
-          const selectionMaterial = (viewer.IFC.selector.selection as any).material
-          selectionMaterial?.color?.set(0x14b8a6)
-
           setModelLoadStage(null)
 
           const handleMouseMove = async () => {
@@ -404,9 +413,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
 
               if (!pickResult) {
                 // Click on empty space - clear selection if not multi-select
-                if (!event.shiftKey && !event.ctrlKey && !event.metaKey) {
-                  selectedElementsRef.current.clear()
-                  setSelectedElements([])
+                // (a selection made from the Objects tree stays)
+                if (!event.shiftKey && !event.ctrlKey && !event.metaKey && selectionSourceRef.current !== 'tree') {
+                  clearSelection()
                 }
                 return
               }
@@ -450,16 +459,19 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
                 selectedElementsRef.current.set(key, el)
               }
 
+              selectionSourceRef.current = 'viewer'
               const selected = Array.from(selectedElementsRef.current.values())
               setSelectedElements(selected)
+              // Show it in the Objects section (not when the click took it out of the selection)
+              if (selectedElementsRef.current.has(key)) setReveal(previous => ({ id, n: (previous?.n ?? 0) + 1 }))
             } catch (err) {
               console.error('Error picking element:', err)
             }
           }
 
-          const handleKeyDown = () => {
-            selectedElementsRef.current.clear()
-            setSelectedElements([])
+          // Escape is the only key that deselects (typing elsewhere must not)
+          const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') clearSelection()
           }
 
           const canvas = containerRef.current?.querySelector('canvas') as HTMLCanvasElement | null
@@ -584,6 +596,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}
           onSelectObjects={(ids, label) => void selectObjects(ids, label)}
+          reveal={reveal}
+          hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
         {hoveredElement && !selectedElements.length && (
@@ -631,10 +645,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           >
             <div style={{ fontSize: '11px', color: '#999', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>Selected: {selectedElements.length}</span>
-              <button onClick={() => {
-                selectedElementsRef.current.clear()
-                setSelectedElements([])
-              }} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: '12px', padding: '0' }}>
+              <button onClick={clearSelection} style={{ background: 'none', border: 'none', color: '#999', cursor: 'pointer', fontSize: '12px', padding: '0' }}>
                 Clear
               </button>
             </div>

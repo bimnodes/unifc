@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { ComingSoonView } from './ComingSoonView'
 import { DocumentsView } from './DocumentsView'
 import { ExportView } from './ExportView'
 import type { SetupValues } from './ifcSetup'
-import { ObjectsView } from './ObjectsView'
+import { findObject, readObjects } from './ifcObjects'
+import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
@@ -18,6 +19,10 @@ interface PropertiesDockProps {
   isNewProject: boolean
   // Selects these express ids in the 3D view
   onSelectObjects: (ids: number[], label: string) => void
+  // The user picked this element in the 3D view: show it in the Objects section (n tells repeats apart)
+  reveal: { id: number; n: number } | null
+  // False once the selection is gone: the tree stops marking a node
+  hasSelection: boolean
 }
 
 interface Section {
@@ -33,7 +38,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -42,8 +47,27 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
     const saved = localStorage.getItem('unifc-panel-width')
     return saved ? Math.max(360, Math.min(parseFloat(saved), window.innerWidth / 3)) : 360
   })
+  const categories = useMemo(() => readObjects(ifcBytes), [ifcBytes])
+  // Kept here, not in the Objects section, because the section is unmounted while another is open
+  const [objectsUi, setObjectsUi] = useState<ObjectsUi>(EMPTY_OBJECTS_UI)
   const firstRender = useRef(true)
   const panelRef = useRef<HTMLElement>(null)
+
+  // An element picked in the 3D view: open the Objects section on its type, branches unfolded
+  useEffect(() => {
+    if (!reveal) return
+
+    const found = findObject(categories, reveal.id)
+    if (!found) return
+
+    setObjectsUi(ui => ({ active: found.type, open: new Set([...ui.open, ...found.open]), scroll: ui.scroll + 1 }))
+    setOpenSection('objects')
+    setOpen(true)
+  }, [reveal, categories])
+
+  useEffect(() => {
+    if (!hasSelection) setObjectsUi(ui => (ui.active === null ? ui : { ...ui, active: null }))
+  }, [hasSelection])
 
   // Save panel width to localStorage whenever it changes
   useEffect(() => {
@@ -142,7 +166,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
       title: t('objects.title'),
       icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M12 12l8-4.5M12 12v9M12 12L4 7.5'],
       accent: ['#e11d48', '#be123c'],
-      content: <ObjectsView ifcBytes={ifcBytes} onSelect={onSelectObjects} />,
+      content: <ObjectsView categories={categories} ui={objectsUi} setUi={setObjectsUi} onSelect={onSelectObjects} />,
     },
     {
       id: 'plans',

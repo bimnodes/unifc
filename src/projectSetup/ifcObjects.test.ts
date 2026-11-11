@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readObjectsFromText, splitTypeName } from './ifcObjects.ts'
+import { categoryKey, familyKey, findObject, readObjectsFromText, splitTypeName } from './ifcObjects.ts'
 
 const ifc = (body: string) => `ISO-10303-21;
 HEADER;
@@ -43,4 +43,20 @@ test('IFC2X3 door styles count as door types; no types gives an empty list', () 
   const tree = readObjectsFromText(ifc(`#1=IFCDOORSTYLE('a',$,'D1',$,$,$,$,$,.SINGLE_SWING.,.NOTDEFINED.,.F.,.F.);`))
   assert.deepEqual(tree.map(c => c.className), ['IFCDOOR'])
   assert.deepEqual(readObjectsFromText(ifc('')), [])
+})
+
+test('findObject gives the branches to open and the type key of an element, or null without a type', () => {
+  const tree = readObjectsFromText(
+    ifc(`#1=IFCWALLTYPE('a',$,'Basic Wall:Generic 200',$,$,$,$,$,$,.STANDARD.);
+#2=IFCDOORTYPE('c',$,'Standard',$,$,$,$,$,$,.DOOR.,.NOTDEFINED.,.F.,$);
+#4=IFCRELDEFINESBYTYPE('r1',$,$,$,(#10),#1);
+#5=IFCRELDEFINESBYTYPE('r2',$,$,$,(#13),#2);`),
+  )
+  const wall = tree.find(c => c.className === 'IFCWALL')!
+  const door = tree.find(c => c.className === 'IFCDOOR')!
+
+  assert.deepEqual(findObject(tree, 10), { open: [categoryKey(wall), familyKey(wall.families[0])], type: 'type-1' })
+  // No family level when the type name has no colon
+  assert.deepEqual(findObject(tree, 13), { open: [categoryKey(door)], type: 'type-2' })
+  assert.equal(findObject(tree, 99), null)
 })

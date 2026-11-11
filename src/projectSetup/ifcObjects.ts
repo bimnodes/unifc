@@ -135,3 +135,23 @@ export function readObjectsFromText(text: string): ObjectCategory[] {
     })
     .sort((a, b) => a.className.localeCompare(b.className))
 }
+
+// Keys that identify a node of the tree, shared by the tree view and the reveal below
+export const categoryKey = (category: ObjectCategory) => `category-${category.className}`
+export const familyKey = (family: ObjectFamily) => `family-${family.name}-${family.types[0]?.id}`
+export const typeKey = (type: ObjectType) => `type-${type.id}`
+
+// Where an element sits in the tree: the keys of the branches to open and the key of its type.
+// null when the element has no type (it is not listed).
+export function findObject(categories: ObjectCategory[], expressId: number): { open: string[]; type: string } | null {
+  for (const category of categories) {
+    if (!category.instanceIds.includes(expressId)) continue
+
+    for (const family of category.families) {
+      const type = family.types.find(candidate => candidate.instanceIds.includes(expressId))
+      if (type) return { open: family.name ? [categoryKey(category), familyKey(family)] : [categoryKey(category)], type: typeKey(type) }
+    }
+  }
+
+  return null
+}
