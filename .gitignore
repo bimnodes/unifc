@@ -118,3 +118,8 @@ dist-ssr
 .codex/agents/refuter-tests.toml
 .claude/skills/asdd
 .codex/rsc/asdd
+
+# rsc: skills y config de otros asistentes generados por máquina (se regeneran con rsc sync)
+.claude/skills/
+.codex/
+.claude/worktrees/

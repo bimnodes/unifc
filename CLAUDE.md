@@ -22,10 +22,17 @@ Project instructions for Claude Code go below.
 
 ## Sincronización con GitHub (obligatorio)
 
-GitHub (`origin/main`) es la fuente de verdad. Local nunca debe quedar con commits sin subir ni con ramas sobrantes.
+GitHub (`origin/main`) es la única fuente de verdad. El proyecto se usa en **macOS y Windows**: cualquier máquina debe poder abrir el repo y ver exactamente la misma historia. Nada vive solo en local.
 
-1. **Al empezar cualquier sesión con cambios:** `git fetch --prune` y `git pull --rebase`. Si local y remoto han divergido, parar y avisar antes de tocar nada.
-2. **Al cerrar un FTD (último paso, no opcional):** `git push`. Un FTD no está cerrado mientras `git rev-list --left-right --count main...origin/main` no dé `0 0`.
-3. **Si se usó rama y PR:** tras el merge, borrar la rama en GitHub y en local (`git push origin --delete <rama>`, `git branch -d <rama>`) y quitar su worktree (`git worktree remove`).
-4. **Nunca** `git reset --hard`, `git push --force` ni descartar cambios sin commitear sin pedir confirmación explícita. Antes de cualquier operación destructiva, guardar un respaldo.
-5. **Al terminar:** informar del estado final (ahead/behind y árbol de trabajo) en una línea.
+**Automático** (`scripts/git-sync.mjs`, enganchado en `.claude/settings.json`):
+- Al empezar sesión (`start`): configura git de forma idéntica en cada máquina, hace `fetch --prune`, `pull --rebase` y borra ramas locales ya mergeadas/borradas en GitHub.
+- Al terminar cada turno (`end`): `pull --rebase` y `push` de lo pendiente; avisa si quedan cambios sin commitear.
+- GitHub borra las ramas de los PR al mergear (`delete_branch_on_merge`). `.gitattributes` fija finales de línea LF en ambos sistemas.
+- Si el script avisa de `DIVERGENCIA` o de un fallo de push: parar y resolverlo con el usuario antes de seguir.
+
+**Reglas para el agente:**
+1. Un FTD no está cerrado mientras `git rev-list --left-right --count main...origin/main` no dé `0 0` y el árbol (sin ignorados) esté limpio. Commitea y sube todo lo que sea trabajo; no lo dejes colgando.
+2. Si se usa rama y PR: tras el merge, borrar rama (GitHub y local) y el worktree. Nunca commitear `.claude/worktrees/`.
+3. **Nunca** `git reset --hard`, `git push --force` ni descartar cambios sin commitear sin confirmación explícita del usuario, y guardar respaldo antes.
+4. Si rsc reescribe `.claude/settings.json` (upgrade) y desaparecen los hooks de `scripts/git-sync.mjs`, volver a añadirlos: son el mecanismo que mantiene Mac y Windows alineados.
+5. Al terminar, informar del estado final (por subir / por bajar) en una línea.
