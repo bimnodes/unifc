@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Box3, Color as ThreeColor, Vector3 } from 'three'
+import { loadBigGeometry } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
-import { WHOLE_FILE_LIMIT, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
+import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
@@ -19,6 +20,8 @@ interface IFCViewerProps {
   // Where the opened file lives; null for new projects and browsers without the File System Access API
   fileHandle: IfcFileHandle | null
   ifcBytes: Uint8Array
+  // Set for a file too big to hold in memory: ifcBytes is then only what the panels read (never save it)
+  hugeFile: File | null
   initialSetup: SetupValues
   isNewProject: boolean
   onBack: () => void
@@ -77,7 +80,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -92,6 +95,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
+  // Progress of the 3D view of a huge file: elements built so far; null when not building
+  const [bigProgress, setBigProgress] = useState<{ done: number; total: number } | null>(null)
+  const [bigFailed, setBigFailed] = useState(false)
   const [downloadPartial, setDownloadPartial] = useState(false)
   const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
   const [askOverwrite, setAskOverwrite] = useState(false)
@@ -274,6 +280,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
   }
 
   function downloadIfc() {
+    // ifcBytes of a huge file is only what the panels read: saving it would write a truncated IFC
+    if (hugeFile) {
+      setDownloadFailed(true)
+      return
+    }
     // Nothing to save when the file is unchanged; a new project still needs its first save
     if (!hasUnsaved && (!isNewProject || savedOnce)) {
       setNoChanges(true)
@@ -323,11 +334,37 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
-        // A model this big cannot be triangulated in the browser in reasonable time or memory:
-        // the project panels work on their own, the 3D view stays empty.
-        if (ifcBytes.length > WHOLE_FILE_LIMIT) {
+        // A model this big is not held in memory: a worker reads the file from disk and streams the
+        // geometry in, so the model fills in while it is computed
+        if (hugeFile) {
           setModelLoadStage(null)
-          return
+          setBigFailed(false)
+          setBigProgress({ done: 0, total: 0 })
+          const context = (viewer as any).context
+          const controls = context?.ifcCamera?.cameraControls
+          const threeScene = context.getScene()
+
+          const handle = loadBigGeometry({
+            file: hugeFile,
+            scene: threeScene,
+            onProgress: (done, total) => setBigProgress({ done, total }),
+            onGrow: (box, frame) => {
+              if (!frame || !controls || box.isEmpty()) return
+              const center = box.getCenter(new Vector3())
+              const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1)
+              const eye = center.clone().add(new Vector3(1, 0.8, 1).normalize().multiplyScalar(radius * 2.6))
+              void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
+            },
+          })
+          handle.done
+            .then(() => setBigProgress(null))
+            .catch(error => {
+              console.error('Failed to build the 3D view:', error)
+              setBigProgress(null)
+              setBigFailed(true)
+            })
+
+          return () => handle.cancel()
         }
 
         try {
@@ -638,9 +675,13 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
-          {ifcBytes.length > WHOLE_FILE_LIMIT && (
+          {hugeFile && (
             <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
-              {t('hugeFileNoGeometry')}
+              {bigFailed
+                ? t('hugeFileGeometryError')
+                : bigProgress
+                  ? `${t('hugeFileLoading')} ${bigProgress.done.toLocaleString()} / ${bigProgress.total.toLocaleString()}`
+                  : t('hugeFileNoSave')}
             </p>
           )}
         </div>

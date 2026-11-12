@@ -6,7 +6,7 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
-import { WHOLE_FILE_LIMIT, type SetupValues } from './projectSetup/ifcSetup'
+import { WHOLE_FILE_LIMIT, condenseForReading, type SetupValues } from './projectSetup/ifcSetup'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
@@ -128,11 +128,14 @@ function App() {
   const [isNewProject, setIsNewProject] = useState(false)
   const [fileHandle, setFileHandle] = useState<IfcFileHandle | null>(null)
   const [ifcBytes, setIfcBytes] = useState<Uint8Array>(new Uint8Array())
+  // Set for files too big to hold in memory: ifcBytes then only carries what the panels read
+  const [hugeFile, setHugeFile] = useState<File | null>(null)
   const [initialSetup, setInitialSetup] = useState<SetupValues>({})
 
   async function createProject() {
     setFileName(null)
     setFileHandle(null)
+    setHugeFile(null)
     setIsNewProject(true)
 
     setProgressStage('preparing')
@@ -198,12 +201,17 @@ function App() {
 
     try {
       setProgressStage('loading-geometry')
-      const buffer = await file.arrayBuffer()
-      const data = new Uint8Array(buffer)
+      let data: Uint8Array
 
-      // A first parse here is only a sanity check. Skipped for huge files: WebAssembly memory is
-      // never handed back, so a second copy of a 1+ GB model would stay allocated beside the viewer's.
-      if (data.length <= WHOLE_FILE_LIMIT) {
+      if (file.size > WHOLE_FILE_LIMIT) {
+        // Never read whole: the panels get the statements they use, the 3D view reads the File itself
+        data = await condenseForReading(file)
+        setHugeFile(file)
+      } else {
+        data = new Uint8Array(await file.arrayBuffer())
+        setHugeFile(null)
+
+        // A first parse here is only a sanity check
         const WEBIFC = await import('web-ifc')
         api = new WEBIFC.IfcAPI()
         api.SetWasmPath('/wasm/')
@@ -270,6 +278,7 @@ function App() {
           fileName={fileName}
           fileHandle={fileHandle}
           ifcBytes={ifcBytes}
+          hugeFile={hugeFile}
           initialSetup={initialSetup}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
