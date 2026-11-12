@@ -2,7 +2,7 @@
 // building), so the Project setup panel opens pre-filled for files made by other programs.
 // Read-only: the file is never modified here.
 
-import { decodeBytes, decodeStepString, readSetupFromText, type SetupValues } from './ifcSetup.ts'
+import { decodeForReading, decodeStepString, readSetupFromText, type SetupValues } from './ifcSetup.ts'
 import { findEntity, splitArgs } from './stepText.ts'
 
 export { findEntity, splitArgRanges, splitArgs } from './stepText.ts'
@@ -75,7 +75,7 @@ function put(result: SetupValues, id: string, value: string) {
 }
 
 export function readNative(bytes: Uint8Array): SetupValues {
-  return readNativeFromText(decodeBytes(bytes))
+  return readNativeFromText(decodeForReading(bytes))
 }
 
 export function readNativeFromText(text: string): SetupValues {
@@ -148,7 +148,7 @@ export function readProjectValues(bytes: Uint8Array, allowedIds: ReadonlySet<str
   let text: string
 
   try {
-    text = decodeBytes(bytes) // decoded once for both readers
+    text = decodeForReading(bytes) // decoded once for both readers
   } catch {
     return {} // too big to hold as text (browsers cap strings at about 512 MB)
   }

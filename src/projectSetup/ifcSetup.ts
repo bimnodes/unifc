@@ -5,6 +5,8 @@
 // re-serialised through web-ifc: every byte we do not touch stays exactly as the author wrote it,
 // and the same lines are valid in IFC2x3 and IFC4.
 
+import { SETUP_FIELD_IDS } from './fields.ts'
+import { condenseStep } from './stepCondense.ts'
 import { AT_START, STATEMENT, findEntity, splitArgs, statementEnd } from './stepText.ts'
 
 export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
@@ -27,6 +29,47 @@ export function decodeBytes(bytes: Uint8Array): string {
   }
 
   return text.replace(/[-Ā-￿]/g, char => back.get(char) ?? char)
+}
+
+// Files up to this size are read whole; bigger ones would not fit in a JS string (limit ~512 MB)
+export const WHOLE_FILE_LIMIT = 256 * 1024 * 1024
+
+const READ_TYPES = new Set([
+  'IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCSPACE', 'IFCPOSTALADDRESS',
+  'IFCOWNERHISTORY', 'IFCRELAGGREGATES', 'IFCRELCONTAINEDINSPATIALSTRUCTURE',
+  'IFCDOCUMENTINFORMATION', 'IFCDOCUMENTREFERENCE',
+])
+
+// Statements the read-only panels (setup, structure, objects, documents) need; geometry is not one
+function keepForReading(head: string): boolean {
+  const match = /^\s*#\d+\s*=\s*([A-Za-z0-9_]+)/.exec(head)
+  if (!match) return true // header, ENDSEC...
+
+  const type = match[1].toUpperCase()
+  if (READ_TYPES.has(type) || type.endsWith('TYPE') || type.endsWith('STYLE')) return true
+  if (type === 'IFCPROPERTYSET') return head.includes(PSET_NAME)
+
+  if (type === 'IFCPROPERTYSINGLEVALUE') {
+    const name = /\(\s*'((?:[^']|'')*)'/.exec(head.slice(match[0].length))
+    return name !== null && SETUP_FIELD_IDS.has(decodeStepString(name[1]))
+  }
+
+  return false
+}
+
+const readingCache = new WeakMap<Uint8Array, string>()
+
+// Text for the read-only readers. Small files: the whole file. Big files: only the statements the
+// readers use (never write this text back to disk: it is not the file). Cached per file.
+export function decodeForReading(bytes: Uint8Array): string {
+  if (bytes.length <= WHOLE_FILE_LIMIT) return decodeBytes(bytes)
+
+  let text = readingCache.get(bytes)
+  if (text === undefined) {
+    text = condenseStep(bytes, decodeBytes, keepForReading)
+    readingCache.set(bytes, text)
+  }
+  return text
 }
 
 export function encodeText(text: string): Uint8Array {
@@ -118,7 +161,7 @@ function findPset(text: string): { id: string; statement: string } | null {
 }
 
 export function readSetup(bytes: Uint8Array, allowedIds: ReadonlySet<string>): SetupValues {
-  return readSetupFromText(decodeBytes(bytes), allowedIds)
+  return readSetupFromText(decodeForReading(bytes), allowedIds)
 }
 
 const PROPERTY =

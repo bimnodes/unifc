@@ -5,7 +5,7 @@ import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
-import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
+import { WHOLE_FILE_LIMIT, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
@@ -323,11 +323,23 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
-        const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
-        const blobUrl = URL.createObjectURL(blob)
+        // A model this big cannot be triangulated in the browser in reasonable time or memory:
+        // the project panels work on their own, the 3D view stays empty.
+        if (ifcBytes.length > WHOLE_FILE_LIMIT) {
+          setModelLoadStage(null)
+          return
+        }
+
         try {
           setModelLoadStage('loading-geometry')
-          await viewer.IFC.loadIfcUrl(blobUrl, true)
+          // Parse straight from the bytes we already hold. Going through a Blob URL (loadIfcUrl)
+          // made two more copies of the file, which a 1+ GB project cannot afford.
+          const loaderManager = (viewer as any).IFC.loader.ifcManager
+          await loaderManager.applyWebIfcConfig({ COORDINATE_TO_ORIGIN: false, USE_FAST_BOOLS: true })
+          const whole = ifcBytes.byteOffset === 0 && ifcBytes.byteLength === ifcBytes.buffer.byteLength
+          const model = await (viewer as any).IFC.loader.parse(whole ? ifcBytes.buffer : ifcBytes.slice().buffer)
+          ;(viewer as any).IFC.addIfcModel(model)
+          ;(viewer as any).context.fitToFrame()
 
           if (!spacesHiddenRef.current) {
             spacesHiddenRef.current = true
@@ -522,9 +534,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           listeners.push({ elem: window as any, type: 'keydown', handler: handleKeyDown })
 
         } catch (loadError) {
-          console.error('Failed to load IFC via loadIfcUrl:', loadError)
-        } finally {
-          URL.revokeObjectURL(blobUrl)
+          console.error('Failed to load IFC:', loadError)
         }
 
         const handleResize = () => {
@@ -627,7 +637,13 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
         />
-        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+          {ifcBytes.length > WHOLE_FILE_LIMIT && (
+            <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
+              {t('hugeFileNoGeometry')}
+            </p>
+          )}
+        </div>
         {hoveredElement && !selectedElements.length && (
           <div
             style={{
