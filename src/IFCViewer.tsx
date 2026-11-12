@@ -323,11 +323,16 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
-        const blob = new Blob([ifcBytes as any], { type: 'application/x-step' })
-        const blobUrl = URL.createObjectURL(blob)
         try {
           setModelLoadStage('loading-geometry')
-          await viewer.IFC.loadIfcUrl(blobUrl, true)
+          // Parse straight from the bytes we already hold. Going through a Blob URL (loadIfcUrl)
+          // made two more copies of the file, which a 1+ GB project cannot afford.
+          const loaderManager = (viewer as any).IFC.loader.ifcManager
+          await loaderManager.applyWebIfcConfig({ COORDINATE_TO_ORIGIN: false, USE_FAST_BOOLS: true })
+          const whole = ifcBytes.byteOffset === 0 && ifcBytes.byteLength === ifcBytes.buffer.byteLength
+          const model = await (viewer as any).IFC.loader.parse(whole ? ifcBytes.buffer : ifcBytes.slice().buffer)
+          ;(viewer as any).IFC.addIfcModel(model)
+          ;(viewer as any).context.fitToFrame()
 
           if (!spacesHiddenRef.current) {
             spacesHiddenRef.current = true
@@ -522,9 +527,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           listeners.push({ elem: window as any, type: 'keydown', handler: handleKeyDown })
 
         } catch (loadError) {
-          console.error('Failed to load IFC via loadIfcUrl:', loadError)
-        } finally {
-          URL.revokeObjectURL(blobUrl)
+          console.error('Failed to load IFC:', loadError)
         }
 
         const handleResize = () => {

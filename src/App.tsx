@@ -6,7 +6,7 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
-import type { SetupValues } from './projectSetup/ifcSetup'
+import { WHOLE_FILE_LIMIT, type SetupValues } from './projectSetup/ifcSetup'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
@@ -197,35 +197,28 @@ function App() {
     let modelID = -1
 
     try {
-      const WEBIFC = await import('web-ifc')
-      api = new WEBIFC.IfcAPI()
-      api.SetWasmPath('/wasm/')
-      await api.Init()
-
       setProgressStage('loading-geometry')
       const buffer = await file.arrayBuffer()
       const data = new Uint8Array(buffer)
 
-      modelID = api.OpenModel(data, {
-        COORDINATE_TO_ORIGIN: false
-      })
+      // A first parse here is only a sanity check. Skipped for huge files: WebAssembly memory is
+      // never handed back, so a second copy of a 1+ GB model would stay allocated beside the viewer's.
+      if (data.length <= WHOLE_FILE_LIMIT) {
+        const WEBIFC = await import('web-ifc')
+        api = new WEBIFC.IfcAPI()
+        api.SetWasmPath('/wasm/')
+        await api.Init()
 
-      if (modelID < 0) {
-        throw new Error('Could not open IFC file')
+        modelID = api.OpenModel(data, {
+          COORDINATE_TO_ORIGIN: false
+        })
+
+        if (modelID < 0) {
+          throw new Error('Could not open IFC file')
+        }
       }
 
       setProgressStage('processing-spaces')
-      const ids = api.GetLineIDsWithType(
-        modelID,
-        WEBIFC.IFCBUILDINGSTOREY
-      )
-
-      for (let i = 0; i < ids.size(); i++) {
-        const storey = api.GetLine(modelID, ids.get(i))
-        void storey.Name?.value
-        void storey.Elevation?.value
-      }
-
       setIfcBytes(data)
       setInitialSetup(readProjectValues(data, SETUP_FIELD_IDS))
       setProgressStage(null)
