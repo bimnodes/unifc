@@ -1,6 +1,6 @@
 ---
 title: "Open IFC files over 512 MB (1.4 GB project)"
-status: in-progress
+status: done
 created: 2026-11-11
 author: bimnodes
 branch: feature/cambios-sesion
@@ -43,4 +43,4 @@ No more crash, but triangulating 1.4 GB in one thread of web-ifc (wasm) takes mi
 - [x] Synthetic 1.5 GB IFC: old way throws `Cannot create a string longer than 0x1fffffe8`, new way reads the structure in ~7 s (node)
 - [x] `tsc -b` clean, 67 tests pass
 - [x] Blob/fetch and double parse removed; `tsc -b` clean, 67 tests pass (not run with a real huge model: none available here)
-- [ ] Checked by the user with the real 1.4 GB project in the browser (the 3D viewer part is unverified)
+- [x] Checked by the user with the real 1.4 GB project: editor opens, panels work, notice shown instead of 3D
