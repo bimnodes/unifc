@@ -27,6 +27,12 @@ After the string fix the tab was killed by Chrome (out of memory). The file was 
 - App.tsx: the sanity-check `OpenModel` is skipped above 256 MB (its storey loop discarded its results)
 - Remaining copies: JS bytes + web-ifc 0.0.39 heap (wasm32, 4 GB cap) + three.js geometry
 
+## Third round: loading never ends
+No more crash, but triangulating 1.4 GB in one thread of web-ifc (wasm) takes minutes and shows nothing (the user saw the "loading geometry" stage). Decision (user): panels without 3D.
+- Above 256 MB the viewer is created but no geometry is parsed; the editor opens right after the panels are read
+- Notice in the viewport (`hugeFileNoGeometry`, en/es/de): 3D off, file cannot be saved from here
+- Later option: progressive 3D with web-ifc 0.0.78 `StreamAllMeshes`
+
 ## Non-Goals
 - Saving huge files (needs byte-level editing without a string).
 - Memory of the 3D viewer (web-ifc 0.0.39 inside web-ifc-viewer, 32-bit heap).

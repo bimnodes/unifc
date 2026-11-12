@@ -412,6 +412,7 @@
   "downloadIfc": "Descargar IFC",
   "downloadError": "No se pudo guardar el archivo IFC.",
   "downloadPartial": "El archivo IFC se guardó, pero los datos del proyecto no pudieron escribirse en los campos estándar del IFC.",
+  "hugeFileNoGeometry": "Este archivo es demasiado grande para la vista 3D. Los paneles del proyecto (estructura, objetos, documentos, datos) funcionan; la vista 3D está desactivada y el archivo no se puede guardar desde aquí.",
   "unsavedConfirm": "Hay datos del proyecto sin guardar. Si no pulsas «Descargar IFC» se perderán. ¿Volver igualmente?",
   "objects.empty": "Este archivo no contiene tipos de objeto (familias).",
   "objects.cat.IFCBEAM": "Vigas",

@@ -5,7 +5,7 @@ import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
-import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
+import { WHOLE_FILE_LIMIT, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
@@ -323,6 +323,13 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           containerRef.current.style.backgroundColor = 'white'
         }
 
+        // A model this big cannot be triangulated in the browser in reasonable time or memory:
+        // the project panels work on their own, the 3D view stays empty.
+        if (ifcBytes.length > WHOLE_FILE_LIMIT) {
+          setModelLoadStage(null)
+          return
+        }
+
         try {
           setModelLoadStage('loading-geometry')
           // Parse straight from the bytes we already hold. Going through a Blob URL (loadIfcUrl)
@@ -630,7 +637,13 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, initialSetup, isNewP
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
         />
-        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} />
+        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+          {ifcBytes.length > WHOLE_FILE_LIMIT && (
+            <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
+              {t('hugeFileNoGeometry')}
+            </p>
+          )}
+        </div>
         {hoveredElement && !selectedElements.length && (
           <div
             style={{
