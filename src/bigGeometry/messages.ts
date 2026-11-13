@@ -8,17 +8,21 @@ export interface GeometryBatch {
   indices: Uint32Array
   // r, g, b, a
   color: [number, number, number, number]
-  // [expressId, firstIndex, indexCount] per element, so triangles can be traced back to elements
+  // [expressId, firstIndex, indexCount] per placed geometry, largest first: so triangles can be traced
+  // back to elements, and the first part of the index buffer holds the biggest elements
   pieces: Uint32Array
+  // One RGBA byte-quad per vertex holding its element's express id (32 bits): colour-coded picking
+  pickIds: Uint8Array
 }
 
 export type WorkerOutput =
   | GeometryBatch
   | { kind: 'progress'; done: number; total: number }
   | { kind: 'done'; elements: number }
+  | { kind: 'described'; ticket: number; id: number; type: string; name: string }
   | { kind: 'error'; message: string }
 
-export interface WorkerInput {
-  file: File
-  wasmPath: string
-}
+export type WorkerInput =
+  | { kind: 'start'; file: File; wasmPath: string }
+  // Type and name of an element (answered once the geometry is built)
+  | { kind: 'describe'; ticket: number; id: number }

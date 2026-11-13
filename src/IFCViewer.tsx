@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Box3, Color as ThreeColor, Vector3 } from 'three'
-import { loadBigGeometry } from './bigGeometry/loadBigGeometry'
+import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { fitView, type Vec3 } from './fitCamera'
@@ -91,12 +91,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const selectedElementsRef = useRef<Map<string, SelectedElement>>(new Map())
   // Who made the current selection: a selection from the Objects tree stays until the user makes another
   const selectionSourceRef = useRef<'tree' | 'viewer' | null>(null)
+  // The 3D view of a huge file (selection works through it, not through web-ifc-viewer)
+  const bigRef = useRef<BigGeometryHandle | null>(null)
 
   const { t } = useLanguage()
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
   // Progress of the 3D view of a huge file: elements built so far; null when not building
-  const [bigProgress, setBigProgress] = useState<{ done: number; total: number } | null>(null)
+  const [bigProgress, setBigProgress] = useState<{ done: number; total: number } | null>(hugeFile ? { done: 0, total: 0 } : null)
   const [bigFailed, setBigFailed] = useState(false)
   const [downloadPartial, setDownloadPartial] = useState(false)
   const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
@@ -189,6 +191,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // Removes the selection: the marking in the viewer and the list
   function clearSelection() {
     viewerRef.current?.IFC.selector.unpickIfcItems()
+    bigRef.current?.select([])
     selectionSourceRef.current = null
     selectedElementsRef.current.clear()
     setSelectedElements([])
@@ -252,6 +255,20 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // Selection coming from the Objects tree: marks the ids like a click in the viewer does (the
   // rest of the model stays as it is) and moves the camera over them without turning or zooming
   async function selectObjects(ids: number[], label: string) {
+    const big = bigRef.current
+    if (big) {
+      const marking = big.select(ids)
+      const context = (viewerRef.current as any)?.context
+      const controls = context?.ifcCamera?.cameraControls
+      if (marking && controls) await frameSelection(context, controls, marking, ids.length === 1 ? 2 : 1)
+
+      selectionSourceRef.current = 'tree'
+      selectedElementsRef.current.clear()
+      ids.forEach(id => selectedElementsRef.current.set(`0-${id}`, { id, modelID: 0, type: label, name: `#${id}` }))
+      setSelectedElements(Array.from(selectedElementsRef.current.values()))
+      return
+    }
+
     const viewer = viewerRef.current
     // Not IFC.getModelID(): that one is the model under the mouse cursor, which is the dock here
     const modelID: number | undefined = (viewer as any)?.context?.items?.ifcModels?.[0]?.modelID
@@ -344,9 +361,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           const controls = context?.ifcCamera?.cameraControls
           const threeScene = context.getScene()
 
+          const renderer = context.getRenderer()
           const handle = loadBigGeometry({
             file: hugeFile,
             scene: threeScene,
+            renderer,
+            camera: () => context.getCamera(),
             onProgress: (done, total) => setBigProgress({ done, total }),
             onGrow: (box, frame) => {
               if (!frame || !controls || box.isEmpty()) return
@@ -356,6 +376,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
               void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
             },
           })
+          bigRef.current = handle
           handle.done
             .then(() => setBigProgress(null))
             .catch(error => {
@@ -364,7 +385,82 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
               setBigFailed(true)
             })
 
-          return () => handle.cancel()
+          // Moving the camera draws only the biggest elements; letting go draws everything again
+          const startMoving = () => handle.setMoving(true)
+          const stopMoving = () => handle.setMoving(false)
+          controls?.addEventListener('controlstart', startMoving)
+          controls?.addEventListener('controlend', stopMoving)
+
+          // Selection: click picks on the GPU; shift/ctrl adds; click on nothing, double click on
+          // nothing or Escape deselects (a selection made in the tree stays on a plain click)
+          const canvas = renderer.domElement as HTMLCanvasElement
+          const idAt = (event: MouseEvent) => {
+            const rect = canvas.getBoundingClientRect()
+            return handle.pick(event.clientX - rect.left, event.clientY - rect.top)
+          }
+
+          let pressed: { x: number; y: number } | null = null
+          const onDown = (event: MouseEvent) => (pressed = { x: event.clientX, y: event.clientY })
+
+          const onClick = (event: MouseEvent) => {
+            if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4) return
+
+            const id = idAt(event)
+            const multi = event.shiftKey || event.ctrlKey || event.metaKey
+
+            if (!id) {
+              if (!multi && selectionSourceRef.current !== 'tree') clearSelection()
+              return
+            }
+
+            const picked = selectionSourceRef.current === 'viewer' ? selectedElementsRef.current : new Map<string, SelectedElement>()
+            const key = `0-${id}`
+
+            if (multi && picked.has(key)) {
+              picked.delete(key)
+            } else {
+              if (!multi) picked.clear()
+              picked.set(key, { id, modelID: 0, type: '…', name: `#${id}` })
+              // Type and name come from the model in the worker (ready once the geometry is built)
+              void handle.describe(id).then(info => {
+                const current = selectedElementsRef.current.get(key)
+                if (!current) return
+                selectedElementsRef.current.set(key, { ...current, type: info.type, name: info.name })
+                setSelectedElements(Array.from(selectedElementsRef.current.values()))
+              })
+            }
+
+            selectedElementsRef.current = picked
+            selectionSourceRef.current = picked.size > 0 ? 'viewer' : null
+            handle.select(Array.from(picked.values(), element => element.id))
+            setSelectedElements(Array.from(picked.values()))
+          }
+
+          const onDoubleClick = (event: MouseEvent) => {
+            const id = idAt(event)
+            if (id) setReveal(previous => ({ id, n: (previous?.n ?? 0) + 1 }))
+            else clearSelection()
+          }
+
+          const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') clearSelection()
+          }
+
+          canvas.addEventListener('mousedown', onDown)
+          canvas.addEventListener('click', onClick)
+          canvas.addEventListener('dblclick', onDoubleClick)
+          window.addEventListener('keydown', onKey)
+
+          return () => {
+            controls?.removeEventListener('controlstart', startMoving)
+            controls?.removeEventListener('controlend', stopMoving)
+            canvas.removeEventListener('mousedown', onDown)
+            canvas.removeEventListener('click', onClick)
+            canvas.removeEventListener('dblclick', onDoubleClick)
+            window.removeEventListener('keydown', onKey)
+            bigRef.current = null
+            handle.cancel()
+          }
         }
 
         try {
