@@ -6,12 +6,12 @@ tags: [sdd, spec]
 timestamp: 2026-11-15T12:00:00Z
 topic: sdd
 slug: new-project-journey
-status: draft
+status: approved
 ---
 
 # Spec — Recorrido de nuevo proyecto (por pantallas)
 
-> Slug: `new-project-journey` · Status: draft · Created: 2026-11-15
+> Slug: `new-project-journey` · Status: approved (2026-11-15, by the user); clarify pending · Created: 2026-11-15
 > Inherits: [constitution](../constitution.md)
 
 ## Problem & why
@@ -55,7 +55,7 @@ Desde la pantalla de inicio, pulsar «Crear proyecto» y recorrer pasos en este 
 Cualquier usuario puede hacerlo; no hay roles.
 
 ## What result they get
-Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores y superiores con sus cotas), ubicación, equipo y fase ya están rellenos, con el edificio visible en 3D con esas plantas, y, si subió archivos, el modelo IFC de referencia visible en el visor y los planos 2D de fondo bajo la planta correspondiente. Referencia aprobada por el humano: las pantallas descritas en la conversación del 2026-11-15 (recorrido de 9 pasos, edificio 3D en vivo, dos contadores de plantas). **Falta aún un boceto o captura aprobada de las pantallas** (ver puntos a aclarar): sin él, el criterio visual no es comprobable por máquina.
+Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores y superiores con sus cotas), ubicación, equipo y fase ya están rellenos, con el edificio visible en 3D con esas plantas, y, si subió archivos, el modelo IFC de referencia visible en el visor y los planos 2D de fondo bajo la planta correspondiente. Referencia aprobada por el humano: las pantallas descritas en la conversación del 2026-11-15 (recorrido de 9 pasos, edificio 3D en vivo, dos contadores de plantas). Boceto de baja fidelidad (9 pantallas enlazadas, pendiente de aprobación del humano): https://claude.ai/artifact/FDRZBwspfHRDBY59THUtZK . Hasta que lo apruebe, el criterio visual no es comprobable.
 
 ## What it must respect
 - Constitución 3.1: todo texto visible en de/en/es desde archivos de traducción, nada escrito en el código; el idioma elegido se recuerda.
@@ -93,7 +93,7 @@ Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores 
 - Given que el usuario abre un proyecto existente (también uno de más de 256 MB), When lo abre, Then no ve el asistente y el comportamiento es el mismo de antes.
 
 ## Points to clarify
-- **pregunta abierta** — ¿Existe ya un boceto o captura aprobada de las pantallas (al menos de la de plantas con el edificio en 3D)? Sin él, «cómo se ve» no es comprobable. *Propongo que `plan` produzca un boceto de baja fidelidad para que lo apruebes antes de construir.*
+- **pregunta abierta** — ¿Se aprueba el boceto tal como está (9 pantallas, edificio a la derecha, contadores separados de plantas)? Hasta entonces «cómo se ve» no es comprobable.
 - **pregunta abierta** — Al reabrir un proyecto con IFC vinculado, el navegador no recuerda la ruta: ¿basta con recordar el nombre y volver a pedir el archivo, o se quiere persistir el permiso de acceso (no funciona en todos los navegadores)?
 - **pregunta abierta** — ¿Cómo se asigna un PDF o DXF a una planta (el usuario elige planta al subirlo, o se asigna después en el editor)? Y la escala y el origen del plano: ¿los define el usuario o se asumen?
 - **suposición tomada** — Los planos de fondo (PDF/DXF) van en una fase propia, posterior a las pantallas básicas y al IFC vinculado. *Base:* son lo más laborioso (alineación con cotas y escala) y no bloquean el resto. *Riesgo:* si hay que entregarlo todo junto, el plan crece y se retrasa la primera versión usable.
