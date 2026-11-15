@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from './levels.ts'
+import { STEPS_WITH_FILES, STEPS_WITHOUT_FILES, initialState, reduce, type JourneyEvent, type JourneyState } from './journeyState.ts'
+
+const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) => events.reduce(reduce, state)
+const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
+const file = (name: string) => ({ name })
+
+test('starts on the name step; 8 steps until the files screen exists, 9 with it', () => {
+  const plain = initialState('de')
+  assert.equal(plain.index, 0)
+  assert.deepEqual(plain.steps, STEPS_WITHOUT_FILES)
+  assert.equal(plain.steps.length, 8)
+
+  assert.equal(initialState('de', true).steps.length, 9)
+  assert.equal(STEPS_WITH_FILES[1], 'files')
+})
+
+test('the name is required: next does nothing without a real name', () => {
+  assert.equal(run([{ type: 'next' }]).index, 0)
+  assert.equal(run([{ type: 'set', field: 'name', value: '   ' }, { type: 'next' }]).index, 0)
+  assert.equal(run([{ type: 'set', field: 'name', value: ' Casa ' }, { type: 'next' }]).index, 1)
+})
+
+test('skip moves on without an answer, except on the name step', () => {
+  assert.equal(run([{ type: 'skip' }]).index, 0)
+
+  const state = run([{ type: 'set', field: 'name', value: 'Casa' }, { type: 'next' }, { type: 'skip' }, { type: 'skip' }])
+  assert.equal(state.index, 3)
+  assert.equal(state.projectType, '')
+  assert.equal(state.buildingUse, '')
+})
+
+test('every optional step can be skipped on the way to the summary', () => {
+  // On the name step the way forward is next (skip is ignored there); from then on everything can be skipped
+  let state = reduce(named(), { type: 'next' })
+  for (let i = 0; i < 20; i++) state = reduce(state, { type: 'skip' })
+
+  assert.equal(state.steps[state.index], 'summary')
+  assert.equal(state.name, 'Casa')
+})
+
+test('back keeps everything that was answered', () => {
+  const state = run([
+    { type: 'set', field: 'name', value: 'Casa' },
+    { type: 'next' },
+    { type: 'set', field: 'projectType', value: 'newBuild' },
+    { type: 'setCounters', below: 2, above: 3 },
+    { type: 'back' },
+    { type: 'back' },
+  ])
+
+  assert.equal(state.index, 0)
+  assert.equal(state.name, 'Casa')
+  assert.equal(state.projectType, 'newBuild')
+  assert.equal(state.levels.length, 6)
+  assert.equal(run([{ type: 'back' }]).index, 0)
+})
+
+test('next never goes past the summary, and only finish ends the journey there', () => {
+  let state = named()
+  for (let i = 0; i < 20; i++) state = reduce(state, { type: 'next' })
+  assert.equal(state.steps[state.index], 'summary')
+  assert.equal(state.done, null)
+
+  assert.equal(reduce(initialState('de'), { type: 'finish' }).done, null)
+  assert.equal(reduce(state, { type: 'finish' }).done, 'finish')
+})
+
+test('counters rebuild the floors and are limited to 0..10 below and 0..50 above', () => {
+  const state = run([{ type: 'setCounters', below: 2, above: 3 }])
+
+  assert.deepEqual(state.levels.map(level => level.name), ['3.OG', '2.OG', '1.OG', 'EG', 'UG1', 'UG2'])
+  assert.deepEqual([state.below, state.above], [2, 3])
+
+  const clamped = run([{ type: 'setCounters', below: 99, above: 999 }])
+  assert.deepEqual([clamped.below, clamped.above], [10, 50])
+  assert.deepEqual(run([{ type: 'setCounters', below: -3, above: Number.NaN }]).levels.map(level => level.name), ['EG'])
+})
+
+test('a floor edited by hand survives a later change of the counters', () => {
+  const state = run([
+    { type: 'setCounters', below: 1, above: 2 },
+    { type: 'editLevel', index: 1, patch: { name: 'Galerie', height: 3.5 } },
+    { type: 'setCounters', below: 1, above: 3 },
+  ])
+
+  assert.ok(state.levelsEdited)
+  assert.deepEqual(state.levels.map(level => level.name), ['3.OG', '2.OG', 'Galerie', 'EG', 'UG1'])
+  assert.equal(state.levels.find(level => level.name === 'Galerie')?.height, 3.5)
+})
+
+test('editing a height recomputes the elevations', () => {
+  const state = run([{ type: 'setCounters', below: 0, above: 2 }, { type: 'editLevel', index: 2, patch: { height: 4 } }])
+
+  assert.deepEqual(state.levels.map(level => level.elevation), [7, 4, 0])
+})
+
+test('the first IFC links at once; a second one asks before replacing the first', () => {
+  const first = run([{ type: 'linkIfc', file: file('a.ifc') }])
+  assert.equal(first.linkedIfc?.name, 'a.ifc')
+  assert.equal(first.pending, null)
+
+  const asking = reduce(first, { type: 'linkIfc', file: file('b.ifc') })
+  assert.equal(asking.linkedIfc?.name, 'a.ifc')
+  assert.deepEqual(asking.pending, { kind: 'replace-ifc', file: file('b.ifc') })
+
+  const replaced = reduce(asking, { type: 'confirmReplaceIfc' })
+  assert.equal(replaced.linkedIfc?.name, 'b.ifc')
+  assert.equal(replaced.pending, null)
+
+  assert.equal(reduce(asking, { type: 'dismiss' }).linkedIfc?.name, 'a.ifc')
+})
+
+test('the levels of a linked IFC replace the default ones and set the counters', () => {
+  const linked = [
+    { name: 'Dach', elevation: 6, height: 3 },
+    { name: 'EG', elevation: 0, height: 3 },
+    { name: 'KG', elevation: -3, height: 3 },
+  ]
+  const state = run([{ type: 'adoptLevels', levels: linked }])
+
+  assert.deepEqual(state.levels, linked)
+  assert.deepEqual([state.below, state.above], [1, 1])
+  assert.equal(state.pending, null)
+})
+
+test('levels edited by hand are not replaced by a linked IFC without asking', () => {
+  const linked = build(0, 4, 'de')
+  const edited = run([{ type: 'editLevel', index: 0, patch: { name: 'Mi planta' } }])
+  const asking = reduce(edited, { type: 'adoptLevels', levels: linked })
+
+  assert.equal(asking.levels[0].name, 'Mi planta')
+  assert.equal(asking.pending?.kind, 'replace-levels')
+
+  assert.equal(reduce(asking, { type: 'confirmReplaceLevels' }).levels.length, 5)
+  assert.equal(reduce(asking, { type: 'confirmReplaceLevels' }).levelsEdited, false)
+  assert.equal(reduce(asking, { type: 'dismiss' }).levels[0].name, 'Mi planta')
+})
+
+test('a linked IFC with no floors keeps the current ones and leaves a notice', () => {
+  const state = run([{ type: 'adoptLevels', levels: null }])
+
+  assert.equal(state.levels.length, initialState('de').levels.length)
+  assert.equal(state.notice, 'noLevels')
+})
+
+test('an unreadable file is not added, leaves an error message and the journey stays valid', () => {
+  const before = named()
+  const failed = reduce(before, { type: 'fileFailed', file: file('roto.ifc'), reason: 'unreadable' })
+
+  assert.equal(failed.errorKey, 'journey.error.unreadable')
+  assert.deepEqual({ ...failed, errorKey: null }, before)
+  assert.equal(reduce(failed, { type: 'next' }).index, 1)
+  assert.equal(reduce(failed, { type: 'clearError' }).errorKey, null)
+  assert.equal(reduce(before, { type: 'fileFailed', file: file('x.txt'), reason: 'unsupported' }).errorKey, 'journey.error.unsupported')
+})
+
+test('attachments replace a file of the same name; plans start at scale 1 on the origin', () => {
+  const state = run([
+    { type: 'addAttachment', file: file('a.dwg') },
+    { type: 'addAttachment', file: file('b.pdf') },
+    { type: 'addAttachment', file: file('a.dwg') },
+    { type: 'addPlan', file: file('c.pdf'), levelName: 'EG', page: 2 },
+  ])
+
+  assert.deepEqual(state.attachments.map(item => item.name), ['b.pdf', 'a.dwg'])
+  assert.deepEqual(state.plans, [{ file: file('c.pdf'), levelName: 'EG', page: 2, scale: 1, offset: { x: 0, y: 0 } }])
+})
+
+test('participants are set one by one', () => {
+  const state = run([
+    { type: 'setParticipant', id: 'client', value: 'Ana' },
+    { type: 'setParticipant', id: 'owner', value: 'Luis' },
+  ])
+
+  assert.deepEqual(state.participants, { client: 'Ana', owner: 'Luis' })
+})
+
+test('leaving with nothing answered is immediate; with answers it asks first', () => {
+  assert.equal(run([{ type: 'requestExit' }]).done, 'exit')
+
+  const asking = reduce(named(), { type: 'requestExit' })
+  assert.equal(asking.done, null)
+  assert.deepEqual(asking.pending, { kind: 'exit' })
+
+  assert.equal(reduce(asking, { type: 'confirmExit' }).done, 'exit')
+  assert.equal(reduce(asking, { type: 'dismiss' }).pending, null)
+})
+
+test('changing the counters or linking a file counts as an answer worth asking about', () => {
+  assert.equal(run([{ type: 'setCounters', below: 1, above: 2 }, { type: 'requestExit' }]).pending?.kind, 'exit')
+  assert.equal(run([{ type: 'linkIfc', file: file('a.ifc') }, { type: 'requestExit' }]).pending?.kind, 'exit')
+})
+
+test('while a confirmation is open, navigation does nothing', () => {
+  const asking = reduce(named(), { type: 'requestExit' })
+
+  for (const event of [{ type: 'next' }, { type: 'skip' }, { type: 'back' }] as JourneyEvent[]) {
+    assert.deepEqual(reduce(asking, event), asking)
+  }
+})
+
+test('the project language decides the floor names from the start', () => {
+  assert.deepEqual(initialState('en').levels.map(level => level.name).slice(-1), ['GF'])
+  assert.deepEqual(initialState('es').levels.map(level => level.name).slice(-1), ['PB'])
+})
+
+test('events never change the state they receive', () => {
+  const frozen = <T>(value: T): T => {
+    if (value && typeof value === 'object') Object.values(value).forEach(frozen)
+    return Object.freeze(value)
+  }
+
+  let state = frozen(named())
+  for (const event of [
+    { type: 'setCounters', below: 1, above: 1 },
+    { type: 'editLevel', index: 0, patch: { name: 'X' } },
+    { type: 'linkIfc', file: file('a.ifc') },
+    { type: 'addAttachment', file: file('a.dwg') },
+    { type: 'setParticipant', id: 'client', value: 'Ana' },
+    { type: 'next' },
+  ] as JourneyEvent[]) {
+    state = frozen(reduce(state, event))
+  }
+
+  assert.equal(state.index, 1)
+})
+
+test('a linked IFC with an empty list of floors is treated like one with none', () => {
+  const state = run([{ type: 'adoptLevels', levels: [] }])
+
+  assert.equal(state.levels.length, initialState('de').levels.length)
+  assert.equal(state.notice, 'noLevels')
+})
+
+test('floors taken from another model (none at elevation 0) are not rebuilt by the counters', () => {
+  const linked = [
+    { name: 'Dach', elevation: 3, height: 3 },
+    { name: 'Keller', elevation: -3, height: 3 },
+  ]
+  const adopted = run([{ type: 'adoptLevels', levels: linked }])
+  const after = reduce(adopted, { type: 'setCounters', below: 2, above: 4 })
+
+  assert.deepEqual(after.levels, linked)
+  assert.deepEqual([after.below, after.above], [1, 1])
+})
+
+test('editing a floor that does not exist changes nothing and is not an edit', () => {
+  const before = named()
+  const after = reduce(before, { type: 'editLevel', index: 99, patch: { name: 'X' } })
+
+  assert.deepEqual(after, before)
+  assert.equal(after.levelsEdited, false)
+})
+
+test('an edit with a missing name keeps the name', () => {
+  const state = run([{ type: 'editLevel', index: 0, patch: { name: undefined, height: 4 } }])
+
+  assert.equal(state.levels[0].name, '2.OG')
+  assert.equal(state.levels[0].height, 4)
+})
+
+test('once the journey is done, no event changes anything', () => {
+  let state = reduce(named(), { type: 'next' })
+  for (let i = 0; i < 20; i++) state = reduce(state, { type: 'skip' })
+  const finished = reduce(state, { type: 'finish' })
+
+  assert.equal(finished.done, 'finish')
+  for (const event of [
+    { type: 'set', field: 'name', value: '' },
+    { type: 'back' },
+    { type: 'setCounters', below: 3, above: 3 },
+    { type: 'requestExit' },
+  ] as JourneyEvent[]) {
+    assert.deepEqual(reduce(finished, event), finished)
+  }
+})
