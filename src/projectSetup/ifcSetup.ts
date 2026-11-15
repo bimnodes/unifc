@@ -6,7 +6,7 @@
 // and the same lines are valid in IFC2x3 and IFC4.
 
 import { SETUP_FIELD_IDS } from './fields.ts'
-import { condenseStep } from './stepCondense.ts'
+import { condenseFile, condenseStep } from './stepCondense.ts'
 import { AT_START, STATEMENT, findEntity, splitArgs, statementEnd } from './stepText.ts'
 
 export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
@@ -70,6 +70,12 @@ export function decodeForReading(bytes: Uint8Array): string {
     readingCache.set(bytes, text)
   }
   return text
+}
+
+// The readers' view of a file too big to open whole: only the statements they use, as bytes
+// (readable by every read function; NEVER a file to save, it is not the whole file)
+export async function condenseForReading(file: Blob): Promise<Uint8Array> {
+  return encodeText(await condenseFile(file, decodeBytes, keepForReading))
 }
 
 export function encodeText(text: string): Uint8Array {

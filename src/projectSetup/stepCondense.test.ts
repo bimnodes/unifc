@@ -4,7 +4,7 @@ import { readNativeFromText } from './ifcNative.ts'
 import { readObjectsFromText } from './ifcObjects.ts'
 import { decodeBytes, decodeForReading } from './ifcSetup.ts'
 import { readStructureFromText } from './ifcStructure.ts'
-import { condenseStep } from './stepCondense.ts'
+import { condenseFile, condenseStep } from './stepCondense.ts'
 
 const body = `#1=IFCPROJECT('p',$,'Demo',$,$,'Long',$,$,$);
 #2=IFCSITE('s',$,'Site',$,$,$,$,$,.ELEMENT.,$);
@@ -33,4 +33,11 @@ test('condensing in tiny chunks keeps what the readers need and drops geometry',
 
 test('decodeForReading decodes small files whole', () => {
   assert.equal(decodeForReading(new TextEncoder().encode(file)), file)
+})
+
+test('condenseFile reads a Blob in chunks with the same result as the bytes', async () => {
+  const keep = (head: string) => !head.includes('IFCCARTESIANPOINT') && !head.includes('IFCPOLYLOOP')
+  const bytes = new TextEncoder().encode(file)
+
+  assert.equal(await condenseFile(new Blob([bytes]), decodeBytes, keep, 11), condenseStep(bytes, decodeBytes, keep, 11))
 })

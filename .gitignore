@@ -123,3 +123,7 @@ dist-ssr
 .claude/skills/
 .codex/
 .claude/worktrees/
+
+# rsc local state (hooks, seals, logs) and managed skill links — machine-local
+.claude/skills/security-audit
+.codex/rsc/security-audit
