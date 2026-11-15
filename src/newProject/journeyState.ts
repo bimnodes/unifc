@@ -1,0 +1,223 @@
+// State of the new-project journey: which step the user is on, what they answered, and the
+// confirmations that are open. A pure reducer (state, event) -> state with no React in it, so every
+// rule runs under `node --test`. The screens only dispatch events and draw the state.
+
+import type { Language } from '../hooks/useLanguage'
+import { build, recompute, resize, type Level } from './levels.ts'
+
+export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'place' | 'team' | 'phase' | 'summary'
+
+// 8 steps until the files screen exists, 9 with it
+export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', 'place', 'team', 'phase', 'summary']
+export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'place', 'team', 'phase', 'summary']
+
+export const DEFAULT_BELOW = 0
+export const DEFAULT_ABOVE = 2
+
+// A browser File satisfies this; the tests use plain objects
+export interface JourneyFile {
+  name: string
+}
+
+export interface PlanEntry {
+  file: JourneyFile
+  levelName: string
+  page: number | null
+  // Metres per drawing unit (1 until calibrated) and shift from the floor's origin, in metres
+  scale: number
+  offset: { x: number; y: number }
+}
+
+export type Pending =
+  | { kind: 'replace-ifc'; file: JourneyFile }
+  | { kind: 'replace-levels'; levels: Level[] }
+  | { kind: 'exit' }
+
+type TextField = 'name' | 'projectType' | 'buildingUse' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
+
+export interface JourneyState {
+  language: Language
+  steps: StepId[]
+  index: number
+
+  name: string
+  projectType: string
+  buildingUse: string
+  street: string
+  postalCity: string
+  stateCountry: string
+  cadastral: string
+  hoaiPhase: string
+  participants: Record<string, string>
+
+  below: number
+  above: number
+  levels: Level[]
+  // The user changed a floor's name or height by hand
+  levelsEdited: boolean
+
+  linkedIfc: JourneyFile | null
+  attachments: JourneyFile[]
+  plans: PlanEntry[]
+
+  pending: Pending | null
+  errorKey: string | null
+  notice: string | null
+  done: 'finish' | 'exit' | null
+}
+
+export type JourneyEvent =
+  | { type: 'next' }
+  | { type: 'back' }
+  | { type: 'skip' }
+  | { type: 'finish' }
+  | { type: 'set'; field: TextField; value: string }
+  | { type: 'setParticipant'; id: string; value: string }
+  | { type: 'setCounters'; below: number; above: number }
+  | { type: 'editLevel'; index: number; patch: { name?: string; height?: number } }
+  | { type: 'linkIfc'; file: JourneyFile }
+  | { type: 'confirmReplaceIfc' }
+  | { type: 'adoptLevels'; levels: Level[] | null }
+  | { type: 'confirmReplaceLevels' }
+  | { type: 'addAttachment'; file: JourneyFile }
+  | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
+  | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' }
+  | { type: 'clearError' }
+  | { type: 'requestExit' }
+  | { type: 'confirmExit' }
+  | { type: 'dismiss' }
+
+export function initialState(language: Language, withFiles = false): JourneyState {
+  return {
+    language,
+    steps: withFiles ? STEPS_WITH_FILES : STEPS_WITHOUT_FILES,
+    index: 0,
+    name: '',
+    projectType: '',
+    buildingUse: '',
+    street: '',
+    postalCity: '',
+    stateCountry: '',
+    cadastral: '',
+    hoaiPhase: '',
+    participants: {},
+    below: DEFAULT_BELOW,
+    above: DEFAULT_ABOVE,
+    levels: build(DEFAULT_BELOW, DEFAULT_ABOVE, language),
+    levelsEdited: false,
+    linkedIfc: null,
+    attachments: [],
+    plans: [],
+    pending: null,
+    errorKey: null,
+    notice: null,
+    done: null,
+  }
+}
+
+const countersOf = (levels: Level[]) => ({
+  below: levels.filter(level => level.elevation < 0).length,
+  above: levels.filter(level => level.elevation > 0).length,
+})
+
+// Is there anything the user would lose by leaving?
+function hasAnswers(state: JourneyState): boolean {
+  return (
+    state.name.trim() !== '' ||
+    [state.projectType, state.buildingUse, state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
+      value => value.trim() !== ''
+    ) ||
+    Object.values(state.participants).some(value => value.trim() !== '') ||
+    state.levelsEdited ||
+    state.below !== DEFAULT_BELOW ||
+    state.above !== DEFAULT_ABOVE ||
+    state.linkedIfc !== null ||
+    state.attachments.length > 0 ||
+    state.plans.length > 0
+  )
+}
+
+const stepOf = (state: JourneyState): StepId => state.steps[state.index]
+
+// While a confirmation is open only its own answers (and clearing an error) do anything
+const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmExit', 'clearError'])
+
+export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
+  if (state.pending && !WHILE_PENDING.has(event.type)) return state
+
+  switch (event.type) {
+    case 'next': {
+      if (stepOf(state) === 'name' && state.name.trim() === '') return state
+      if (stepOf(state) === 'summary') return state
+      return { ...state, index: state.index + 1 }
+    }
+
+    case 'skip':
+      // The name is the one required answer; the summary is the end of the road
+      if (stepOf(state) === 'name' || stepOf(state) === 'summary') return state
+      return { ...state, index: state.index + 1 }
+
+    case 'back':
+      return { ...state, index: Math.max(0, state.index - 1) }
+
+    case 'finish':
+      return stepOf(state) === 'summary' ? { ...state, done: 'finish' } : state
+
+    case 'set':
+      return { ...state, [event.field]: event.value }
+
+    case 'setParticipant':
+      return { ...state, participants: { ...state.participants, [event.id]: event.value } }
+
+    case 'setCounters': {
+      const levels = resize(state.levels, event.below, event.above, state.language)
+      return { ...state, levels, ...countersOf(levels) }
+    }
+
+    case 'editLevel': {
+      const levels = state.levels.map((level, i) => (i === event.index ? { ...level, ...event.patch } : level))
+      return { ...state, levels: recompute(levels), levelsEdited: true }
+    }
+
+    case 'linkIfc':
+      return state.linkedIfc === null ? { ...state, linkedIfc: event.file } : { ...state, pending: { kind: 'replace-ifc', file: event.file } }
+
+    case 'confirmReplaceIfc':
+      return state.pending?.kind === 'replace-ifc' ? { ...state, linkedIfc: state.pending.file, pending: null } : state
+
+    case 'adoptLevels': {
+      if (event.levels === null) return { ...state, notice: 'noLevels' }
+      if (state.levelsEdited) return { ...state, pending: { kind: 'replace-levels', levels: event.levels } }
+      return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, notice: null }
+    }
+
+    case 'confirmReplaceLevels':
+      return state.pending?.kind === 'replace-levels'
+        ? { ...state, levels: state.pending.levels, ...countersOf(state.pending.levels), levelsEdited: false, pending: null }
+        : state
+
+    case 'addAttachment':
+      return { ...state, attachments: [...state.attachments.filter(item => item.name !== event.file.name), event.file] }
+
+    case 'addPlan':
+      return {
+        ...state,
+        plans: [...state.plans, { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } }],
+      }
+
+    case 'fileFailed':
+      return { ...state, errorKey: event.reason === 'unsupported' ? 'journey.error.unsupported' : 'journey.error.unreadable' }
+
+    case 'clearError':
+      return { ...state, errorKey: null }
+
+    case 'requestExit':
+      return hasAnswers(state) ? { ...state, pending: { kind: 'exit' } } : { ...state, done: 'exit' }
+
+    case 'confirmExit':
+      return state.pending?.kind === 'exit' ? { ...state, pending: null, done: 'exit' } : state
+
+    case 'dismiss':
+      return { ...state, pending: null }
+  }
+}
