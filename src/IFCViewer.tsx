@@ -23,6 +23,9 @@ interface IFCViewerProps {
   // Set for a file too big to hold in memory: ifcBytes is then only what the panels read (never save it)
   hugeFile: File | null
   initialSetup: SetupValues
+  // What counts as already saved. A project just created in the journey passes an empty one, so what
+  // the user answered is unsaved work until they download the file. Opened files leave it out.
+  setupBaseline?: SetupValues
   isNewProject: boolean
   onBack: () => void
   // Opens the file saved under another name, replacing the current session
@@ -80,7 +83,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -111,7 +114,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null)
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
-  const [savedSetup, setSavedSetup] = useState<SetupValues>(initialSetup)
+  const [savedSetup, setSavedSetup] = useState<SetupValues>(setupBaseline ?? initialSetup)
 
   const hasUnsaved = Object.keys({ ...setup, ...savedSetup }).some(
     id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim()

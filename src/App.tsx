@@ -3,7 +3,6 @@ import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
-import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
 import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
@@ -19,112 +18,6 @@ const NewProjectJourney = lazy(() =>
   import('./newProject/NewProjectJourney').then(m => ({ default: m.NewProjectJourney }))
 )
 
-type Level = {
-  name: string
-  elevation: number
-}
-
-const levels: Level[] = [
-  { name: 'EG', elevation: 0 },
-  { name: '1.OG', elevation: 3 },
-  { name: '2.OG', elevation: 6 },
-  { name: 'DG', elevation: 9 },
-]
-
-function generateIFC(): string {
-  const entities: string[] = []
-  let id = 0
-
-  function add(entity: string): number {
-    id++
-    entities.push(`#${id}=${entity};`)
-    return id
-  }
-
-  const unitLength = add('IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)')
-  const unitArea = add('IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)')
-  const unitVolume = add('IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)')
-
-  const units = add(
-    `IFCUNITASSIGNMENT((#${unitLength},#${unitArea},#${unitVolume}))`
-  )
-
-  const origin = add('IFCCARTESIANPOINT((0.,0.,0.))')
-  const axis = add(`IFCAXIS2PLACEMENT3D(#${origin},$,$)`)
-
-  const context = add(
-    `IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#${axis},$)`
-  )
-
-  const project = add(
-    `IFCPROJECT('${newGuid()}',$,'UniFC Project',$,$,$,$,(#${context}),#${units})`
-  )
-
-  const sitePlacement = add(
-    `IFCLOCALPLACEMENT($,#${axis})`
-  )
-
-  const site = add(
-    `IFCSITE('${newGuid()}',$,'Grundstück',$,$,#${sitePlacement},$,$,.ELEMENT.,$,$,$,$,$)`
-  )
-
-  const buildingPlacement = add(
-    `IFCLOCALPLACEMENT(#${sitePlacement},#${axis})`
-  )
-
-  const building = add(
-    `IFCBUILDING('${newGuid()}',$,'Gebäude',$,$,#${buildingPlacement},$,$,.ELEMENT.,$,$,$)`
-  )
-
-  const storeys: number[] = []
-
-  for (const level of levels) {
-    const point = add(
-      `IFCCARTESIANPOINT((0.,0.,${level.elevation.toFixed(2)}))`
-    )
-
-    const position = add(
-      `IFCAXIS2PLACEMENT3D(#${point},$,$)`
-    )
-
-    const placement = add(
-      `IFCLOCALPLACEMENT(#${buildingPlacement},#${position})`
-    )
-
-    const storey = add(
-      `IFCBUILDINGSTOREY('${newGuid()}',$,'${level.name}',$,$,#${placement},$,$,.ELEMENT.,${level.elevation.toFixed(2)})`
-    )
-
-    storeys.push(storey)
-  }
-
-  add(
-    `IFCRELAGGREGATES('${newGuid()}',$,$,$,#${project},(#${site}))`
-  )
-
-  add(
-    `IFCRELAGGREGATES('${newGuid()}',$,$,$,#${site},(#${building}))`
-  )
-
-  add(
-    `IFCRELAGGREGATES('${newGuid()}',$,$,$,#${building},(${storeys.map(n => `#${n}`).join(',')}))`
-  )
-
-  const date = new Date().toISOString().slice(0, 19)
-
-  return `ISO-10303-21;
-HEADER;
-FILE_DESCRIPTION(('UniFC Open BIM Project'),'2;1');
-FILE_NAME('UniFC_Project.ifc','${date}',('UniFC'),('UniFC'),'UniFC','UniFC',$);
-FILE_SCHEMA(('IFC4'));
-ENDSEC;
-DATA;
-${entities.join('\n')}
-ENDSEC;
-END-ISO-10303-21;
-`
-}
-
 function App() {
   const [view, setView] = useState<'home' | 'journey' | 'editor'>('home')
   const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
@@ -136,6 +29,8 @@ function App() {
   // Set for files too big to hold in memory: ifcBytes then only carries what the panels read
   const [hugeFile, setHugeFile] = useState<File | null>(null)
   const [initialSetup, setInitialSetup] = useState<SetupValues>({})
+  // Set for a project just made in the journey: nothing it holds is saved yet
+  const [setupBaseline, setSetupBaseline] = useState<SetupValues | undefined>(undefined)
 
   // The editor for what the journey produced: a generated IFC and the values the user answered
   function finishJourney(result: JourneyResult) {
@@ -145,73 +40,16 @@ function App() {
     setIsNewProject(true)
     setIfcBytes(encodeText(result.ifcText))
     setInitialSetup(result.setup)
+    setSetupBaseline({})
     setView('editor')
   }
 
-  async function createProject() {
-    // Until the journey replaces the old flow it opens only with ?journey=1 in the address
-    if (new URLSearchParams(window.location.search).has('journey')) {
-      setView('journey')
-      return
-    }
-
-    setFileName(null)
-    setFileHandle(null)
-    setHugeFile(null)
-    setIsNewProject(true)
-
-    setProgressStage('preparing')
-    setLoadFailed(false)
-    let api: import('web-ifc').IfcAPI | undefined
-    let modelID = -1
-
-    try {
-      const WEBIFC = await import('web-ifc')
-      api = new WEBIFC.IfcAPI()
-      api.SetWasmPath('/wasm/')
-      await api.Init()
-
-      setProgressStage('loading-geometry')
-      const ifcContent = generateIFC()
-      const data = new TextEncoder().encode(ifcContent)
-
-      modelID = api.OpenModel(data, {
-        COORDINATE_TO_ORIGIN: false
-      })
-
-      if (modelID < 0) {
-        throw new Error('Could not open generated IFC')
-      }
-
-      const ids = api.GetLineIDsWithType(
-        modelID,
-        WEBIFC.IFCBUILDINGSTOREY
-      )
-
-      for (let i = 0; i < ids.size(); i++) {
-        const storey = api.GetLine(modelID, ids.get(i))
-        void storey.Name?.value
-        void storey.Elevation?.value
-      }
-
-      setIfcBytes(data)
-      setInitialSetup({})
-      setProgressStage(null)
-      setView('editor')
-
-    } catch (error) {
-      console.error('UniFC IFC error:', error)
-      setLoadFailed(true)
-      setProgressStage(null)
-
-    } finally {
-      if (api && modelID >= 0) {
-        api.CloseModel(modelID)
-      }
-    }
+  function createProject() {
+    setView('journey')
   }
 
   async function openProject(file: File, handle: IfcFileHandle | null) {
+    setSetupBaseline(undefined)
     setFileName(file.name.replace(/[.]ifc$/i, ''))
     setFileHandle(handle)
     setIsNewProject(false)
@@ -312,6 +150,7 @@ function App() {
           ifcBytes={ifcBytes}
           hugeFile={hugeFile}
           initialSetup={initialSetup}
+          setupBaseline={setupBaseline}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
           onReopen={openProject}
