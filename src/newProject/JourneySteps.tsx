@@ -1,0 +1,359 @@
+// The screens of the journey, one per step. They only draw the state and dispatch events.
+
+import { useEffect, useRef, useState, type Dispatch } from 'react'
+import { SETUP_GROUPS } from '../projectSetup/fields.ts'
+import type { JourneyEvent, JourneyState } from './journeyState.ts'
+import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
+
+interface StepProps {
+  state: JourneyState
+  dispatch: Dispatch<JourneyEvent>
+  t: (key: string) => string
+}
+
+const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
+const BUILDING_USES = ['residential', 'office', 'school', 'hospital', 'industrial', 'mixed', 'other']
+const PHASES = ['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9']
+// The three people asked for at once; the rest of the participants group is behind "add another"
+const MAIN_TEAM = ['client', 'generalPlanner', 'contractor']
+const OTHER_TEAM = (SETUP_GROUPS.find(group => group.id === 'participants')?.fields ?? [])
+  .filter(field => field.type === 'text' && !MAIN_TEAM.includes(field.id))
+  .map(field => field.id)
+
+// Moves focus to the question when a step opens, so keyboard and screen-reader users land on it
+function Heading({ id, children }: { id: string; children: string }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  useEffect(() => ref.current?.focus(), [id])
+
+  return (
+    <h1 ref={ref} tabIndex={-1} className="journey-title">
+      {children}
+    </h1>
+  )
+}
+
+function Field({ label, value, onChange, testId, autoFocus, type = 'text' }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  testId?: string
+  autoFocus?: boolean
+  type?: string
+}) {
+  const id = `journey-field-${testId ?? label}`
+
+  return (
+    <div className="journey-field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type={type} value={value} data-testid={testId} autoFocus={autoFocus} onChange={event => onChange(event.target.value)} />
+    </div>
+  )
+}
+
+function Choice({ selected, title, description, onClick, testId }: {
+  selected: boolean
+  title: string
+  description?: string
+  onClick: () => void
+  testId: string
+}) {
+  return (
+    <button type="button" className={`journey-card journey-choice${selected ? ' is-selected' : ''}`} aria-pressed={selected} data-testid={testId} onClick={onClick}>
+      <span className="journey-choice-title">{title}</span>
+      {description && <span className="journey-choice-text">{description}</span>}
+    </button>
+  )
+}
+
+// A number box that keeps what is being typed (even empty or half-written) and only passes on valid
+// numbers; when the user leaves it, it shows the value the state holds
+function HeightInput({ value, label, onValid }: { value: number; label: string; onValid: (value: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+
+  return (
+    <input
+      type="number"
+      className="journey-number"
+      min={0.5}
+      step={0.5}
+      aria-label={label}
+      value={typed ?? String(value)}
+      onChange={event => {
+        setTyped(event.target.value)
+        const parsed = Number.parseFloat(event.target.value)
+        if (Number.isFinite(parsed) && parsed > 0) onValid(parsed)
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  )
+}
+
+function Counter({ label, hint, value, max, lessLabel, moreLabel, disabled, onChange, testId }: {
+  label: string
+  hint: string
+  value: number
+  max: number
+  lessLabel: string
+  moreLabel: string
+  disabled: boolean
+  onChange: (value: number) => void
+  testId: string
+}) {
+  return (
+    <div className="journey-card journey-counter">
+      <div>
+        <div className="journey-counter-label">{label}</div>
+        <div className="journey-counter-hint">{hint}</div>
+      </div>
+      <div className="journey-counter-controls">
+        <button type="button" className="journey-round" aria-label={lessLabel} disabled={disabled || value <= 0} data-testid={`${testId}-less`} onClick={() => onChange(value - 1)}>
+          −
+        </button>
+        <output className="journey-counter-value" aria-live="polite" data-testid={`${testId}-value`}>
+          {value}
+        </output>
+        <button type="button" className="journey-round" aria-label={moreLabel} disabled={disabled || value >= max} data-testid={`${testId}-more`} onClick={() => onChange(value + 1)}>
+          +
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function StepContent({ state, dispatch, t }: StepProps) {
+  const step = state.steps[state.index]
+  const [touched, setTouched] = useState(false)
+  const [showMoreTeam, setShowMoreTeam] = useState(false)
+
+  const toggle = (field: 'projectType' | 'buildingUse' | 'hoaiPhase', value: string) =>
+    dispatch({ type: 'set', field, value: state[field] === value ? '' : value })
+
+  const number = new Intl.NumberFormat(state.language, { minimumFractionDigits: 1, maximumFractionDigits: 3, signDisplay: 'exceptZero' })
+
+  switch (step) {
+    case 'name':
+      return (
+        <>
+          <Heading id={step}>{t('journey.name.title')}</Heading>
+          <p className="journey-sub">{t('journey.name.hint')}</p>
+          <Field
+            label={t('journey.name.label')}
+            testId="journey-name"
+            autoFocus
+            value={state.name}
+            onChange={value => {
+              setTouched(true)
+              dispatch({ type: 'set', field: 'name', value })
+            }}
+          />
+          {touched && state.name.trim() === '' && (
+            <p className="journey-error" role="alert">
+              {t('journey.name.required')}
+            </p>
+          )}
+        </>
+      )
+
+    case 'type':
+      return (
+        <>
+          <Heading id={step}>{t('journey.type.title')}</Heading>
+          <p className="journey-sub">{t('journey.type.hint')}</p>
+          <div className="journey-grid journey-grid-2">
+            {PROJECT_TYPES.map(type => (
+              <Choice
+                key={type}
+                testId={`journey-type-${type}`}
+                selected={state.projectType === type}
+                title={t(`setup.option.projectType.${type}`)}
+                description={t(`journey.type.${type}.desc`)}
+                onClick={() => toggle('projectType', type)}
+              />
+            ))}
+          </div>
+        </>
+      )
+
+    case 'use':
+      return (
+        <>
+          <Heading id={step}>{t('journey.use.title')}</Heading>
+          <p className="journey-sub">{t('journey.use.hint')}</p>
+          <div className="journey-grid journey-grid-3">
+            {BUILDING_USES.map(use => (
+              <Choice key={use} testId={`journey-use-${use}`} selected={state.buildingUse === use} title={t(`setup.option.buildingUse.${use}`)} onClick={() => toggle('buildingUse', use)} />
+            ))}
+          </div>
+        </>
+      )
+
+    case 'levels': {
+      // Floors taken from another model have no ground floor at 0: they are edited one by one
+      const anchored = state.levels.some(level => level.elevation === 0)
+
+      return (
+        <>
+          <Heading id={step}>{t('journey.levels.title')}</Heading>
+          <p className="journey-sub">{t('journey.levels.hint')}</p>
+          <Counter
+            testId="journey-below"
+            label={t('journey.levels.below')}
+            hint={t('journey.levels.belowHint')}
+            value={state.below}
+            max={MAX_BELOW}
+            lessLabel={t('journey.levels.belowLess')}
+            moreLabel={t('journey.levels.belowMore')}
+            disabled={!anchored}
+            onChange={below => dispatch({ type: 'setCounters', below, above: state.above })}
+          />
+          <Counter
+            testId="journey-above"
+            label={t('journey.levels.above')}
+            hint={t('journey.levels.aboveHint')}
+            value={state.above}
+            max={MAX_ABOVE}
+            lessLabel={t('journey.levels.aboveLess')}
+            moreLabel={t('journey.levels.aboveMore')}
+            disabled={!anchored}
+            onChange={above => dispatch({ type: 'setCounters', below: state.below, above })}
+          />
+          <div className="journey-card journey-table-box">
+            <table className="journey-table" data-testid="journey-levels-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('journey.levels.colName')}</th>
+                  <th scope="col">{t('journey.levels.colElevation')}</th>
+                  <th scope="col">{t('journey.levels.colHeight')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.levels.map((level, index) => (
+                  <tr key={index} data-testid="journey-level-row">
+                    <td>
+                      <input
+                        type="text"
+                        className="journey-text"
+                        aria-label={`${t('journey.levels.colName')} ${index + 1}`}
+                        value={level.name}
+                        onChange={event => dispatch({ type: 'editLevel', index, patch: { name: event.target.value } })}
+                      />
+                    </td>
+                    <td>{number.format(level.elevation)}</td>
+                    <td>
+                      <HeightInput
+                        value={level.height}
+                        label={`${t('journey.levels.colHeight')} ${level.name}`}
+                        onValid={height => dispatch({ type: 'editLevel', index, patch: { height } })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )
+    }
+
+    case 'place':
+      return (
+        <>
+          <Heading id={step}>{t('journey.place.title')}</Heading>
+          <p className="journey-sub">{t('journey.place.hint')}</p>
+          <Field label={t('setup.field.street')} testId="journey-street" value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
+          <div className="journey-two">
+            <Field label={t('setup.field.postalCity')} testId="journey-postalCity" value={state.postalCity} onChange={value => dispatch({ type: 'set', field: 'postalCity', value })} />
+            <Field label={t('setup.field.stateCountry')} testId="journey-stateCountry" value={state.stateCountry} onChange={value => dispatch({ type: 'set', field: 'stateCountry', value })} />
+          </div>
+          <Field
+            label={`${t('setup.field.cadastral')} (${t('journey.place.optional')})`}
+            testId="journey-cadastral"
+            value={state.cadastral}
+            onChange={value => dispatch({ type: 'set', field: 'cadastral', value })}
+          />
+        </>
+      )
+
+    case 'team':
+      return (
+        <>
+          <Heading id={step}>{t('journey.team.title')}</Heading>
+          <p className="journey-sub">{t('journey.team.hint')}</p>
+          {MAIN_TEAM.map(id => (
+            <Field key={id} label={t(`setup.field.${id}`)} testId={`journey-team-${id}`} value={state.participants[id] ?? ''} onChange={value => dispatch({ type: 'setParticipant', id, value })} />
+          ))}
+          {showMoreTeam ? (
+            <div className="journey-two journey-more-team" data-testid="journey-team-more">
+              {OTHER_TEAM.map(id => (
+                <Field key={id} label={t(`setup.field.${id}`)} testId={`journey-team-${id}`} value={state.participants[id] ?? ''} onChange={value => dispatch({ type: 'setParticipant', id, value })} />
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="journey-add" data-testid="journey-team-add" onClick={() => setShowMoreTeam(true)}>
+              + {t('journey.team.add')}
+            </button>
+          )}
+        </>
+      )
+
+    case 'phase':
+      return (
+        <>
+          <Heading id={step}>{t('journey.phase.title')}</Heading>
+          <p className="journey-sub">{t('journey.phase.hint')}</p>
+          <div className="journey-phases">
+            {PHASES.map((phase, i) => {
+              const selected = state.hoaiPhase === phase
+              const reached = state.hoaiPhase !== '' && PHASES.indexOf(state.hoaiPhase) > i
+
+              return (
+                <button
+                  key={phase}
+                  type="button"
+                  className={`journey-phase${selected ? ' is-selected' : ''}${reached ? ' is-reached' : ''}`}
+                  aria-pressed={selected}
+                  data-testid={`journey-phase-${phase}`}
+                  onClick={() => toggle('hoaiPhase', phase)}
+                >
+                  <span className="journey-phase-dot">{i + 1}</span>
+                  <span>{t(`setup.option.hoaiPhase.${phase}`)}</span>
+                  {selected && <span className="journey-phase-here">{t('journey.phase.here')}</span>}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )
+
+    case 'summary': {
+      const rows: [string, string][] = [
+        [t('setup.field.projectName'), state.name.trim()],
+        [t('setup.field.projectType'), state.projectType ? t(`setup.option.projectType.${state.projectType}`) : ''],
+        [t('setup.field.buildingUse'), state.buildingUse ? t(`setup.option.buildingUse.${state.buildingUse}`) : ''],
+        [t('journey.summary.levels'), `${state.below} ${t('journey.summary.below')} + ${state.levels.find(level => level.elevation === 0)?.name ?? '–'} + ${state.above} ${t('journey.summary.above')}`],
+        [t('journey.summary.place'), [state.street, state.postalCity, state.stateCountry].filter(part => part.trim() !== '').join(', ')],
+        [t('setup.field.client'), state.participants.client ?? ''],
+        [t('setup.field.hoaiPhase'), state.hoaiPhase ? t(`setup.option.hoaiPhase.${state.hoaiPhase}`) : ''],
+        [t('journey.summary.files'), [state.linkedIfc?.name, ...state.attachments.map(file => file.name)].filter(Boolean).join(', ')],
+      ]
+
+      return (
+        <>
+          <Heading id={step}>{t('journey.summary.title')}</Heading>
+          <p className="journey-sub">{t('journey.summary.hint')}</p>
+          <dl className="journey-card journey-summary" data-testid="journey-summary">
+            {rows.map(([label, value]) => (
+              <div className="journey-summary-row" key={label}>
+                <dt>{label}</dt>
+                <dd>{value.trim() === '' ? t('journey.summary.none') : value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )
+    }
+
+    default:
+      return null
+  }
+}
