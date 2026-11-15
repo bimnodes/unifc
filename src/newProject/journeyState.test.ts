@@ -227,3 +227,53 @@ test('events never change the state they receive', () => {
 
   assert.equal(state.index, 1)
 })
+
+test('a linked IFC with an empty list of floors is treated like one with none', () => {
+  const state = run([{ type: 'adoptLevels', levels: [] }])
+
+  assert.equal(state.levels.length, initialState('de').levels.length)
+  assert.equal(state.notice, 'noLevels')
+})
+
+test('floors taken from another model (none at elevation 0) are not rebuilt by the counters', () => {
+  const linked = [
+    { name: 'Dach', elevation: 3, height: 3 },
+    { name: 'Keller', elevation: -3, height: 3 },
+  ]
+  const adopted = run([{ type: 'adoptLevels', levels: linked }])
+  const after = reduce(adopted, { type: 'setCounters', below: 2, above: 4 })
+
+  assert.deepEqual(after.levels, linked)
+  assert.deepEqual([after.below, after.above], [1, 1])
+})
+
+test('editing a floor that does not exist changes nothing and is not an edit', () => {
+  const before = named()
+  const after = reduce(before, { type: 'editLevel', index: 99, patch: { name: 'X' } })
+
+  assert.deepEqual(after, before)
+  assert.equal(after.levelsEdited, false)
+})
+
+test('an edit with a missing name keeps the name', () => {
+  const state = run([{ type: 'editLevel', index: 0, patch: { name: undefined, height: 4 } }])
+
+  assert.equal(state.levels[0].name, '2.OG')
+  assert.equal(state.levels[0].height, 4)
+})
+
+test('once the journey is done, no event changes anything', () => {
+  let state = reduce(named(), { type: 'next' })
+  for (let i = 0; i < 20; i++) state = reduce(state, { type: 'skip' })
+  const finished = reduce(state, { type: 'finish' })
+
+  assert.equal(finished.done, 'finish')
+  for (const event of [
+    { type: 'set', field: 'name', value: '' },
+    { type: 'back' },
+    { type: 'setCounters', below: 3, above: 3 },
+    { type: 'requestExit' },
+  ] as JourneyEvent[]) {
+    assert.deepEqual(reduce(finished, event), finished)
+  }
+})

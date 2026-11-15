@@ -512,5 +512,8 @@
   "journey.summary.files": "Archivos",
   "journey.summary.none": "Ninguno",
   "journey.summary.caption": "Tu edificio",
-  "journey.progress": "Progreso del asistente"
+  "journey.progress": "Progreso del asistente",
+  "journey.error.unreadable": "No se pudo leer este archivo. Comprueba que no esté dañado.",
+  "journey.error.unsupported": "Este tipo de archivo no se admite aquí.",
+  "journey.notice.noLevels": "El modelo vinculado no tiene plantas. Se mantienen las de por defecto."
 }

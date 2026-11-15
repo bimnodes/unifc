@@ -512,5 +512,8 @@
   "journey.summary.files": "Dateien",
   "journey.summary.none": "Keine",
   "journey.summary.caption": "Dein Gebäude",
-  "journey.progress": "Fortschritt des Assistenten"
+  "journey.progress": "Fortschritt des Assistenten",
+  "journey.error.unreadable": "Diese Datei konnte nicht gelesen werden. Prüfe, ob sie beschädigt ist.",
+  "journey.error.unsupported": "Dieser Dateityp wird hier nicht unterstützt.",
+  "journey.notice.noLevels": "Das verknüpfte Modell enthält keine Geschosse. Die Standardgeschosse bleiben erhalten."
 }

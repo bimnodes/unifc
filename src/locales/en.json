@@ -512,5 +512,8 @@
   "journey.summary.files": "Files",
   "journey.summary.none": "None",
   "journey.summary.caption": "Your building",
-  "journey.progress": "Setup progress"
+  "journey.progress": "Setup progress",
+  "journey.error.unreadable": "This file could not be read. Check that it is not damaged.",
+  "journey.error.unsupported": "This file type is not supported here.",
+  "journey.notice.noLevels": "The linked model has no floors. The default ones are kept."
 }

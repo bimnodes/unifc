@@ -143,6 +143,8 @@ const stepOf = (state: JourneyState): StepId => state.steps[state.index]
 const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmExit', 'clearError'])
 
 export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
+  // A journey that ended (finished or left) is not touched any more
+  if (state.done) return state
   if (state.pending && !WHILE_PENDING.has(event.type)) return state
 
   switch (event.type) {
@@ -170,12 +172,18 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return { ...state, participants: { ...state.participants, [event.id]: event.value } }
 
     case 'setCounters': {
+      // Floors taken from another model have no ground floor at 0 to anchor on: they are edited one by one
+      if (!state.levels.some(level => level.elevation === 0)) return state
       const levels = resize(state.levels, event.below, event.above, state.language)
       return { ...state, levels, ...countersOf(levels) }
     }
 
     case 'editLevel': {
-      const levels = state.levels.map((level, i) => (i === event.index ? { ...level, ...event.patch } : level))
+      if (!state.levels[event.index]) return state
+      const { name, height } = event.patch
+      const levels = state.levels.map((level, i) =>
+        i === event.index ? { ...level, name: name ?? level.name, height: height ?? level.height } : level
+      )
       return { ...state, levels: recompute(levels), levelsEdited: true }
     }
 
@@ -186,7 +194,7 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return state.pending?.kind === 'replace-ifc' ? { ...state, linkedIfc: state.pending.file, pending: null } : state
 
     case 'adoptLevels': {
-      if (event.levels === null) return { ...state, notice: 'noLevels' }
+      if (event.levels === null || event.levels.length === 0) return { ...state, notice: 'noLevels' }
       if (state.levelsEdited) return { ...state, pending: { kind: 'replace-levels', levels: event.levels } }
       return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, notice: null }
     }
