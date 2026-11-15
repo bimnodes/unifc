@@ -1,6 +1,6 @@
 ---
 title: "3D geometry for huge IFC files (progressive)"
-status: in-progress
+status: done
 created: 2026-11-12
 author: bimnodes
 branch: feature/big-ifc-geometry
@@ -34,4 +34,4 @@ Files over 256 MB opened with the panels but without 3D (see `open-huge-ifc.md`)
 - [x] `tsc -b` clean, lint 0 errors, 68 tests pass
 - [x] Chromium, synthetic 302 MB / 6000 walls: click selects "Wall 4836" (type + name), marking drawn, Escape clears; while dragging ~34 % of the pixels are drawn, all after release
 - [x] Lint 0 errors, 68 tests pass; 4 MB file unaffected
-- [ ] Checked by the user with the real 1.4 GB project (speed and memory of the real geometry are unknown)
+- [x] Checked by the user with the real 1.4 GB project: geometry loads progressively, selection works
