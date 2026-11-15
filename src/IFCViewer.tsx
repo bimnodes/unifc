@@ -668,6 +668,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
 
         } catch (loadError) {
           console.error('Failed to load IFC:', loadError)
+          // A model with no geometry (a new project) makes the loader fail: the editor stays usable
+          // on its empty grid instead of showing "loading" forever
+          setModelLoadStage(null)
         }
 
         const handleResize = () => {

@@ -6,12 +6,17 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { newGuid } from './ifcGuid'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
-import { WHOLE_FILE_LIMIT, condenseForReading, type SetupValues } from './projectSetup/ifcSetup'
+import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
+import type { JourneyResult } from './newProject/NewProjectJourney'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
 const IFCViewer = lazy(() =>
   import('./IFCViewer').then(m => ({ default: m.IFCViewer }))
+)
+
+const NewProjectJourney = lazy(() =>
+  import('./newProject/NewProjectJourney').then(m => ({ default: m.NewProjectJourney }))
 )
 
 type Level = {
@@ -121,7 +126,7 @@ END-ISO-10303-21;
 }
 
 function App() {
-  const [view, setView] = useState<'home' | 'editor'>('home')
+  const [view, setView] = useState<'home' | 'journey' | 'editor'>('home')
   const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -132,7 +137,24 @@ function App() {
   const [hugeFile, setHugeFile] = useState<File | null>(null)
   const [initialSetup, setInitialSetup] = useState<SetupValues>({})
 
+  // The editor for what the journey produced: a generated IFC and the values the user answered
+  function finishJourney(result: JourneyResult) {
+    setFileName(null)
+    setFileHandle(null)
+    setHugeFile(null)
+    setIsNewProject(true)
+    setIfcBytes(encodeText(result.ifcText))
+    setInitialSetup(result.setup)
+    setView('editor')
+  }
+
   async function createProject() {
+    // Until the journey replaces the old flow it opens only with ?journey=1 in the address
+    if (new URLSearchParams(window.location.search).has('journey')) {
+      setView('journey')
+      return
+    }
+
     setFileName(null)
     setFileHandle(null)
     setHugeFile(null)
@@ -268,6 +290,16 @@ function App() {
         onCreateProject={createProject}
         onOpenProject={openProject}
       />
+    )
+  }
+
+  if (view === 'journey') {
+    return (
+      <LoadErrorBoundary>
+        <Suspense fallback={<LoadingScreen />}>
+          <NewProjectJourney onFinish={finishJourney} onExit={() => setView('home')} />
+        </Suspense>
+      </LoadErrorBoundary>
     )
   }
 
