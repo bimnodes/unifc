@@ -24,3 +24,8 @@ test('two equal points, or a real distance that is not a positive number, give n
   assert.equal(scaleFromTwoPoints({ x: 0, y: 0 }, { x: 1, y: 0 }, Infinity), null)
   assert.equal(scaleFromTwoPoints({ x: Number.NaN, y: 0 }, { x: 1, y: 0 }, 2), null)
 })
+
+test('a scale that is absurd for a building is refused', () => {
+  assert.equal(scaleFromTwoPoints({ x: 0, y: 0 }, { x: 1, y: 0 }, 1e9), null)
+  assert.equal(scaleFromTwoPoints({ x: 0, y: 0 }, { x: 1e9, y: 0 }, 1), null)
+})

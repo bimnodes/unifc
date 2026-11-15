@@ -12,7 +12,8 @@ export interface PlanImage {
 
 const MAX_PIXELS = 1600
 // A DXF is read as text in memory: refuse the absurd ones instead of freezing the tab
-const MAX_DXF_BYTES = 100 * 1024 * 1024
+const MAX_CACHED_PAGES = 6
+const MAX_DXF_BYTES = 30 * 1024 * 1024
 
 export const isPdf = (name: string) => /\.pdf$/i.test(name)
 export const isDxf = (name: string) => /\.dxf$/i.test(name)
@@ -113,6 +114,8 @@ export function renderPlan(file: File, page: number | null): Promise<PlanImage> 
 
   let result = pages.get(key)
   if (!result) {
+    // Browsing a long PDF keeps only the last few pages
+    if (pages.size >= MAX_CACHED_PAGES) pages.delete(pages.keys().next().value as number)
     result = isPdf(file.name) ? renderPdf(file, key) : renderDxf(file)
     // A failure is not kept: the next try draws again
     result.catch(() => pages.delete(key))

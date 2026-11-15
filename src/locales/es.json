@@ -565,5 +565,6 @@
   "journey.plan.loadError": "No se pudo dibujar este plano. Sigue adjunto como documento.",
   "journey.plan.configure": "Ajustar plano",
   "journey.plan.on": "en la planta",
-  "journey.plan.tag": "Plano de fondo"
+  "journey.plan.tag": "Plano de fondo",
+  "journey.plan.noFloor": "esa planta ya no existe; el archivo queda solo como adjunto"
 }

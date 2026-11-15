@@ -565,5 +565,6 @@
   "journey.plan.loadError": "This plan could not be drawn. It stays attached as a document.",
   "journey.plan.configure": "Adjust plan",
   "journey.plan.on": "on floor",
-  "journey.plan.tag": "Background plan"
+  "journey.plan.tag": "Background plan",
+  "journey.plan.noFloor": "that floor no longer exists; the file stays only as an attachment"
 }

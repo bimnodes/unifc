@@ -565,5 +565,6 @@
   "journey.plan.loadError": "Dieser Plan konnte nicht gezeichnet werden. Er bleibt als Dokument angehängt.",
   "journey.plan.configure": "Plan anpassen",
   "journey.plan.on": "im Geschoss",
-  "journey.plan.tag": "Hintergrundplan"
+  "journey.plan.tag": "Hintergrundplan",
+  "journey.plan.noFloor": "dieses Geschoss gibt es nicht mehr; die Datei bleibt nur ein Anhang"
 }

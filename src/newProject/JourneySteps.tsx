@@ -264,7 +264,11 @@ function FilesStep({ state, dispatch, t }: StepProps) {
             <div className="journey-file-row" key={plan.file.name} data-testid="journey-plan">
               <span className="journey-tag">{kindOfFile(plan.file.name).toUpperCase()}</span>
               <span className="journey-file-name">{plan.file.name}</span>
-              <span className="journey-file-role">{`${t('journey.plan.tag')} ${t('journey.plan.on')} ${plan.levelName}`}</span>
+              <span className="journey-file-role" data-testid="journey-plan-floor">
+                {state.levels.some(level => level.name === plan.levelName)
+                  ? `${t('journey.plan.tag')} ${t('journey.plan.on')} ${plan.levelName}`
+                  : `${plan.levelName}: ${t('journey.plan.noFloor')}`}
+              </span>
               <button type="button" className="journey-link" data-testid="journey-plan-edit" onClick={() => setEditing(plan.file.name)}>
                 {t('journey.plan.configure')}
               </button>

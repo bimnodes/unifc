@@ -55,7 +55,12 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
       })
       .catch(error => {
         console.error('Could not draw the plan:', error)
-        if (alive) setFailed(true)
+        if (alive) {
+          // The picture on screen must be the page chosen, not the one before it
+          setImage(null)
+          setPoints([])
+          setFailed(true)
+        }
       })
     return () => {
       alive = false
@@ -139,7 +144,9 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
   }
 
   const apply = () => {
-    const scale = points.length === 2 ? scaleFromTwoPoints(points[0], points[1], Number.parseFloat(metres.replace(',', '.'))) : null
+    // A plain number with a point or a comma ("12", "3,5"), nothing else
+    const typed = /^\s*\d+([.,]\d+)?\s*$/.test(metres) ? Number.parseFloat(metres.replace(',', '.')) : Number.NaN
+    const scale = points.length === 2 ? scaleFromTwoPoints(points[0], points[1], typed) : null
     if (scale === null) {
       setScaleError(true)
       return
@@ -149,14 +156,39 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
   }
 
   const drag = useRef<{ x: number; y: number } | null>(null)
+  // Where the plan is during a drag, kept here so quick moves do not start from an old position
+  const dragged = useRef(plan.offset)
 
-  const stopKeys = (event: React.KeyboardEvent) => {
-    // Escape and Enter belong to this screen, not to the journey behind it
-    if (event.key === 'Escape') {
+  // Escape closes this screen wherever the focus is (clicking a picture leaves it on the page body),
+  // and never reaches the journey behind, which would ask to leave
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
       event.stopPropagation()
       onClose()
-    } else if (event.key === 'Enter') {
+    }
+
+    window.addEventListener('keydown', onEscape, true)
+    return () => window.removeEventListener('keydown', onEscape, true)
+  }, [onClose])
+
+  const stopKeys = (event: React.KeyboardEvent) => {
+    // Enter confirms inside this screen; it does not move the journey on
+    if (event.key === 'Enter') {
       event.stopPropagation()
+    } else if (event.key === 'Tab') {
+      // Tab stays inside the screen
+      const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select, input'))
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
   }
 
@@ -164,13 +196,18 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
 
   return (
     <div className="journey-overlay">
-      <div className="journey-dialog journey-plan-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-plan-title" data-testid="plan-dialog" onKeyDown={stopKeys}>
+      <div className="journey-dialog journey-plan-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-plan-title" data-testid="plan-dialog" tabIndex={-1} onKeyDown={stopKeys}>
         <h2 id="journey-plan-title">{`${t('journey.plan.title')}: ${file.name}`}</h2>
 
         <div className="journey-two">
           <div className="journey-field">
             <label htmlFor="plan-level">{t('journey.plan.floor')}</label>
             <select id="plan-level" data-testid="plan-level" value={plan.levelName} onChange={event => onChange({ levelName: event.target.value })}>
+              {!levels.some(level => level.name === plan.levelName) && (
+                <option value={plan.levelName} disabled>
+                  {`${plan.levelName} (${t('journey.plan.noFloor')})`}
+                </option>
+              )}
               {levels.map(level => (
                 <option key={level.name} value={level.name}>
                   {level.name}
@@ -232,13 +269,15 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId)
             drag.current = { x: event.clientX, y: event.clientY }
+            dragged.current = plan.offset
           }}
           onPointerMove={event => {
             if (!drag.current) return
             const rect = event.currentTarget.getBoundingClientRect()
             // Screen pixels to canvas pixels to metres; the screen's down is the plan's south
             const k = PLACE.width / rect.width / PLACE.pixelsPerMetre
-            onChange({ offset: { x: plan.offset.x + (event.clientX - drag.current.x) * k, y: plan.offset.y - (event.clientY - drag.current.y) * k } })
+            dragged.current = { x: dragged.current.x + (event.clientX - drag.current.x) * k, y: dragged.current.y - (event.clientY - drag.current.y) * k }
+            onChange({ offset: dragged.current })
             drag.current = { x: event.clientX, y: event.clientY }
           }}
           onPointerUp={() => (drag.current = null)}

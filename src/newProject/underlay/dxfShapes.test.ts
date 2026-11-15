@@ -43,3 +43,25 @@ test('non-finite coordinates are dropped instead of spoiling the box', () => {
 
   assert.deepEqual(box, { minX: 0, minY: 0, maxX: 4, maxY: 3 })
 })
+
+test('an arc with an enormous or infinite angle does not hang and is left out', () => {
+  const arcWith = (start: string, end: string) => `0\nARC\n8\n0\n10\n0\n20\n0\n30\n0\n40\n1\n50\n${start}\n51\n${end}\n`
+  const ok = line(0, 0, 1, 1)
+  for (const [start, end] of [['1e20', '10'], ['0', '1e999'], ['0', '36000000'], ['-1e999', '5']]) {
+    const { paths } = readDxfShapes(dxf(arcWith(start, end) + ok))
+    assert.ok(paths.every(path => path.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))))
+    assert.ok(paths.every(path => path.length <= 100))
+  }
+})
+
+test('a circle with an infinite or enormous radius is left out', () => {
+  const circle = (radius: string) => `0\nCIRCLE\n8\n0\n10\n0\n20\n0\n30\n0\n40\n${radius}\n`
+  const { paths } = readDxfShapes(dxf(circle('1e999') + circle('1e300') + line(0, 0, 2, 2)))
+  assert.equal(paths.length, 1)
+})
+
+test('paper-space and hidden entities are not part of the plan', () => {
+  const paper = '0\nLINE\n8\n0\n67\n1\n10\n0\n20\n0\n30\n0\n11\n9999\n21\n9999\n31\n0\n'
+  const { box } = readDxfShapes(dxf(line(0, 0, 4, 3) + paper))
+  assert.deepEqual(box, { minX: 0, minY: 0, maxX: 4, maxY: 3 })
+})

@@ -26,7 +26,8 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadBigGeometry } from '../bigGeometry/loadBigGeometry'
 import { FOOTPRINT } from './underlay/footprint.ts'
-import { buildPlanMesh, disposePlanMesh, type ResolvedPlan } from './underlay/planMesh.ts'
+import type { ResolvedPlan } from './underlay/planMesh.ts'
+import { usePlanMeshes } from './underlay/usePlanMeshes.ts'
 import type { Level } from './levels.ts'
 
 export interface BuildingPreviewProps {
@@ -91,6 +92,8 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneryRef = useRef<Scenery | null>(null)
   const framedRef = useRef(false)
+  // Set once the scene exists, so what hangs from it (the plans) knows when to start
+  const [sceneryReady, setSceneryReady] = useState(false)
   const [linkedStatus, setLinkedStatus] = useState<'none' | 'loading' | 'ready' | 'failed'>('none')
 
   // The scene, made once
@@ -176,6 +179,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
     observer.observe(host)
     resize()
 
+    setSceneryReady(true)
     sceneryRef.current = { renderer, scene, camera, controls, building, render, bounds, frame, ground, fit }
 
     return () => {
@@ -188,6 +192,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       renderer.domElement.remove()
       sceneryRef.current = null
       framedRef.current = false
+      setSceneryReady(false)
     }
   }, [])
 
@@ -295,48 +300,12 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
   }, [linkedFile])
 
   // The background plans, drawn on their floors
-  const [planCount, setPlanCount] = useState(0)
-  useEffect(() => {
-    const scenery = sceneryRef.current
-    if (!scenery) return
-
-    let alive = true
-    const made: Mesh[] = []
-
-    void Promise.all(
-      plans.map(plan =>
-        buildPlanMesh(plan).then(
-          mesh => mesh,
-          error => {
-            console.error('Could not draw a plan:', error)
-            return null
-          }
-        )
-      )
-    ).then(meshes => {
-      for (const mesh of meshes) {
-        if (!mesh) continue
-        if (alive) {
-          scenery.scene.add(mesh)
-          made.push(mesh)
-        } else {
-          disposePlanMesh(mesh)
-        }
-      }
-      if (alive) {
-        setPlanCount(made.length)
-        scenery.render()
-      }
-    })
-
-    return () => {
-      alive = false
-      made.forEach(mesh => {
-        scenery.scene.remove(mesh)
-        disposePlanMesh(mesh)
-      })
-    }
-  }, [plans])
+  const planCount = usePlanMeshes(
+    () => sceneryRef.current?.scene ?? null,
+    sceneryReady,
+    plans,
+    () => sceneryRef.current?.render()
+  )
 
   // Going back to the first screen hides the model without ending its worker
   useEffect(() => {
