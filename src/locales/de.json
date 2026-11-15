@@ -515,5 +515,9 @@
   "journey.progress": "Fortschritt des Assistenten",
   "journey.error.unreadable": "Diese Datei konnte nicht gelesen werden. Prüfe, ob sie beschädigt ist.",
   "journey.error.unsupported": "Dieser Dateityp wird hier nicht unterstützt.",
-  "journey.notice.noLevels": "Das verknüpfte Modell enthält keine Geschosse. Die Standardgeschosse bleiben erhalten."
+  "journey.notice.noLevels": "Das verknüpfte Modell enthält keine Geschosse. Die Standardgeschosse bleiben erhalten.",
+  "progress.preparing": "Datei wird vorbereitet…",
+  "progress.loadingGeometry": "Geometrie wird geladen…",
+  "progress.processingSpaces": "Räume werden verarbeitet…",
+  "progress.complete": "Fertig!"
 }

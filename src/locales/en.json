@@ -515,5 +515,9 @@
   "journey.progress": "Setup progress",
   "journey.error.unreadable": "This file could not be read. Check that it is not damaged.",
   "journey.error.unsupported": "This file type is not supported here.",
-  "journey.notice.noLevels": "The linked model has no floors. The default ones are kept."
+  "journey.notice.noLevels": "The linked model has no floors. The default ones are kept.",
+  "progress.preparing": "Preparing file…",
+  "progress.loadingGeometry": "Loading geometry…",
+  "progress.processingSpaces": "Processing spaces…",
+  "progress.complete": "Done!"
 }

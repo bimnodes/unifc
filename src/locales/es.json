@@ -515,5 +515,9 @@
   "journey.progress": "Progreso del asistente",
   "journey.error.unreadable": "No se pudo leer este archivo. Comprueba que no esté dañado.",
   "journey.error.unsupported": "Este tipo de archivo no se admite aquí.",
-  "journey.notice.noLevels": "El modelo vinculado no tiene plantas. Se mantienen las de por defecto."
+  "journey.notice.noLevels": "El modelo vinculado no tiene plantas. Se mantienen las de por defecto.",
+  "progress.preparing": "Preparando archivo…",
+  "progress.loadingGeometry": "Cargando geometría…",
+  "progress.processingSpaces": "Procesando espacios…",
+  "progress.complete": "¡Listo!"
 }
