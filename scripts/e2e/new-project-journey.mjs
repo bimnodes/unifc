@@ -98,6 +98,7 @@ async function main() {
   // Loaded here, not at the top: on an older Node this import is what would fail
   await import('./phase1.mjs')
   await import('./phase2.mjs')
+  await import('./phase3.mjs')
 
   let options
   try {

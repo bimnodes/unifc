@@ -9,11 +9,15 @@ import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { readLinkedReference } from './newProject/linkedReference'
+import type { ResolvedPlan } from './newProject/underlay/planMesh'
+import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
+
+const NO_PLANS: ResolvedPlan[] = []
 
 interface IFCViewerProps {
   // File name without extension; null for a project created in the app
@@ -30,6 +34,8 @@ interface IFCViewerProps {
   // The IFC linked in the new-project journey: drawn beside the project's own model, read-only.
   // A reopened project has none until the user points at it again.
   reference?: File | null
+  // Background plans from the journey, each lying on its floor (not saved anywhere)
+  plans?: ResolvedPlan[]
   isNewProject: boolean
   onBack: () => void
   // Opens the file saved under another name, replacing the current session
@@ -87,7 +93,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -107,6 +113,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
   const [referenceResult, setReferenceResult] = useState<{ file: File; viewer: IfcViewerAPI; ok: boolean } | null>(null)
   const referenceInputRef = useRef<HTMLInputElement>(null)
+  const lookedAtPlans = useRef(false)
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
   const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile || referenceResult.viewer !== viewerReady ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
@@ -328,6 +335,25 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     else void saveIfc('saveAs')
   }
 
+
+  // The background plans, lying on their floors
+  const plansDrawn = usePlanMeshes(
+    () => (viewerReady as any)?.context?.getScene() ?? null,
+    viewerReady,
+    plans,
+    built => {
+      // A project made here has no model of its own: look at the plans (once, when they arrive)
+      const controls = (viewerReady as any)?.context?.ifcCamera?.cameraControls
+      if (lookedAtPlans.current || built.length === 0 || !controls || referenceFile) return
+      lookedAtPlans.current = true
+      const box = new Box3()
+      built.forEach(mesh => box.expandByObject(mesh))
+      const center = box.getCenter(new Vector3())
+      const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1)
+      const eye = center.clone().add(new Vector3(0.4, 1, 0.6).normalize().multiplyScalar(radius * 2.4))
+      void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
+    }
+  )
 
   // The linked model: a worker reads it from disk and its geometry fills in next to the project's own
   useEffect(() => {
@@ -830,7 +856,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
         />
-        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+        <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           {linkedName && (
             <div
               role="status"

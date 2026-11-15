@@ -312,3 +312,29 @@ test('removing the linked model clears the notice about its missing floors', () 
   assert.equal(state.notice, 'noLevels')
   assert.equal(reduce(state, { type: 'unlinkIfc' }).notice, null)
 })
+
+test('a plan is added once per file name, with scale 1 at the floor origin', () => {
+  const state = run([
+    { type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 },
+    { type: 'addPlan', file: file('p.pdf'), levelName: '1.OG', page: 2 },
+  ])
+
+  assert.equal(state.plans.length, 1)
+  assert.deepEqual(state.plans[0], { file: file('p.pdf'), levelName: '1.OG', page: 2, scale: 1, offset: { x: 0, y: 0 } })
+})
+
+test('a plan can be moved to another floor and page, scaled and shifted; bad values are ignored', () => {
+  const start = run([{ type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 }])
+  const moved = reduce(start, { type: 'updatePlan', name: 'p.pdf', patch: { levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 } } })
+
+  assert.deepEqual(moved.plans[0], { file: file('p.pdf'), levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 } })
+  for (const patch of [{ scale: 0 }, { scale: -1 }, { scale: Number.NaN }, { page: 0 }, { page: 1.5 }]) {
+    assert.deepEqual(reduce(moved, { type: 'updatePlan', name: 'p.pdf', patch }), moved)
+  }
+  assert.deepEqual(reduce(moved, { type: 'updatePlan', name: 'nope.pdf', patch: { scale: 2 } }), moved)
+})
+
+test('a plan can be removed', () => {
+  const state = run([{ type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 }, { type: 'removePlan', name: 'p.pdf' }])
+  assert.equal(state.plans.length, 0)
+})

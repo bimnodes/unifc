@@ -7,6 +7,7 @@ import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
 import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
 import type { JourneyResult } from './newProject/NewProjectJourney'
+import type { ResolvedPlan } from './newProject/underlay/planMesh'
 import { SETUP_FIELD_IDS } from './projectSetup/fields'
 import './App.css'
 
@@ -34,6 +35,7 @@ function App() {
   // The IFC linked in the journey, drawn beside the new project (a reopened project has none)
   const [reference, setReference] = useState<File | null>(null)
   // Each project opened or created is a new editor session: nothing of the last one is kept
+  const [plans, setPlans] = useState<ResolvedPlan[]>([])
   const [session, setSession] = useState(0)
 
   // The editor for what the journey produced: a generated IFC and the values the user answered
@@ -46,6 +48,7 @@ function App() {
     setInitialSetup(result.setup)
     setSetupBaseline({})
     setReference(result.reference)
+    setPlans(result.plans)
     setSession(n => n + 1)
     setView('editor')
   }
@@ -57,6 +60,7 @@ function App() {
   async function openProject(file: File, handle: IfcFileHandle | null) {
     setSetupBaseline(undefined)
     setReference(null)
+    setPlans([])
     setSession(n => n + 1)
     setFileName(file.name.replace(/[.]ifc$/i, ''))
     setFileHandle(handle)
@@ -161,6 +165,7 @@ function App() {
           initialSetup={initialSetup}
           setupBaseline={setupBaseline}
           reference={reference}
+          plans={plans}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
           onReopen={openProject}

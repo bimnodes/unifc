@@ -1,0 +1,205 @@
+// Phase 3 of the new-project journey: background plans. A PDF (several pages) and a DXF are drawn,
+// put on a floor, scaled with two points, dragged into place, and shown in the preview and the editor.
+
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readLinkedReference } from '../../src/newProject/linkedReference.ts'
+import { makeAll } from './fixtures/make.mjs'
+import { cases, eventually, goToStep, message, openApp, phases, shot, startJourney } from './lib.mjs'
+import { NAME, regression } from './phase1.mjs'
+
+const fail = text => {
+  throw new Error(text)
+}
+
+const waitStep = (page, id) => page.locator(`[data-step="${id}"]`).waitFor()
+const editorButton = (page, lang) => page.getByRole('button', { name: message(lang, 'downloadIfc') })
+const dialog = page => page.getByTestId('plan-dialog')
+
+async function toFiles(page) {
+  await startJourney(page)
+  await page.getByTestId('journey-name').fill(NAME)
+  await page.getByTestId('journey-next').click()
+  await waitStep(page, 'files')
+}
+
+// The share of dark pixels on a canvas (a drawn DXF has some, a blank page has none)
+const darkShare = (page, testId) =>
+  page.getByTestId(testId).evaluate(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    let dark = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 250 && data[i + 3] > 0) dark++
+    return dark / (canvas.width * canvas.height)
+  })
+
+async function planRender(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase3-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+
+  // A PDF with three pages: the dialog opens, the page can be chosen
+  await page.getByTestId('journey-file-input').setInputFiles(files.pdf)
+  await dialog(page).waitFor()
+  await eventually(async () => (await page.getByTestId('plan-page').locator('option').count()) === 3, 'the three pages of the PDF are offered')
+  await eventually(async () => (await page.getByTestId('plan-measure').evaluate(canvas => canvas.width)) === 520, 'the page is drawn')
+  await page.getByTestId('plan-page').selectOption('2')
+  await eventually(async () => (await page.getByTestId('plan-measure').evaluate(canvas => canvas.height)) > 0, 'page 2 is drawn')
+  if ((await page.getByTestId('plan-error').count()) !== 0) fail('The PDF could not be drawn')
+  await page.getByTestId('plan-done').click()
+  await dialog(page).waitFor({ state: 'detached' })
+
+  // The plan row says where it is
+  if (!(await page.getByTestId('journey-plan').textContent()).includes('plan-3-pages.pdf')) fail('The PDF is not listed as a plan')
+
+  // A DXF: drawn with real lines, and no page choice
+  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await dialog(page).waitFor()
+  await eventually(async () => (await darkShare(page, 'plan-measure')) > 0.001, 'the DXF lines are drawn')
+  if ((await page.getByTestId('plan-page').count()) !== 0) fail('A DXF has no pages')
+  if (options.evidence) await shot(page, dir, 'phase3-plan-dialog-dxf.png')
+
+  // Escape closes only this screen, not the journey
+  await page.keyboard.press('Escape')
+  await dialog(page).waitFor({ state: 'detached' })
+  if ((await page.getByRole('dialog').count()) !== 0) fail('Escape in the plan screen must not ask to leave the journey')
+
+  await context.close()
+  console.log('plan-render: ok')
+  return errors
+}
+
+// Floor, scale from two points and dragging, on the DXF (a 10 m wide rectangle drawn in millimetres)
+async function planAssign(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase3-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await dialog(page).waitFor()
+  await eventually(async () => (await darkShare(page, 'plan-measure')) > 0.001, 'the DXF is drawn')
+
+  // The floors on offer are the journey's own (default: ground floor and two above)
+  const floors = await page.getByTestId('plan-level').locator('option').allTextContents()
+  if (floors.join() !== 'L2,L1,GF') fail(`Floors on offer: ${floors.join(', ')}`)
+  await page.getByTestId('plan-level').selectOption('L1')
+
+  // Without two points or a distance there is no scale
+  await page.getByTestId('plan-metres').fill('10')
+  if (!(await page.getByTestId('plan-apply').isDisabled())) fail('Apply must wait for two points')
+  const canvas = page.getByTestId('plan-measure')
+  const box = await canvas.boundingBox()
+  await canvas.click({ position: { x: 6, y: box.height / 2 } })
+  await canvas.click({ position: { x: box.width - 8, y: box.height / 2 } })
+  await eventually(async () => (await canvas.getAttribute('data-points')) === '2', 'two points marked')
+  await page.getByTestId('plan-metres').fill('0')
+  await page.getByTestId('plan-apply').click()
+  await page.getByTestId('plan-scale-error').waitFor()
+
+  // 10 m between the two sides of a rectangle 10 000 units wide: 0.001 metres per unit
+  await page.getByTestId('plan-metres').fill('10')
+  await page.getByTestId('plan-apply').click()
+  const scale = Number(await page.getByTestId('plan-scale').getAttribute('data-scale'))
+  if (Math.abs(scale - 0.001) / 0.001 > 0.05) fail(`The scale is ${scale}, expected about 0.001`)
+  if ((await page.getByTestId('plan-scale-error').count()) !== 0) fail('The error must go once the scale is applied')
+
+  // Dragging moves the plan against the outline
+  const place = page.getByTestId('plan-place')
+  const before = (await place.getAttribute('data-offset')).split(',').map(Number)
+  const area = await place.boundingBox()
+  await page.mouse.move(area.x + 100, area.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(area.x + 160, area.y + 70, { steps: 6 })
+  await page.mouse.up()
+  const after = (await place.getAttribute('data-offset')).split(',').map(Number)
+  if (!(after[0] > before[0] + 1) || !(after[1] > before[1] + 1)) fail(`Dragging right and up must move the plan east and north: ${before} -> ${after}`)
+  if (options.evidence) await shot(page, dir, 'phase3-plan-dialog-placed.png')
+
+  await page.getByTestId('plan-done').click()
+  await dialog(page).waitFor({ state: 'detached' })
+  if (!(await page.getByTestId('journey-plan').textContent()).includes('L1')) fail('The plan row must name its floor')
+
+  // Opening it again shows what was set
+  await page.getByTestId('journey-plan-edit').click()
+  await dialog(page).waitFor()
+  if ((await page.getByTestId('plan-level').inputValue()) !== 'L1') fail('The floor was not kept')
+  if (Math.abs(Number(await page.getByTestId('plan-scale').getAttribute('data-scale')) - scale) > 1e-12) fail('The scale was not kept')
+  await page.getByTestId('plan-done').click()
+
+  // The preview draws it
+  await goToStep(page, 'levels')
+  await eventually(async () => (await page.getByTestId('building-preview').getAttribute('data-plans')) === '1', 'the preview draws the plan')
+  if (options.evidence) await shot(page, dir, 'phase3-preview-plan.png')
+
+  // Removing it takes it away
+  await page.getByTestId('journey-back').click()
+  await page.getByTestId('journey-back').click()
+  await page.getByTestId('journey-back').click()
+  await waitStep(page, 'files')
+  await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} plan.dxf` }).click()
+  await eventually(async () => (await page.getByTestId('journey-plan').count()) === 0, 'the plan is removed')
+
+  await context.close()
+  console.log('plan-assign: ok')
+  return errors
+}
+
+async function editorPlan(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase3-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
+
+  await toFiles(page)
+  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await dialog(page).waitFor()
+  await page.getByTestId('plan-level').selectOption('L1')
+  await page.getByTestId('plan-done').click()
+  await page.getByTestId('journey-file-input').setInputFiles(files.pdf)
+  await dialog(page).waitFor()
+  await page.getByTestId('plan-done').click()
+
+  await goToStep(page, 'summary')
+  const summary = await page.getByTestId('journey-summary').textContent()
+  for (const name of ['plan.dxf', 'plan-3-pages.pdf']) if (!summary.includes(name)) fail(`The summary lacks ${name}`)
+  await page.getByTestId('journey-finish').click()
+  await editorButton(page, lang).waitFor({ timeout: 60000 })
+
+  // Both plans are drawn in the editor
+  await eventually(async () => (await page.getByTestId('viewer-container').getAttribute('data-plans')) === '2', 'the editor draws both plans', 30000)
+  if (options.evidence) await shot(page, dir, 'phase3-editor-plans.png')
+
+  // Documentation lists them, and the saved IFC keeps their names (and no linked model)
+  await page.getByText(message(lang, 'docs.title'), { exact: true }).first().click()
+  await eventually(async () => {
+    const body = await page.locator('body').innerText()
+    return body.includes('plan.dxf') && body.includes('plan-3-pages.pdf')
+  }, 'Documentation lists both plans')
+
+  const [saved] = await Promise.all([page.waitForEvent('download'), editorButton(page, lang).click()])
+  const path = join(await mkdtemp(join(tmpdir(), 'unifc-plans-')), saved.suggestedFilename())
+  await saved.saveAs(path)
+  const bytes = await readFile(path)
+  if (readLinkedReference(bytes) !== null) fail('Plans are not a linked model')
+  if ((bytes.toString('latin1').match(/unifc:attachment/g) ?? []).length !== 2) fail('The IFC must name both plan files')
+
+  await context.close()
+  console.log('editor-plan: ok')
+  return errors
+}
+
+const wrap = run => ({ browser, options, dir }) => run(browser, options, dir)
+
+cases['3:plan-render'] = wrap(planRender)
+cases['3:plan-assign'] = wrap(planAssign)
+cases['3:editor-plan'] = wrap(editorPlan)
+cases['3:regression'] = ({ browser, options }) => regression(browser, options)
+
+phases['3'] = async ctx => [
+  ...(await wrap(planRender)(ctx)),
+  ...(await wrap(planAssign)(ctx)),
+  ...(await wrap(editorPlan)(ctx)),
+  ...(await regression(ctx.browser, ctx.options)),
+]

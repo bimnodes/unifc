@@ -25,6 +25,9 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadBigGeometry } from '../bigGeometry/loadBigGeometry'
+import { FOOTPRINT } from './underlay/footprint.ts'
+import type { ResolvedPlan } from './underlay/planMesh.ts'
+import { usePlanMeshes } from './underlay/usePlanMeshes.ts'
 import type { Level } from './levels.ts'
 
 export interface BuildingPreviewProps {
@@ -40,10 +43,12 @@ export interface BuildingPreviewProps {
   linkedFile?: File | null
   loadingText?: string
   failedText?: string
+  // Background plans, each on its floor
+  plans?: ResolvedPlan[]
 }
 
-const WIDTH = 14
-const DEPTH = 10
+const WIDTH = FOOTPRINT.width
+const DEPTH = FOOTPRINT.depth
 
 const USE_TINT: Record<string, string> = {
   residential: '#fcd9a8',
@@ -83,10 +88,12 @@ function disposeGroup(group: Group) {
   group.clear()
 }
 
-export function BuildingPreview({ levels, showBuilding, foundation, use, label, linkedFile = null, loadingText = '', failedText = '' }: BuildingPreviewProps) {
+export function BuildingPreview({ levels, showBuilding, foundation, use, label, linkedFile = null, loadingText = '', failedText = '', plans = [] }: BuildingPreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneryRef = useRef<Scenery | null>(null)
   const framedRef = useRef(false)
+  // Set once the scene exists, so what hangs from it (the plans) knows when to start
+  const [sceneryReady, setSceneryReady] = useState(false)
   const [linkedStatus, setLinkedStatus] = useState<'none' | 'loading' | 'ready' | 'failed'>('none')
 
   // The scene, made once
@@ -172,6 +179,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
     observer.observe(host)
     resize()
 
+    setSceneryReady(true)
     sceneryRef.current = { renderer, scene, camera, controls, building, render, bounds, frame, ground, fit }
 
     return () => {
@@ -184,6 +192,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       renderer.domElement.remove()
       sceneryRef.current = null
       framedRef.current = false
+      setSceneryReady(false)
     }
   }, [])
 
@@ -290,6 +299,14 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
     }
   }, [linkedFile])
 
+  // The background plans, drawn on their floors
+  const planCount = usePlanMeshes(
+    () => sceneryRef.current?.scene ?? null,
+    sceneryReady,
+    plans,
+    () => sceneryRef.current?.render()
+  )
+
   // Going back to the first screen hides the model without ending its worker
   useEffect(() => {
     const scenery = sceneryRef.current
@@ -311,6 +328,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       data-levels={showBuilding ? levels.length : 0}
       data-mode={linkedShown ? 'linked' : showBuilding ? 'building' : 'plot'}
       data-linked={linkedShown ? linkedStatus : 'none'}
+      data-plans={planCount}
       data-foundation={showBuilding && !linkedShown && foundation ? 'yes' : 'no'}
     >
       {showBuilding && linkedFile !== null && linkedStatus !== 'ready' && linkedStatus !== 'none' && (
