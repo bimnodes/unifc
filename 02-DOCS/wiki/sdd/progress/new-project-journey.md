@@ -17,7 +17,8 @@ slug: new-project-journey
 | 1 núcleo | T001 a T005, T038 | mergeado (#55) |
 | 2 estado y claves | T006 a T009, T039, T040 | mergeado (#56) |
 | 3 pantallas | T041, T010 a T014 | mergeado (#57) |
-| 4 conexión | T015 a T018 | en curso |
+| 4 conexión | T015 a T018 | mergeado (#58) |
+| 5 archivos | T019 a T028 | en revisión (PR de F2) |
 
 ## Decision queue
 
@@ -27,3 +28,10 @@ slug: new-project-journey
 - [review-after] Q4 — El recorrido se abrió solo con `?journey=1` hasta el PR 4, que quita la marca (T015); así `main` nunca quedó con «Crear proyecto» a medias. Resuelto en el PR 4. Tarea T011.
 - [review-after] Q5 — Un modelo sin geometría (todo proyecto nuevo) hace que el cargador del visor registre `Cannot read properties of undefined (reading 'index')`; el editor queda usable con la rejilla vacía. El error ya existía antes de este trabajo (también en el flujo antiguo) y el guion e2e lo declara como excepción conocida. Quitar la causa (no cargar nada en el visor si el proyecto es nuevo) se deja para más adelante. Tarea T011.
 - [review-after] Q6 — `ProgressForm` tenía los textos de carga escritos en español dentro del código (incumplía la constitución 3.1); se pasaron a claves de traducción en los tres idiomas porque el recorrido termina en esa pantalla. Estaba fuera del plan, es un cambio pequeño. Tarea T015.
+- [review-after] Q7 — La pantalla de archivos no lleva el botón doble «Sí, tengo archivos / No, empiezo desde cero» del boceto: el botón «Saltar» ya cubre el «no» y evita un clic más. Se mantienen la zona de arrastre y la lista de qué hace cada tipo. Tarea T021.
+- [review-after] Q8 — Cuando se vincula otro IFC y el usuario conserva sus plantas editadas, el nuevo IFC queda vinculado y las plantas siguen siendo las suyas (son dos preguntas separadas, como pide la spec). Tarea T022.
+- [review-after] Q9 — Se añadieron los eventos `removeAttachment` y `unlinkIfc` (no estaban en el plan): sin ellos un archivo elegido por error no se podía quitar. Quitar el IFC vinculado deja las plantas que ya se habían tomado. Tarea T021.
+- [review-after] Q10 — Para leer la unidad de longitud de un IFC de más de 256 MB, la lectura condensada ahora conserva `IFCUNITASSIGNMENT`, `IFCSIUNIT`, `IFCCONVERSIONBASEDUNIT` e `IFCMEASUREWITHUNIT` (sentencias pequeñas). Tarea T020.
+- [review-after] Q11 — Si el modelo vinculado no se puede dibujar en la vista previa, el recorrido sigue y vuelve a mostrar los bloques con un aviso; las plantas no se pierden. En el editor, el mismo fallo se avisa en la franja del modelo vinculado. Tareas T023, T025.
+- [review-after] Q12 — El editor enmarca la cámara sobre el modelo vinculado cuando llega, porque un proyecto generado no tiene geometría propia; en un proyecto reabierto con un modelo propio con geometría, también lo enmarca. Tarea T025.
+- [review-after] Q13 — Si el usuario abre un diálogo (salir) mientras se lee un IFC grande, o deja la pantalla de archivos antes de que termine la lectura, ese archivo se descarta sin aviso (el resultado tardío no se aplica a otra pantalla). Revisor del PR 5, hallazgo L26 (aceptado en parte). Tarea T021.

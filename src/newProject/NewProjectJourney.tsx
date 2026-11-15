@@ -9,8 +9,9 @@ import type { SetupValues } from '../projectSetup/ifcSetup.ts'
 import { answersToSetup } from './answersToSetup.ts'
 import { BuildingPreview } from './BuildingPreview'
 import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
-import { initialState, reduce, type JourneyState, type PlanEntry } from './journeyState.ts'
+import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
+import { levelsOfLinked } from './linkedFile.ts'
 import './new-project-journey.css'
 
 // What the journey hands over when the user starts building
@@ -66,7 +67,7 @@ const CAPTION: Record<string, (state: JourneyState) => string> = {
 
 export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) {
   const { language, t } = useLanguage()
-  const [state, dispatch] = useReducer(reduce, language, initialState)
+  const [state, dispatch] = useReducer(reduce, language, (lang: typeof language) => initialState(lang, true))
   const rootRef = useRef<HTMLDivElement>(null)
 
   const step = state.steps[state.index]
@@ -79,7 +80,28 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done])
 
+  // The floors of a model just linked become the list of floors (asking first if the user edited theirs)
+  useEffect(() => {
+    if (!state.linkedIfc) return
+    const levels = levelsOfLinked(state.linkedIfc)
+    if (levels !== undefined) dispatch({ type: 'adoptLevels', levels })
+  }, [state.linkedIfc])
+
   const pending = state.pending !== null
+
+  // The question that is open, if any: what it says and what each button does
+  const dialog = (() => {
+    switch (state.pending?.kind) {
+      case 'exit':
+        return { title: t('journey.exit.title'), body: t('journey.exit.body'), detail: '', confirm: { type: 'confirmExit' } as JourneyEvent, confirmLabel: t('journey.exit.leave'), stayLabel: t('journey.exit.stay') }
+      case 'replace-ifc':
+        return { title: t('journey.files.replaceTitle'), body: t('journey.files.replaceBody'), detail: state.pending.file.name, confirm: { type: 'confirmReplaceIfc' } as JourneyEvent, confirmLabel: t('journey.files.replaceConfirm'), stayLabel: t('journey.files.replaceCancel') }
+      case 'replace-levels':
+        return { title: t('journey.levels.replaceTitle'), body: t('journey.levels.replaceBody'), detail: '', confirm: { type: 'confirmReplaceLevels' } as JourneyEvent, confirmLabel: t('journey.levels.replaceConfirm'), stayLabel: t('journey.levels.replaceCancel') }
+      default:
+        return null
+    }
+  })()
 
   // The control that had the focus before a question opened gets it back when it closes. It is noted
   // before the screen behind is made inert, because that makes the browser drop the focus.
@@ -90,10 +112,18 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
     dispatch({ type: 'requestExit' })
   }
 
-  useEffect(() => {
-    if (pending || !returnFocusTo.current) return
+  // Where the focus was last, outside any question: a question that opens by itself (a file was read)
+  // does not note it, and the screen behind goes inert at once
+  const lastFocus = useRef<HTMLElement | null>(null)
+  const wasPending = useRef(false)
 
-    const target = returnFocusTo.current.isConnected && returnFocusTo.current !== document.body ? returnFocusTo.current : closeRef.current
+  useEffect(() => {
+    const closed = wasPending.current && !pending
+    wasPending.current = pending
+    if (!closed) return
+
+    const from = returnFocusTo.current ?? lastFocus.current
+    const target = from && from.isConnected && from !== document.body ? from : closeRef.current
     target?.focus()
     returnFocusTo.current = null
   }, [pending])
@@ -141,12 +171,20 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
     }
   }
 
-  const nameMissing = step === 'name' && state.name.trim() === ''
-  const caption = (CAPTION[step] ?? (() => 'journey.summary.caption'))(state)
   const showBuilding = step !== 'name'
+  const nameMissing = step === 'name' && state.name.trim() === ''
+  const linkedShown = showBuilding && state.linkedIfc !== null
+  const caption = linkedShown ? 'journey.caption.linked' : (CAPTION[step] ?? (() => 'journey.summary.caption'))(state)
 
   return (
-    <div className="journey" ref={rootRef} onKeyDown={onKeyDown}>
+    <div
+      className="journey"
+      ref={rootRef}
+      onKeyDown={onKeyDown}
+      onFocus={event => {
+        if (!(event.target as HTMLElement).closest('[role=dialog]')) lastFocus.current = event.target as HTMLElement
+      }}
+    >
       <header className="journey-header" inert={pending}>
         <div className="journey-brand">
           <UniFCLogo size={32} />
@@ -177,6 +215,16 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
       <main className="journey-main" inert={pending}>
         <section className="journey-left" data-step={step}>
           <StepContent state={state} dispatch={dispatch} t={t} />
+          {state.errorKey && step === 'files' && (
+            <p className="journey-error" role="alert" data-testid="journey-file-error">
+              {t(state.errorKey)}
+            </p>
+          )}
+          {state.notice && (step === 'files' || step === 'levels') && (
+            <p className="journey-notice" role="status" data-testid="journey-notice">
+              {t(`journey.notice.${state.notice}`)}
+            </p>
+          )}
         </section>
 
         <aside className="journey-preview">
@@ -186,6 +234,9 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
             foundation={state.projectType === 'newBuild'}
             use={state.buildingUse}
             label={t(caption)}
+            linkedFile={state.linkedIfc as File | null}
+            loadingText={t('journey.preview.loading')}
+            failedText={t('journey.preview.failed')}
           />
           <p className="journey-caption">{t(caption)}</p>
         </aside>
@@ -217,17 +268,18 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         </div>
       </footer>
 
-      {state.pending?.kind === 'exit' && (
+      {dialog && (
         <div className="journey-overlay">
-          <div className="journey-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-exit-title" onKeyDown={onDialogKeyDown}>
-            <h2 id="journey-exit-title">{t('journey.exit.title')}</h2>
-            <p>{t('journey.exit.body')}</p>
+          <div className="journey-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-dialog-title" onKeyDown={onDialogKeyDown}>
+            <h2 id="journey-dialog-title">{dialog.title}</h2>
+            <p>{dialog.body}</p>
+            {dialog.detail && <p className="journey-dialog-detail">{dialog.detail}</p>}
             <div className="journey-dialog-actions">
-              <button className="journey-link" data-testid="journey-exit-leave" onClick={() => dispatch({ type: 'confirmExit' })}>
-                {t('journey.exit.leave')}
+              <button className="journey-link" data-testid="journey-dialog-confirm" onClick={() => dispatch(dialog.confirm)}>
+                {dialog.confirmLabel}
               </button>
-              <button className="journey-primary" data-testid="journey-exit-stay" autoFocus onClick={() => dispatch({ type: 'dismiss' })}>
-                {t('journey.exit.stay')}
+              <button className="journey-primary" data-testid="journey-dialog-stay" autoFocus onClick={() => dispatch({ type: 'dismiss' })}>
+                {dialog.stayLabel}
               </button>
             </div>
           </div>

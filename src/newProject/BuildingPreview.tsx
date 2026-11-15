@@ -2,7 +2,7 @@
 // line, a foundation slab for a new build. A small three.js scene of its own (not the IFC viewer).
 // It draws only when something changes, and frees the GPU when it goes away.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AmbientLight,
   BoxGeometry,
@@ -19,10 +19,12 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Sphere,
   Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { loadBigGeometry } from '../bigGeometry/loadBigGeometry'
 import type { Level } from './levels.ts'
 
 export interface BuildingPreviewProps {
@@ -34,6 +36,10 @@ export interface BuildingPreviewProps {
   // Building use (field value of the setup panel), tints the floors
   use: string
   label: string
+  // A linked IFC: it is drawn in place of the blocks (read from disk by a worker, never held whole)
+  linkedFile?: File | null
+  loadingText?: string
+  failedText?: string
 }
 
 const WIDTH = 14
@@ -61,6 +67,9 @@ interface Scenery {
   // Vertical extent of what is drawn, in metres, and the function that frames it
   bounds: { top: number; bottom: number }
   frame: () => void
+  ground: Mesh
+  // Where the linked model is, once some of it is in; the blocks' own size is used until then
+  fit: { current: { centre: Vector3; radius: number } | null }
 }
 
 function disposeGroup(group: Group) {
@@ -74,10 +83,11 @@ function disposeGroup(group: Group) {
   group.clear()
 }
 
-export function BuildingPreview({ levels, showBuilding, foundation, use, label }: BuildingPreviewProps) {
+export function BuildingPreview({ levels, showBuilding, foundation, use, label, linkedFile = null, loadingText = '', failedText = '' }: BuildingPreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneryRef = useRef<Scenery | null>(null)
   const framedRef = useRef(false)
+  const [linkedStatus, setLinkedStatus] = useState<'none' | 'loading' | 'ready' | 'failed'>('none')
 
   // The scene, made once
   useEffect(() => {
@@ -122,21 +132,26 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label }
     controls.addEventListener('change', render)
 
     const bounds = { top: 3, bottom: 0 }
+    const fit: Scenery['fit'] = { current: null }
 
     // Frames the whole building in view, whatever the shape of the panel, keeping the direction
     // the user is looking from
     const frame = () => {
-      const centre = new Vector3(0, (bounds.top + bounds.bottom) / 2, 0)
+      const centre = fit.current?.centre.clone() ?? new Vector3(0, (bounds.top + bounds.bottom) / 2, 0)
       const direction = framedRef.current
         ? camera.position.clone().sub(controls.target).normalize()
         : new Vector3(1, 0.7, 1.25).normalize()
 
       const halfHeight = Math.max(bounds.top - bounds.bottom, 1) / 2
-      const radius = Math.hypot(WIDTH / 2, DEPTH / 2, halfHeight)
+      const radius = fit.current?.radius ?? Math.hypot(WIDTH / 2, DEPTH / 2, halfHeight)
       const halfVertical = (camera.fov * Math.PI) / 360
       const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect)
       const distance = (radius / Math.sin(Math.min(halfVertical, halfHorizontal))) * 1.05
 
+      // A linked model can be any size: the depth range follows it
+      camera.near = fit.current ? Math.max(radius / 500, 0.1) : 0.1
+      camera.far = Math.max(400, distance + radius * 10)
+      camera.updateProjectionMatrix()
       controls.target.copy(centre)
       camera.position.copy(centre).addScaledVector(direction, distance)
       camera.lookAt(centre)
@@ -157,7 +172,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label }
     observer.observe(host)
     resize()
 
-    sceneryRef.current = { renderer, scene, camera, controls, building, render, bounds, frame }
+    sceneryRef.current = { renderer, scene, camera, controls, building, render, bounds, frame, ground, fit }
 
     return () => {
       observer.disconnect()
@@ -184,7 +199,14 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label }
     let top = 3
     let bottom = 0
 
-    if (showBuilding) {
+    // With a linked model (and while it can be drawn) it takes the place of the blocks
+    const linked = showBuilding && linkedFile !== null && linkedStatus !== 'failed'
+    scenery.ground.visible = !linked
+    const blocks = showBuilding && !linked
+
+    if (linked) {
+      // Nothing of ours to draw; the model frames itself as it arrives
+    } else if (blocks) {
       for (const level of levels) {
         const height = Math.max(level.height, 0.5) * 0.92
         const tint = level.elevation < 0 ? BASEMENT_TINT : (USE_TINT[use] ?? DEFAULT_TINT)
@@ -218,10 +240,66 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label }
       building.add(dashed)
     }
 
+    if (!linked) scenery.fit.current = null
     bounds.top = top
     bounds.bottom = bottom
     frame()
-  }, [levels, showBuilding, foundation, use])
+    hostRef.current?.setAttribute('data-blocks', String(blocks ? levels.length : 0))
+  }, [levels, showBuilding, foundation, use, linkedFile, linkedStatus])
+
+  // The linked model, read by the geometry worker; leaving ends the worker
+  useEffect(() => {
+    const scenery = sceneryRef.current
+    if (!scenery || !linkedFile) {
+      setLinkedStatus('none')
+      return
+    }
+
+    let alive = true
+    setLinkedStatus('loading')
+    const { scene, renderer, camera, render, fit, frame } = scenery
+
+    const handle = loadBigGeometry({
+      file: linkedFile,
+      scene,
+      renderer,
+      camera: () => camera,
+      onProgress: () => {},
+      onGrow: (box, frameNow) => {
+        if (!alive || box.isEmpty()) return
+        const sphere = box.getBoundingSphere(new Sphere())
+        fit.current = { centre: sphere.center.clone(), radius: Math.max(sphere.radius, 1) }
+        if (frameNow) frame()
+        else render()
+      },
+    })
+
+    handle.done
+      .then(() => alive && setLinkedStatus('ready'))
+      .catch(error => {
+        console.error('Could not draw the linked model:', error)
+        // What was drawn before it failed goes too, so it does not sit under the blocks
+        handle.cancel()
+        if (alive) setLinkedStatus('failed')
+      })
+
+    return () => {
+      alive = false
+      handle.cancel()
+      fit.current = null
+    }
+  }, [linkedFile])
+
+  // Going back to the first screen hides the model without ending its worker
+  useEffect(() => {
+    const scenery = sceneryRef.current
+    const group = scenery?.scene.getObjectByName('unifc-big-geometry')
+    if (!scenery || !group) return
+    group.visible = showBuilding
+    scenery.render()
+  }, [showBuilding, linkedStatus])
+
+  const linkedShown = showBuilding && linkedFile !== null && linkedStatus !== 'failed'
 
   return (
     <div
@@ -231,8 +309,15 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label }
       aria-label={label}
       data-testid="building-preview"
       data-levels={showBuilding ? levels.length : 0}
-      data-mode={showBuilding ? 'building' : 'plot'}
-      data-foundation={showBuilding && foundation ? 'yes' : 'no'}
-    />
+      data-mode={linkedShown ? 'linked' : showBuilding ? 'building' : 'plot'}
+      data-linked={linkedShown ? linkedStatus : 'none'}
+      data-foundation={showBuilding && !linkedShown && foundation ? 'yes' : 'no'}
+    >
+      {showBuilding && linkedFile !== null && linkedStatus !== 'ready' && linkedStatus !== 'none' && (
+        <p className="journey-preview-status" role="status">
+          {linkedStatus === 'failed' ? failedText : loadingText}
+        </p>
+      )}
+    </div>
   )
 }

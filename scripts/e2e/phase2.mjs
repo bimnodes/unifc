@@ -1,0 +1,337 @@
+// Phase 2 of the new-project journey: files. A linked IFC (its floors, its drawing, replacing it),
+// attached documents, a file that cannot be read, reopening a project that was linked, and opening
+// existing files as before.
+
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readLinkedReference } from '../../src/newProject/linkedReference.ts'
+import { bigIfc, makeAll, smallIfc } from './fixtures/make.mjs'
+import { cases, currentStep, eventually, goToStep, message, openApp, phases, shot, startJourney } from './lib.mjs'
+import { NAME, regression } from './phase1.mjs'
+
+const fail = text => {
+  throw new Error(text)
+}
+
+const waitStep = (page, id) => page.locator(`[data-step="${id}"]`).waitFor()
+const home = page => page.locator('.home-screen')
+const editorButton = (page, lang) => page.getByRole('button', { name: message(lang, 'downloadIfc') })
+const attr = (page, name) => page.getByTestId('building-preview').getAttribute(name)
+const dialog = page => page.getByRole('dialog')
+
+// Opens a journey on the files screen
+async function toFiles(page) {
+  await startJourney(page)
+  await page.getByTestId('journey-name').fill(NAME)
+  await page.getByTestId('journey-next').click()
+  await waitStep(page, 'files')
+}
+
+// Goes back, one screen at a time, until the wanted one shows
+async function backTo(page, id) {
+  for (let guard = 0; guard < 12 && (await currentStep(page)) !== id; guard++) await page.getByTestId('journey-back').click()
+  await waitStep(page, id)
+}
+
+async function give(page, ...files) {
+  await page.getByTestId('journey-file-input').setInputFiles(files)
+}
+
+const levelRows = page =>
+  page.getByTestId('journey-level-row').evaluateAll(rows =>
+    rows.map(row => ({ name: row.querySelector('input[type=text]').value, elevation: row.querySelectorAll('td')[1].textContent }))
+  )
+
+async function finishJourney(page, lang) {
+  await goToStep(page, 'summary')
+  await page.getByTestId('journey-finish').click()
+  await editorButton(page, lang).waitFor({ timeout: 60000 })
+}
+
+async function download(page, lang) {
+  const [file] = await Promise.all([page.waitForEvent('download'), editorButton(page, lang).click()])
+  const path = join(await mkdtemp(join(tmpdir(), 'unifc-linked-')), file.suggestedFilename())
+  await file.saveAs(path)
+  return path
+}
+
+async function linkedLevels(browser, options, dir) {
+  const lang = 'en'
+  const folder = await mkdtemp(join(tmpdir(), 'unifc-phase2-'))
+  const files = await makeAll(folder)
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+  if (options.evidence) await shot(page, dir, 'phase2-files-empty.png')
+  await give(page, files.ifc5)
+  await page.getByTestId('journey-linked').waitFor()
+  if (!(await page.getByTestId('journey-linked').textContent()).includes('levels-m.ifc')) fail('The linked file is not listed')
+  if (options.evidence) await shot(page, dir, 'phase2-files-linked.png')
+
+  // Its five floors replace the default ones, highest first, with the counters following
+  await goToStep(page, 'levels')
+  let rows = await levelRows(page)
+  if (rows.map(row => row.name).join() !== 'Level 4,Level 3,Level 2,Level 1,Level 0') fail(`Floors are ${rows.map(row => row.name).join(', ')}`)
+  if (!rows[0].elevation.includes('12')) fail(`Top floor elevation is ${rows[0].elevation}`)
+  if ((await page.getByTestId('journey-above-value').textContent()) !== '4') fail('The counter above must follow the model')
+  if (options.evidence) await shot(page, dir, 'phase2-levels-linked.png')
+
+  // A floor edited by hand, then another model: two questions, and keeping mine keeps it
+  await page.getByTestId('journey-level-row').first().locator('input[type=text]').fill('Galerie')
+  await backTo(page, 'files')
+  await give(page, files.ifc5mm)
+  await dialog(page).waitFor()
+  if (options.evidence) await shot(page, dir, 'phase2-replace-ifc.png')
+  await page.getByTestId('journey-dialog-stay').click()
+  await dialog(page).waitFor({ state: 'detached' })
+  if (!(await page.getByTestId('journey-linked').textContent()).includes('levels-m.ifc')) fail('Keeping the current model changed it')
+
+  await give(page, files.ifc5mm)
+  await page.getByTestId('journey-dialog-confirm').click()
+  await dialog(page).waitFor() // now the floors: edited by hand, so it asks first
+  if (options.evidence) await shot(page, dir, 'phase2-replace-levels.png')
+  await page.getByTestId('journey-dialog-stay').click()
+  await dialog(page).waitFor({ state: 'detached' })
+  await goToStep(page, 'levels')
+  if (!(await levelRows(page)).some(row => row.name === 'Galerie')) fail('Keeping my floors lost the edited one')
+
+  // And replacing them: the model's floors come back (in millimetres: the same metres)
+  await backTo(page, 'files')
+  await give(page, files.ifc5)
+  await page.getByTestId('journey-dialog-confirm').click()
+  await dialog(page).waitFor()
+  await page.getByTestId('journey-dialog-confirm').click()
+  await dialog(page).waitFor({ state: 'detached' })
+  await goToStep(page, 'levels')
+  rows = await levelRows(page)
+  if (rows.some(row => row.name === 'Galerie') || rows.length !== 5) fail(`Replacing did not bring back the model's floors: ${rows.map(row => row.name).join(', ')}`)
+  await context.close()
+
+  // A model in millimetres reads as metres
+  {
+    const app = await openApp(browser, { ...options, lang })
+    await toFiles(app.page)
+    await give(app.page, files.ifc5mm)
+    await app.page.getByTestId('journey-linked').waitFor()
+    await goToStep(app.page, 'levels')
+    const mm = await levelRows(app.page)
+    if (mm.length !== 5 || !mm[0].elevation.includes('12.0')) fail(`Millimetres were not converted: ${mm[0]?.elevation}`)
+    errors.push(...app.errors)
+    await app.context.close()
+  }
+
+  // A model with no floors: a notice, and the default floors stay
+  {
+    const app = await openApp(browser, { ...options, lang })
+    const empty = join(folder, 'no-floors.ifc')
+    await writeFile(empty, smallIfc({ levels: 0 }))
+    await toFiles(app.page)
+    await give(app.page, empty)
+    await app.page.getByTestId('journey-notice').waitFor()
+    if ((await app.page.getByTestId('journey-notice').textContent()) !== message(lang, 'journey.notice.noLevels')) fail('Wrong notice for a model with no floors')
+    await goToStep(app.page, 'levels')
+    if ((await levelRows(app.page)).length !== 3) fail('The default floors must stay')
+    errors.push(...app.errors)
+    await app.context.close()
+  }
+
+  console.log('linked-levels: ok')
+  return errors
+}
+
+async function linkedOnlyModel(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase2-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+  await give(page, files.ifc5)
+  await page.getByTestId('journey-linked').waitFor()
+  await goToStep(page, 'levels')
+
+  await eventually(async () => (await attr(page, 'data-mode')) === 'linked', 'the preview shows the linked model')
+  if ((await attr(page, 'data-blocks')) !== '0') fail('The generated blocks must not be drawn next to the linked model')
+  await eventually(async () => (await attr(page, 'data-linked')) === 'ready', 'the linked model is drawn', 60000)
+  if (options.evidence) await shot(page, dir, 'phase2-preview-linked.png')
+  if (page.workers().length < 1) fail('The linked model must be read by a worker')
+
+  // Taking it away brings the blocks back
+  await backTo(page, 'files')
+  await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} levels-m.ifc` }).click()
+  await goToStep(page, 'levels')
+  await eventually(async () => (await attr(page, 'data-mode')) === 'building' && (await attr(page, 'data-blocks')) === '5', 'the blocks come back')
+  await eventually(async () => page.workers().length === 0, 'the worker ends when the model is removed')
+
+  // Link again and leave: the worker ends with the journey
+  await backTo(page, 'files')
+  await give(page, files.ifc5)
+  await page.getByTestId('journey-linked').waitFor()
+  await goToStep(page, 'levels')
+  await eventually(async () => (await attr(page, 'data-linked')) === 'ready', 'the linked model is drawn again', 60000)
+  await page.getByTestId('journey-close').click()
+  await page.getByTestId('journey-dialog-confirm').click()
+  await home(page).waitFor()
+  await eventually(async () => page.workers().length === 0, 'the worker ends when the journey is left')
+
+  await context.close()
+  console.log('linked-only-model: ok')
+  return errors
+}
+
+async function attachments(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase2-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
+
+  await toFiles(page)
+  await give(page, files.pdf, files.dxf, files.dwg)
+  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'three attachments listed')
+  if (options.evidence) await shot(page, dir, 'phase2-files-attached.png')
+
+  // Take one away and put it back
+  await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} plan.dxf` }).click()
+  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 2, 'one attachment removed')
+  await give(page, files.dxf)
+  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'attachment added again')
+
+  await goToStep(page, 'summary')
+  const summary = await page.getByTestId('journey-summary').textContent()
+  for (const name of ['plan-3-pages.pdf', 'plan.dxf', 'plan.dwg']) if (!summary.includes(name)) fail(`The summary lacks ${name}`)
+  await page.getByTestId('journey-finish').click()
+  await editorButton(page, lang).waitFor({ timeout: 60000 })
+
+  // Documentation lists them; none is the linked model, and nothing is drawn
+  await page.getByText(message(lang, 'docs.title'), { exact: true }).first().click()
+  await eventually(async () => {
+    const body = await page.locator('body').innerText()
+    return ['plan-3-pages.pdf', 'plan.dxf', 'plan.dwg'].every(name => body.includes(name))
+  }, 'Documentation lists the three files')
+  if ((await page.getByTestId('linked-banner').count()) !== 0) fail('Attachments are not a linked model')
+  if (options.evidence) await shot(page, dir, 'phase2-documentation.png')
+
+  const saved = await readFile(await download(page, lang))
+  if (readLinkedReference(saved) !== null) fail('Attachments must not be read back as a linked model')
+  const text = saved.toString('latin1')
+  if ((text.match(/unifc:attachment/g) ?? []).length !== 3) fail('The IFC must hold three attachment marks')
+
+  await context.close()
+  console.log('attachments-doc: ok')
+  return errors
+}
+
+async function unreadable(browser, options, dir) {
+  const lang = 'en'
+  const folder = await mkdtemp(join(tmpdir(), 'unifc-phase2-'))
+  const files = await makeAll(folder)
+  const notes = join(folder, 'notes.txt')
+  await writeFile(notes, 'hello')
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+  await give(page, files.broken)
+  await page.getByTestId('journey-file-error').waitFor()
+  if ((await page.getByTestId('journey-file-error').textContent()) !== message(lang, 'journey.error.unreadable')) fail('Wrong message for a file that cannot be read')
+  if ((await page.getByTestId('journey-linked').count()) !== 0) fail('A file that cannot be read must not be linked')
+  if (options.evidence) await shot(page, dir, 'phase2-files-error.png')
+
+  await give(page, notes)
+  await eventually(async () => (await page.getByTestId('journey-file-error').textContent()) === message(lang, 'journey.error.unsupported'), 'message for an unsupported type')
+
+  // The journey goes on, and a good file afterwards clears the message
+  await give(page, files.ifc5)
+  await page.getByTestId('journey-linked').waitFor()
+  if ((await page.getByTestId('journey-file-error').count()) !== 0) fail('The message must go once a file is taken')
+  await page.getByTestId('journey-next').click()
+  await waitStep(page, 'type')
+
+  await context.close()
+  console.log('unreadable: ok')
+  return errors
+}
+
+async function reopen(browser, options, dir) {
+  const lang = 'en'
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase2-')))
+  const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
+
+  await toFiles(page)
+  await give(page, files.ifc5, files.pdf)
+  await page.getByTestId('journey-linked').waitFor()
+  await finishJourney(page, lang)
+
+  // The editor draws the linked model beside the project's own
+  const banner = page.getByTestId('linked-banner')
+  await eventually(async () => (await banner.getAttribute('data-state')) === 'ready', 'the editor draws the linked model', 60000)
+  if (!(await banner.textContent()).includes('levels-m.ifc')) fail('The editor must name the linked model')
+  if (options.evidence) await shot(page, dir, 'phase2-editor-linked.png')
+
+  // The saved file says which one it was linked to, and not the attachment
+  const path = await download(page, lang)
+  if (readLinkedReference(await readFile(path)) !== 'levels-m.ifc') fail('The saved IFC must name the linked model')
+
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  await home(page).waitFor()
+
+  // Reopened: the name shows, the model is missing, and the project opens all the same
+  await page.setInputFiles('input[type=file]', path)
+  await editorButton(page, lang).waitFor({ timeout: 60000 })
+  await banner.waitFor()
+  if ((await banner.getAttribute('data-state')) !== 'missing') fail('A reopened project has no linked model loaded')
+  if (!(await banner.textContent()).includes('levels-m.ifc')) fail('The reopened project must name its linked model')
+  if (options.evidence) await shot(page, dir, 'phase2-reopen-missing.png')
+
+  await page.getByTestId('linked-input').setInputFiles(files.ifc5)
+  await eventually(async () => (await banner.getAttribute('data-state')) === 'ready', 'the model is drawn once pointed at again', 60000)
+  if ((await page.getByTestId('linked-pick').count()) !== 0) fail('Nothing to point at once it is loaded')
+
+  await context.close()
+  console.log('reopen: ok')
+  return errors
+}
+
+// An IFC of more than 256 MB, linked: read for its floors without holding it, drawn by the worker
+async function bigLinked(browser, options, dir) {
+  const lang = 'en'
+  const folder = await mkdtemp(join(tmpdir(), 'unifc-phase2-big-'))
+  const big = join(folder, 'big.ifc')
+  await bigIfc(big, 300)
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+
+  await toFiles(page)
+  await give(page, big)
+  await page.getByTestId('journey-linked').waitFor({ timeout: 180000 })
+  await goToStep(page, 'levels')
+  const rows = await levelRows(page)
+  if (rows.length !== 1 || rows[0].name !== 'EG') fail(`The huge model's floor was not read: ${JSON.stringify(rows)}`)
+  await eventually(async () => (await attr(page, 'data-linked')) === 'ready', 'the huge model is drawn', 240000)
+  if (options.evidence) await shot(page, dir, 'phase2-preview-big.png')
+
+  await finishJourney(page, lang)
+  await eventually(async () => (await page.getByTestId('linked-banner').getAttribute('data-state')) === 'ready', 'the editor draws the huge model', 240000)
+
+  await context.close()
+  console.log('big-linked: ok')
+  return errors
+}
+
+const wrap = run => ({ browser, options, dir }) => run(browser, options, dir)
+
+cases['2:linked-levels'] = wrap(linkedLevels)
+cases['2:linked-only-model'] = wrap(linkedOnlyModel)
+cases['2:attachments-doc'] = wrap(attachments)
+cases['2:unreadable'] = wrap(unreadable)
+cases['2:reopen'] = wrap(reopen)
+cases['2:big-linked'] = wrap(bigLinked)
+cases['2:regression'] = ({ browser, options }) => regression(browser, options)
+
+phases['2'] = async ctx => [
+  ...(await wrap(linkedLevels)(ctx)),
+  ...(await wrap(linkedOnlyModel)(ctx)),
+  ...(await wrap(attachments)(ctx)),
+  ...(await wrap(unreadable)(ctx)),
+  ...(await wrap(reopen)(ctx)),
+  ...(await wrap(bigLinked)(ctx)),
+  ...(await regression(ctx.browser, ctx.options)),
+]
+

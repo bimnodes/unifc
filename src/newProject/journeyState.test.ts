@@ -277,3 +277,38 @@ test('once the journey is done, no event changes anything', () => {
     assert.deepEqual(reduce(finished, event), finished)
   }
 })
+
+test('an attachment can be removed by name; removing one that is not there changes nothing', () => {
+  const state = run([{ type: 'addAttachment', file: file('a.pdf') }, { type: 'addAttachment', file: file('b.dwg') }])
+  const after = reduce(state, { type: 'removeAttachment', name: 'a.pdf' })
+
+  assert.deepEqual(after.attachments.map(item => item.name), ['b.dwg'])
+  assert.deepEqual(reduce(after, { type: 'removeAttachment', name: 'zzz' }).attachments.map(item => item.name), ['b.dwg'])
+})
+
+test('unlinking the IFC keeps the floors that were taken from it', () => {
+  const taken = build(1, 1, 'de')
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: taken }, { type: 'unlinkIfc' }])
+
+  assert.equal(state.linkedIfc, null)
+  assert.deepEqual(state.levels, taken)
+})
+
+test('a linked IFC, its floors adopted, then replaced after confirming', () => {
+  const state = run([
+    { type: 'linkIfc', file: file('a.ifc') },
+    { type: 'linkIfc', file: file('b.ifc') },
+  ])
+  assert.equal(state.linkedIfc?.name, 'a.ifc')
+  assert.equal(state.pending?.kind, 'replace-ifc')
+
+  const confirmed = reduce(state, { type: 'confirmReplaceIfc' })
+  assert.equal(confirmed.linkedIfc?.name, 'b.ifc')
+  assert.equal(confirmed.pending, null)
+})
+
+test('removing the linked model clears the notice about its missing floors', () => {
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: null }])
+  assert.equal(state.notice, 'noLevels')
+  assert.equal(reduce(state, { type: 'unlinkIfc' }).notice, null)
+})

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
+import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
 
 interface StepProps {
   state: JourneyState
@@ -143,6 +144,145 @@ function Counter({ label, hint, value, max, lessLabel, moreLabel, disabled, onCh
   )
 }
 
+// The files screen: drop or choose files; an IFC is linked (and read for its floors), the rest are
+// attached. Anything that cannot be read is reported and the screen goes on.
+function FilesStep({ state, dispatch, t }: StepProps) {
+  const [reading, setReading] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // Drops are handled one after the other, and not at all once the screen has been left
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+
+  const take = async (list: FileList | File[]) => {
+    dispatch({ type: 'clearError' })
+
+    for (const file of Array.from(list)) {
+      if (!here.current) return
+      const kind = kindOfFile(file.name)
+
+      if (kind === 'other') {
+        dispatch({ type: 'fileFailed', file, reason: 'unsupported' })
+      } else if (kind === 'ifc') {
+        setReading(count => count + 1)
+        try {
+          await readLinkedFile(file)
+          if (here.current) dispatch({ type: 'linkIfc', file })
+        } catch (error) {
+          console.error('Could not read the IFC:', error)
+          if (here.current) dispatch({ type: 'fileFailed', file, reason: 'unreadable' })
+        } finally {
+          setReading(count => count - 1)
+        }
+      } else {
+        // PDF and DXF are drawn behind a floor once that exists; until then they are attached like the DWG
+        dispatch({ type: 'addAttachment', file })
+      }
+    }
+  }
+
+  const enqueue = (list: FileList | File[]) => {
+    const files = Array.from(list)
+    queue.current = queue.current.then(() => take(files))
+  }
+
+  const onDrop = (event: React.DragEvent) => {
+    event.preventDefault()
+    setDragging(false)
+    enqueue(event.dataTransfer.files)
+  }
+
+  return (
+    <>
+      <Heading id="files">{t('journey.files.title')}</Heading>
+      <p className="journey-sub">{t('journey.files.hint')}</p>
+      <div
+        className={`journey-card journey-drop${dragging ? ' is-over' : ''}`}
+        data-testid="journey-drop"
+        onDragOver={event => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
+        <span>{t('journey.files.drop')}</span>
+        <button type="button" className="journey-link" data-testid="journey-choose-files" onClick={() => inputRef.current?.click()}>
+          {t('journey.files.choose')}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_FILES}
+          hidden
+          data-testid="journey-file-input"
+          onChange={event => {
+            enqueue(event.target.files ?? [])
+            event.target.value = ''
+          }}
+        />
+      </div>
+
+      {reading > 0 && (
+        <p className="journey-sub" role="status">
+          {t('journey.files.reading')}
+        </p>
+      )}
+
+      {(state.linkedIfc || state.attachments.length > 0) && (
+        <div className="journey-card journey-file-list" data-testid="journey-file-list">
+          {state.linkedIfc && (
+            <div className="journey-file-row" data-testid="journey-linked">
+              <span className="journey-tag">IFC</span>
+              <span className="journey-file-name">{state.linkedIfc.name}</span>
+              <span className="journey-file-role">{t('journey.files.linked')}</span>
+              <button
+                type="button"
+                className="journey-link"
+                aria-label={`${t('journey.files.remove')} ${state.linkedIfc.name}`}
+                onClick={() => dispatch({ type: 'unlinkIfc' })}
+              >
+                {t('journey.files.remove')}
+              </button>
+            </div>
+          )}
+          {state.attachments.map(file => (
+            <div className="journey-file-row" key={file.name} data-testid="journey-attachment">
+              <span className="journey-tag">{kindOfFile(file.name).toUpperCase()}</span>
+              <span className="journey-file-name">{file.name}</span>
+              <span className="journey-file-role">{t('journey.files.attached')}</span>
+              <button
+                type="button"
+                className="journey-link"
+                aria-label={`${t('journey.files.remove')} ${file.name}`}
+                onClick={() => dispatch({ type: 'removeAttachment', name: file.name })}
+              >
+                {t('journey.files.remove')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="journey-card journey-file-help">
+        {(['ifc', 'pdf', 'dxf', 'dwg'] as const).map(kind => (
+          <div className="journey-file-row" key={kind}>
+            <span className="journey-tag">{kind.toUpperCase()}</span>
+            <span>{t(`journey.files.${kind}`)}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export function StepContent({ state, dispatch, t }: StepProps) {
   const step = state.steps[state.index]
   const [touched, setTouched] = useState(false)
@@ -178,6 +318,9 @@ export function StepContent({ state, dispatch, t }: StepProps) {
           )}
         </>
       )
+
+    case 'files':
+      return <FilesStep state={state} dispatch={dispatch} t={t} />
 
     case 'type':
       return (
@@ -220,6 +363,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         <>
           <Heading id={step}>{t('journey.levels.title')}</Heading>
           <p className="journey-sub">{t('journey.levels.hint')}</p>
+          {!anchored && <p className="journey-sub">{t('journey.levels.linked')}</p>}
           <Counter
             testId="journey-below"
             label={t('journey.levels.below')}

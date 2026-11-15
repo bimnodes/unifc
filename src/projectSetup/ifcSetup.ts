@@ -38,6 +38,8 @@ const READ_TYPES = new Set([
   'IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCSPACE', 'IFCPOSTALADDRESS',
   'IFCOWNERHISTORY', 'IFCRELAGGREGATES', 'IFCRELCONTAINEDINSPATIALSTRUCTURE',
   'IFCDOCUMENTINFORMATION', 'IFCDOCUMENTREFERENCE',
+  // The length unit, to read a model's floor heights in metres
+  'IFCUNITASSIGNMENT', 'IFCSIUNIT', 'IFCCONVERSIONBASEDUNIT', 'IFCMEASUREWITHUNIT',
 ])
 
 // Statements the read-only panels (setup, structure, objects, documents) need; geometry is not one
