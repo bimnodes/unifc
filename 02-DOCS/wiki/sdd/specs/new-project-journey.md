@@ -6,12 +6,12 @@ tags: [sdd, spec]
 timestamp: 2026-11-15T12:00:00Z
 topic: sdd
 slug: new-project-journey
-status: approved
+status: clarified
 ---
 
 # Spec — Recorrido de nuevo proyecto (por pantallas)
 
-> Slug: `new-project-journey` · Status: approved (2026-11-15, by the user); clarify pending · Created: 2026-11-15
+> Slug: `new-project-journey` · Status: clarified (2026-11-15); pending approval of the clarifications · Created: 2026-11-15
 > Inherits: [constitution](../constitution.md)
 
 ## Problem & why
@@ -37,6 +37,9 @@ Mantener el salto directo y mejorar solo lo mínimo: pedir el nombre en un cuadr
 - Guardar archivos de más de 512 MB (pendiente aparte, ya conocido).
 - Rediseñar el editor ni los 146 campos existentes; solo se reutilizan.
 - Cuentas de usuario, nube o compartir proyectos.
+- Guardar un recorrido a medias como borrador.
+- Vincular más de un IFC.
+- Que el IFC vinculado y los planos de fondo se recuerden entre sesiones: solo se recuerda el nombre del archivo.
 
 ## Users & context
 Arquitectos, proyectistas y técnicos de construcción que empiezan un proyecto nuevo, entre ellos quien nunca ha visto un archivo IFC (perfil del proyecto: no técnico). Trabajan en el navegador de escritorio, en alemán, inglés o español (constitución 3.1).
@@ -44,7 +47,7 @@ Arquitectos, proyectistas y técnicos de construcción que empiezan un proyecto 
 ## What the user can do
 Desde la pantalla de inicio, pulsar «Crear proyecto» y recorrer pasos en este orden, pudiendo avanzar, retroceder o saltar (salvo el nombre):
 1. Nombre del proyecto (obligatorio).
-2. Indicar si ya dispone de archivos del proyecto y subirlos: IFC (se vincula como modelo de referencia), PDF y DXF (planos de fondo por planta), DWG (se adjunta como documento). Puede subir varios.
+2. Indicar si ya dispone de archivos del proyecto y subirlos: IFC (un solo archivo, que se vincula como modelo de referencia), PDF y DXF (planos de fondo; la planta se elige al subirlos), DWG (se adjunta como documento). Puede subir varios PDF, DXF y DWG.
 3. Tipo de obra: nueva construcción, reforma, ampliación o conversión.
 4. Uso del edificio: vivienda, oficina, colegio, hospital, industria, mixto u otro.
 5. Plantas: número de plantas inferiores (sótanos) y de plantas superiores sobre la planta baja, con nombre y altura editables por planta. Si hay un IFC vinculado, parte de sus niveles.
@@ -75,7 +78,7 @@ Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores 
 
 ## Behaviour
 - Main path: el usuario completa los pasos; el edificio 3D cambia tras cada decisión relevante; al final, el editor se abre con todo aplicado.
-- Edge cases: cero plantas inferiores o cero superiores (solo planta baja); muchas plantas (el edificio sigue legible); IFC vinculado sin plantas; IFC vinculado con coordenadas muy lejanas; varios archivos del mismo tipo; saltar todos los pasos opcionales; volver atrás y cambiar una decisión que ya movió el edificio.
+- Edge cases: cero plantas inferiores o cero superiores (solo planta baja); muchas plantas (el edificio sigue legible); IFC vinculado sin plantas; IFC vinculado con coordenadas muy lejanas; varios PDF, DXF o DWG; un segundo IFC cuando ya hay uno vinculado; un PDF de varias páginas; un nombre de proyecto de solo espacios; saltar todos los pasos opcionales; volver atrás y cambiar una decisión que ya movió el edificio.
 - Error paths: un archivo que no se puede leer muestra un mensaje en el idioma del usuario y deja continuar sin él; un IFC vinculado que no abre no impide crear el proyecto; el recorrido nunca pierde lo ya contestado al volver atrás.
 
 ## Acceptance criteria
@@ -90,12 +93,36 @@ Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores 
 - Given el idioma alemán, When completa el recorrido, Then los nombres de planta, parcela y edificio del IFC están en alemán; given inglés o español, en el idioma elegido.
 - Given que vuelve atrás desde cualquier paso, When regresa, Then conserva lo que ya había respondido.
 - Given un archivo ilegible, When lo sube, Then ve un mensaje de error en su idioma y puede seguir.
+- Given un IFC vinculado, When llega a los pasos 5 a 9, Then el 3D muestra solo ese modelo y no los bloques generados.
+- Given un IFC ya vinculado, When sube otro IFC, Then se le pide confirmar que reemplaza al primero.
+- Given un recorrido con respuestas a medias, When pulsa volver al inicio, Then ve un aviso de que lo contestado se perderá; y When confirma, Then vuelve al inicio sin haber creado ningún proyecto.
+- Given un PDF de varias páginas, When lo asigna a una planta, Then elige qué página usa.
+- Given un plano de fondo, When indica dos puntos y la distancia real entre ellos, Then el plano se escala a esa medida.
+- Given un proyecto con IFC vinculado, When se reabre el IFC generado, Then se muestra el nombre del archivo vinculado y se pide volver a indicarlo, y el proyecto abre igual si no se aporta.
+- Given que ya había editado las plantas a mano, When cambia el IFC vinculado, Then se le pide confirmar antes de sustituir las plantas.
+- Given el teclado solamente, When recorre el asistente, Then puede completarlo y Enter avanza al paso siguiente.
 - Given que el usuario abre un proyecto existente (también uno de más de 256 MB), When lo abre, Then no ve el asistente y el comportamiento es el mismo de antes.
 
+## Clarifications
+
+Registro de lo decidido con el humano (2026-11-15).
+
+- **¿Qué pasa al reabrir un proyecto con IFC vinculado?** → Solo se recuerda el nombre del archivo; al reabrir se muestra y se pide volver a indicarlo, y el proyecto abre igual sin él. *Por qué:* el navegador no conserva la ruta de un archivo y guardar el permiso no funciona en todos. Lo mismo vale para los planos de fondo (PDF y DXF): no se guardan dentro del IFC, así que hay que volver a aportarlos.
+- **¿Cómo se asigna un plano a una planta?** → El usuario elige la planta al subir el archivo. *Por qué:* evita un paso extra en el editor y deja claro a qué cota pertenece.
+- **¿Escala y origen de los planos?** → La escala la fija el usuario con una medida de referencia (dos puntos y la distancia real). *Por qué:* no se puede suponer la unidad de un PDF ni de un DXF. El origen se resuelve como suposición (abajo).
+- **¿Qué muestra el 3D del recorrido con un IFC vinculado?** → Solo el modelo vinculado; los bloques generados se ocultan. *Por qué:* no mezclar dos edificios.
+- **¿Qué pasa al salir a medias?** → Lo contestado se pierde, con aviso antes. *Por qué:* es simple y no deja proyectos a medias.
+- **¿Cuántos IFC se vinculan?** → Uno solo. *Por qué:* sus plantas rellenan el paso 5 sin ambigüedad.
+
 ## Points to clarify
-- **pregunta abierta** — Al reabrir un proyecto con IFC vinculado, el navegador no recuerda la ruta: ¿basta con recordar el nombre y volver a pedir el archivo, o se quiere persistir el permiso de acceso (no funciona en todos los navegadores)?
-- **pregunta abierta** — ¿Cómo se asigna un PDF o DXF a una planta (el usuario elige planta al subirlo, o se asigna después en el editor)? Y la escala y el origen del plano: ¿los define el usuario o se asumen?
-- **suposición tomada** — Los planos de fondo (PDF/DXF) van en una fase propia, posterior a las pantallas básicas y al IFC vinculado. *Base:* son lo más laborioso (alineación con cotas y escala) y no bloquean el resto. *Riesgo:* si hay que entregarlo todo junto, el plan crece y se retrasa la primera versión usable.
-- **suposición tomada** — La altura por defecto de cada planta es 3 m, igual que hoy. *Base:* es el valor actual del producto. *Riesgo:* para sótanos puede quedar alta; no cambia ningún criterio.
+- **suposición tomada** — La planta baja se llama «EG» en alemán, «GF» en inglés y «PB» en español; las plantas superiores «1.OG», «L1» y «P1», y los sótanos «UG1», «B1» y «S1». La parcela y el edificio se llaman «Grundstück» y «Gebäude», «Site» y «Building», «Parcela» y «Edificio». *Base:* en alemán es lo que hay hoy en el producto; el resto es convención habitual. *Riesgo:* el humano puede preferir otros nombres; solo cambia el contenido de los archivos de traducción.
+- **suposición tomada** — El «idioma del proyecto» es el idioma de la interfaz elegido en la pantalla de inicio al crearlo; después se puede cambiar en el campo «Idioma del proyecto» sin renombrar lo ya creado. *Base:* ese campo y el selector de idioma ya existen. *Riesgo:* si se espera que cambiarlo renombre las plantas, habría que añadirlo.
+- **suposición tomada** — Los contadores de plantas van de 0 a 10 inferiores y de 0 a 50 superiores. *Base:* hace falta un límite para que el edificio y la tabla sigan siendo legibles; son valores holgados. *Riesgo:* un edificio fuera de ese rango necesitaría ampliar el límite.
+- **suposición tomada** — Un plano de fondo se coloca en el origen de su planta y el usuario puede arrastrarlo para alinearlo. *Base:* es lo mínimo que permite alinear sin pedir coordenadas. *Riesgo:* si se quiere alinear con coordenadas exactas, el criterio de aceptación cambia.
+- **suposición tomada** — De un PDF de varias páginas se elige una al asignarlo a una planta (una página por plano). *Base:* un plano es una página. *Riesgo:* subir un juego completo de planos exigirá repetir la subida por página.
+- **suposición tomada** — Al cambiar el IFC vinculado tras haber editado las plantas a mano, se pide confirmar antes de sustituirlas. *Base:* no perder ediciones sin aviso. *Riesgo:* ninguno sobre criterios.
+- **suposición tomada** — Todos los controles son accesibles con teclado y Enter avanza al paso siguiente. *Base:* es el mínimo razonable y la constitución no fija otro. *Riesgo:* ninguno.
+- **suposición tomada** — Los planos de fondo (PDF y DXF) van en una fase propia, posterior a las pantallas básicas y al IFC vinculado. *Base:* son lo más laborioso (alineación con cotas y escala) y no bloquean el resto. *Riesgo:* si hay que entregarlo todo junto, el plan crece.
+- **suposición tomada** — La altura por defecto de cada planta es 3 m. *Base:* es el valor actual del producto. *Riesgo:* para sótanos puede quedar alta; no cambia ningún criterio.
 - **decisión diferida** — Guardar archivos de más de 512 MB y la vista previa al pasar el ratón en el 3D de archivos grandes.
 - **área no formulable** — «Misiones secundarias» con indicador de proyecto completado (p. ej. «al 40 %») para los campos que no entran en el recorrido: se ve venir, aún no se sabe cómo medir ese porcentaje.
