@@ -250,7 +250,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
   // The linked model, read by the geometry worker; leaving ends the worker
   useEffect(() => {
     const scenery = sceneryRef.current
-    if (!scenery || !linkedFile || !showBuilding) {
+    if (!scenery || !linkedFile) {
       setLinkedStatus('none')
       return
     }
@@ -278,6 +278,8 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       .then(() => alive && setLinkedStatus('ready'))
       .catch(error => {
         console.error('Could not draw the linked model:', error)
+        // What was drawn before it failed goes too, so it does not sit under the blocks
+        handle.cancel()
         if (alive) setLinkedStatus('failed')
       })
 
@@ -286,7 +288,16 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       handle.cancel()
       fit.current = null
     }
-  }, [linkedFile, showBuilding])
+  }, [linkedFile])
+
+  // Going back to the first screen hides the model without ending its worker
+  useEffect(() => {
+    const scenery = sceneryRef.current
+    const group = scenery?.scene.getObjectByName('unifc-big-geometry')
+    if (!scenery || !group) return
+    group.visible = showBuilding
+    scenery.render()
+  }, [showBuilding, linkedStatus])
 
   const linkedShown = showBuilding && linkedFile !== null && linkedStatus !== 'failed'
 

@@ -150,11 +150,21 @@ function FilesStep({ state, dispatch, t }: StepProps) {
   const [reading, setReading] = useState(0)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Drops are handled one after the other, and not at all once the screen has been left
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
 
   const take = async (list: FileList | File[]) => {
     dispatch({ type: 'clearError' })
 
     for (const file of Array.from(list)) {
+      if (!here.current) return
       const kind = kindOfFile(file.name)
 
       if (kind === 'other') {
@@ -163,10 +173,10 @@ function FilesStep({ state, dispatch, t }: StepProps) {
         setReading(count => count + 1)
         try {
           await readLinkedFile(file)
-          dispatch({ type: 'linkIfc', file })
+          if (here.current) dispatch({ type: 'linkIfc', file })
         } catch (error) {
           console.error('Could not read the IFC:', error)
-          dispatch({ type: 'fileFailed', file, reason: 'unreadable' })
+          if (here.current) dispatch({ type: 'fileFailed', file, reason: 'unreadable' })
         } finally {
           setReading(count => count - 1)
         }
@@ -177,10 +187,15 @@ function FilesStep({ state, dispatch, t }: StepProps) {
     }
   }
 
+  const enqueue = (list: FileList | File[]) => {
+    const files = Array.from(list)
+    queue.current = queue.current.then(() => take(files))
+  }
+
   const onDrop = (event: React.DragEvent) => {
     event.preventDefault()
     setDragging(false)
-    void take(event.dataTransfer.files)
+    enqueue(event.dataTransfer.files)
   }
 
   return (
@@ -209,7 +224,7 @@ function FilesStep({ state, dispatch, t }: StepProps) {
           hidden
           data-testid="journey-file-input"
           onChange={event => {
-            void take(event.target.files ?? [])
+            enqueue(event.target.files ?? [])
             event.target.value = ''
           }}
         />

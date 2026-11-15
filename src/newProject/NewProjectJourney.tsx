@@ -112,10 +112,18 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
     dispatch({ type: 'requestExit' })
   }
 
-  useEffect(() => {
-    if (pending || !returnFocusTo.current) return
+  // Where the focus was last, outside any question: a question that opens by itself (a file was read)
+  // does not note it, and the screen behind goes inert at once
+  const lastFocus = useRef<HTMLElement | null>(null)
+  const wasPending = useRef(false)
 
-    const target = returnFocusTo.current.isConnected && returnFocusTo.current !== document.body ? returnFocusTo.current : closeRef.current
+  useEffect(() => {
+    const closed = wasPending.current && !pending
+    wasPending.current = pending
+    if (!closed) return
+
+    const from = returnFocusTo.current ?? lastFocus.current
+    const target = from && from.isConnected && from !== document.body ? from : closeRef.current
     target?.focus()
     returnFocusTo.current = null
   }, [pending])
@@ -169,7 +177,14 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   const caption = linkedShown ? 'journey.caption.linked' : (CAPTION[step] ?? (() => 'journey.summary.caption'))(state)
 
   return (
-    <div className="journey" ref={rootRef} onKeyDown={onKeyDown}>
+    <div
+      className="journey"
+      ref={rootRef}
+      onKeyDown={onKeyDown}
+      onFocus={event => {
+        if (!(event.target as HTMLElement).closest('[role=dialog]')) lastFocus.current = event.target as HTMLElement
+      }}
+    >
       <header className="journey-header" inert={pending}>
         <div className="journey-brand">
           <UniFCLogo size={32} />

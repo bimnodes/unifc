@@ -105,11 +105,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // The viewer once it exists (the linked model needs its scene), and the linked model's own state
   const [viewerReady, setViewerReady] = useState<IfcViewerAPI | null>(null)
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
-  const [referenceResult, setReferenceResult] = useState<{ file: File; ok: boolean } | null>(null)
+  const [referenceResult, setReferenceResult] = useState<{ file: File; viewer: IfcViewerAPI; ok: boolean } | null>(null)
   const referenceInputRef = useRef<HTMLInputElement>(null)
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
-  const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
+  const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile || referenceResult.viewer !== viewerReady ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
   // Progress of the 3D view of a huge file: elements built so far; null when not building
@@ -354,10 +354,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     })
 
     handle.done
-      .then(() => alive && setReferenceResult({ file, ok: true }))
+      .then(() => alive && setReferenceResult({ file, viewer: viewerReady, ok: true }))
       .catch(error => {
         console.error('Could not draw the linked model:', error)
-        if (alive) setReferenceResult({ file, ok: false })
+        handle.cancel()
+        if (alive) setReferenceResult({ file, viewer: viewerReady, ok: false })
       })
 
     return () => {
@@ -373,6 +374,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     const listeners: Array<{ elem: HTMLElement; type: string; handler: any }> = []
 
     const initViewer = async () => {
+      // The old viewer is going; the linked model waits for the new one
+      setViewerReady(null)
       try {
         // Dispose previous viewer if it exists
         if (viewerRef.current && (viewerRef.current as any).dispose) {

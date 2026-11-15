@@ -214,7 +214,7 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
 
     // The floors taken from the model stay: they are now the user's own list
     case 'unlinkIfc':
-      return { ...state, linkedIfc: null }
+      return { ...state, linkedIfc: null, notice: null }
 
     case 'addPlan':
       return {

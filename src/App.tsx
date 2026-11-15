@@ -33,6 +33,8 @@ function App() {
   const [setupBaseline, setSetupBaseline] = useState<SetupValues | undefined>(undefined)
   // The IFC linked in the journey, drawn beside the new project (a reopened project has none)
   const [reference, setReference] = useState<File | null>(null)
+  // Each project opened or created is a new editor session: nothing of the last one is kept
+  const [session, setSession] = useState(0)
 
   // The editor for what the journey produced: a generated IFC and the values the user answered
   function finishJourney(result: JourneyResult) {
@@ -44,6 +46,7 @@ function App() {
     setInitialSetup(result.setup)
     setSetupBaseline({})
     setReference(result.reference)
+    setSession(n => n + 1)
     setView('editor')
   }
 
@@ -54,6 +57,7 @@ function App() {
   async function openProject(file: File, handle: IfcFileHandle | null) {
     setSetupBaseline(undefined)
     setReference(null)
+    setSession(n => n + 1)
     setFileName(file.name.replace(/[.]ifc$/i, ''))
     setFileHandle(handle)
     setIsNewProject(false)
@@ -149,6 +153,7 @@ function App() {
     <LoadErrorBoundary>
       <Suspense fallback={<LoadingScreen />}>
         <IFCViewer
+          key={session}
           fileName={fileName}
           fileHandle={fileHandle}
           ifcBytes={ifcBytes}

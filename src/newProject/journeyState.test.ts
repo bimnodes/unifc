@@ -306,3 +306,9 @@ test('a linked IFC, its floors adopted, then replaced after confirming', () => {
   assert.equal(confirmed.linkedIfc?.name, 'b.ifc')
   assert.equal(confirmed.pending, null)
 })
+
+test('removing the linked model clears the notice about its missing floors', () => {
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: null }])
+  assert.equal(state.notice, 'noLevels')
+  assert.equal(reduce(state, { type: 'unlinkIfc' }).notice, null)
+})

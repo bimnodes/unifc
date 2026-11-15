@@ -18,7 +18,7 @@ slug: new-project-journey
 | 2 estado y claves | T006 a T009, T039, T040 | mergeado (#56) |
 | 3 pantallas | T041, T010 a T014 | mergeado (#57) |
 | 4 conexión | T015 a T018 | mergeado (#58) |
-| 5 archivos | T019 a T028 | en curso |
+| 5 archivos | T019 a T028 | en revisión (PR de F2) |
 
 ## Decision queue
 
@@ -34,3 +34,4 @@ slug: new-project-journey
 - [review-after] Q10 — Para leer la unidad de longitud de un IFC de más de 256 MB, la lectura condensada ahora conserva `IFCUNITASSIGNMENT`, `IFCSIUNIT`, `IFCCONVERSIONBASEDUNIT` e `IFCMEASUREWITHUNIT` (sentencias pequeñas). Tarea T020.
 - [review-after] Q11 — Si el modelo vinculado no se puede dibujar en la vista previa, el recorrido sigue y vuelve a mostrar los bloques con un aviso; las plantas no se pierden. En el editor, el mismo fallo se avisa en la franja del modelo vinculado. Tareas T023, T025.
 - [review-after] Q12 — El editor enmarca la cámara sobre el modelo vinculado cuando llega, porque un proyecto generado no tiene geometría propia; en un proyecto reabierto con un modelo propio con geometría, también lo enmarca. Tarea T025.
+- [review-after] Q13 — Si el usuario abre un diálogo (salir) mientras se lee un IFC grande, o deja la pantalla de archivos antes de que termine la lectura, ese archivo se descarta sin aviso (el resultado tardío no se aplica a otra pantalla). Revisor del PR 5, hallazgo L26 (aceptado en parte). Tarea T021.
