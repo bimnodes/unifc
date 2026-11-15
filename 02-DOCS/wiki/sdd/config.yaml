@@ -1,0 +1,55 @@
+version: 1
+project:
+  root: .
+  stacks: [react, vite, typescript, three, web-ifc]
+  package_managers: [npm]
+  monorepo: false
+  signals: [package.json, package-lock.json, vite.config.ts, tsconfig.app.json]
+sdd:
+  artifact_store: 02-DOCS/wiki/sdd
+  execution_mode: interactive
+  registry_path: .rsc/skill-registry.json
+  review_budget:
+    line_budget: 400
+    file_budget: 12
+  delivery_strategy:
+    default: ask-on-risk
+testing:
+  # node:test over src/**/*.test.ts (pure logic only: there is no component or browser test runner in the repo);
+  # visual and flow checks are done with Playwright scripts run by hand
+  strict_tdd: true
+  runners: [node-test, playwright-manual]
+  commands:
+    apply: [npm run dev]
+    verify: [npx tsc -b, npm run lint, npm test]
+phase_rules:
+  proposal: optional-on-ambiguity
+  specify: requires intent or proposal
+  plan: requires spec
+  tasks: requires plan and spec
+  analyze: requires spec plan tasks
+  implement: requires analyze pass, strict_tdd when testing.strict_tdd is true
+  verify: requires spec tasks evidence
+  archive: requires verify record and review/ship outcome
+models:
+  enabled: false
+  provider: anthropic
+  tiers:
+    heavy: claude-opus-4-8
+    balanced: claude-sonnet-4-6
+    light: claude-haiku-4-5-20251001
+  phases:
+    constitution: heavy
+    specify: balanced
+    clarify: balanced
+    plan: heavy
+    tasks: balanced
+    analyze: heavy
+    implement: balanced
+    verify: balanced
+    review: heavy
+    ship: light
+    debug: heavy
+    worktrees: light
+    sdd-init: light
+  overrides: {}
