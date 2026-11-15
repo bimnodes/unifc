@@ -102,6 +102,7 @@ Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores 
 - Given que ya había editado las plantas a mano, When cambia el IFC vinculado, Then se le pide confirmar antes de sustituir las plantas.
 - Given el teclado solamente, When recorre el asistente, Then puede completarlo y Enter avanza al paso siguiente.
 - Given que el usuario abre un proyecto existente (también uno de más de 256 MB), When lo abre, Then no ve el asistente y el comportamiento es el mismo de antes.
+- Given que renombró una planta o cambió su altura, When cambia después un contador de plantas, Then conserva lo editado y solo se añaden o quitan plantas en los extremos.
 
 ## Clarifications
 
@@ -115,6 +116,10 @@ Registro de lo decidido con el humano (2026-11-15).
 - **¿Cuántos IFC se vinculan?** → Uno solo. *Por qué:* sus plantas rellenan el paso 5 sin ambigüedad.
 
 - **Corrección al planificar.** La spec daba por existente la edición de plantas en Estructura; el código ya no la tiene. Se corrige «Qué debe respetar» y no se añade edición en el editor (queda fuera de alcance).
+
+- **¿Qué pasa con las plantas editadas a mano al cambiar un contador?** → Se conservan; el contador solo añade o quita plantas en los extremos. *Por qué:* no perder trabajo del usuario.
+- **¿Qué ve el usuario entre las entregas por fases?** → Hasta que exista la pantalla de archivos el recorrido tiene 8 pasos y la barra lo muestra («Paso N de 8»); con ella, 9. Mientras no existan los planos de fondo, los PDF y DXF que se suban se guardan como documentos adjuntos, igual que el DWG, y pasan a dibujarse de fondo cuando se entregue esa función. *Por qué:* ningún paso promete algo que no hace.
+- **Aceptado tras el análisis:** el aviso de «sin guardar» al salir de un proyecto nuevo recién creado (el plan lo añade; no estaba en la spec) se acepta como parte de «Nada se escribe en disco sin acción del usuario».
 
 ## Points to clarify
 - **suposición tomada** — La planta baja se llama «EG» en alemán, «GF» en inglés y «PB» en español; las plantas superiores «1.OG», «L1» y «P1», y los sótanos «UG1», «B1» y «S1». La parcela y el edificio se llaman «Grundstück» y «Gebäude», «Site» y «Building», «Parcela» y «Edificio». *Base:* en alemán es lo que hay hoy en el producto; el resto es convención habitual. *Riesgo:* el humano puede preferir otros nombres; solo cambia el contenido de los archivos de traducción.
