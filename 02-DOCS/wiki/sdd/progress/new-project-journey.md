@@ -18,7 +18,8 @@ slug: new-project-journey
 | 2 estado y claves | T006 a T009, T039, T040 | mergeado (#56) |
 | 3 pantallas | T041, T010 a T014 | mergeado (#57) |
 | 4 conexión | T015 a T018 | mergeado (#58) |
-| 5 archivos | T019 a T028 | en curso |
+| 5 archivos | T019 a T028 | mergeado (#59) |
+| 6 planos de fondo | T029 a T037 | en curso |
 
 ## Decision queue
 
