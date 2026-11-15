@@ -20,10 +20,13 @@ const OTHER_TEAM = (SETUP_GROUPS.find(group => group.id === 'participants')?.fie
   .filter(field => field.type === 'text' && !MAIN_TEAM.includes(field.id))
   .map(field => field.id)
 
-// Moves focus to the question when a step opens, so keyboard and screen-reader users land on it
-function Heading({ id, children }: { id: string; children: string }) {
+// Moves focus to the question when a step opens, so keyboard and screen-reader users land on it.
+// A step that has a box to type in gives the focus to that box instead (`skipFocus`).
+function Heading({ id, children, skipFocus = false }: { id: string; children: string; skipFocus?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null)
-  useEffect(() => ref.current?.focus(), [id])
+  useEffect(() => {
+    if (!skipFocus) ref.current?.focus()
+  }, [id, skipFocus])
 
   return (
     <h1 ref={ref} tabIndex={-1} className="journey-title">
@@ -62,6 +65,26 @@ function Choice({ selected, title, description, onClick, testId }: {
       <span className="journey-choice-title">{title}</span>
       {description && <span className="journey-choice-text">{description}</span>}
     </button>
+  )
+}
+
+// A text box for a floor name: it keeps what is being typed, passes on only names that are not empty,
+// and shows the name the state holds when the user leaves it
+function NameInput({ value, label, onValid }: { value: string; label: string; onValid: (value: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+
+  return (
+    <input
+      type="text"
+      className="journey-text"
+      aria-label={label}
+      value={typed ?? value}
+      onChange={event => {
+        setTyped(event.target.value)
+        if (event.target.value.trim() !== '') onValid(event.target.value)
+      }}
+      onBlur={() => setTyped(null)}
+    />
   )
 }
 
@@ -134,7 +157,9 @@ export function StepContent({ state, dispatch, t }: StepProps) {
     case 'name':
       return (
         <>
-          <Heading id={step}>{t('journey.name.title')}</Heading>
+          <Heading id={step} skipFocus>
+            {t('journey.name.title')}
+          </Heading>
           <p className="journey-sub">{t('journey.name.hint')}</p>
           <Field
             label={t('journey.name.label')}
@@ -230,12 +255,10 @@ export function StepContent({ state, dispatch, t }: StepProps) {
                 {state.levels.map((level, index) => (
                   <tr key={index} data-testid="journey-level-row">
                     <td>
-                      <input
-                        type="text"
-                        className="journey-text"
-                        aria-label={`${t('journey.levels.colName')} ${index + 1}`}
+                      <NameInput
+                        label={`${t('journey.levels.colName')} ${index + 1}`}
                         value={level.name}
-                        onChange={event => dispatch({ type: 'editLevel', index, patch: { name: event.target.value } })}
+                        onValid={name => dispatch({ type: 'editLevel', index, patch: { name } })}
                       />
                     </td>
                     <td>{number.format(level.elevation)}</td>

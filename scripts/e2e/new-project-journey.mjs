@@ -65,7 +65,7 @@ function parse(argv) {
 // Console errors that are known and harmless, written down so they are not silently ignored:
 // the IFC loader cannot build a mesh from a model with no geometry (every new project), and the
 // editor shows its empty grid instead
-const KNOWN_ERRORS = [/Failed to load IFC: TypeError: Cannot read properties of undefined \(reading 'index'\)/]
+const KNOWN_ERRORS = [/Failed to load IFC: TypeError: Cannot read properties of undefined \(reading 'index'\)[\s\S]*mergeBufferGeometries/]
 const isKnown = text => KNOWN_ERRORS.some(pattern => pattern.test(text))
 
 // A browser with the language preset, that remembers every console error
@@ -133,9 +133,18 @@ export async function eventually(check, what, timeout = 5000) {
 const attr = (page, name) => page.getByTestId('building-preview').getAttribute(name)
 
 // What each screen must do, beyond looking right. They run on the screen they belong to.
+const focusedTestId = page => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName)
+const focusInsideDialog = page => page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))
+
 export const stepChecks = {
   async name(page) {
     const next = page.getByTestId('journey-next')
+
+    // Keyboard only: the name box has the focus when the step opens, so typing works at once
+    if ((await focusedTestId(page)) !== 'journey-name') throw new Error(`The name box must have the focus; it is on ${await focusedTestId(page)}`)
+    await page.keyboard.type('Hola')
+    if ((await page.getByTestId('journey-name').inputValue()) !== 'Hola') throw new Error('Typing without clicking did not fill the name')
+    await page.getByTestId('journey-name').fill('')
     if (!(await next.isDisabled())) throw new Error('Next must be disabled while the name is empty')
 
     await page.getByTestId('journey-name').fill('   ')
@@ -144,6 +153,25 @@ export const stepChecks = {
     await page.getByTestId('journey-name').fill('Residencial Los Almendros')
     await eventually(async () => !(await next.isDisabled()), 'Next enabled with a name')
     if ((await page.getByTestId('journey-skip').count()) !== 0) throw new Error('The name step must not offer Skip')
+
+    // Leaving: Escape asks, the question keeps the focus, and Escape keeps working afterwards
+    const dialog = page.getByRole('dialog')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor()
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab')
+      if (!(await focusInsideDialog(page))) throw new Error('Tab left the leave dialog for the screen behind it')
+    }
+    await page.keyboard.press('Shift+Tab')
+    if (!(await focusInsideDialog(page))) throw new Error('Shift+Tab left the leave dialog')
+
+    await page.getByTestId('journey-exit-stay').click()
+    await dialog.waitFor({ state: 'detached' })
+    if ((await focusedTestId(page)) === 'BODY') throw new Error('After staying, the focus fell to the page body')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
   },
 
   async type(page) {
@@ -179,6 +207,16 @@ export const stepChecks = {
     const names = await page.getByTestId('journey-level-row').locator('input[type=text]').evaluateAll(inputs => inputs.map(input => input.value))
     if (!names.includes('Galerie')) throw new Error(`The edited floor was lost: ${names.join(', ')}`)
     if (names.length !== 7) throw new Error(`Expected 7 floors, found ${names.length}`)
+
+    // Enter inside the floors table edits, it does not jump to the next screen
+    await page.getByTestId('journey-level-row').first().locator('input[type=text]').press('Enter')
+    if ((await currentStep(page)) !== 'levels') throw new Error('Enter in the floors table left the screen')
+
+    // A floor cannot be left without a name
+    const firstName = page.getByTestId('journey-level-row').first().locator('input[type=text]')
+    await firstName.fill('')
+    await firstName.blur()
+    if ((await firstName.inputValue()).trim() === '') throw new Error('A floor was left with an empty name')
 
     await page.getByTestId('journey-above-less').click()
     await page.getByTestId('journey-above-less').click()

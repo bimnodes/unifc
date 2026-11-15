@@ -79,18 +79,65 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done])
 
-  // Enter moves on from a text box; Escape asks to leave (or closes the question that is open)
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') {
+  const pending = state.pending !== null
+
+  // The control that had the focus before a question opened gets it back when it closes. It is noted
+  // before the screen behind is made inert, because that makes the browser drop the focus.
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const returnFocusTo = useRef<HTMLElement | null>(null)
+  const askToLeave = () => {
+    returnFocusTo.current = document.activeElement as HTMLElement | null
+    dispatch({ type: 'requestExit' })
+  }
+
+  useEffect(() => {
+    if (pending || !returnFocusTo.current) return
+
+    const target = returnFocusTo.current.isConnected && returnFocusTo.current !== document.body ? returnFocusTo.current : closeRef.current
+    target?.focus()
+    returnFocusTo.current = null
+  }, [pending])
+
+  // Escape asks to leave (or closes the question that is open), wherever the focus is
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
       event.preventDefault()
-      dispatch(state.pending ? { type: 'dismiss' } : { type: 'requestExit' })
-      return
+
+      if (pending) {
+        dispatch({ type: 'dismiss' })
+      } else {
+        returnFocusTo.current = document.activeElement as HTMLElement | null
+        dispatch({ type: 'requestExit' })
+      }
     }
 
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [pending])
+
+  // Enter moves on from a text box, but not from the floors table, where it only confirms the edit
+  const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement
-    if (event.key === 'Enter' && target.tagName === 'INPUT' && !state.pending) {
+    if (event.key === 'Enter' && target.tagName === 'INPUT' && !pending && !target.closest('.journey-table')) {
       event.preventDefault()
       dispatch(last ? { type: 'finish' } : { type: 'next' })
+    }
+  }
+
+  // Tab stays inside the question while it is open
+  const onDialogKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Tab') return
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button'))
+    const first = buttons[0]
+    const lastButton = buttons[buttons.length - 1]
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      lastButton.focus()
+    } else if (!event.shiftKey && document.activeElement === lastButton) {
+      event.preventDefault()
+      first.focus()
     }
   }
 
@@ -100,7 +147,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
   return (
     <div className="journey" ref={rootRef} onKeyDown={onKeyDown}>
-      <header className="journey-header">
+      <header className="journey-header" inert={pending}>
         <div className="journey-brand">
           <UniFCLogo size={32} />
           <span>UniFC</span>
@@ -108,13 +155,14 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         <span className="journey-step-label" aria-live="polite">
           {t('journey.step')} {state.index + 1} {t('journey.of')} {state.steps.length}
         </span>
-        <button className="journey-close" data-testid="journey-close" onClick={() => dispatch({ type: 'requestExit' })}>
+        <button className="journey-close" data-testid="journey-close" ref={closeRef} onClick={askToLeave}>
           {t('journey.close')}
         </button>
       </header>
 
       <div
         className="journey-progress"
+        inert={pending}
         role="progressbar"
         aria-label={t('journey.progress')}
         aria-valuemin={1}
@@ -126,7 +174,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         ))}
       </div>
 
-      <main className="journey-main">
+      <main className="journey-main" inert={pending}>
         <section className="journey-left" data-step={step}>
           <StepContent state={state} dispatch={dispatch} t={t} />
         </section>
@@ -143,7 +191,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         </aside>
       </main>
 
-      <footer className="journey-footer">
+      <footer className="journey-footer" inert={pending}>
         {state.index > 0 ? (
           <button className="journey-link" data-testid="journey-back" onClick={() => dispatch({ type: 'back' })}>
             {t('journey.back')}
@@ -171,7 +219,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
       {state.pending?.kind === 'exit' && (
         <div className="journey-overlay">
-          <div className="journey-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-exit-title">
+          <div className="journey-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-exit-title" onKeyDown={onDialogKeyDown}>
             <h2 id="journey-exit-title">{t('journey.exit.title')}</h2>
             <p>{t('journey.exit.body')}</p>
             <div className="journey-dialog-actions">
