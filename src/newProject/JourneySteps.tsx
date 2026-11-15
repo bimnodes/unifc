@@ -5,6 +5,7 @@ import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
+import { PlanDialog } from './underlay/PlanDialog'
 
 interface StepProps {
   state: JourneyState
@@ -149,6 +150,8 @@ function Counter({ label, hint, value, max, lessLabel, moreLabel, disabled, onCh
 function FilesStep({ state, dispatch, t }: StepProps) {
   const [reading, setReading] = useState(0)
   const [dragging, setDragging] = useState(false)
+  // The plan whose screen is open
+  const [editing, setEditing] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // Drops are handled one after the other, and not at all once the screen has been left
   const queue = useRef<Promise<void>>(Promise.resolve())
@@ -180,9 +183,13 @@ function FilesStep({ state, dispatch, t }: StepProps) {
         } finally {
           setReading(count => count - 1)
         }
-      } else {
-        // PDF and DXF are drawn behind a floor once that exists; until then they are attached like the DWG
+      } else if (kind === 'dwg') {
         dispatch({ type: 'addAttachment', file })
+      } else {
+        // PDF and DXF go behind a floor: the ground floor to begin with, the user can change it
+        const floor = state.levels.find(level => level.elevation === 0) ?? state.levels[0]
+        dispatch({ type: 'addPlan', file, levelName: floor?.name ?? '', page: kind === 'pdf' ? 1 : null })
+        if (floor) setEditing(file.name)
       }
     }
   }
@@ -236,7 +243,7 @@ function FilesStep({ state, dispatch, t }: StepProps) {
         </p>
       )}
 
-      {(state.linkedIfc || state.attachments.length > 0) && (
+      {(state.linkedIfc || state.attachments.length > 0 || state.plans.length > 0) && (
         <div className="journey-card journey-file-list" data-testid="journey-file-list">
           {state.linkedIfc && (
             <div className="journey-file-row" data-testid="journey-linked">
@@ -253,6 +260,24 @@ function FilesStep({ state, dispatch, t }: StepProps) {
               </button>
             </div>
           )}
+          {state.plans.map(plan => (
+            <div className="journey-file-row" key={plan.file.name} data-testid="journey-plan">
+              <span className="journey-tag">{kindOfFile(plan.file.name).toUpperCase()}</span>
+              <span className="journey-file-name">{plan.file.name}</span>
+              <span className="journey-file-role">{`${t('journey.plan.tag')} ${t('journey.plan.on')} ${plan.levelName}`}</span>
+              <button type="button" className="journey-link" data-testid="journey-plan-edit" onClick={() => setEditing(plan.file.name)}>
+                {t('journey.plan.configure')}
+              </button>
+              <button
+                type="button"
+                className="journey-link"
+                aria-label={`${t('journey.files.remove')} ${plan.file.name}`}
+                onClick={() => dispatch({ type: 'removePlan', name: plan.file.name })}
+              >
+                {t('journey.files.remove')}
+              </button>
+            </div>
+          ))}
           {state.attachments.map(file => (
             <div className="journey-file-row" key={file.name} data-testid="journey-attachment">
               <span className="journey-tag">{kindOfFile(file.name).toUpperCase()}</span>
@@ -269,6 +294,16 @@ function FilesStep({ state, dispatch, t }: StepProps) {
             </div>
           ))}
         </div>
+      )}
+
+      {editing && state.plans.some(plan => plan.file.name === editing) && (
+        <PlanDialog
+          plan={state.plans.find(plan => plan.file.name === editing)!}
+          levels={state.levels}
+          t={t}
+          onChange={patch => dispatch({ type: 'updatePlan', name: editing, patch })}
+          onClose={() => setEditing(null)}
+        />
       )}
 
       <div className="journey-card journey-file-help">
@@ -501,7 +536,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         [t('journey.summary.place'), [state.street, state.postalCity, state.stateCountry].filter(part => part.trim() !== '').join(', ')],
         [t('setup.field.client'), state.participants.client ?? ''],
         [t('setup.field.hoaiPhase'), state.hoaiPhase ? t(`setup.option.hoaiPhase.${state.hoaiPhase}`) : ''],
-        [t('journey.summary.files'), [state.linkedIfc?.name, ...state.attachments.map(file => file.name)].filter(Boolean).join(', ')],
+        [t('journey.summary.files'), [state.linkedIfc?.name, ...state.plans.map(plan => plan.file.name), ...state.attachments.map(file => file.name)].filter(Boolean).join(', ')],
       ]
 
       return (

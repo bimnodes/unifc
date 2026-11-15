@@ -83,6 +83,8 @@ export type JourneyEvent =
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
   | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
+  | { type: 'updatePlan'; name: string; patch: Partial<Pick<PlanEntry, 'levelName' | 'page' | 'scale' | 'offset'>> }
+  | { type: 'removePlan'; name: string }
   | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' }
   | { type: 'clearError' }
   | { type: 'requestExit' }
@@ -219,8 +221,22 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'addPlan':
       return {
         ...state,
-        plans: [...state.plans, { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } }],
+        plans: [
+          ...state.plans.filter(plan => plan.file.name !== event.file.name),
+          { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } },
+        ],
       }
+
+    case 'updatePlan': {
+      const { scale, page } = event.patch
+      // A scale that is not a positive number would flatten the plan; a page below 1 does not exist
+      if (scale !== undefined && !(Number.isFinite(scale) && scale > 0)) return state
+      if (page !== undefined && page !== null && !(Number.isInteger(page) && page >= 1)) return state
+      return { ...state, plans: state.plans.map(plan => (plan.file.name === event.name ? { ...plan, ...event.patch } : plan)) }
+    }
+
+    case 'removePlan':
+      return { ...state, plans: state.plans.filter(plan => plan.file.name !== event.name) }
 
     case 'fileFailed':
       return { ...state, errorKey: event.reason === 'unsupported' ? 'journey.error.unsupported' : 'journey.error.unreadable' }

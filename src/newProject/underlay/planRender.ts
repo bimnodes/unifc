@@ -1,0 +1,122 @@
+// Turns a PDF page or a DXF drawing into a picture the 3D views and the alignment screen can use.
+// Both libraries load only when a plan is actually opened, so the rest of the app does not carry them.
+
+import { readDxfShapes } from './dxfShapes.ts'
+
+export interface PlanImage {
+  canvas: HTMLCanvasElement
+  // Size of the drawing in its own units (PDF: points; DXF: the drawing's unit)
+  width: number
+  height: number
+}
+
+const MAX_PIXELS = 1600
+// A DXF is read as text in memory: refuse the absurd ones instead of freezing the tab
+const MAX_DXF_BYTES = 100 * 1024 * 1024
+
+export const isPdf = (name: string) => /\.pdf$/i.test(name)
+export const isDxf = (name: string) => /\.dxf$/i.test(name)
+
+async function pdfjs() {
+  const lib = await import('pdfjs-dist')
+  lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+  return lib
+}
+
+async function openPdf(file: File) {
+  const lib = await pdfjs()
+  // No scripts and no dynamic code: the file is only drawn
+  const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableScripting: false } as any)
+  return { pdf: await task.promise, close: () => void task.destroy() }
+}
+
+export async function pdfPageCount(file: File): Promise<number> {
+  const { pdf, close } = await openPdf(file)
+  try {
+    return pdf.numPages
+  } finally {
+    close()
+  }
+}
+
+async function renderPdf(file: File, page: number): Promise<PlanImage> {
+  const { pdf, close } = await openPdf(file)
+
+  try {
+    const sheet = await pdf.getPage(Math.min(Math.max(1, Math.floor(page)), pdf.numPages))
+    const base = sheet.getViewport({ scale: 1 })
+    const scale = MAX_PIXELS / Math.max(base.width, base.height)
+    const viewport = sheet.getViewport({ scale })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.ceil(viewport.width)
+    canvas.height = Math.ceil(viewport.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('No 2D canvas')
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+
+    await sheet.render({ canvas, canvasContext: context, viewport } as any).promise
+    return { canvas, width: base.width, height: base.height }
+  } finally {
+    close()
+  }
+}
+
+async function renderDxf(file: File): Promise<PlanImage> {
+  if (file.size > MAX_DXF_BYTES) throw new Error('The DXF is too big to draw')
+
+  const { paths, box } = readDxfShapes(await file.text())
+  // A little air around the drawing, so the outermost lines are not cut by the edge of the picture
+  const margin = Math.max(box.maxX - box.minX, box.maxY - box.minY, 1e-9) * 0.02
+  const minX = box.minX - margin
+  const minY = box.minY - margin
+  const width = box.maxX - box.minX + margin * 2
+  const height = box.maxY - box.minY + margin * 2
+  const pixelsPerUnit = MAX_PIXELS / Math.max(width, height)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(2, Math.ceil(width * pixelsPerUnit))
+  canvas.height = Math.max(2, Math.ceil(height * pixelsPerUnit))
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('No 2D canvas')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.strokeStyle = '#1e293b'
+  context.lineWidth = 3
+  context.beginPath()
+
+  // The drawing's y goes up, the canvas' goes down
+  for (const path of paths) {
+    path.forEach((point, i) => {
+      const x = (point.x - minX) * pixelsPerUnit
+      const y = canvas.height - (point.y - minY) * pixelsPerUnit
+      if (i === 0) context.moveTo(x, y)
+      else context.lineTo(x, y)
+    })
+  }
+  context.stroke()
+
+  return { canvas, width, height }
+}
+
+// Each file and page is drawn once: moving a plan redraws the views, not the picture
+const drawn = new WeakMap<File, Map<number, Promise<PlanImage>>>()
+
+// page is for a PDF (1 is the first); a DXF has none
+export function renderPlan(file: File, page: number | null): Promise<PlanImage> {
+  if (!isPdf(file.name) && !isDxf(file.name)) return Promise.reject(new Error('Only PDF and DXF can be drawn'))
+
+  const key = isPdf(file.name) ? (page ?? 1) : 0
+  const pages = drawn.get(file) ?? new Map<number, Promise<PlanImage>>()
+  drawn.set(file, pages)
+
+  let result = pages.get(key)
+  if (!result) {
+    result = isPdf(file.name) ? renderPdf(file, key) : renderDxf(file)
+    // A failure is not kept: the next try draws again
+    result.catch(() => pages.delete(key))
+    pages.set(key, result)
+  }
+  return result
+}

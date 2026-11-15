@@ -25,6 +25,8 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadBigGeometry } from '../bigGeometry/loadBigGeometry'
+import { FOOTPRINT } from './underlay/footprint.ts'
+import { buildPlanMesh, disposePlanMesh, type ResolvedPlan } from './underlay/planMesh.ts'
 import type { Level } from './levels.ts'
 
 export interface BuildingPreviewProps {
@@ -40,10 +42,12 @@ export interface BuildingPreviewProps {
   linkedFile?: File | null
   loadingText?: string
   failedText?: string
+  // Background plans, each on its floor
+  plans?: ResolvedPlan[]
 }
 
-const WIDTH = 14
-const DEPTH = 10
+const WIDTH = FOOTPRINT.width
+const DEPTH = FOOTPRINT.depth
 
 const USE_TINT: Record<string, string> = {
   residential: '#fcd9a8',
@@ -83,7 +87,7 @@ function disposeGroup(group: Group) {
   group.clear()
 }
 
-export function BuildingPreview({ levels, showBuilding, foundation, use, label, linkedFile = null, loadingText = '', failedText = '' }: BuildingPreviewProps) {
+export function BuildingPreview({ levels, showBuilding, foundation, use, label, linkedFile = null, loadingText = '', failedText = '', plans = [] }: BuildingPreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneryRef = useRef<Scenery | null>(null)
   const framedRef = useRef(false)
@@ -290,6 +294,50 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
     }
   }, [linkedFile])
 
+  // The background plans, drawn on their floors
+  const [planCount, setPlanCount] = useState(0)
+  useEffect(() => {
+    const scenery = sceneryRef.current
+    if (!scenery) return
+
+    let alive = true
+    const made: Mesh[] = []
+
+    void Promise.all(
+      plans.map(plan =>
+        buildPlanMesh(plan).then(
+          mesh => mesh,
+          error => {
+            console.error('Could not draw a plan:', error)
+            return null
+          }
+        )
+      )
+    ).then(meshes => {
+      for (const mesh of meshes) {
+        if (!mesh) continue
+        if (alive) {
+          scenery.scene.add(mesh)
+          made.push(mesh)
+        } else {
+          disposePlanMesh(mesh)
+        }
+      }
+      if (alive) {
+        setPlanCount(made.length)
+        scenery.render()
+      }
+    })
+
+    return () => {
+      alive = false
+      made.forEach(mesh => {
+        scenery.scene.remove(mesh)
+        disposePlanMesh(mesh)
+      })
+    }
+  }, [plans])
+
   // Going back to the first screen hides the model without ending its worker
   useEffect(() => {
     const scenery = sceneryRef.current
@@ -311,6 +359,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
       data-levels={showBuilding ? levels.length : 0}
       data-mode={linkedShown ? 'linked' : showBuilding ? 'building' : 'plot'}
       data-linked={linkedShown ? linkedStatus : 'none'}
+      data-plans={planCount}
       data-foundation={showBuilding && !linkedShown && foundation ? 'yes' : 'no'}
     >
       {showBuilding && linkedFile !== null && linkedStatus !== 'ready' && linkedStatus !== 'none' && (

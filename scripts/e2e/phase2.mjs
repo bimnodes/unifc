@@ -181,23 +181,30 @@ async function linkedOnlyModel(browser, options, dir) {
 
 async function attachments(browser, options, dir) {
   const lang = 'en'
-  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-phase2-')))
+  const folder = await mkdtemp(join(tmpdir(), 'unifc-phase2-'))
+  const files = await makeAll(folder)
+  const second = join(folder, 'second.dwg')
+  const third = join(folder, 'third.dwg')
+  await writeFile(second, await readFile(files.dwg))
+  await writeFile(third, await readFile(files.dwg))
+  const names = ['plan.dwg', 'second.dwg', 'third.dwg']
   const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
 
   await toFiles(page)
-  await give(page, files.pdf, files.dxf, files.dwg)
+  await give(page, files.dwg, second, third)
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'three attachments listed')
+  if ((await page.getByTestId('journey-plan').count()) !== 0) fail('A DWG is not drawn: it must not become a plan')
   if (options.evidence) await shot(page, dir, 'phase2-files-attached.png')
 
   // Take one away and put it back
-  await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} plan.dxf` }).click()
+  await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} second.dwg` }).click()
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 2, 'one attachment removed')
-  await give(page, files.dxf)
+  await give(page, second)
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'attachment added again')
 
   await goToStep(page, 'summary')
   const summary = await page.getByTestId('journey-summary').textContent()
-  for (const name of ['plan-3-pages.pdf', 'plan.dxf', 'plan.dwg']) if (!summary.includes(name)) fail(`The summary lacks ${name}`)
+  for (const name of names) if (!summary.includes(name)) fail(`The summary lacks ${name}`)
   await page.getByTestId('journey-finish').click()
   await editorButton(page, lang).waitFor({ timeout: 60000 })
 
@@ -205,7 +212,7 @@ async function attachments(browser, options, dir) {
   await page.getByText(message(lang, 'docs.title'), { exact: true }).first().click()
   await eventually(async () => {
     const body = await page.locator('body').innerText()
-    return ['plan-3-pages.pdf', 'plan.dxf', 'plan.dwg'].every(name => body.includes(name))
+    return names.every(name => body.includes(name))
   }, 'Documentation lists the three files')
   if ((await page.getByTestId('linked-banner').count()) !== 0) fail('Attachments are not a linked model')
   if (options.evidence) await shot(page, dir, 'phase2-documentation.png')

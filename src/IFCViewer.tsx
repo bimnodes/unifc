@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Box3, Color as ThreeColor, Vector3 } from 'three'
+import { Box3, Color as ThreeColor, Vector3, type Mesh } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
@@ -9,11 +9,14 @@ import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { readLinkedReference } from './newProject/linkedReference'
+import { buildPlanMesh, disposePlanMesh, type ResolvedPlan } from './newProject/underlay/planMesh'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
+
+const NO_PLANS: ResolvedPlan[] = []
 
 interface IFCViewerProps {
   // File name without extension; null for a project created in the app
@@ -30,6 +33,8 @@ interface IFCViewerProps {
   // The IFC linked in the new-project journey: drawn beside the project's own model, read-only.
   // A reopened project has none until the user points at it again.
   reference?: File | null
+  // Background plans from the journey, each lying on its floor (not saved anywhere)
+  plans?: ResolvedPlan[]
   isNewProject: boolean
   onBack: () => void
   // Opens the file saved under another name, replacing the current session
@@ -87,7 +92,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -107,6 +112,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
   const [referenceResult, setReferenceResult] = useState<{ file: File; viewer: IfcViewerAPI; ok: boolean } | null>(null)
   const referenceInputRef = useRef<HTMLInputElement>(null)
+  // How many background plans are drawn in the view
+  const [plansDrawn, setPlansDrawn] = useState(0)
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
   const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile || referenceResult.viewer !== viewerReady ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
@@ -328,6 +335,51 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     else void saveIfc('saveAs')
   }
 
+
+  // The background plans, lying on their floors
+  useEffect(() => {
+    if (!viewerReady || plans.length === 0) return
+
+    let alive = true
+    const context = (viewerReady as any).context
+    const scene = context.getScene()
+    const controls = context?.ifcCamera?.cameraControls
+    const made: Mesh[] = []
+
+    void Promise.all(plans.map(plan => buildPlanMesh(plan).catch(error => (console.error('Could not draw a plan:', error), null)))).then(meshes => {
+      for (const mesh of meshes) {
+        if (!mesh) continue
+        if (!alive) {
+          disposePlanMesh(mesh)
+          continue
+        }
+        scene.add(mesh)
+        made.push(mesh)
+      }
+
+      if (alive) setPlansDrawn(made.length)
+
+      // A project made here has no model of its own: look at the plans
+      if (alive && made.length > 0 && controls && !referenceFile) {
+        const box = new Box3()
+        made.forEach(mesh => box.expandByObject(mesh))
+        const center = box.getCenter(new Vector3())
+        const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1)
+        const eye = center.clone().add(new Vector3(0.4, 1, 0.6).normalize().multiplyScalar(radius * 2.4))
+        void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
+      }
+    })
+
+    return () => {
+      alive = false
+      made.forEach(mesh => {
+        scene.remove(mesh)
+        disposePlanMesh(mesh)
+      })
+    }
+    // The plans are fixed for a session (the editor is rebuilt for every project)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerReady, plans])
 
   // The linked model: a worker reads it from disk and its geometry fills in next to the project's own
   useEffect(() => {
@@ -830,7 +882,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
         />
-        <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+        <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           {linkedName && (
             <div
               role="status"

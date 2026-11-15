@@ -2,16 +2,18 @@
 // right while the user answers. All the rules live in journeyState; this file draws the state and
 // sends events.
 
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { UniFCLogo } from '../UniFCLogo'
 import type { SetupValues } from '../projectSetup/ifcSetup.ts'
 import { answersToSetup } from './answersToSetup.ts'
 import { BuildingPreview } from './BuildingPreview'
+import type { Level } from './levels.ts'
 import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
 import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
 import { levelsOfLinked } from './linkedFile.ts'
+import type { ResolvedPlan } from './underlay/planMesh.ts'
 import './new-project-journey.css'
 
 // What the journey hands over when the user starts building
@@ -21,12 +23,21 @@ export interface JourneyResult {
   // The linked IFC and the attached files, as the user gave them (null / empty when there are none)
   reference: File | null
   attachments: File[]
-  plans: PlanEntry[]
+  // Only the plans whose floor still exists; the others stay attached as documents
+  plans: ResolvedPlan[]
 }
 
 export interface NewProjectJourneyProps {
   onFinish: (result: JourneyResult) => void
   onExit: () => void
+}
+
+// The plans put on a floor that exists, with that floor's elevation
+function resolvePlans(plans: PlanEntry[], levels: Level[]): ResolvedPlan[] {
+  return plans.flatMap(plan => {
+    const floor = levels.find(level => level.name === plan.levelName)
+    return floor ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
+  })
 }
 
 function buildResult(state: JourneyState): JourneyResult {
@@ -54,7 +65,7 @@ function buildResult(state: JourneyState): JourneyResult {
     // The files screen only ever puts real File objects in the state
     reference: state.linkedIfc as File | null,
     attachments: state.attachments as File[],
-    plans: state.plans,
+    plans: resolvePlans(state.plans, state.levels),
   }
 }
 
@@ -88,6 +99,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   }, [state.linkedIfc])
 
   const pending = state.pending !== null
+  const previewPlans = useMemo(() => resolvePlans(state.plans, state.levels), [state.plans, state.levels])
 
   // The question that is open, if any: what it says and what each button does
   const dialog = (() => {
@@ -237,6 +249,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
             linkedFile={state.linkedIfc as File | null}
             loadingText={t('journey.preview.loading')}
             failedText={t('journey.preview.failed')}
+            plans={previewPlans}
           />
           <p className="journey-caption">{t(caption)}</p>
         </aside>
