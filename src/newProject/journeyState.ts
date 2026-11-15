@@ -80,6 +80,8 @@ export type JourneyEvent =
   | { type: 'adoptLevels'; levels: Level[] | null }
   | { type: 'confirmReplaceLevels' }
   | { type: 'addAttachment'; file: JourneyFile }
+  | { type: 'removeAttachment'; name: string }
+  | { type: 'unlinkIfc' }
   | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
   | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' }
   | { type: 'clearError' }
@@ -206,6 +208,13 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
 
     case 'addAttachment':
       return { ...state, attachments: [...state.attachments.filter(item => item.name !== event.file.name), event.file] }
+
+    case 'removeAttachment':
+      return { ...state, attachments: state.attachments.filter(item => item.name !== event.name) }
+
+    // The floors taken from the model stay: they are now the user's own list
+    case 'unlinkIfc':
+      return { ...state, linkedIfc: null }
 
     case 'addPlan':
       return {

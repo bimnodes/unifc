@@ -21,7 +21,11 @@ export const cases = {}
 // Console errors that are known and harmless, written down so they are not silently ignored:
 // the IFC loader cannot build a mesh from a model with no geometry (every new project), and the
 // editor shows its empty grid instead
-const KNOWN_ERRORS = [/Failed to load IFC: TypeError: Cannot read properties of undefined \(reading 'index'\)[\s\S]*mergeBufferGeometries/]
+// The files screen logs the file it could not read, and shows the message: that case is tested on purpose
+const KNOWN_ERRORS = [
+  /Failed to load IFC: TypeError: Cannot read properties of undefined \(reading 'index'\)[\s\S]*mergeBufferGeometries/,
+  /^Could not read the IFC: Error: Not an IFC file/,
+]
 const isKnown = text => KNOWN_ERRORS.some(pattern => pattern.test(text))
 
 // A browser with the language preset, that remembers every console error
@@ -124,7 +128,7 @@ export const stepChecks = {
     await page.keyboard.press('Shift+Tab')
     if (!(await focusInsideDialog(page))) throw new Error('Shift+Tab left the leave dialog')
 
-    await page.getByTestId('journey-exit-stay').click()
+    await page.getByTestId('journey-dialog-stay').click()
     await dialog.waitFor({ state: 'detached' })
     if ((await focusedTestId(page)) === 'BODY') throw new Error('After staying, the focus fell to the page body')
     await page.keyboard.press('Escape')

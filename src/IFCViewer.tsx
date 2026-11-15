@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Box3, Color as ThreeColor, Vector3 } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
@@ -8,6 +8,7 @@ import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
+import { readLinkedReference } from './newProject/linkedReference'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
@@ -26,6 +27,9 @@ interface IFCViewerProps {
   // What counts as already saved. A project just created in the journey passes an empty one, so what
   // the user answered is unsaved work until they download the file. Opened files leave it out.
   setupBaseline?: SetupValues
+  // The IFC linked in the new-project journey: drawn beside the project's own model, read-only.
+  // A reopened project has none until the user points at it again.
+  reference?: File | null
   isNewProject: boolean
   onBack: () => void
   // Opens the file saved under another name, replacing the current session
@@ -83,7 +87,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -98,6 +102,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const bigRef = useRef<BigGeometryHandle | null>(null)
 
   const { t } = useLanguage()
+  // The viewer once it exists (the linked model needs its scene), and the linked model's own state
+  const [viewerReady, setViewerReady] = useState<IfcViewerAPI | null>(null)
+  const [referenceFile, setReferenceFile] = useState<File | null>(reference)
+  const [referenceResult, setReferenceResult] = useState<{ file: File; ok: boolean } | null>(null)
+  const referenceInputRef = useRef<HTMLInputElement>(null)
+  // The linked model's name: the file in hand, or the one the project says it was linked to
+  const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
+  const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
   // Progress of the 3D view of a huge file: elements built so far; null when not building
@@ -317,6 +329,43 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   }
 
 
+  // The linked model: a worker reads it from disk and its geometry fills in next to the project's own
+  useEffect(() => {
+    if (!viewerReady || !referenceFile) return
+
+    let alive = true
+    const context = (viewerReady as any).context
+    const controls = context?.ifcCamera?.cameraControls
+    const file = referenceFile
+
+    const handle = loadBigGeometry({
+      file,
+      scene: context.getScene(),
+      renderer: context.getRenderer(),
+      camera: () => context.getCamera(),
+      onProgress: () => {},
+      onGrow: (box, frame) => {
+        if (!alive || !frame || !controls || box.isEmpty()) return
+        const center = box.getCenter(new Vector3())
+        const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1)
+        const eye = center.clone().add(new Vector3(1, 0.8, 1).normalize().multiplyScalar(radius * 2.6))
+        void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
+      },
+    })
+
+    handle.done
+      .then(() => alive && setReferenceResult({ file, ok: true }))
+      .catch(error => {
+        console.error('Could not draw the linked model:', error)
+        if (alive) setReferenceResult({ file, ok: false })
+      })
+
+    return () => {
+      alive = false
+      handle.cancel()
+    }
+  }, [viewerReady, referenceFile])
+
   useEffect(() => {
     if (!containerRef.current) return
 
@@ -353,6 +402,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         if (containerRef.current) {
           containerRef.current.style.backgroundColor = 'white'
         }
+
+        setViewerReady(viewer)
 
         // A model this big is not held in memory: a worker reads the file from disk and streams the
         // geometry in, so the model fills in while it is computed
@@ -777,6 +828,40 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+          {linkedName && (
+            <div
+              role="status"
+              data-testid="linked-banner"
+              data-state={referenceStatus}
+              style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}
+            >
+              <span>
+                {t('viewer.linked.name')} <strong>{linkedName}</strong>
+                {referenceStatus === 'missing' && ` · ${t('viewer.linked.missing')}`}
+                {referenceStatus === 'loading' && ` · ${t('viewer.linked.loading')}`}
+                {referenceStatus === 'failed' && ` · ${t('viewer.linked.failed')}`}
+              </span>
+              {(referenceStatus === 'missing' || referenceStatus === 'failed') && (
+                <>
+                  <button data-testid="linked-pick" onClick={() => referenceInputRef.current?.click()} style={buttonStyle}>
+                    {t('viewer.linked.pick')}
+                  </button>
+                  <input
+                    ref={referenceInputRef}
+                    type="file"
+                    accept=".ifc"
+                    hidden
+                    data-testid="linked-input"
+                    onChange={event => {
+                      const file = event.target.files?.[0]
+                      if (file) setReferenceFile(file)
+                      event.target.value = ''
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
           {hugeFile && (
             <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
               {bigFailed

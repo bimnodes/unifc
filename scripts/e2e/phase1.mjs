@@ -51,6 +51,11 @@ async function fullJourney(browser, options, lang, dir) {
   await snap(1, 'name')
   await page.keyboard.type(NAME)
   await page.keyboard.press('Enter')
+
+  // 2 files: nothing to add here, so on
+  await waitStep(page, 'files')
+  await snap(2, 'files')
+  await page.getByTestId('journey-next').click()
   await waitStep(page, 'type')
 
   // 3 type and 4 use
@@ -183,6 +188,9 @@ async function keyboardJourney(browser, options) {
 
   await page.keyboard.type(NAME)
   await page.keyboard.press('Enter')
+  await waitStep(page, 'files')
+  await tabTo(page, 'journey-next')
+  await page.keyboard.press('Enter')
   await waitStep(page, 'type')
 
   await tabTo(page, 'journey-type-')
@@ -220,7 +228,7 @@ async function exitJourney(browser, options) {
   await page.getByTestId('journey-name').fill(NAME)
   await page.getByTestId('journey-close').click()
   await page.getByRole('dialog').waitFor()
-  await page.getByTestId('journey-exit-leave').click()
+  await page.getByTestId('journey-dialog-confirm').click()
   await home(page).waitFor()
   if ((await editorButton(page, lang).count()) !== 0) fail('Leaving must not open the editor')
 
@@ -315,4 +323,4 @@ phases['1'] = async ctx => [
   ...(await regression(ctx.browser, ctx.options)),
 ]
 
-export { STEP_IDS }
+export { STEP_IDS, regression, NAME }

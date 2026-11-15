@@ -36,12 +36,12 @@ export interface DocumentInfo {
   location: string
 }
 
-interface Entity {
+export interface Entity {
   id: string
   args: string[]
 }
 
-function entities(text: string, type: string): Entity[] {
+export function entities(text: string, type: string): Entity[] {
   const needle = `=${type}(`
   const found: Entity[] = []
   let at = text.indexOf(needle)
@@ -62,7 +62,7 @@ function entities(text: string, type: string): Entity[] {
 }
 
 // '#12' -> '12'; anything else -> ''
-function ref(arg: string | undefined): string {
+export function ref(arg: string | undefined): string {
   return arg && arg[0] === '#' ? arg.slice(1) : ''
 }
 

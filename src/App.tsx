@@ -31,6 +31,8 @@ function App() {
   const [initialSetup, setInitialSetup] = useState<SetupValues>({})
   // Set for a project just made in the journey: nothing it holds is saved yet
   const [setupBaseline, setSetupBaseline] = useState<SetupValues | undefined>(undefined)
+  // The IFC linked in the journey, drawn beside the new project (a reopened project has none)
+  const [reference, setReference] = useState<File | null>(null)
 
   // The editor for what the journey produced: a generated IFC and the values the user answered
   function finishJourney(result: JourneyResult) {
@@ -41,6 +43,7 @@ function App() {
     setIfcBytes(encodeText(result.ifcText))
     setInitialSetup(result.setup)
     setSetupBaseline({})
+    setReference(result.reference)
     setView('editor')
   }
 
@@ -50,6 +53,7 @@ function App() {
 
   async function openProject(file: File, handle: IfcFileHandle | null) {
     setSetupBaseline(undefined)
+    setReference(null)
     setFileName(file.name.replace(/[.]ifc$/i, ''))
     setFileHandle(handle)
     setIsNewProject(false)
@@ -151,6 +155,7 @@ function App() {
           hugeFile={hugeFile}
           initialSetup={initialSetup}
           setupBaseline={setupBaseline}
+          reference={reference}
           isNewProject={isNewProject}
           onBack={() => setView('home')}
           onReopen={openProject}
