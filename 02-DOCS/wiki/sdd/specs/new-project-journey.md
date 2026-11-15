@@ -65,7 +65,7 @@ Un editor abierto sobre un proyecto cuyo nombre, tipo, uso, plantas (inferiores 
 - Constitución 4: cambios por rama y PR.
 - El nombre de plantas y de parcela/edificio sigue el idioma del proyecto (decisión del 2026-11-15).
 - El IFC generado es independiente de cualquier IFC vinculado.
-- El editor, los 146 campos y la edición de plantas en Estructura (spec/FTD `editable-plants`) siguen funcionando igual; lo elegido en el recorrido se ve y se puede cambiar allí.
+- El editor y los 146 campos siguen funcionando igual; lo elegido en el recorrido se ve en Estructura. Estructura es hoy de solo lectura: la edición en línea de plantas que describe el FTD `editable-plants` ya no está en el código desde el cambio #41, así que las plantas solo se eligen en el recorrido (corrección del 2026-11-15, detectada al planificar).
 - Abrir un proyecto existente (incluidos archivos grandes de más de 256 MB, con su visor progresivo) no cambia.
 - Guardar sigue pasando por «Descargar IFC»; nada se escribe en disco sin acción del usuario.
 
@@ -113,6 +113,8 @@ Registro de lo decidido con el humano (2026-11-15).
 - **¿Qué muestra el 3D del recorrido con un IFC vinculado?** → Solo el modelo vinculado; los bloques generados se ocultan. *Por qué:* no mezclar dos edificios.
 - **¿Qué pasa al salir a medias?** → Lo contestado se pierde, con aviso antes. *Por qué:* es simple y no deja proyectos a medias.
 - **¿Cuántos IFC se vinculan?** → Uno solo. *Por qué:* sus plantas rellenan el paso 5 sin ambigüedad.
+
+- **Corrección al planificar.** La spec daba por existente la edición de plantas en Estructura; el código ya no la tiene. Se corrige «Qué debe respetar» y no se añade edición en el editor (queda fuera de alcance).
 
 ## Points to clarify
 - **suposición tomada** — La planta baja se llama «EG» en alemán, «GF» en inglés y «PB» en español; las plantas superiores «1.OG», «L1» y «P1», y los sótanos «UG1», «B1» y «S1». La parcela y el edificio se llaman «Grundstück» y «Gebäude», «Site» y «Building», «Parcela» y «Edificio». *Base:* en alemán es lo que hay hoy en el producto; el resto es convención habitual. *Riesgo:* el humano puede preferir otros nombres; solo cambia el contenido de los archivos de traducción.
