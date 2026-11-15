@@ -71,3 +71,21 @@ test('resize: recomputes elevations after adding floors', () => {
 
   assert.deepEqual(elevations(grown), [6, 3, 0, -3, -6])
 })
+
+test('build: infinite counters are limited to the maximum, not dropped', () => {
+  assert.equal(build(Infinity, Infinity, 'en').length, 10 + 50 + 1)
+  assert.equal(build(-Infinity, -Infinity, 'en').length, 1)
+})
+
+test('heights that are not a positive number fall back to the default instead of breaking the elevations', () => {
+  for (const bad of [0, -2, Number.NaN, Infinity]) {
+    const levels = build(1, 2, 'en', bad)
+
+    assert.deepEqual(elevations(levels), [6, 3, 0, -3])
+  }
+
+  const levels = build(1, 1, 'en')
+  levels[1] = { ...levels[1], height: Number.NaN }
+  assert.ok(recompute(levels).every(level => Number.isFinite(level.elevation) && level.height > 0))
+  assert.ok(resize(levels, 1, 2, 'en').every(level => Number.isFinite(level.elevation) && level.height > 0))
+})

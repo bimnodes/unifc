@@ -32,11 +32,15 @@ export function levelName(language: Language, kind: LevelKind, n: number): strin
 }
 
 function limit(value: number, max: number): number {
-  return Number.isFinite(value) ? Math.min(max, Math.max(0, Math.floor(value))) : 0
+  return Number.isNaN(value) ? 0 : Math.min(max, Math.max(0, Math.floor(value)))
 }
+
+// A height that is not a positive number would collapse or break the elevations
+const safeHeight = (height: number): number => (Number.isFinite(height) && height > 0 ? height : DEFAULT_HEIGHT)
 
 export function build(below: number, above: number, language: Language, height = DEFAULT_HEIGHT): Level[] {
   const levels: Level[] = []
+  height = safeHeight(height)
 
   for (let n = limit(above, MAX_ABOVE); n >= 1; n--) levels.push({ name: levelName(language, 'above', n), elevation: 0, height })
   const ground = levels.length
@@ -55,7 +59,7 @@ export function recompute(levels: Level[]): Level[] {
 
 // Elevations of every floor from the heights, with the floor at index `ground` at elevation 0
 function anchored(levels: Level[], ground: number): Level[] {
-  const result = levels.map(level => ({ ...level }))
+  const result = levels.map(level => ({ ...level, height: safeHeight(level.height) }))
 
   let elevation = 0
   for (let i = ground - 1; i >= 0; i--) {
@@ -77,6 +81,7 @@ function anchored(levels: Level[], ground: number): Level[] {
 export function resize(current: Level[], below: number, above: number, language: Language, height = DEFAULT_HEIGHT): Level[] {
   const ground = current.findIndex(level => level.elevation === 0)
   if (ground < 0) return build(below, above, language, height)
+  height = safeHeight(height)
 
   const wantAbove = limit(above, MAX_ABOVE)
   const wantBelow = limit(below, MAX_BELOW)

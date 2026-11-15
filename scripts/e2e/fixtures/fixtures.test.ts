@@ -55,3 +55,18 @@ test('bigIfc reaches the requested size and stays readable', async () => {
   assert.ok((await stat(path)).size >= 2 * 1024 * 1024)
   assert.equal(storeys(await readFile(path, 'utf8')).length, 1)
 })
+
+test('no STEP number is malformed (two dots) in any IFC sample', () => {
+  for (const text of [smallIfc({ unit: 'm' }), smallIfc({ unit: 'mm' })]) {
+    assert.doesNotMatch(text, /\d\.\d+\./)
+  }
+})
+
+test('the huge IFC never repeats an entity id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'unifc-fixtures-ids-'))
+  const path = join(dir, 'big.ifc')
+  await bigIfc(path, 3, 50)
+
+  const ids = [...(await readFile(path, 'utf8')).matchAll(/^#(\d+)=/gm)].map(match => match[1])
+  assert.equal(new Set(ids).size, ids.length)
+})

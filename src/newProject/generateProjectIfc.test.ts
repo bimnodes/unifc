@@ -84,3 +84,20 @@ test('every call writes new GlobalIds', () => {
   assert.equal(new Set(first).size, first.length)
   assert.equal(ids(make()).some(id => first.includes(id)), false)
 })
+
+test('elevations keep their millimetres and are always written as STEP reals', () => {
+  const real = (elevation: number) => {
+    const text = generateProjectIfc({
+      name: 'X',
+      language: 'de',
+      levels: [{ name: 'EG', elevation, height: 3 }],
+      references: [],
+    })
+    return text.match(/IFCBUILDINGSTOREY\([^;]*,\.ELEMENT\.,([^)]*)\)/)![1]
+  }
+
+  assert.equal(real(2.675), '2.675')
+  assert.equal(real(3), '3.')
+  assert.equal(real(-3), '-3.')
+  assert.equal(real(Number.NaN), '0.')
+})

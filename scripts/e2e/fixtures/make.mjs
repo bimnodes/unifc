@@ -12,6 +12,12 @@ import { join } from 'node:path'
 
 const guid = n => String(n).padStart(22, '0')
 
+// A STEP real: always with a decimal point
+const real = n => {
+  const text = String(Number(n.toFixed(4)))
+  return text.includes('.') ? text : `${text}.`
+}
+
 // A small IFC with `levels` storeys (3 m apart) and one wall on each, in metres or in millimetres
 export function smallIfc({ unit = 'm', levels = 5 } = {}) {
   const k = unit === 'mm' ? 1000 : 1
@@ -27,7 +33,7 @@ export function smallIfc({ unit = 'm', levels = 5 } = {}) {
     `#31=IFCBUILDING('${guid(3)}',$,'Haus',$,$,$,$,$,.ELEMENT.,$,$,$);`,
     `#40=IFCCARTESIANPOINT((0.,0.));`,
     `#41=IFCAXIS2PLACEMENT2D(#40,$);`,
-    `#42=IFCRECTANGLEPROFILEDEF(.AREA.,$,#41,${4 * k}.,${0.3 * k}.);`,
+    `#42=IFCRECTANGLEPROFILEDEF(.AREA.,$,#41,${real(4 * k)},${real(0.3 * k)});`,
     `#43=IFCDIRECTION((0.,0.,1.));`,
   ]
   const storeys = []
@@ -36,11 +42,11 @@ export function smallIfc({ unit = 'm', levels = 5 } = {}) {
     const base = 100 + i * 10
     const z = i * 3 * k
     lines.push(
-      `#${base}=IFCBUILDINGSTOREY('${guid(10 + i)}',$,'Level ${i}',$,$,$,$,$,.ELEMENT.,${z}.);`,
-      `#${base + 1}=IFCCARTESIANPOINT((0.,0.,${z}.));`,
+      `#${base}=IFCBUILDINGSTOREY('${guid(10 + i)}',$,'Level ${i}',$,$,$,$,$,.ELEMENT.,${real(z)});`,
+      `#${base + 1}=IFCCARTESIANPOINT((0.,0.,${real(z)}));`,
       `#${base + 2}=IFCAXIS2PLACEMENT3D(#${base + 1},$,$);`,
       `#${base + 3}=IFCLOCALPLACEMENT($,#${base + 2});`,
-      `#${base + 4}=IFCEXTRUDEDAREASOLID(#42,#21,#43,${3 * k}.);`,
+      `#${base + 4}=IFCEXTRUDEDAREASOLID(#42,#21,#43,${real(3 * k)});`,
       `#${base + 5}=IFCSHAPEREPRESENTATION(#20,'Body','SweptSolid',(#${base + 4}));`,
       `#${base + 6}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${base + 5}));`,
       `#${base + 7}=IFCWALL('${guid(50 + i)}',$,'Wall ${i}',$,$,#${base + 3},#${base + 6},$,.STANDARD.);`,
@@ -124,16 +130,23 @@ export async function bigIfc(path, megabytes, walls = 6000) {
     const y = Math.floor(i / columns) * 4
     const [point, axis, placement, solid, rep, shape, wall] = Array.from({ length: 7 }, () => id++)
     await write(
-      `#${point}=IFCCARTESIANPOINT((${x}.,${y}.,0.));\n#${axis}=IFCAXIS2PLACEMENT3D(#${point},$,$);\n#${placement}=IFCLOCALPLACEMENT($,#${axis});\n#${solid}=IFCEXTRUDEDAREASOLID(#42,#21,#43,3.);\n#${rep}=IFCSHAPEREPRESENTATION(#20,'Body','SweptSolid',(#${solid}));\n#${shape}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${rep}));\n#${wall}=IFCWALL('${guid(100 + i)}',$,'Wall ${i}',$,$,#${placement},#${shape},$,.STANDARD.);\n`
+      `#${point}=IFCCARTESIANPOINT((${real(x)},${real(y)},0.));\n#${axis}=IFCAXIS2PLACEMENT3D(#${point},$,$);\n#${placement}=IFCLOCALPLACEMENT($,#${axis});\n#${solid}=IFCEXTRUDEDAREASOLID(#42,#21,#43,3.);\n#${rep}=IFCSHAPEREPRESENTATION(#20,'Body','SweptSolid',(#${solid}));\n#${shape}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${rep}));\n#${wall}=IFCWALL('${guid(100 + i)}',$,'Wall ${i}',$,$,#${placement},#${shape},$,.STANDARD.);\n`
     )
   }
 
   await write(`#900=IFCRELAGGREGATES('${guid(90)}',$,$,$,#1,(#30));\n#901=IFCRELAGGREGATES('${guid(91)}',$,$,$,#30,(#31));\n#902=IFCRELAGGREGATES('${guid(92)}',$,$,$,#31,(#32));\n`)
 
-  // Padding: statements the readers skip; real files are mostly geometry nobody lists
-  const padding = '#9999999=IFCCARTESIANPOINT((12.5,33.25,1.125));\n'.repeat(20000)
+  // Padding: statements the readers skip, each with its own id (real files are mostly geometry nobody lists)
   const target = megabytes * 1024 * 1024
-  for (let written = 0; written < target; written += padding.length) await write(padding)
+  let padId = 1_000_000
+  let written = 0
+
+  while (written < target) {
+    let chunk = ''
+    for (let i = 0; i < 20000; i++) chunk += `#${padId++}=IFCCARTESIANPOINT((12.5,33.25,1.125));\n`
+    written += chunk.length
+    await write(chunk)
+  }
 
   await write('ENDSEC;\nEND-ISO-10303-21;\n')
   out.end()

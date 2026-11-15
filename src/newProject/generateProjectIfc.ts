@@ -26,7 +26,11 @@ const SITE_NAME: Record<Language, string> = { de: 'Grundstück', en: 'Site', es:
 const BUILDING_NAME: Record<Language, string> = { de: 'Gebäude', en: 'Building', es: 'Edificio' }
 
 const text = (value: string) => `'${encodeStepString(value)}'`
-const real = (value: number) => value.toFixed(2)
+// A STEP real: always with a decimal point, no exponent, up to 4 decimals (0.1 mm); NaN and Infinity become 0
+const real = (value: number): string => {
+  const rounded = String(Number((Number.isFinite(value) ? value : 0).toFixed(4)))
+  return rounded.includes('.') ? rounded : `${rounded}.`
+}
 
 export function generateProjectIfc({ name, language, levels, references }: ProjectIfcInput): string {
   const entities: string[] = []
