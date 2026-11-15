@@ -1,3 +1,4 @@
+import { useLanguage } from './hooks/useLanguage'
 import './ProgressForm.css'
 
 export type ProgressStage = 'preparing' | 'loading-geometry' | 'processing-spaces' | 'complete'
@@ -7,21 +8,23 @@ interface ProgressFormProps {
   isVisible: boolean
 }
 
-const stageLabels: Record<ProgressStage, string> = {
-  'preparing': 'Preparando archivo...',
-  'loading-geometry': 'Cargando geometría...',
-  'processing-spaces': 'Procesando espacios...',
-  'complete': '¡Listo!'
+const stageKeys: Record<ProgressStage, string> = {
+  'preparing': 'progress.preparing',
+  'loading-geometry': 'progress.loadingGeometry',
+  'processing-spaces': 'progress.processingSpaces',
+  'complete': 'progress.complete',
 }
 
 export function ProgressForm({ stage, isVisible }: ProgressFormProps) {
+  const { t } = useLanguage()
+
   if (!isVisible) return null
 
   return (
     <div className="progress-overlay">
       <div className="progress-form">
         <div className="progress-spinner" />
-        <p className="progress-text">{stageLabels[stage]}</p>
+        <p className="progress-text">{t(stageKeys[stage])}</p>
         <div className="progress-bar">
           <div
             className="progress-fill"
