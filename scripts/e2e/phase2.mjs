@@ -263,7 +263,7 @@ async function reopen(browser, options, dir) {
   const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
 
   await toFiles(page)
-  await give(page, files.ifc5, files.pdf)
+  await give(page, files.ifc5, files.dwg)
   await page.getByTestId('journey-linked').waitFor()
   await finishJourney(page, lang)
 

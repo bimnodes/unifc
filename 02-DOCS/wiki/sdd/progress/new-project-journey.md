@@ -19,7 +19,7 @@ slug: new-project-journey
 | 3 pantallas | T041, T010 a T014 | mergeado (#57) |
 | 4 conexión | T015 a T018 | mergeado (#58) |
 | 5 archivos | T019 a T028 | mergeado (#59) |
-| 6 planos de fondo | T029 a T037 | en curso |
+| 6 planos de fondo | T029 a T037 | mergeado (PR de F3) |
 
 ## Decision queue
 
