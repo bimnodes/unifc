@@ -240,6 +240,36 @@ async function regression(browser, options) {
   const files = await makeAll(dir, { big: true })
   const errors = []
 
+  // An existing file opened right after a journey is not unsaved work: leaving it must not ask
+  {
+    const app = await openApp(browser, { ...options, lang }, { noPickers: true })
+    await startJourney(app.page)
+    await app.page.getByTestId('journey-name').fill(NAME)
+    await app.page.getByTestId('journey-next').click()
+    for (let guard = 0; guard < 10 && (await currentStep(app.page)) !== 'summary'; guard++) await app.page.getByTestId('journey-skip').click()
+    await app.page.getByTestId('journey-finish').click()
+    await editorButton(app.page, lang).waitFor({ timeout: 30000 })
+
+    app.page.once('dialog', dialog => dialog.accept())
+    await app.page.getByRole('button', { name: message(lang, 'backHome') }).click()
+    await home(app.page).waitFor()
+
+    await app.page.setInputFiles('input[type=file]', files.ifc5)
+    await editorButton(app.page, lang).waitFor({ timeout: 60000 })
+    let asked = false
+    app.page.on('dialog', dialog => {
+      asked = true
+      dialog.dismiss()
+    })
+    await app.page.getByRole('button', { name: message(lang, 'backHome') }).click()
+    await home(app.page).waitFor()
+    if (asked) fail('A file opened after a journey must not inherit its unsaved state')
+
+    errors.push(...app.errors)
+    await app.context.close()
+    console.log('regression after-journey: ok')
+  }
+
   for (const [name, file] of [['small', files.ifc5], ['huge', files.big]]) {
     const app = await openApp(browser, { ...options, lang })
     await app.page.setInputFiles('input[type=file]', file)

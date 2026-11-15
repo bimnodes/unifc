@@ -13,7 +13,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { EVIDENCE_DIR, STEP_IDS, cases, goToStep, openApp, phases, shot, startJourney, stepChecks } from './lib.mjs'
-import './phase1.mjs'
 
 const HELP = `Browser checks for the new-project journey.
 
@@ -89,6 +88,16 @@ async function runSteps(browser, options, dir) {
 }
 
 async function main() {
+  // The phase files import TypeScript straight from the source, which needs Node 22.18 or later
+  const [major, minor] = process.versions.node.split('.').map(Number)
+  if (major < 22 || (major === 22 && minor < 18)) {
+    console.error(`These checks need Node 22.18 or later (this is ${process.versions.node}).`)
+    process.exit(2)
+  }
+
+  // Loaded here, not at the top: on an older Node this import is what would fail
+  await import('./phase1.mjs')
+
   let options
   try {
     options = parse(process.argv.slice(2))
