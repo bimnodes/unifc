@@ -84,3 +84,10 @@
   outline: 2px solid var(--primary, #2563eb);
   outline-offset: 2px;
 }
+
+/* Narrow panels: the name stays on one line and ends in "..." */
+.cat-name.is-compact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

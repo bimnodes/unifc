@@ -10,9 +10,11 @@ interface CatalogTreeProps {
   t: (key: string) => string
   // Prefix of the test ids
   testId: string
+  // One line per node, cut with "..." (the whole text shows when the mouse rests on it)
+  compact?: boolean
 }
 
-function Row({ node, depth, selected, onToggle, t, testId }: CatalogTreeProps & { node: CatalogNode; depth: number }) {
+function Row({ node, depth, selected, onToggle, t, testId, compact }: CatalogTreeProps & { node: CatalogNode; depth: number }) {
   // The top node starts open, the rest folded
   const [open, setOpen] = useState(depth === 0)
   const mark = catalogState(selected, node.id)
@@ -35,7 +37,7 @@ function Row({ node, depth, selected, onToggle, t, testId }: CatalogTreeProps & 
         ) : (
           <span className="cat-fold" aria-hidden="true" />
         )}
-        <span className={`cat-name${folds ? ' is-group' : ''}${depth === 0 ? ' is-root' : ''}`} onClick={folds ? () => setOpen(!open) : onToggle ? () => onToggle(node.id) : undefined}>
+        <span title={catalogLabel(node)} className={`cat-name${compact ? ' is-compact' : ''}${folds ? ' is-group' : ''}${depth === 0 ? ' is-root' : ''}`} onClick={folds ? () => setOpen(!open) : onToggle ? () => onToggle(node.id) : undefined}>
           {node.code && <span className="cat-code">{node.code}</span>}
           {node.name}
         </span>
@@ -55,7 +57,7 @@ function Row({ node, depth, selected, onToggle, t, testId }: CatalogTreeProps & 
       {open && folds && (
         <ul className="cat-list">
           {node.children.map(child => (
-            <Row key={child.id} node={child} depth={depth + 1} selected={selected} onToggle={onToggle} t={t} testId={testId} />
+            <Row key={child.id} node={child} depth={depth + 1} selected={selected} onToggle={onToggle} t={t} testId={testId} compact={compact} />
           ))}
         </ul>
       )}

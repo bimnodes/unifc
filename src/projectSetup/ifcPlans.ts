@@ -4,7 +4,7 @@
 // never inside the IFC, so a reopened project knows where each plan goes but has to be given the file again.
 
 import { str } from './ifcNative.ts'
-import { decodeForReading } from './ifcSetup.ts'
+import { decodeBytes, decodeForReading, encodeText } from './ifcSetup.ts'
 import { entities, ref, refs } from './ifcStructure.ts'
 
 export const PLAN_MARK = 'unifc:attachment plan'
@@ -24,7 +24,8 @@ export interface PlanRef {
 
 // What goes in the description of the reference
 export function planDescription(plan: { page: number | null; scale: number; offset: { x: number; y: number } }): string {
-  const number = (value: number) => String(Number(value.toFixed(6)))
+  // Ten significant digits: a scale is small (metres per drawing unit), so decimals alone would cut it short
+  const number = (value: number) => String(Number(value.toPrecision(10)))
   return `${PLAN_MARK} page=${plan.page ?? ''} scale=${number(plan.scale)} x=${number(plan.offset.x)} y=${number(plan.offset.y)}`
 }
 
@@ -71,4 +72,35 @@ export function readPlanRefsFromText(text: string): PlanRef[] {
   }
 
   return plans
+}
+
+// GlobalId of the project: the same through every save, so it tells which project a plan file belongs to
+export function readProjectId(bytes: Uint8Array): string {
+  const text = decodeForReading(bytes)
+  const at = text.indexOf('=IFCPROJECT(')
+  return at < 0 ? '' : (/^'([^']*)'/.exec(text.slice(at + '=IFCPROJECT('.length, at + 80))?.[1] ?? '')
+}
+
+export interface PlanPlacement {
+  page: number | null
+  scale: number
+  offset: { x: number; y: number }
+}
+
+// Writes new placements (scale, position, page) into the plan references, by the id readPlanRefs gave
+export function writePlanPlacements(bytes: Uint8Array, changes: Record<string, PlanPlacement>): Uint8Array {
+  let text = decodeBytes(bytes)
+  let changed = false
+
+  for (const [id, placement] of Object.entries(changes)) {
+    if (!/^\d+$/.test(id)) continue
+    // A STEP argument is a quoted text ('' inside stands for a quote) or $ (not given)
+    const quoted = "(?:'(?:[^']|'')*'|[$])"
+    const pattern = new RegExp(`(#${id}=IFCDOCUMENTREFERENCE[(]${quoted},${quoted},${quoted},)'${PLAN_MARK}[^']*'`)
+    if (!pattern.test(text)) continue
+    text = text.replace(pattern, (_all, head: string) => `${head}'${planDescription(placement)}'`)
+    changed = true
+  }
+
+  return changed ? encodeText(text) : bytes
 }

@@ -61,7 +61,7 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle }: StructureV
   return (
     <>
       {roots.length > 0 ? (
-        <div className="ps-card">
+        <div className="ps-card ps-half" data-testid="structure-levels">
           <ul className="ps-tree">
             {roots.map(root => (
               <Node key={root.id} node={root} level={0} />
@@ -71,9 +71,9 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle }: StructureV
       ) : (
         <p className="ps-empty">{t('structure.empty')}</p>
       )}
-      <div className="ps-card" data-testid="structure-catalog">
+      <div className="ps-card ps-half" data-testid="structure-catalog">
         <h3 className="ps-catalog-title">{t('structure.catalog')}</h3>
-        <CatalogTree selected={catalog} onToggle={onCatalogToggle} t={t} testId="structure-catalog-tree" />
+        <CatalogTree selected={catalog} onToggle={onCatalogToggle} t={t} testId="structure-catalog-tree" compact />
       </div>
     </>
   )

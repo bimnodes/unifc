@@ -17,6 +17,7 @@ export interface PlanDialogProps {
 }
 
 const MEASURE_WIDTH = 520
+const ZOOM_STEPS = [1, 1.5, 2, 3, 4, 6, 8]
 const PLACE = { width: 520, height: 340, pixelsPerMetre: 12 }
 
 export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogProps) {
@@ -28,6 +29,9 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
   const [points, setPoints] = useState<Point[]>([])
   const [metres, setMetres] = useState('')
   const [scaleError, setScaleError] = useState(false)
+  // The measuring picture can be enlarged (and scrolled) to place the two points exactly
+  const [zoomIndex, setZoomIndex] = useState(0)
+  const zoom = ZOOM_STEPS[zoomIndex]
   const measureRef = useRef<HTMLCanvasElement>(null)
   const placeRef = useRef<HTMLCanvasElement>(null)
 
@@ -74,8 +78,8 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
     if (!canvas || !context || !image) return
 
     const height = Math.round((MEASURE_WIDTH * image.height) / image.width)
-    canvas.width = MEASURE_WIDTH
-    canvas.height = Math.max(height, 1)
+    canvas.width = MEASURE_WIDTH * zoom
+    canvas.height = Math.max(height * zoom, 1)
     context.drawImage(image.canvas, 0, 0, canvas.width, canvas.height)
 
     context.strokeStyle = '#dc2626'
@@ -95,7 +99,7 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
       context.lineTo(b.x, b.y)
       context.stroke()
     }
-  }, [image, points])
+  }, [image, points, zoom])
 
   // The placing picture: the outline of the building, the floor origin, and the plan where it sits
   useEffect(() => {
@@ -237,7 +241,25 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
 
         <h3>{t('journey.plan.measure')}</h3>
         <p className="journey-sub">{t('journey.plan.measureHint')}</p>
-        <canvas ref={measureRef} className="journey-plan-canvas" data-testid="plan-measure" data-points={points.length} onClick={measure} />
+        <div className="journey-plan-zoom" role="group" aria-label={t('journey.plan.zoom')}>
+          <button type="button" className="journey-round" data-testid="plan-zoom-out" aria-label={t('journey.plan.zoomOut')} disabled={zoomIndex === 0} onClick={() => setZoomIndex(index => Math.max(0, index - 1))}>
+            −
+          </button>
+          <output data-testid="plan-zoom" data-zoom={zoom}>{`${Math.round(zoom * 100)} %`}</output>
+          <button type="button" className="journey-round" data-testid="plan-zoom-in" aria-label={t('journey.plan.zoomIn')} disabled={zoomIndex === ZOOM_STEPS.length - 1} onClick={() => setZoomIndex(index => Math.min(ZOOM_STEPS.length - 1, index + 1))}>
+            +
+          </button>
+        </div>
+        <div className="journey-plan-scroll">
+          <canvas
+            ref={measureRef}
+            className="journey-plan-canvas journey-plan-measure"
+            style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
+            data-testid="plan-measure"
+            data-points={points.length}
+            onClick={measure}
+          />
+        </div>
         <div className="journey-two">
           <div className="journey-field">
             <label htmlFor="plan-metres">{t('journey.plan.distance')}</label>
