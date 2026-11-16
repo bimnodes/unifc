@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: feature/journey-use-and-levels-ui
-status: in-review
+status: shipped
+merged: 2026-11-16
+merged_by: bimnodes
 ---
 
 # «Crear proyecto»: uso mixto con varias opciones y pantalla de plantas
@@ -26,7 +28,7 @@ Dos ajustes del recorrido que el usuario pidió al probarlo en local.
 - [x] Tests del estado (uso y tipo con y sin mixto, cota editable) y de nombres
 - [x] `npx tsc -b`, `npm run lint` (0 errores), `npm test` (161) verdes
 - [x] Medido en el navegador: bloque al 15,0 % arriba y 15,0 % abajo
-- [ ] Probado por el usuario en el localhost
+- [x] Probado y aprobado por el usuario en el localhost (2026-11-16)
 - [ ] Guiones e2e (`scripts/e2e`) con textos y cotas actualizados; sin ejecutar aún (falta el navegador de Playwright en este equipo)
 
 ## Plantas de un IFC vinculado, bloqueadas
@@ -39,5 +41,5 @@ El grupo de archivos ya elegidos (IFC vinculado, planos y adjuntos) lleva el bor
 Un commit anterior de este PR cortó el CSS del recorrido desde «Mixed use» hasta el final (fases, lista de archivos, resumen, diálogos y media queries), y el panel de archivos se veía solo en texto. Restaurado; comprobadas todas las clases del CSS original.
 
 ## Next step
-Que el usuario pruebe y confirme; entonces fusionar y marcar como Shipped.
+Ninguno.
 No se añadió «Dachgeschoss» automático a la última planta; si se quiere, decidir la regla.
