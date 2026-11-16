@@ -540,7 +540,7 @@
   "journey.levels.replaceBody": "You edited the floors by hand. If you take the floors of the linked model, those edits are lost.",
   "journey.levels.replaceConfirm": "Use the model's floors",
   "journey.levels.replaceCancel": "Keep mine",
-  "journey.levels.linked": "Floors taken from the linked model. Edit them one by one.",
+  "journey.levels.linked": "Floors taken from the linked model. They cannot be changed while the model is linked.",
   "journey.preview.loading": "Loading the linked model…",
   "journey.preview.failed": "The linked model could not be drawn. The floors are kept.",
   "journey.caption.linked": "The linked model, read-only",

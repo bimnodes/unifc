@@ -194,6 +194,8 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return { ...state, participants: { ...state.participants, [event.id]: event.value } }
 
     case 'setCounters': {
+      // The floors of a linked model are the model's: they are not changed here
+      if (state.levelsFromIfc) return state
       // Floors taken from another model have no ground floor at 0 to anchor on: they are edited one by one
       if (!state.levels.some(level => level.elevation === 0)) return state
       const levels = resize(state.levels, event.below, event.above, state.language)
@@ -215,11 +217,13 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return { ...state, [MIXED[event.group]]: event.value, [LIST[event.group]]: event.value ? state[LIST[event.group]] : state[LIST[event.group]].slice(0, 1) }
 
     case 'editElevation': {
+      if (state.levelsFromIfc) return state
       const levels = setElevation(state.levels, event.index, event.elevation)
       return levels ? { ...state, levels, levelsEdited: true } : state
     }
 
     case 'editLevel': {
+      if (state.levelsFromIfc) return state
       if (!state.levels[event.index]) return state
       const { name, height } = event.patch
       const levels = state.levels.map((level, i) =>

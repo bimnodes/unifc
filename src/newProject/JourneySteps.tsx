@@ -84,7 +84,7 @@ function Choice({ selected, title, description, onClick, testId }: {
 
 // A text box for a floor name: it keeps what is being typed, passes on only names that are not empty,
 // and shows the name the state holds when the user leaves it
-function NameInput({ value, label, onValid }: { value: string; label: string; onValid: (value: string) => void }) {
+function NameInput({ value, label, disabled, onValid }: { value: string; label: string; disabled: boolean; onValid: (value: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
 
   return (
@@ -92,6 +92,7 @@ function NameInput({ value, label, onValid }: { value: string; label: string; on
       type="text"
       className="journey-text"
       aria-label={label}
+      disabled={disabled}
       value={typed ?? value}
       onChange={event => {
         setTyped(event.target.value)
@@ -414,14 +415,15 @@ export function StepContent({ state, dispatch, t }: StepProps) {
       )
 
     case 'levels': {
-      // Floors taken from another model have no ground floor at 0: they are edited one by one
+      // The floors of a linked model are the model's: shown, not changed
+      const locked = state.levelsFromIfc
       const anchored = state.levels.some(level => level.elevation === 0)
 
       return (
         <div className="journey-levels-body">
           <Heading id={step}>{t('journey.levels.title')}</Heading>
           <p className="journey-sub">{t('journey.levels.hint')}</p>
-          {!anchored && <p className="journey-sub">{t('journey.levels.linked')}</p>}
+          {locked && <p className="journey-sub">{t('journey.levels.linked')}</p>}
           <div className="journey-counters">
             <Counter
               testId="journey-below"
@@ -431,7 +433,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
               max={MAX_BELOW}
               lessLabel={t('journey.levels.belowLess')}
               moreLabel={t('journey.levels.belowMore')}
-              disabled={!anchored}
+              disabled={locked || !anchored}
               onChange={below => dispatch({ type: 'setCounters', below, above: state.above })}
             />
             <Counter
@@ -442,7 +444,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
               max={MAX_ABOVE}
               lessLabel={t('journey.levels.aboveLess')}
               moreLabel={t('journey.levels.aboveMore')}
-              disabled={!anchored}
+              disabled={locked || !anchored}
               onChange={above => dispatch({ type: 'setCounters', below: state.below, above })}
             />
           </div>
@@ -462,6 +464,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
                     <td>
                       <NameInput
                         label={`${t('journey.levels.colName')} ${index + 1}`}
+                        disabled={locked}
                         value={level.name}
                         onValid={name => dispatch({ type: 'editLevel', index, patch: { name } })}
                       />
@@ -471,7 +474,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
                         value={level.elevation}
                         label={`${t('journey.levels.colElevation')} ${level.name}`}
                         // The ground floor is the anchor of every other height
-                        disabled={anchored && level.elevation === 0}
+                        disabled={locked || (anchored && level.elevation === 0)}
                         onValid={elevation => dispatch({ type: 'editElevation', index, elevation })}
                       />
                     </td>

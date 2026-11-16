@@ -540,7 +540,7 @@
   "journey.levels.replaceBody": "Has editado las plantas a mano. Si adoptas las del modelo vinculado, se pierden esas ediciones.",
   "journey.levels.replaceConfirm": "Usar las del modelo",
   "journey.levels.replaceCancel": "Mantener las mías",
-  "journey.levels.linked": "Plantas tomadas del modelo vinculado. Se editan una a una.",
+  "journey.levels.linked": "Plantas tomadas del modelo vinculado. No se pueden cambiar mientras el modelo esté vinculado.",
   "journey.preview.loading": "Cargando el modelo vinculado…",
   "journey.preview.failed": "No se pudo dibujar el modelo vinculado. Las plantas se mantienen.",
   "journey.caption.linked": "El modelo vinculado, solo lectura",

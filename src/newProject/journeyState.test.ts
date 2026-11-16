@@ -248,6 +248,27 @@ test('floors taken from another model (none at elevation 0) are not rebuilt by t
   assert.deepEqual([after.below, after.above], [1, 1])
 })
 
+test('the floors of a linked IFC cannot be added, removed, renamed or moved', () => {
+  const linked = [
+    { name: 'Dach', elevation: 6, height: 3 },
+    { name: 'EG', elevation: 0, height: 3 },
+    { name: 'KG', elevation: -3, height: 3 },
+  ]
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: linked }])
+
+  for (const event of [
+    { type: 'setCounters', below: 3, above: 3 },
+    { type: 'editLevel', index: 0, patch: { name: 'X' } },
+    { type: 'editElevation', index: 0, elevation: 9 },
+  ] as JourneyEvent[]) {
+    assert.deepEqual(reduce(state, event), state)
+  }
+
+  // Free again once the model is removed
+  const free = reduce(state, { type: 'unlinkIfc' })
+  assert.equal(reduce(free, { type: 'editLevel', index: 0, patch: { name: 'X' } }).levels[0].name, 'X')
+})
+
 test('editing a floor that does not exist changes nothing and is not an edit', () => {
   const before = named()
   const after = reduce(before, { type: 'editLevel', index: 99, patch: { name: 'X' } })

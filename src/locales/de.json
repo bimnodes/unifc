@@ -540,7 +540,7 @@
   "journey.levels.replaceBody": "Du hast die Geschosse von Hand bearbeitet. Übernimmst du die des verknüpften Modells, gehen diese Änderungen verloren.",
   "journey.levels.replaceConfirm": "Geschosse des Modells nutzen",
   "journey.levels.replaceCancel": "Meine behalten",
-  "journey.levels.linked": "Geschosse aus dem verknüpften Modell. Sie werden einzeln bearbeitet.",
+  "journey.levels.linked": "Geschosse aus dem verknüpften Modell. Sie lassen sich nicht ändern, solange das Modell verknüpft ist.",
   "journey.preview.loading": "Verknüpftes Modell wird geladen…",
   "journey.preview.failed": "Das verknüpfte Modell konnte nicht gezeichnet werden. Die Geschosse bleiben erhalten.",
   "journey.caption.linked": "Das verknüpfte Modell, nur lesbar",

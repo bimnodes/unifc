@@ -29,6 +29,12 @@ Dos ajustes del recorrido que el usuario pidió al probarlo en local.
 - [ ] Probado por el usuario en el localhost
 - [ ] Guiones e2e (`scripts/e2e`) con textos y cotas actualizados; sin ejecutar aún (falta el navegador de Playwright en este equipo)
 
+## Plantas de un IFC vinculado, bloqueadas
+Con un IFC vinculado cuyas plantas se adoptaron, los contadores, los nombres y las alturas quedan bloqueados (en pantalla y en el reductor: `setCounters`, `editLevel` y `editElevation` no hacen nada mientras `levelsFromIfc`). Al quitar el IFC vuelven las plantas por defecto y todo se puede editar otra vez. Aviso en pantalla: «no se pueden cambiar mientras el modelo esté vinculado».
+
+## Paso «archivos»
+El grupo de archivos ya elegidos (IFC vinculado, planos y adjuntos) lleva el borde en verde suave (`#86efac`); solo existe cuando hay archivos, así que se distingue de la zona de arrastre y de la ayuda de formatos.
+
 ## Incidencia corregida
 Un commit anterior de este PR cortó el CSS del recorrido desde «Mixed use» hasta el final (fases, lista de archivos, resumen, diálogos y media queries), y el panel de archivos se veía solo en texto. Restaurado; comprobadas todas las clases del CSS original.
 
