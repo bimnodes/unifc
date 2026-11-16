@@ -112,10 +112,16 @@ async function fullJourney(browser, options, lang, dir) {
 
   // 8 catalog: a subgroup with all its services, and a whole group
   await waitStep(page, 'catalog')
+  // Every node folds and ends in a square: 400 and the groups too
+  await page.getByTestId('journey-catalog-fold-400').click()
+  await page.getByTestId('journey-catalog-fold-400').click()
   await page.getByTestId('journey-catalog-fold-410').click()
-  await page.getByTestId('journey-catalog-410.1').check()
-  await page.getByTestId('journey-catalog-430').check()
-  await eventually(async () => (await page.getByTestId('journey-catalog-count').textContent()).startsWith('2 '), 'two nodes ticked')
+  await page.getByTestId('journey-catalog-box-410.1').click()
+  await page.getByTestId('journey-catalog-box-430').click()
+  if ((await page.getByTestId('journey-catalog-box-410.1').getAttribute('aria-checked')) !== 'true') fail('A ticked subgroup must show its tick')
+  if ((await page.getByTestId('journey-catalog-box-410').getAttribute('aria-checked')) !== 'mixed') fail('A group with part of its lines ticked must show the dash')
+  if ((await page.getByTestId('journey-catalog-box-420').getAttribute('aria-checked')) !== 'false') fail('Nothing ticked: grey square')
+  await eventually(async () => Number.parseInt(await page.getByTestId('journey-catalog-count').textContent(), 10) > 20, 'the lines ticked are counted')
   await snap(8, 'catalog')
   await page.getByTestId('journey-next').click()
 
@@ -142,6 +148,12 @@ async function fullJourney(browser, options, lang, dir) {
   }, `Structure lists ${EXPECTED[lang].floors.join(', ')}`)
   if (options.evidence) await shot(page, dir, `phase1-${lang}-editor.png`)
 
+  // The catalog is in Structure too, with what was ticked, and it can be changed from there
+  if ((await page.getByTestId('structure-catalog-tree-box-430').getAttribute('aria-checked')) !== 'true') fail('Structure must show the ticked group')
+  if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'false') fail('Structure must show the rest as not ticked')
+  await page.getByTestId('structure-catalog-tree-box-470').click()
+  if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'true') fail('Ticking in Structure must show the tick')
+
   // What was answered is unsaved work: going back asks first, and staying keeps the editor
   let asked = null
   page.once('dialog', async dialog => {
@@ -164,7 +176,7 @@ async function fullJourney(browser, options, lang, dir) {
     if (!text.includes(needle)) fail(`The IFC lacks ${needle}`)
   }
   const catalog = readCatalogFromText(text)
-  if (catalog.length !== 1 || catalog[0].children.map(group => group.name).join() !== '410 Abwasser-, Wasser- und Gasanlagen,430 Lüftung- und Klimatechnik') {
+  if (catalog.length !== 1 || catalog[0].children.map(group => group.name).join() !== '410 Abwasser-, Wasser- und Gasanlagen,430 Lüftung- und Klimatechnik,470 Nutzungsspezifische und verfahrenstechnische Anlagen') {
     fail('The catalog was not written as the user ticked it')
   }
 

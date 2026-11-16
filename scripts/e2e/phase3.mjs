@@ -188,6 +188,22 @@ async function editorPlan(browser, options, dir) {
   if (readLinkedReference(bytes) !== null) fail('Plans are not a linked model')
   if ((bytes.toString('latin1').match(/unifc:attachment/g) ?? []).length !== 4) fail('The IFC must name both plan files (document and reference each)')
 
+  // Saved, closed and opened again: the file remembers where each plan goes, and the plans come back once pointed at
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  await page.locator('.home-screen').waitFor()
+  await page.setInputFiles('input[type=file]', path)
+  await editorButton(page, lang).waitFor({ timeout: 60000 })
+  await eventually(async () => (await page.getByTestId('plan-banner').count()) === 2, 'a notice for each plan that is not in hand', 30000)
+  if ((await page.getByTestId('viewer-container').getAttribute('data-plans')) !== '0') fail('Nothing is drawn before the files are given')
+  if (options.evidence) await shot(page, dir, 'phase3-reopen-plan-notice.png')
+
+  for (const file of [files.dxf, files.pdf]) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('plan-pick').first().click()])
+    await chooser.setFiles(file)
+  }
+  await eventually(async () => (await page.getByTestId('viewer-container').getAttribute('data-plans')) === '2', 'both plans are drawn after reopening', 30000)
+  if ((await page.getByTestId('plan-banner').count()) !== 0) fail('The notices must go once the files are given')
+
   await context.close()
   console.log('editor-plan: ok')
   return errors

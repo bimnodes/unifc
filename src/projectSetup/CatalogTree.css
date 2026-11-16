@@ -1,0 +1,86 @@
+/* HLSK catalog tree, shared by the journey and the Structure section */
+.cat-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 0;
+}
+
+.cat-fold {
+  flex: none;
+  width: 22px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #6b7280);
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.cat-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+  color: var(--text-primary, #111827);
+}
+
+.cat-name.is-group {
+  font-weight: 600;
+}
+
+.cat-name.is-root {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.cat-code {
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary, #6b7280);
+  font-weight: 400;
+}
+
+/* The square after the name: green tick = chosen, green dash = partly, grey tick = not chosen */
+.cat-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border: 2px solid var(--cat-grey, #cbd5e1);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cat-grey, #cbd5e1);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cat-box:disabled {
+  cursor: default;
+}
+
+.cat-box.is-all {
+  border-color: var(--secondary, #059669);
+  background: var(--secondary, #059669);
+  color: #fff;
+}
+
+.cat-box.is-some {
+  border-color: var(--secondary, #059669);
+  color: var(--secondary, #059669);
+}
+
+.cat-box:focus-visible {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 2px;
+}

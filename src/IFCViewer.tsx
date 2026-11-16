@@ -8,6 +8,10 @@ import { fitView, type Vec3 } from './fitCamera'
 import { newGuid } from './ifcGuid'
 import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
+import { readCatalogSelection } from './projectSetup/ifcCatalog'
+import { readPlanRefs } from './projectSetup/ifcPlans'
+import { writeCatalog } from './projectSetup/ifcCatalogWrite'
+import { toggleCatalogNode } from './newProject/catalog/hlsk'
 import { readLinkedReference } from './newProject/linkedReference'
 import type { ResolvedPlan } from './newProject/underlay/planMesh'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
@@ -114,6 +118,26 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
   const [referenceResult, setReferenceResult] = useState<{ file: File; viewer: IfcViewerAPI; ok: boolean } | null>(null)
   const referenceInputRef = useRef<HTMLInputElement>(null)
+  // The background plans the file remembers (floor and placement, never the file itself) that are not in hand:
+  // a reopened project shows a notice for each, and the plan is drawn once the user points at its file again
+  const planRefs = useMemo(
+    () => (hugeFile ? [] : readPlanRefs(ifcBytes).filter(planRef => !plans.some(plan => plan.file.name === planRef.name))),
+    [ifcBytes, plans, hugeFile]
+  )
+  const [pickedPlans, setPickedPlans] = useState<Record<string, File>>({})
+  const planInputRef = useRef<HTMLInputElement>(null)
+  const planPickFor = useRef<string | null>(null)
+  const allPlans = useMemo(
+    () => [
+      ...plans,
+      ...planRefs.flatMap(planRef =>
+        pickedPlans[planRef.id]
+          ? [{ file: pickedPlans[planRef.id], page: planRef.page, scale: planRef.scale, offset: planRef.offset, elevation: planRef.elevation }]
+          : []
+      ),
+    ],
+    [plans, planRefs, pickedPlans]
+  )
   const lookedAtPlans = useRef(false)
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
@@ -135,10 +159,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [modelLoadStage, setModelLoadStage] = useState<ProgressStage | null>('preparing')
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(setupBaseline ?? initialSetup)
+  // The HLSK catalog choice (service lines of newProject/catalog/hlsk.ts): what the file holds and what is saved
+  const fileCatalog = useMemo(() => readCatalogSelection(ifcBytes), [ifcBytes])
+  const [catalog, setCatalog] = useState<string[]>(fileCatalog)
+  const [savedCatalog, setSavedCatalog] = useState<string[]>(fileCatalog)
 
-  const hasUnsaved = Object.keys({ ...setup, ...savedSetup }).some(
-    id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim()
-  )
+  const catalogChanged = catalog.length !== savedCatalog.length || catalog.some(id => !savedCatalog.includes(id))
+  const hasUnsaved =
+    catalogChanged || Object.keys({ ...setup, ...savedSetup }).some(id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim())
 
   useEffect(() => {
     if (!noChanges) return
@@ -187,7 +215,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         if (base !== safeFileName(title)) values = { ...setup, projectName: base }
       }
 
-      const { data, native } = writeProject(ifcBytes, values, newGuid)
+      const written = writeProject(ifcBytes, values, newGuid)
+      const native = written.native
+      // The catalog groups are rewritten only when the choice changed, so other files are left as they are
+      const data = catalogChanged ? writeCatalog(written.data, catalog) : written.data
 
       if (mode === 'download') {
         const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
@@ -213,6 +244,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       setDownloadPartial(!native)
       setSetup(values)
       setSavedSetup(values)
+      setSavedCatalog(catalog)
       setSavedOnce(true)
 
       // Saved under another name or place: continue working on that file, not on the old one
@@ -353,7 +385,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const plansDrawn = usePlanMeshes(
     () => (viewerReady as any)?.context?.getScene() ?? null,
     viewerReady,
-    plans,
+    allPlans,
     built => {
       // A project made here has no model of its own: look at the plans (once, when they arrive)
       const controls = (viewerReady as any)?.context?.ifcCamera?.cameraControls
@@ -865,45 +897,84 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           values={setup}
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}
+          catalog={catalog}
+          onCatalogToggle={hugeFile ? undefined : id => setCatalog(current => toggleCatalogNode(current, id))}
           onSelectObjects={(ids, label) => void selectObjects(ids, label)}
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
         />
         <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
-          {linkedName && (
-            <div
-              role="status"
-              data-testid="linked-banner"
-              data-state={referenceStatus}
-              style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}
-            >
-              <span>
-                {t('viewer.linked.name')} <strong>{linkedName}</strong>
-                {referenceStatus === 'missing' && ` · ${t('viewer.linked.missing')}`}
-                {referenceStatus === 'loading' && ` · ${t('viewer.linked.loading')}`}
-                {referenceStatus === 'failed' && ` · ${t('viewer.linked.failed')}`}
-              </span>
-              {(referenceStatus === 'missing' || referenceStatus === 'failed') && (
-                <>
-                  <button data-testid="linked-pick" onClick={() => referenceInputRef.current?.click()} style={buttonStyle}>
-                    {t('viewer.linked.pick')}
-                  </button>
-                  <input
-                    ref={referenceInputRef}
-                    type="file"
-                    accept=".ifc"
-                    hidden
-                    data-testid="linked-input"
-                    onChange={event => {
-                      const file = event.target.files?.[0]
-                      if (file) setReferenceFile(file)
-                      event.target.value = ''
-                    }}
-                  />
-                </>
-              )}
-            </div>
-          )}
+          <div style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 5 }}>
+            {linkedName && (
+              <div
+                role="status"
+                data-testid="linked-banner"
+                data-state={referenceStatus}
+                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}
+              >
+                <span>
+                  {t('viewer.linked.name')} <strong>{linkedName}</strong>
+                  {referenceStatus === 'missing' && ` · ${t('viewer.linked.missing')}`}
+                  {referenceStatus === 'loading' && ` · ${t('viewer.linked.loading')}`}
+                  {referenceStatus === 'failed' && ` · ${t('viewer.linked.failed')}`}
+                </span>
+                {(referenceStatus === 'missing' || referenceStatus === 'failed') && (
+                  <>
+                    <button data-testid="linked-pick" onClick={() => referenceInputRef.current?.click()} style={buttonStyle}>
+                      {t('viewer.linked.pick')}
+                    </button>
+                    <input
+                      ref={referenceInputRef}
+                      type="file"
+                      accept=".ifc"
+                      hidden
+                      data-testid="linked-input"
+                      onChange={event => {
+                        const file = event.target.files?.[0]
+                        if (file) setReferenceFile(file)
+                        event.target.value = ''
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            )}
+            {planRefs.filter(planRef => !pickedPlans[planRef.id]).map(planRef => (
+              <div
+                key={planRef.id}
+                role="status"
+                data-testid="plan-banner"
+                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px' }}
+              >
+                <span>
+                  {t('viewer.plan.name')} <strong>{planRef.name}</strong> ({planRef.levelName}) · {t('viewer.linked.missing')}
+                </span>
+                <button
+                  data-testid="plan-pick"
+                  onClick={() => {
+                    planPickFor.current = planRef.id
+                    planInputRef.current?.click()
+                  }}
+                  style={buttonStyle}
+                >
+                  {t('viewer.linked.pick')}
+                </button>
+              </div>
+            ))}
+            <input
+              ref={planInputRef}
+              type="file"
+              accept=".pdf,.dxf"
+              hidden
+              data-testid="plan-input"
+              onChange={event => {
+                const file = event.target.files?.[0]
+                const id = planPickFor.current
+                if (file && id) setPickedPlans(current => ({ ...current, [id]: file }))
+                event.target.value = ''
+              }}
+            />
+          </div>
           {hugeFile && (
             <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
               {bigFailed

@@ -3,9 +3,10 @@
 
 import { str } from './ifcNative.ts'
 import { decodeForReading } from './ifcSetup.ts'
+import { matchCatalog } from '../newProject/catalog/hlsk.ts'
 import { entities, ref, refs } from './ifcStructure.ts'
 
-// Same text as newProject/generateProjectIfc CATALOG_MARK (not imported: the reading side stays free of the journey)
+// The mark the groups carry (see newProject/catalog/catalogIfc.ts)
 const CATALOG_MARK = 'unifc:hlsk'
 
 export interface CatalogGroup {
@@ -41,4 +42,9 @@ export function readCatalogFromText(text: string): CatalogGroup[] {
   }
 
   return [...groups.values()].filter(group => !hasParent.has(group.id))
+}
+
+// The ticked service lines of a file: the ids of the catalog that its groups stand for
+export function readCatalogSelection(bytes: Uint8Array): string[] {
+  return matchCatalog(readCatalog(bytes))
 }

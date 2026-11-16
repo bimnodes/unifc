@@ -971,60 +971,9 @@
   color: var(--text-secondary);
 }
 
-/* HLSK catalog */
+/* HLSK catalog: the tree itself is in projectSetup/CatalogTree.css */
 .journey-catalog {
   max-height: 46vh;
   overflow: auto;
   padding: 8px 12px;
-}
-
-.journey-catalog-root {
-  padding: 4px 0 6px;
-  font-weight: 700;
-}
-
-.journey-catalog-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.journey-catalog-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 2px 0;
-}
-
-.journey-catalog-fold {
-  flex: none;
-  width: 22px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.journey-catalog-label {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.journey-catalog-code {
-  flex: none;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Floors table: the name keeps room, the files column takes the rest */
-.journey-table td:first-child {
-  min-width: 150px;
-}
-
-.journey-contact .journey-field:nth-child(3) {
-  grid-column: 1 / -1;
 }

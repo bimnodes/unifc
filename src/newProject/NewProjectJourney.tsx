@@ -51,7 +51,7 @@ function buildResult(state: JourneyState, t: (key: string) => string): JourneyRe
   // Every file of a floor is tied to that floor in the IFC; the linked model hangs on the project
   const references: Reference[] = [
     ...(state.linkedIfc ? [{ name: state.linkedIfc.name, kind: 'linked-model' as const }] : []),
-    ...state.plans.map(plan => ({ name: plan.file.name, kind: 'attachment' as const, levelName: plan.levelName })),
+    ...state.plans.map(plan => ({ name: plan.file.name, kind: 'attachment' as const, levelName: plan.levelName, plan: { page: plan.page, scale: plan.scale, offset: plan.offset } })),
     ...state.attachments.map(item => ({ name: item.file.name, kind: 'attachment' as const, levelName: item.levelName })),
   ]
   const team: TeamMember[] = TEAM_ROLES.flatMap(role => {

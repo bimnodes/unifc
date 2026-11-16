@@ -596,10 +596,11 @@
   "journey.catalog.title": "Welche Leistungen brauchst du?",
   "journey.catalog.hint": "Wähle Gruppen oder einzelne Untergruppen aus dem HLSK-Katalog (KG 400, DIN 276). Sie erscheinen danach in Struktur.",
   "journey.catalog.selected": "gewählt",
-  "journey.catalog.expand": "Aufklappen",
-  "journey.catalog.collapse": "Zuklappen",
   "journey.catalog.caption": "Dein Gebäude und seine technischen Anlagen",
   "journey.summary.catalog": "Katalog",
   "structure.catalog": "HLSK-Katalog (KG 400)",
-  "journey.error.unsupportedLevel": "Für Geschosse sind PDF-, DXF- und DWG-Dateien möglich."
+  "journey.error.unsupportedLevel": "Für Geschosse sind PDF-, DXF- und DWG-Dateien möglich.",
+  "catalog.expand": "Aufklappen",
+  "catalog.collapse": "Zuklappen",
+  "viewer.plan.name": "Hintergrundplan:"
 }

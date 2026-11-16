@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { EMPTY_ADDRESS, postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
-import { CATALOG, catalogState, type CatalogNode } from './catalog/hlsk.ts'
+import { CatalogTree } from '../projectSetup/CatalogTree'
 import { EMPTY_CONTACT, type ContactField, type JourneyEvent, type JourneyState, type TeamRole } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
@@ -392,49 +392,6 @@ function ContactForm({ role, state, dispatch, t }: StepProps & { role: TeamRole 
   )
 }
 
-// A node of the HLSK catalog with a box that ticks it and everything below it; groups fold open
-function CatalogRow({ node, state, dispatch, t, depth = 0 }: StepProps & { node: CatalogNode; depth?: number }) {
-  const [open, setOpen] = useState(false)
-  const mark = catalogState(state.catalog, node.id)
-  const box = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (box.current) box.current.indeterminate = mark === 'some'
-  }, [mark])
-
-  return (
-    <li className="journey-catalog-item">
-      <div className="journey-catalog-row" style={{ paddingLeft: depth * 18 }}>
-        {node.children.length > 0 ? (
-          <button
-            type="button"
-            className="journey-catalog-fold"
-            aria-expanded={open}
-            aria-label={`${open ? t('journey.catalog.collapse') : t('journey.catalog.expand')} ${node.name}`}
-            data-testid={`journey-catalog-fold-${node.id}`}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? '▾' : '▸'}
-          </button>
-        ) : (
-          <span className="journey-catalog-fold" aria-hidden="true" />
-        )}
-        <label className="journey-catalog-label">
-          <input ref={box} type="checkbox" checked={mark === 'all'} data-testid={`journey-catalog-${node.id}`} onChange={() => dispatch({ type: 'toggleCatalog', id: node.id })} />
-          {node.code && <span className="journey-catalog-code">{node.code}</span>}
-          <span>{node.name}</span>
-        </label>
-      </div>
-      {open && node.children.length > 0 && (
-        <ul className="journey-catalog-list">
-          {node.children.map(child => (
-            <CatalogRow key={child.id} node={child} state={state} dispatch={dispatch} t={t} depth={depth + 1} />
-          ))}
-        </ul>
-      )}
-    </li>
-  )
-}
-
 export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestion = null }: StepProps) {
   const step = state.steps[state.index]
   const [touched, setTouched] = useState(false)
@@ -728,12 +685,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
           <Heading id={step}>{t('journey.catalog.title')}</Heading>
           <p className="journey-sub">{t('journey.catalog.hint')}</p>
           <div className="journey-card journey-catalog" data-testid="journey-catalog">
-            <div className="journey-catalog-root">400 Bauwerke - Technische Anlagen</div>
-            <ul className="journey-catalog-list">
-              {CATALOG.map(node => (
-                <CatalogRow key={node.id} node={node} state={state} dispatch={dispatch} t={t} />
-              ))}
-            </ul>
+            <CatalogTree selected={state.catalog} onToggle={id => dispatch({ type: 'toggleCatalog', id })} t={t} testId="journey-catalog" />
           </div>
           <p className="journey-sub" role="status" data-testid="journey-catalog-count">
             {state.catalog.length} {t('journey.catalog.selected')}

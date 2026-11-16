@@ -596,10 +596,11 @@
   "journey.catalog.title": "Which services do you need?",
   "journey.catalog.hint": "Choose groups or single subgroups of the HLSK catalog (KG 400, DIN 276). They then appear in Structure.",
   "journey.catalog.selected": "selected",
-  "journey.catalog.expand": "Expand",
-  "journey.catalog.collapse": "Collapse",
   "journey.catalog.caption": "Your building and its technical systems",
   "journey.summary.catalog": "Catalog",
   "structure.catalog": "HLSK catalog (KG 400)",
-  "journey.error.unsupportedLevel": "Floors take PDF, DXF and DWG files."
+  "journey.error.unsupportedLevel": "Floors take PDF, DXF and DWG files.",
+  "catalog.expand": "Expand",
+  "catalog.collapse": "Collapse",
+  "viewer.plan.name": "Background plan:"
 }

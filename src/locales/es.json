@@ -596,10 +596,11 @@
   "journey.catalog.title": "¿Qué prestaciones necesitas?",
   "journey.catalog.hint": "Elige grupos o subgrupos del catálogo HLSK (KG 400, DIN 276). Después aparecen en Estructura.",
   "journey.catalog.selected": "elegidos",
-  "journey.catalog.expand": "Desplegar",
-  "journey.catalog.collapse": "Plegar",
   "journey.catalog.caption": "Tu edificio y sus instalaciones técnicas",
   "journey.summary.catalog": "Catálogo",
   "structure.catalog": "Catálogo HLSK (KG 400)",
-  "journey.error.unsupportedLevel": "Las plantas admiten archivos PDF, DXF y DWG."
+  "journey.error.unsupportedLevel": "Las plantas admiten archivos PDF, DXF y DWG.",
+  "catalog.expand": "Desplegar",
+  "catalog.collapse": "Plegar",
+  "viewer.plan.name": "Plano de fondo:"
 }

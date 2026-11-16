@@ -4,16 +4,16 @@
 import type { Language } from '../hooks/useLanguage'
 import { newGuid } from '../ifcGuid.ts'
 import { encodeStepString, safeFileName } from '../projectSetup/ifcSetup.ts'
-import { nodesToWrite, parentId, CATALOG_ROOT } from './catalog/hlsk.ts'
+import { CATALOG_MARK, addCatalogGroups } from './catalog/catalogIfc.ts'
 import type { Level } from './levels.ts'
 import type { Contact, TeamRole } from './journeyState.ts'
+import { planDescription } from '../projectSetup/ifcPlans.ts'
 
 // Set in the description of a document reference so the editor can tell the linked model from the rest
 export const LINKED_MODEL_MARK = 'unifc:linked-model'
 export const ATTACHMENT_MARK = 'unifc:attachment'
 
-// Set on the IfcGroup entities of the HLSK catalog, so the Structure section can find them
-export const CATALOG_MARK = 'unifc:hlsk'
+export { CATALOG_MARK }
 
 export interface Reference {
   name: string
@@ -21,6 +21,8 @@ export interface Reference {
   // An attachment of a floor: IfcDocumentInformation + IfcDocumentReference, tied to that floor
   // with IfcRelAssociatesDocument. Without a floor (or a floor that does not exist) it hangs on the project.
   levelName?: string
+  // A PDF or DXF drawn behind its floor: how it lies there, so a reopened project can place it again
+  plan?: { page: number | null; scale: number; offset: { x: number; y: number } }
 }
 
 // One person of the project: an organisation with the role it plays and its contact details
@@ -114,7 +116,8 @@ export function generateProjectIfc({ name, language, levels, references, team = 
       const info = add(
         `IFCDOCUMENTINFORMATION(${text(reference.name)},${text(reference.name)},${text(mark)},${text(reference.name)},$,$,$,$,$,$,$,$,$,$,$,$,$)`
       )
-      const file = add(`IFCDOCUMENTREFERENCE(${text(reference.name)},$,${text(reference.name)},${text(mark)},#${info})`)
+      const description = reference.plan ? planDescription(reference.plan) : mark
+      const file = add(`IFCDOCUMENTREFERENCE(${text(reference.name)},$,${text(reference.name)},${text(description)},#${info})`)
       add(`IFCRELASSOCIATESDOCUMENT('${newGuid()}',$,$,$,(#${floor}),#${file})`)
       continue
     }
@@ -149,24 +152,8 @@ export function generateProjectIfc({ name, language, levels, references, team = 
     add(`IFCRELASSIGNSTOACTOR('${newGuid()}',$,$,$,(#${project}),$,#${actor},#${actorRole})`)
   }
 
-  // The HLSK catalog the user ticked: one IfcGroup per node, each group assigned to its parent group
-  const groups = new Map<string, number>()
-  for (const node of nodesToWrite(catalog)) {
-    const label = node.code ? `${node.code} ${node.name}` : node.name
-    groups.set(node.id, add(`IFCGROUP('${newGuid()}',$,${text(label)},${text(node.code)},${text(CATALOG_MARK)})`))
-  }
-  if (groups.size > 0) {
-    const root = add(`IFCGROUP('${newGuid()}',$,${text(`${CATALOG_ROOT.code} ${CATALOG_ROOT.name}`)},${text(CATALOG_ROOT.code)},${text(CATALOG_MARK)})`)
-    const children = new Map<number, number[]>()
-    for (const [id, group] of groups) {
-      const parent = parentId(id)
-      const holder = parent === undefined ? root : groups.get(parent)
-      if (holder !== undefined) children.set(holder, [...(children.get(holder) ?? []), group])
-    }
-    for (const [holder, members] of children) {
-      add(`IFCRELASSIGNSTOGROUP('${newGuid()}',$,$,$,(${members.map(n => `#${n}`).join(',')}),$,#${holder})`)
-    }
-  }
+  // The HLSK catalog the user ticked: one IfcGroup per node, each assigned to its parent group
+  addCatalogGroups(add, catalog)
 
   const date = new Date().toISOString().slice(0, 19)
 

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
-import { readCatalog, type CatalogGroup } from './ifcCatalog'
+import { CatalogTree } from './CatalogTree'
 import { readStructure, type StructureNode } from './ifcStructure'
 
 function Node({ node, level }: { node: StructureNode; level: number }) {
@@ -47,35 +47,20 @@ function Node({ node, level }: { node: StructureNode; level: number }) {
   )
 }
 
-// A group of the HLSK catalog the project asked for (and the groups and services under it)
-function CatalogNode({ group, level }: { group: CatalogGroup; level: number }) {
-  return (
-    <li>
-      <div className="ps-node" style={{ paddingLeft: 10 + level * 14 }} data-testid="catalog-node">
-        <span className="ps-node-dot ps-node-ifcspace" aria-hidden="true" />
-        <span className="ps-node-name">{group.name}</span>
-      </div>
-      {group.children.length > 0 && (
-        <ul className="ps-tree">
-          {group.children.map(child => (
-            <CatalogNode key={child.id} group={child} level={level + 1} />
-          ))}
-        </ul>
-      )}
-    </li>
-  )
+interface StructureViewProps {
+  ifcBytes: Uint8Array
+  // The ticked service lines of the HLSK catalog, and how to tick one (left out: shown only)
+  catalog: string[]
+  onCatalogToggle?: (id: string) => void
 }
 
-export function StructureView({ ifcBytes }: { ifcBytes: Uint8Array }) {
+export function StructureView({ ifcBytes, catalog, onCatalogToggle }: StructureViewProps) {
   const { t } = useLanguage()
   const roots = useMemo(() => readStructure(ifcBytes), [ifcBytes])
-  const catalog = useMemo(() => readCatalog(ifcBytes), [ifcBytes])
-
-  if (roots.length === 0 && catalog.length === 0) return <p className="ps-empty">{t('structure.empty')}</p>
 
   return (
     <>
-      {roots.length > 0 && (
+      {roots.length > 0 ? (
         <div className="ps-card">
           <ul className="ps-tree">
             {roots.map(root => (
@@ -83,17 +68,13 @@ export function StructureView({ ifcBytes }: { ifcBytes: Uint8Array }) {
             ))}
           </ul>
         </div>
+      ) : (
+        <p className="ps-empty">{t('structure.empty')}</p>
       )}
-      {catalog.length > 0 && (
-        <div className="ps-card" data-testid="structure-catalog">
-          <h3 className="ps-catalog-title">{t('structure.catalog')}</h3>
-          <ul className="ps-tree">
-            {catalog.map(group => (
-              <CatalogNode key={group.id} group={group} level={0} />
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="ps-card" data-testid="structure-catalog">
+        <h3 className="ps-catalog-title">{t('structure.catalog')}</h3>
+        <CatalogTree selected={catalog} onToggle={onCatalogToggle} t={t} testId="structure-catalog-tree" />
+      </div>
     </>
   )
 }
