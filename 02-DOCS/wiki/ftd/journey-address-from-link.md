@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: feature/journey-address-from-link
-status: in-review
+status: shipped
+merged: 2026-11-16
+merged_by: bimnodes
 ---
 
 # «Crear proyecto»: dirección desde un enlace de Google Maps, enlaces cortos y márgenes
@@ -30,11 +32,11 @@ El usuario pidió que el mapa fuera bidireccional (clic en el mapa → pregunta 
 - [x] Medido en el navegador: márgenes 34/34, pregunta con el enlace pegado y casillas rellenadas, el mapa vuelve a seguir la dirección al editar, aviso del enlace corto que no se puede abrir
 - [x] E2E de la fase 1 verde (`E2E_BROWSER_CHANNEL=msedge`)
 - [ ] Probado con un enlace corto real de Google (no se pudo hacer sin un enlace real; el servidor está probado solo con red simulada)
-- [ ] Probado por el usuario en el localhost
+- [x] Probado y aprobado por el usuario en el localhost (2026-11-16)
 
 ## Notas
 - Nominatim (OpenStreetMap) recibe las coordenadas o el nombre del enlace pegado y, para las sugerencias, la dirección que se escribe; sin clave. Su política de uso del servidor público pide no hacer una petición por pulsación: por eso hay pausa de 1,1 s y mínimo de 3 letras. Si el uso crece, habría que usar un servicio de geocodificación propio o de pago.
 - La función de Cloudflare solo existe en producción y en el servidor de desarrollo de Vite; un `vite build` estático sin Pages no la incluye.
 
 ## Next step
-Que el usuario pruebe y confirme; entonces fusionar y marcar como Shipped.
+Ninguno. Pendiente solo, si se quiere, probar con un enlace corto real de Google (el servidor se probó con red simulada).
