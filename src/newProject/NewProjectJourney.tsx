@@ -12,7 +12,7 @@ import { MapPreview } from './MapPreview'
 import { mapTarget, postalCityLine, stateCountryLine, streetLine, userCountryTarget } from './address.ts'
 import type { Level } from './levels.ts'
 import { generateProjectIfc, type Reference, type TeamMember } from './generateProjectIfc.ts'
-import { TEAM_ROLES, initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry, type TeamRole } from './journeyState.ts'
+import { EMPTY_CONTACT, TEAM_ROLES, includedLevels, initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry, type TeamRole } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
 import { kindOfFile, levelsOfLinked } from './linkedFile.ts'
 import { useAddressSuggestion } from './useAddressSuggestion.ts'
@@ -59,12 +59,13 @@ function buildResult(state: JourneyState, t: (key: string) => string): JourneyRe
     return contact ? [{ ...contact, role, roleLabel: t(`journey.team.${role}`) }] : []
   })
 
+  const client = { ...EMPTY_CONTACT, ...state.team.client }
   const participants: Record<string, string> = {}
   for (const [role, field] of Object.entries(SETUP_FIELD_OF_ROLE)) participants[field!] = state.team[role as TeamRole]?.name ?? ''
-  participants.clientAddress = state.team.client?.address ?? ''
+  participants.clientAddress = [streetLine(client), postalCityLine(client), stateCountryLine(client)].filter(line => line !== '').join(', ')
 
   return {
-    ifcText: generateProjectIfc({ name: state.name.trim(), language: state.language, levels: state.levels, references, team, catalog: state.catalog }),
+    ifcText: generateProjectIfc({ name: state.name.trim(), language: state.language, levels: includedLevels(state), references, team, catalog: state.catalog }),
     setup: answersToSetup(
       {
         name: state.name,
@@ -81,7 +82,7 @@ function buildResult(state: JourneyState, t: (key: string) => string): JourneyRe
     // The files screen only ever puts real File objects in the state
     reference: state.linkedIfc as File | null,
     attachments: [...state.plans.map(plan => plan.file), ...state.attachments.map(item => item.file)] as File[],
-    plans: resolvePlans(state.plans, state.levels),
+    plans: resolvePlans(state.plans, includedLevels(state)),
   }
 }
 
@@ -120,15 +121,14 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   const suggestion = useAddressSuggestion(state, step === 'name' && !pending)
   // Where the map starts: the user's country
   const home = useMemo(() => userCountryTarget(navigator.languages ?? [navigator.language], language), [language])
-  const previewPlans = useMemo(() => resolvePlans(state.plans, state.levels), [state.plans, state.levels])
+  const shownLevels = useMemo(() => includedLevels(state), [state.levels, state.levelsFromIfc, state.skippedLevels])
+  const previewPlans = useMemo(() => resolvePlans(state.plans, shownLevels), [state.plans, shownLevels])
 
   // The question that is open, if any: what it says and what each button does
   const dialog = (() => {
     switch (state.pending?.kind) {
       case 'exit':
         return { title: t('journey.exit.title'), body: t('journey.exit.body'), detail: '', confirm: { type: 'confirmExit' } as JourneyEvent, confirmLabel: t('journey.exit.leave'), stayLabel: t('journey.exit.stay') }
-      case 'replace-ifc':
-        return { title: t('journey.files.replaceTitle'), body: t('journey.files.replaceBody'), detail: state.pending.file.name, confirm: { type: 'confirmReplaceIfc' } as JourneyEvent, confirmLabel: t('journey.files.replaceConfirm'), stayLabel: t('journey.files.replaceCancel') }
       case 'replace-levels':
         return { title: t('journey.levels.replaceTitle'), body: t('journey.levels.replaceBody'), detail: '', confirm: { type: 'confirmReplaceLevels' } as JourneyEvent, confirmLabel: t('journey.levels.replaceConfirm'), stayLabel: t('journey.levels.replaceCancel') }
       case 'fill-address': {
@@ -272,7 +272,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
             <MapPreview target={target} title={t('journey.name.caption')} />
           ) : (
             <BuildingPreview
-              levels={state.levels}
+              levels={shownLevels}
               showBuilding={showBuilding}
               foundation={state.projectTypes.includes('newBuild')}
               use={state.buildingUses.join(', ')}

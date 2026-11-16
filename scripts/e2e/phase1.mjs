@@ -93,19 +93,24 @@ async function fullJourney(browser, options, lang, dir) {
 
   await waitStep(page, 'team')
   await page.getByTestId('journey-team-client-name').fill('Inmobiliaria Los Almendros S.L.')
-  await page.getByTestId('journey-team-client-address').fill('Calle Mayor 1, 28013 Madrid')
+  await page.getByTestId('journey-team-client-street').fill('Calle Mayor')
+  await page.getByTestId('journey-team-client-houseNumber').fill('1')
+  await page.getByTestId('journey-team-client-postalCode').fill('28013')
+  await page.getByTestId('journey-team-client-city').fill('Madrid')
   await page.getByTestId('journey-team-client-phone').fill('+34 91 000 00 00')
   await page.getByTestId('journey-team-client-email').fill('info@almendros.example')
   await page.getByTestId('journey-team-client-web').fill('https://almendros.example')
-  // The planner group offers its disciplines; the lab one gets a phone number
+  // The planner comes filled in; the optional panel offers the disciplines, and the lab one gets a phone number
   await page.getByTestId('journey-team-open-planner').click()
+  if ((await page.getByTestId('journey-team-planner-name').inputValue()) !== 'IBV Defièbre-Stefan') fail('The planner must come filled in')
+  await page.getByTestId('journey-team-open-more').click()
   await page.getByTestId('journey-planner-lab').click()
   await page.getByTestId('journey-team-lab-phone').fill('+34 91 111 11 11')
   await snap(6, 'team')
   await page.getByTestId('journey-next').click()
   await waitStep(page, 'phase')
   // The first phase is selected from the start; choosing another moves the choice
-  if ((await page.getByTestId('journey-phase-lp1').getAttribute('aria-pressed')) !== 'true') fail('The first phase must be selected by default')
+  if ((await page.getByTestId('journey-phase-lp0').getAttribute('aria-pressed')) !== 'true') fail('The first phase (0) must be selected by default')
   await page.getByTestId('journey-phase-lp2').click()
   await snap(7, 'phase')
   await page.getByTestId('journey-next').click()
@@ -148,7 +153,8 @@ async function fullJourney(browser, options, lang, dir) {
   }, `Structure lists ${EXPECTED[lang].floors.join(', ')}`)
   if (options.evidence) await shot(page, dir, `phase1-${lang}-editor.png`)
 
-  // The catalog is in Structure too, with what was ticked, and it can be changed from there
+  // The catalog is in Structure too (its own tab), with what was ticked, and it can be changed from there
+  await page.getByTestId('structure-tab-catalog').click()
   if ((await page.getByTestId('structure-catalog-tree-box-430').getAttribute('aria-checked')) !== 'true') fail('Structure must show the ticked group')
   if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'false') fail('Structure must show the rest as not ticked')
   await page.getByTestId('structure-catalog-tree-box-470').click()
@@ -380,6 +386,7 @@ async function saveInPlace(browser, options) {
 
   // More work, saved again: no dialog, no question
   await page.getByText(message(lang, 'structure.title'), { exact: true }).first().click()
+  await page.getByTestId('structure-tab-catalog').click()
   await page.getByTestId('structure-catalog-tree-box-470').click()
   await editorButton(page, lang).click()
   await eventually(async () => (await page.evaluate(() => window.__calls.writes)) === 2, 'the second save writes the same file')

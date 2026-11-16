@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { readDocuments } from './ifcStructure'
+import { isProjectFileMark } from './projectFiles'
 
 // IfcDocumentStatusEnum values that have a translation
 const STATUSES = new Set(['draft', 'finaldraft', 'final', 'revision'])
 
 export function DocumentsView({ ifcBytes }: { ifcBytes: Uint8Array }) {
   const { t } = useLanguage()
-  const documents = useMemo(() => readDocuments(ifcBytes), [ifcBytes])
+  const documents = useMemo(() => readDocuments(ifcBytes).filter(doc => !isProjectFileMark(doc.description)), [ifcBytes])
 
   if (documents.length === 0) return <p className="ps-empty">{t('docs.empty')}</p>
 

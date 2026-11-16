@@ -6,6 +6,10 @@ import { ExportView } from './ExportView'
 import type { SetupValues } from './ifcSetup'
 import { findObject, readObjects } from './ifcObjects'
 import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
+import { PlansView } from './PlansView'
+import { levelsOf, type PlanView } from './planSets'
+import { readStructure } from './ifcStructure'
+import { readProjectFiles } from './projectFiles'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
@@ -26,6 +30,9 @@ interface PropertiesDockProps {
   reveal: { id: number; n: number } | null
   // False once the selection is gone: the tree stops marking a node
   hasSelection: boolean
+  // The view of the Plans section on screen (null: the plain 3D view), and how to show another
+  planView: string | null
+  onPlanView: (view: PlanView) => void
 }
 
 interface Section {
@@ -41,7 +48,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -129,6 +136,23 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
     document.addEventListener('mouseup', handleMouseUp)
   }
 
+  const projectFiles = useMemo(() => readProjectFiles(ifcBytes), [ifcBytes])
+  // Asks the Plans section to show its Views tab, with the set of the chosen view open
+  const [plansFocus, setPlansFocus] = useState(0)
+  const levelsWithFile = useMemo(() => new Set(projectFiles.flatMap(file => (file.levelName === null ? [] : [file.levelName]))), [projectFiles])
+  const levels = useMemo(() => levelsOf(readStructure(ifcBytes)), [ifcBytes])
+
+  // From a file listed in Objects: its floor plan in the coordination set, in the Plans section
+  const openPlanOf = (levelName: string) => {
+    const index = levels.findIndex(candidate => candidate.name === levelName)
+    if (index < 0) return
+    const level = levels[index]
+    setPlansFocus(count => count + 1)
+    setOpenSection('plans')
+    setOpen(true)
+    onPlanView({ id: `400|L${index}`, kind: 'plan', level })
+  }
+
   const sections: Section[] = [
     {
       id: 'setup',
@@ -170,14 +194,14 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('objects.title'),
       icon: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M12 12l8-4.5M12 12v9M12 12L4 7.5'],
       accent: ['#e11d48', '#be123c'],
-      content: <ObjectsView categories={categories} ui={objectsUi} setUi={setObjectsUi} onSelect={onSelectObjects} />,
+      content: <ObjectsView categories={categories} ui={objectsUi} setUi={setObjectsUi} onSelect={onSelectObjects} files={projectFiles} onOpenPlan={openPlanOf} />,
     },
     {
       id: 'plans',
       title: t('plans.title'),
       icon: ['M3 4h18v16H3z', 'M3 9h18M9 4v16M13 14h4M13 17h4'],
       accent: ['#65a30d', '#4d7c0f'],
-      content: <ComingSoonView descriptionKey="plans.desc" />,
+      content: <PlansView ifcBytes={ifcBytes} catalog={catalog} levelsWithFile={levelsWithFile} active={planView} focus={plansFocus} onSelect={onPlanView} />,
     },
     {
       id: 'presentations',

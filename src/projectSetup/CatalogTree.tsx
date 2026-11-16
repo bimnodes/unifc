@@ -15,9 +15,9 @@ interface CatalogTreeProps {
 }
 
 function Row({ node, depth, selected, onToggle, t, testId, compact }: CatalogTreeProps & { node: CatalogNode; depth: number }) {
-  // The top node starts open, the rest folded
-  const [open, setOpen] = useState(depth === 0)
+  // The top node starts open, and so does every group with something ticked; the rest start folded
   const mark = catalogState(selected, node.id)
+  const [open, setOpen] = useState(depth === 0 || mark !== 'none')
   const folds = node.children.length > 0
 
   return (

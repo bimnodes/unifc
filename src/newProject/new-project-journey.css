@@ -366,7 +366,8 @@
   overflow: auto;
   /* The scrollbar's room is always kept, so the boxes never shift sideways when it appears */
   scrollbar-gutter: stable;
-  padding: 8px 12px;
+  /* No room above the header: rows would show through it when scrolling */
+  padding: 0 12px 8px;
 }
 
 .journey-table {
@@ -378,12 +379,45 @@
 .journey-table th {
   text-align: left;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  padding: 4px 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 12px 6px 8px;
   position: sticky;
   top: 0;
+  z-index: 2;
+  /* Solid, with its own bottom line, so the floors slide under it instead of through it */
   background: var(--bg);
+  box-shadow: 0 1px 0 var(--border);
+}
+
+.journey-table .journey-check-col {
+  width: 34px;
+  padding-right: 0;
+}
+
+.journey-level-check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* A floor switched off stays in the list, but looks left out */
+.journey-table tr.is-skipped .journey-text,
+.journey-table tr.is-skipped .journey-number {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.journey-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .journey-table td {
@@ -482,16 +516,16 @@
   margin-top: 6px;
 }
 
-/* Floors step: the block (title, text, counters, floors) starts 15% down the preview and ends 15%
-   above its bottom. Both columns are as tall as the preview, so the thirds are those of its height. */
+/* Floors step: the block (title, text, counters, floors) starts at the very top of the preview and its
+   last group (the floors) reaches the bottom edge of it. Both columns are as tall as the preview. */
 .journey-left[data-step='levels'] {
-  display: grid;
-  grid-template-rows: minmax(0, 15fr) minmax(0, 70fr) minmax(0, 15fr);
+  display: flex;
+  flex-direction: column;
   gap: 0;
 }
 
 .journey-levels-body {
-  grid-row: 2;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -499,8 +533,7 @@
 }
 
 .journey-left[data-step='levels'] > .journey-notice {
-  grid-row: 3;
-  align-self: start;
+  flex: none;
   margin-top: 8px;
 }
 
@@ -714,6 +747,11 @@
     max-height: 210px;
   }
 
+  .journey-catalog {
+    flex: none;
+    max-height: 46vh;
+  }
+
   .journey-main {
     flex-direction: column-reverse;
     padding: 20px;
@@ -748,33 +786,110 @@
 }
 
 .journey-drop {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 20px;
+  gap: 12px;
+  padding: 28px 20px;
   text-align: center;
   color: var(--text-secondary);
   border-style: dashed;
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 9%, var(--bg)), var(--bg) 70%);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
 }
 
 .journey-drop.is-over {
-  border-color: var(--primary, #2563eb);
-  background: #eff6ff;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
+  transform: scale(1.01);
 }
 
-.journey-file-list,
+.journey-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--bg));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.journey-drop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.journey-drop-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--primary);
+  cursor: pointer;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 30%, transparent);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.journey-drop-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.journey-drop-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.journey-drop-remove:hover {
+  background: var(--border);
+}
+
+/* With a model linked the zone shows its name (one line, cut with "...") and keeps the dashed edge */
+.journey-drop.is-linked .journey-file-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.journey-drop.is-linked .journey-file-role {
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-drop,
+  .journey-drop-button {
+    transition: none;
+  }
+}
+
 .journey-file-help {
   display: flex;
   flex-direction: column;
   gap: 10px;
   font-size: 14px;
-}
-
-/* The group of chosen files only exists once there are files: a soft green edge sets it apart from
-   the drop zone and the format help */
-.journey-card.journey-file-list {
-  border-color: #86efac;
 }
 
 .journey-file-row {
@@ -894,12 +1009,17 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   flex: 0 1 auto;
-  padding: 3px 4px 3px 10px;
+  /* As tall as the boxes of the row, so the file sits on the same line as the name and the height */
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 6px 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 13px;
   line-height: 1.2;
+  background: var(--bg);
 }
 
 .journey-chip-name {
@@ -911,16 +1031,30 @@
 
 .journey-chip-remove {
   flex: none;
-  padding: 0 5px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
+  font-size: 18px;
+  line-height: 1;
   cursor: pointer;
+}
+
+.journey-chip-remove:hover {
+  background: var(--border);
 }
 
 .journey-level-add {
   flex: none;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  /* Same box as a file, drawn with a dashed edge: the left edges and heights of the column line up */
+  border: 1px dashed var(--border);
   white-space: nowrap;
 }
 
@@ -960,14 +1094,25 @@
 }
 
 .journey-contact {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-contact .journey-row {
+  gap: 12px;
 }
 
 .journey-contact .journey-field input {
   padding: 8px 12px;
   font-size: 14px;
+}
+
+/* The name of the person or company is the main answer: a bigger box, the full width */
+.journey-contact .journey-field.is-large input {
+  padding: 12px 14px;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .journey-team-chips {
@@ -1001,10 +1146,30 @@
 }
 
 /* HLSK catalog: the tree itself is in projectSetup/CatalogTree.css */
+/* Catalog step: like the floors step, the block starts at the top of the preview and the tree, with the
+   count of what is selected under it, reaches the bottom edge of it */
+.journey-left[data-step='catalog'] {
+  justify-content: flex-start;
+}
+
+.journey-catalog-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
 .journey-catalog {
-  max-height: 46vh;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 8px 12px;
+}
+
+.journey-catalog-count {
+  flex: none;
+  margin: 0;
 }
 
 /* The measuring picture scrolls inside its frame when it is enlarged */

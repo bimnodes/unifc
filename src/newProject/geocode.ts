@@ -62,9 +62,31 @@ export const reverseGeocode = (query: string, language: string, signal?: AbortSi
   return ask(`reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18`, language, signal).then(addressOfPlace)
 }
 
-// A name or an address written out -> the address of the best match
-export const searchGeocode = (query: string, language: string, signal?: AbortSignal, countryCode?: string) =>
+// The geocoder asks for no more than a request a second
+const RETRY_PAUSE_MS = 1100
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    })
+  })
+
+const search = (query: string, language: string, signal?: AbortSignal, countryCode?: string) =>
   ask(`search?q=${encodeURIComponent(query)}&limit=1${countryCode ? `&countrycodes=${encodeURIComponent(countryCode.toLowerCase())}` : ''}`, language, signal).then(addressOfPlace)
+
+// A name or an address written out -> the address of the best match. The country code is where the user most
+// likely is (from the browser's language), a preference and not a wall: when nothing is found there, the
+// search goes on anywhere, so an address in another country is still found.
+export async function searchGeocode(query: string, language: string, signal?: AbortSignal, countryCode?: string) {
+  const found = await search(query, language, signal, countryCode)
+  if (found !== null || !countryCode) return found
+
+  await pause(RETRY_PAUSE_MS, signal)
+  return search(query, language, signal)
+}
 
 const COORDINATES = /^-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?$/
 

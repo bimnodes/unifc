@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
+import type { ProjectFile } from './projectFiles'
 import { categoryLabel } from './objectLabels'
 import {
   categoryKey,
@@ -72,12 +73,14 @@ interface BranchProps {
   nodeKey: string
   label: string
   ids: number[]
+  // Shown instead of the number of ids (a branch of files has no 3D elements)
+  count?: number
   selectable: boolean
   tree: Tree
   children: ReactNode
 }
 
-function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps) {
+function Branch({ nodeKey, label, ids, count, selectable, tree, children }: BranchProps) {
   const toggle = (open: boolean) =>
     tree.setUi(ui => {
       if (ui.open.has(nodeKey) === open) return ui
@@ -96,7 +99,7 @@ function Branch({ nodeKey, label, ids, selectable, tree, children }: BranchProps
           </svg>
           <span className="ps-node-name">{label}</span>
           <CountBadge
-            count={ids.length}
+            count={count ?? ids.length}
             selectable={selectable && ids.length > 0}
             active={tree.ui.active === nodeKey}
             onSelect={() => tree.select(nodeKey, label, ids)}
@@ -127,9 +130,14 @@ interface ObjectsViewProps {
   setUi: (update: (ui: ObjectsUi) => ObjectsUi) => void
   // Selects these express ids in the 3D view; label names what was selected
   onSelect: (ids: number[], label: string) => void
+  // The files of the project (PDF, DXF, DWG, the linked IFC): objects without 3D geometry, listed by type.
+  // A file of a floor opens that floor's view in Views and plans.
+  files: ProjectFile[]
+  onOpenPlan: (levelName: string) => void
 }
 
-export function ObjectsView({ categories, ui, setUi, onSelect }: ObjectsViewProps) {
+
+export function ObjectsView({ categories, ui, setUi, onSelect, files, onOpenPlan }: ObjectsViewProps) {
   const { t } = useLanguage()
 
   // A reveal from the viewer asks for the active node to be brought into sight
@@ -137,7 +145,9 @@ export function ObjectsView({ categories, ui, setUi, onSelect }: ObjectsViewProp
     if (ui.scroll > 0) document.querySelector('.ps-obj-row.active')?.scrollIntoView({ block: 'nearest' })
   }, [ui.scroll])
 
-  if (categories.length === 0) return <p className="ps-empty">{t('objects.empty')}</p>
+  if (categories.length === 0 && files.length === 0) return <p className="ps-empty">{t('objects.empty')}</p>
+
+  const fileTypes = [...new Set(files.map(file => file.type || '?'))].sort()
 
   const tree: Tree = {
     ui,
@@ -151,6 +161,28 @@ export function ObjectsView({ categories, ui, setUi, onSelect }: ObjectsViewProp
   return (
     <div className="ps-card">
       <ul className="ps-tree">
+        {fileTypes.map(type => {
+          const ofType = files.filter(file => (file.type || '?') === type)
+
+          return (
+            <Branch key={type} nodeKey={`category-FILES-${type}`} label={t('objects.files').replace('{type}', type)} ids={[]} count={ofType.length} selectable={false} tree={tree}>
+              {ofType.map(file => (
+                <li key={file.id}>
+                  <button
+                    className="ps-obj-row"
+                    data-testid="objects-file"
+                    disabled={file.levelName === null || file.type === 'DWG'}
+                    title={file.levelName === null || file.type === 'DWG' ? file.name : t('objects.files.open')}
+                    onClick={() => file.levelName !== null && file.type !== 'DWG' && onOpenPlan(file.levelName)}
+                  >
+                    <span className="ps-node-name">{file.name}</span>
+                    <span className="ps-node-type">{file.linkedModel ? t('objects.files.linked') : (file.levelName ?? '')}</span>
+                  </button>
+                </li>
+              ))}
+            </Branch>
+          )
+        })}
         {categories.map(category => {
           // Rooms are hidden in the 3D view, so there is nothing to select
           const selectable = category.className !== 'IFCSPACE'

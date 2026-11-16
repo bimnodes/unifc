@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { encodeStepString } from '../projectSetup/ifcSetup.ts'
 import { readDocumentsFromText } from '../projectSetup/ifcStructure.ts'
 import { generateProjectIfc } from './generateProjectIfc.ts'
+import { EMPTY_CONTACT } from './journeyState.ts'
 import { build } from './levels.ts'
 
 const floors = build(1, 1, 'de')
@@ -34,14 +35,14 @@ test('a file of a floor that does not exist hangs on the project instead', () =>
 })
 
 test('each person is an organisation with its role, postal and telecom address, assigned to the project', () => {
-  const empty = { name: '', address: '', phone: '', email: '', web: '' }
+  const empty = { ...EMPTY_CONTACT }
   const text = generateProjectIfc({
     name: 'X',
     language: 'de',
     levels: floors,
     references: [],
     team: [
-      { ...empty, role: 'client', roleLabel: 'Auftraggeber', name: "O'Brien GmbH", address: 'Hauptstr. 1, 10115 Berlin', phone: '+49 30 123', email: 'a@b.de', web: 'https://b.de' },
+      { ...empty, role: 'client', roleLabel: 'Auftraggeber', name: "O'Brien GmbH", department: 'Bau', street: 'Hauptstr.', houseNumber: '1', postalCode: '10115', city: 'Berlin', country: 'Deutschland', phone: '+49 30 123', email: 'a@b.de', web: 'https://b.de' },
       { ...empty, role: 'lab', roleLabel: 'Laborplanung', phone: '+49 40 5' },
       { ...empty, role: 'architect', roleLabel: 'Architekt' },
     ],
@@ -49,9 +50,9 @@ test('each person is an organisation with its role, postal and telecom address, 
 
   assert.match(text, /IFCACTORROLE\(\.CLIENT\.,\$,\$\)/)
   assert.match(text, /IFCACTORROLE\(\.USERDEFINED\.,'Laborplanung',\$\)/)
-  assert.match(text, /IFCPOSTALADDRESS\(\.OFFICE\.,\$,\$,\$,\('Hauptstr\. 1, 10115 Berlin'\),\$,\$,\$,\$,\$\)/)
+  assert.match(text, /IFCPOSTALADDRESS\(\.OFFICE\.,\$,\$,'Bau',\('Hauptstr\. 1'\),\$,'Berlin',\$,'10115','Deutschland'\)/)
   assert.match(text, /IFCTELECOMADDRESS\(\.OFFICE\.,\$,\$,\('\+49 30 123'\),\$,\$,\('a@b\.de'\),'https:\/\/b\.de',\$\)/)
-  assert.match(text, /IFCORGANIZATION\(\$,'O''Brien GmbH',\$,\(#\d+\),\(#\d+,#\d+\)\)/)
+  assert.match(text, /IFCORGANIZATION\(\$,'O''Brien GmbH','Bau',\(#\d+\),\(#\d+,#\d+\)\)/)
   // A person with only a phone is named after the role; one with nothing is not written
   assert.match(text, /IFCORGANIZATION\(\$,'Laborplanung'/)
   assert.equal((text.match(/IFCRELASSIGNSTOACTOR/g) ?? []).length, 2)

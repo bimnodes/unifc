@@ -46,6 +46,7 @@ export interface ProjectIfcInput {
 const ROLE: Record<TeamRole, { role: string; userDefined?: string }> = {
   client: { role: 'CLIENT' },
   architect: { role: 'ARCHITECT' },
+  planner: { role: 'ENGINEER' },
   structural: { role: 'STRUCTURALENGINEER' },
   electrical: { role: 'ELECTRICALENGINEER' },
   lab: { role: 'USERDEFINED', userDefined: 'Laborplanung' },
@@ -128,25 +129,31 @@ export function generateProjectIfc({ name, language, levels, references, team = 
 
   // The people of the project: organisation + role + postal and telecom address, assigned to the project
   const list = (value: string) => (value.trim() === '' ? '$' : `(${text(value.trim())})`)
+  const orNull = (value: string) => (value.trim() === '' ? '$' : text(value.trim()))
   for (const member of team) {
-    const filled = [member.name, member.address, member.phone, member.email, member.web].some(value => value.trim() !== '')
+    const postal = [member.street, member.houseNumber, member.postalCode, member.city, member.region, member.country]
+    const telecom = [member.phone, member.email, member.web]
+    const filled = [member.name, member.department, ...postal, ...telecom].some(value => value.trim() !== '')
     if (!filled) continue
 
     const { role, userDefined } = ROLE[member.role]
     const actorRole = add(`IFCACTORROLE(.${role}.,${userDefined ? text(userDefined) : '$'},$)`)
     const addresses: number[] = []
 
-    if (member.address.trim() !== '') {
-      addresses.push(add(`IFCPOSTALADDRESS(.OFFICE.,$,$,$,(${text(member.address.trim())}),$,$,$,$,$)`))
-    }
-    if ([member.phone, member.email, member.web].some(value => value.trim() !== '')) {
+    if (postal.some(value => value.trim() !== '')) {
+      // IfcPostalAddress: purpose, description, user-defined purpose, internal location (the department),
+      // address lines (street and number), postal box, town, region, postal code, country
+      const lines = [member.street.trim(), member.houseNumber.trim()].filter(part => part !== '').join(' ')
       addresses.push(
-        add(`IFCTELECOMADDRESS(.OFFICE.,$,$,${list(member.phone)},$,$,${list(member.email)},${member.web.trim() === '' ? '$' : text(member.web.trim())},$)`)
+        add(`IFCPOSTALADDRESS(.OFFICE.,$,$,${orNull(member.department)},${list(lines)},$,${orNull(member.city)},${orNull(member.region)},${orNull(member.postalCode)},${orNull(member.country)})`)
       )
+    }
+    if (telecom.some(value => value.trim() !== '')) {
+      addresses.push(add(`IFCTELECOMADDRESS(.OFFICE.,$,$,${list(member.phone)},$,$,${list(member.email)},${orNull(member.web)},$)`))
     }
 
     const organization = add(
-      `IFCORGANIZATION($,${text(member.name.trim() || member.roleLabel)},$,(#${actorRole}),${addresses.length > 0 ? `(${addresses.map(n => `#${n}`).join(',')})` : '$'})`
+      `IFCORGANIZATION($,${text(member.name.trim() || member.roleLabel)},${orNull(member.department)},(#${actorRole}),${addresses.length > 0 ? `(${addresses.map(n => `#${n}`).join(',')})` : '$'})`
     )
     const actor = add(`IFCACTOR('${newGuid()}',$,${text(member.name.trim() || member.roleLabel)},$,$,#${organization})`)
     add(`IFCRELASSIGNSTOACTOR('${newGuid()}',$,$,$,(#${project}),$,#${actor},#${actorRole})`)
