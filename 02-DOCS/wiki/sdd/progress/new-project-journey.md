@@ -23,6 +23,8 @@ slug: new-project-journey
 
 ## Decision queue
 
+> 2026-11-16: el usuario aprobó las capturas y todas las decisiones Q1 a Q17 tal como están. Funcionalidad cerrada.
+
 - [review-after] Q1 — Las plantas por defecto del recorrido son 0 inferiores y 2 superiores (EG, 1.OG, 2.OG); la spec no fija un valor inicial, solo los límites. Asumido en `journeyState.ts` (`DEFAULT_BELOW`, `DEFAULT_ABOVE`). Tarea T007.
 - [review-after] Q2 — Con plantas tomadas de un IFC vinculado sin ninguna a cota 0, los contadores no las reconstruyen (se editan una a una); la pantalla de plantas (T013, T022) debe desactivar los contadores en ese caso. Revisor del PR 2, hallazgo L8. Tarea T007.
 - [review-after] Q3 — Con una confirmación abierta, los eventos `fileFailed`, `addAttachment` y `addPlan` se descartan sin aviso; la pantalla no puede lanzarlos mientras hay un diálogo abierto. Revisor del PR 2, hallazgo L12 (aceptado). Tarea T007.
