@@ -54,9 +54,9 @@ export async function writeToHandle(handle: IfcFileHandle, data: Uint8Array): Pr
 }
 
 // Several files at once through the browser's own dialog, each with its handle (so it can be found again later)
-export async function pickFiles(types: unknown): Promise<{ file: File; handle: IfcFileHandle }[] | null> {
+export async function pickFiles(types: unknown, multiple = true): Promise<{ file: File; handle: IfcFileHandle }[] | null> {
   try {
-    const handles = await picker().showOpenFilePicker!({ multiple: true, types })
+    const handles = await picker().showOpenFilePicker!({ multiple, types })
     return await Promise.all(handles.map(async handle => ({ file: await handle.getFile(), handle })))
   } catch (error) {
     return ignoreAbort(error)

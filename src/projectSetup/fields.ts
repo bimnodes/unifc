@@ -31,7 +31,7 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
       { id: 'projectEnd', type: 'date' },
       { id: 'projectLanguage', type: 'select', options: ['de', 'en', 'es'] },
       { id: 'projectReference', type: 'text' },
-      { id: 'hoaiPhase', type: 'select', options: ['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9'] },
+      { id: 'hoaiPhase', type: 'select', options: ['lp0', 'lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9'] },
       { id: 'internalNotes', type: 'textarea' },
     ],
   },

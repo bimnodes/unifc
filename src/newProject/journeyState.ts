@@ -16,12 +16,12 @@ export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', '
 export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'team', 'phase', 'catalog', 'summary']
 
 // The phase that is selected when the screen opens
-export const DEFAULT_PHASE = 'lp1'
+export const DEFAULT_PHASE = 'lp0'
 
 // The people of the project, each one an organisation with its contact details
-export const TEAM_ROLES = ['client', 'architect', 'structural', 'electrical', 'lab'] as const
+export const TEAM_ROLES = ['client', 'architect', 'planner', 'structural', 'electrical', 'lab'] as const
 export type TeamRole = (typeof TEAM_ROLES)[number]
-export type ContactField = 'name' | 'address' | 'phone' | 'email' | 'web'
+export type ContactField = 'name' | 'department' | 'street' | 'houseNumber' | 'postalCode' | 'city' | 'region' | 'country' | 'phone' | 'email' | 'web'
 export type Contact = Record<ContactField, string>
 
 export const DEFAULT_BELOW = 0
@@ -48,7 +48,6 @@ export interface PlanEntry {
 }
 
 export type Pending =
-  | { kind: 'replace-ifc'; file: JourneyFile }
   | { kind: 'replace-levels'; levels: Level[] }
   | { kind: 'fill-address'; address: AddressParts }
   | { kind: 'exit' }
@@ -94,6 +93,8 @@ export interface JourneyState {
   levelsEdited: boolean
   // The list of floors came from the linked IFC (so it goes away with it)
   levelsFromIfc: boolean
+  // Positions (in `levels`) of the model's floors the user switched off: left out of the project and its preview
+  skippedLevels: number[]
 
   linkedIfc: JourneyFile | null
   attachments: AttachmentEntry[]
@@ -119,7 +120,7 @@ export type JourneyEvent =
   | { type: 'editElevation'; index: number; elevation: number }
   | { type: 'editLevel'; index: number; patch: { name?: string; height?: number } }
   | { type: 'linkIfc'; file: JourneyFile }
-  | { type: 'confirmReplaceIfc' }
+  | { type: 'toggleLevel'; index: number }
   | { type: 'adoptLevels'; levels: Level[] | null }
   | { type: 'confirmReplaceLevels' }
   | { type: 'offerAddress'; link: string; address: AddressParts }
@@ -158,13 +159,14 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     askedLink: '',
     autoFilled: [],
     hoaiPhase: DEFAULT_PHASE,
-    team: {},
+    team: { planner: { ...DEFAULT_PLANNER } },
     catalog: [],
     below: DEFAULT_BELOW,
     above: DEFAULT_ABOVE,
     levels: build(DEFAULT_BELOW, DEFAULT_ABOVE, language),
     levelsEdited: false,
     levelsFromIfc: false,
+    skippedLevels: [],
     linkedIfc: null,
     attachments: [],
     plans: [],
@@ -175,7 +177,32 @@ export function initialState(language: Language, withFiles = false): JourneyStat
   }
 }
 
-export const EMPTY_CONTACT: Contact = { name: '', address: '', phone: '', email: '', web: '' }
+export const EMPTY_CONTACT: Contact = { name: '', department: '', street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '', phone: '', email: '', web: '' }
+
+// The planner of every project is the office that uses the app: its details come filled in
+export const DEFAULT_PLANNER: Contact = {
+  name: 'IBV Defièbre-Stefan',
+  department: '',
+  street: 'Im Biteh',
+  houseNumber: '16',
+  postalCode: '69124',
+  city: 'Heidelberg',
+  region: 'Baden-Württemberg',
+  country: 'Deutschland',
+  phone: '+49 6221 3437-0',
+  email: 'info@ibv-hd.de',
+  web: 'www.ibv-hd.de',
+}
+
+const defaultContact = (role: TeamRole): Contact => (role === 'planner' ? DEFAULT_PLANNER : EMPTY_CONTACT)
+
+// Has the user typed anything into this person's details, beyond what comes filled in?
+export const contactTouched = (role: TeamRole, contact: Partial<Contact> | undefined): boolean =>
+  (Object.keys(EMPTY_CONTACT) as ContactField[]).some(field => (contact?.[field] ?? defaultContact(role)[field]).trim() !== defaultContact(role)[field].trim())
+
+// The floors that go into the project: all of them, except the model's floors the user switched off
+export const includedLevels = (state: Pick<JourneyState, 'levels' | 'levelsFromIfc' | 'skippedLevels'>): Level[] =>
+  state.levelsFromIfc ? state.levels.filter((_, index) => !state.skippedLevels.includes(index)) : state.levels
 
 const countersOf = (levels: Level[]) => ({
   below: levels.filter(level => level.elevation < 0).length,
@@ -191,7 +218,7 @@ function hasAnswers(state: JourneyState): boolean {
     ) ||
     state.hoaiPhase !== DEFAULT_PHASE ||
     state.catalog.length > 0 ||
-    Object.values(state.team).some(contact => Object.values(contact ?? {}).some(value => value.trim() !== '')) ||
+    TEAM_ROLES.some(role => contactTouched(role, state.team[role])) ||
     state.projectTypes.length > 0 ||
     state.buildingUses.length > 0 ||
     state.levelsEdited ||
@@ -213,7 +240,7 @@ const LOCATION_FIELDS = new Set<string>(['street', 'postalCode', 'city'])
 const stepOf = (state: JourneyState): StepId => state.steps[state.index]
 
 // While a confirmation is open only its own answers (and clearing an error) do anything
-const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmFillAddress', 'confirmExit', 'clearError'])
+const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceLevels', 'confirmFillAddress', 'confirmExit', 'clearError'])
 
 export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
   // A journey that ended (finished or left) is not touched any more
@@ -336,27 +363,36 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     }
 
     // A linked model brings its own floors, so the files attached to the floors of this journey go
+    // Only one model can be linked: a new one simply takes the place of the current one
     case 'linkIfc':
-      return state.linkedIfc === null
-        ? { ...state, linkedIfc: event.file, plans: [], attachments: [] }
-        : { ...state, pending: { kind: 'replace-ifc', file: event.file } }
-
-    case 'confirmReplaceIfc':
-      return state.pending?.kind === 'replace-ifc' ? { ...state, linkedIfc: state.pending.file, plans: [], attachments: [], pending: null } : state
+      return { ...state, linkedIfc: event.file, plans: [], attachments: [] }
 
     case 'adoptLevels': {
       if (event.levels === null || event.levels.length === 0) return { ...state, notice: 'noLevels' }
       if (state.levelsEdited) return { ...state, pending: { kind: 'replace-levels', levels: event.levels } }
-      return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, levelsFromIfc: true, notice: null }
+      return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, levelsFromIfc: true, skippedLevels: [], notice: null }
+    }
+
+    // Only the floors of a linked model can be switched off, and at least one stays on
+    case 'toggleLevel': {
+      if (!state.levelsFromIfc || event.index < 0 || event.index >= state.levels.length) return state
+      if (state.skippedLevels.includes(event.index)) return { ...state, skippedLevels: state.skippedLevels.filter(index => index !== event.index) }
+      if (state.skippedLevels.length + 1 >= state.levels.length) return state
+      return { ...state, skippedLevels: [...state.skippedLevels, event.index] }
     }
 
     case 'confirmReplaceLevels':
       return state.pending?.kind === 'replace-levels'
-        ? { ...state, levels: state.pending.levels, ...countersOf(state.pending.levels), levelsEdited: false, levelsFromIfc: true, pending: null }
+        ? { ...state, levels: state.pending.levels, ...countersOf(state.pending.levels), levelsEdited: false, levelsFromIfc: true, skippedLevels: [], pending: null }
         : state
 
+    // A floor has one file at most, whatever its type: a new one takes the place of the one it had
     case 'addAttachment':
-      return { ...state, attachments: [...state.attachments.filter(item => item.file.name !== event.file.name), { file: event.file, levelName: event.levelName }] }
+      return {
+        ...state,
+        plans: state.plans.filter(plan => plan.levelName !== event.levelName),
+        attachments: [...state.attachments.filter(item => item.file.name !== event.file.name && item.levelName !== event.levelName), { file: event.file, levelName: event.levelName }],
+      }
 
     case 'removeAttachment':
       return { ...state, attachments: state.attachments.filter(item => item.file.name !== event.name) }
@@ -366,14 +402,15 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'unlinkIfc': {
       if (!state.levelsFromIfc) return { ...state, linkedIfc: null, notice: null }
       const levels = build(DEFAULT_BELOW, DEFAULT_ABOVE, state.language)
-      return { ...state, linkedIfc: null, notice: null, levels, ...countersOf(levels), levelsEdited: false, levelsFromIfc: false }
+      return { ...state, linkedIfc: null, notice: null, levels, ...countersOf(levels), levelsEdited: false, levelsFromIfc: false, skippedLevels: [] }
     }
 
     case 'addPlan':
       return {
         ...state,
+        attachments: state.attachments.filter(item => item.levelName !== event.levelName),
         plans: [
-          ...state.plans.filter(plan => plan.file.name !== event.file.name),
+          ...state.plans.filter(plan => plan.file.name !== event.file.name && plan.levelName !== event.levelName),
           { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } },
         ],
       }

@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { EMPTY_ADDRESS, postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
 import { CatalogTree } from '../projectSetup/CatalogTree'
-import { EMPTY_CONTACT, type ContactField, type JourneyEvent, type JourneyState, type TeamRole } from './journeyState.ts'
+import { EMPTY_CONTACT, includedLevels, type ContactField, type JourneyEvent, type JourneyState, type TeamRole } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
-import { canUsePickers, pickFiles, type IfcFileHandle } from '../fileAccess.ts'
+import { canUsePickers, pickFiles, pickIfcFile, type IfcFileHandle } from '../fileAccess.ts'
 import { noteHandle } from './underlay/planStore.ts'
 
 interface StepProps {
@@ -22,14 +22,21 @@ interface StepProps {
 
 const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
 const BUILDING_USES = ['residential', 'office', 'school', 'hospital', 'industrial', 'kindergarten', 'other']
-const PHASES = ['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9']
+const PHASES = ['lp0', 'lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9']
 // The people asked for: three groups; the planners are split by discipline
 const PLAN_TYPES = [{ description: 'PDF, DXF, DWG', accept: { 'application/octet-stream': ['.pdf', '.dxf', '.dwg'] } }]
 const PLANNERS: TeamRole[] = ['structural', 'electrical', 'lab']
-const CONTACT_FIELDS: ContactField[] = ['name', 'web', 'address', 'phone', 'email']
 
 // Moves focus to the question when a step opens, so keyboard and screen-reader users land on it.
 // A step that has a box to type in gives the focus to that box instead (`skipFocus`).
+// The floors line of the summary, counting only the floors that go into the project
+function summaryLevels(state: JourneyState, t: (key: string) => string): string {
+  const levels = includedLevels(state)
+  const below = levels.filter(level => level.elevation < 0).length
+  const above = levels.filter(level => level.elevation > 0).length
+  return `${below} ${t('journey.summary.below')} + ${levels.find(level => level.elevation === 0)?.name ?? '–'} + ${above} ${t('journey.summary.above')}`
+}
+
 function Heading({ id, children, skipFocus = false }: { id: string; children: string; skipFocus?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -43,7 +50,7 @@ function Heading({ id, children, skipFocus = false }: { id: string; children: st
   )
 }
 
-function Field({ label, value, onChange, testId, autoFocus, type = 'text', weight, placeholder, suggestion, onTakeSuggestion, right = false }: {
+function Field({ label, value, onChange, testId, autoFocus, type = 'text', weight, placeholder, suggestion, onTakeSuggestion, right = false, large = false }: {
   label: string
   value: string
   onChange: (value: string) => void
@@ -58,11 +65,13 @@ function Field({ label, value, onChange, testId, autoFocus, type = 'text', weigh
   onTakeSuggestion?: (value: string) => void
   // Text and label against the right edge (numbers)
   right?: boolean
+  // A bigger box: the main answer of a form
+  large?: boolean
 }) {
   const id = `journey-field-${testId ?? label}`
 
   return (
-    <div className={`journey-field${right ? ' is-right' : ''}`} style={weight ? { flex: weight } : undefined}>
+    <div className={`journey-field${right ? ' is-right' : ''}${large ? ' is-large' : ''}`} style={weight ? { flex: weight } : undefined}>
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
@@ -184,6 +193,8 @@ function Counter({ label, hint, value, max, lessLabel, moreLabel, disabled, onCh
   )
 }
 
+type DropItem = DataTransferItem & { getAsFileSystemHandle?: () => Promise<{ kind: string } | null> }
+
 // The files screen asks one thing: is there an architectural IFC? It is linked (and read for its floors).
 // Anything else, or a file that cannot be read, is reported and the screen goes on.
 function FilesStep({ state, dispatch, t }: StepProps) {
@@ -229,10 +240,36 @@ function FilesStep({ state, dispatch, t }: StepProps) {
     queue.current = queue.current.then(() => take(files))
   }
 
+  // With the browser's own dialog (or a drop) the file comes with a handle, so the project can find it again
+  // where it lies when it is reopened; without handles, a plain file box
+  const choose = async () => {
+    if (!canUsePickers()) {
+      inputRef.current?.click()
+      return
+    }
+
+    const picked = await pickIfcFile()
+    if (picked) {
+      noteHandle(picked.file, picked.handle)
+      enqueue([picked.file])
+    }
+  }
+
   const onDrop = (event: React.DragEvent) => {
     event.preventDefault()
     setDragging(false)
-    enqueue(event.dataTransfer.files)
+    // The handles must be asked for during the event itself, the list of items is empty afterwards
+    const items = Array.from(event.dataTransfer.items ?? []) as DropItem[]
+    const asking = items.map(item => (item.kind === 'file' && item.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : Promise.resolve(null)))
+    const files = Array.from(event.dataTransfer.files)
+
+    void Promise.all(asking).then(handles => {
+      files.forEach((file, index) => {
+        const handle = handles[index]
+        if (handle && handle.kind === 'file' && 'getFile' in handle) noteHandle(file, handle as unknown as IfcFileHandle)
+      })
+      enqueue(files)
+    })
   }
 
   return (
@@ -240,7 +277,7 @@ function FilesStep({ state, dispatch, t }: StepProps) {
       <Heading id="files">{t('journey.files.title')}</Heading>
       <p className="journey-sub">{t('journey.files.hint')}</p>
       <div
-        className={`journey-card journey-drop${dragging ? ' is-over' : ''}`}
+        className={`journey-card journey-drop${dragging ? ' is-over' : ''}${state.linkedIfc ? ' is-linked' : ''}`}
         data-testid="journey-drop"
         onDragOver={event => {
           event.preventDefault()
@@ -249,10 +286,38 @@ function FilesStep({ state, dispatch, t }: StepProps) {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
-        <span>{t('journey.files.drop')}</span>
-        <button type="button" className="journey-link" data-testid="journey-choose-files" onClick={() => inputRef.current?.click()}>
-          {t('journey.files.choose')}
+        <span className="journey-drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {state.linkedIfc ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" />}
+          </svg>
+        </span>
+        <span className="journey-drop-text">
+          {state.linkedIfc ? (
+            <>
+              <span className="journey-file-name" data-testid="journey-linked" title={state.linkedIfc.name}>
+                {state.linkedIfc.name}
+              </span>
+              <span className="journey-file-role">{t('journey.files.linked')}</span>
+            </>
+          ) : (
+            <span>{t('journey.files.drop')}</span>
+          )}
+        </span>
+        <button type="button" className="journey-drop-button" data-testid="journey-choose-files" onClick={() => void choose()}>
+          {state.linkedIfc ? t('journey.files.chooseOther') : t('journey.files.choose')}
         </button>
+        {state.linkedIfc && (
+          <button
+            type="button"
+            className="journey-drop-remove"
+            data-testid="journey-unlink"
+            title={t('journey.files.remove')}
+            aria-label={`${t('journey.files.remove')} ${state.linkedIfc.name}`}
+            onClick={() => dispatch({ type: 'unlinkIfc' })}
+          >
+            ×
+          </button>
+        )}
         <input
           ref={inputRef}
           type="file"
@@ -272,24 +337,6 @@ function FilesStep({ state, dispatch, t }: StepProps) {
         </p>
       )}
 
-      {state.linkedIfc && (
-        <div className="journey-card journey-file-list" data-testid="journey-file-list">
-          <div className="journey-file-row" data-testid="journey-linked">
-            <span className="journey-tag">IFC</span>
-            <span className="journey-file-name">{state.linkedIfc.name}</span>
-            <span className="journey-file-role">{t('journey.files.linked')}</span>
-            <button
-              type="button"
-              className="journey-link"
-              aria-label={`${t('journey.files.remove')} ${state.linkedIfc.name}`}
-              onClick={() => dispatch({ type: 'unlinkIfc' })}
-            >
-              {t('journey.files.remove')}
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="journey-card journey-file-help">
         <div className="journey-file-row">
           <span className="journey-tag">IFC</span>
@@ -300,29 +347,34 @@ function FilesStep({ state, dispatch, t }: StepProps) {
   )
 }
 
-// The files of one floor in the floors table: only their names, on one line (cut with "..." when they do not
-// fit, the whole name shows when the mouse rests on it), and the button to add more. A PDF or DXF is also drawn
-// behind the floor, and its scale and position are set later, in the viewer; a DWG is only attached.
+// The file of one floor in the floors table: one at most, whatever its type. Empty, a button to add it; with a
+// file, its name on one line (cut with "..." when it does not fit, the whole name shows when the mouse rests
+// on it) and one button to take it away. A PDF or DXF is also drawn behind the floor, and its scale and
+// position are set later, in the viewer; a DWG is only attached.
 function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const plans = state.plans.filter(plan => plan.levelName === levelName)
-  const attached = state.attachments.filter(item => item.levelName === levelName)
+  const plan = state.plans.find(item => item.levelName === levelName)
+  const attached = state.attachments.find(item => item.levelName === levelName)
+  const current = (plan?.file ?? attached?.file) as File | undefined
 
   const take = (files: { file: File; handle?: IfcFileHandle }[]) => {
     dispatch({ type: 'clearError' })
 
-    for (const { file, handle } of files) {
-      const kind = kindOfFile(file.name)
-      if (kind !== 'dwg' && kind !== 'pdf' && kind !== 'dxf') {
-        dispatch({ type: 'fileFailed', file, reason: 'unsupportedLevel' })
-        continue
-      }
+    // One file per floor: if several come, the first one is used
+    const first = files[0]
+    if (!first) return
 
-      // Where the file came from is kept, so the project can find it again when it is reopened
-      if (handle) noteHandle(file, handle)
-      if (kind === 'dwg') dispatch({ type: 'addAttachment', file, levelName })
-      else dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
+    const { file, handle } = first
+    const kind = kindOfFile(file.name)
+    if (kind !== 'dwg' && kind !== 'pdf' && kind !== 'dxf') {
+      dispatch({ type: 'fileFailed', file, reason: 'unsupportedLevel' })
+      return
     }
+
+    // Where the file came from is kept, so the project can find it again when it is reopened
+    if (handle) noteHandle(file, handle)
+    if (kind === 'dwg') dispatch({ type: 'addAttachment', file, levelName })
+    else dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
   }
 
   // With the browser's own file dialog the file comes with a handle; without it, a plain file box
@@ -332,30 +384,32 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
       return
     }
 
-    const picked = await pickFiles(PLAN_TYPES)
+    const picked = await pickFiles(PLAN_TYPES, false)
     if (picked) take(picked)
   }
 
-  const chip = (file: File, onRemove: () => void, testId: string) => (
-    <span className="journey-chip" key={file.name} data-testid={testId} title={file.name}>
-      <span className="journey-chip-name">{file.name}</span>
-      <button type="button" className="journey-chip-remove" aria-label={`${t('journey.files.remove')} ${file.name}`} onClick={onRemove}>
-        ×
-      </button>
-    </span>
-  )
+  const remove = () => {
+    if (plan) dispatch({ type: 'removePlan', name: plan.file.name })
+    if (attached) dispatch({ type: 'removeAttachment', name: attached.file.name })
+  }
 
   return (
     <div className="journey-level-files" data-testid="journey-level-files">
-      {plans.map(plan => chip(plan.file as File, () => dispatch({ type: 'removePlan', name: plan.file.name }), 'journey-plan'))}
-      {attached.map(item => chip(item.file as File, () => dispatch({ type: 'removeAttachment', name: item.file.name }), 'journey-attachment'))}
-      <button type="button" className="journey-link journey-level-add" data-testid="journey-level-add-file" aria-label={`${t('journey.levels.fileFor')} ${levelName}`} onClick={() => void choose()}>
-        {t('journey.levels.addFile')}
-      </button>
+      {current ? (
+        <span className="journey-chip" data-testid={plan ? 'journey-plan' : 'journey-attachment'} title={current.name}>
+          <span className="journey-chip-name">{current.name}</span>
+          <button type="button" className="journey-chip-remove" data-testid="journey-level-remove-file" title={t('journey.files.remove')} aria-label={`${t('journey.files.remove')} ${current.name}`} onClick={remove}>
+            ×
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="journey-link journey-level-add" data-testid="journey-level-add-file" aria-label={`${t('journey.levels.fileFor')} ${levelName}`} onClick={() => void choose()}>
+          {t('journey.levels.addFile')}
+        </button>
+      )}
       <input
         ref={inputRef}
         type="file"
-        multiple
         accept=".pdf,.dxf,.dwg"
         hidden
         data-testid="journey-level-file-input"
@@ -368,22 +422,44 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
   )
 }
 
-// One person of the project: name and contact details
+// One person of the project: name, department, address and contact details, one block under the other
 function ContactForm({ role, state, dispatch, t }: StepProps & { role: TeamRole }) {
   const contact = { ...EMPTY_CONTACT, ...state.team[role] }
+  const field = (name: ContactField, label: string, extra: { weight?: number; right?: boolean; large?: boolean; type?: string } = {}) => (
+    <Field
+      key={name}
+      label={label}
+      testId={`journey-team-${role}-${name}`}
+      type={extra.type ?? 'text'}
+      weight={extra.weight}
+      right={extra.right}
+      large={extra.large}
+      value={contact[name]}
+      onChange={value => dispatch({ type: 'setContact', role, field: name, value })}
+    />
+  )
 
   return (
     <div className="journey-contact" data-testid={`journey-contact-${role}`}>
-      {CONTACT_FIELDS.map(field => (
-        <Field
-          key={field}
-          label={t(`journey.team.${field}`)}
-          testId={`journey-team-${role}-${field}`}
-          type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : field === 'web' ? 'url' : 'text'}
-          value={contact[field]}
-          onChange={value => dispatch({ type: 'setContact', role, field, value })}
-        />
-      ))}
+      {field('name', t('journey.team.name'), { large: true })}
+      {field('department', t('journey.team.department'))}
+      <div className="journey-row">
+        {field('street', t('journey.place.street'), { weight: 3 })}
+        {field('houseNumber', t('journey.place.houseNumber'), { weight: 1, right: true })}
+      </div>
+      <div className="journey-row">
+        {field('postalCode', t('journey.place.postalCode'), { weight: 1 })}
+        {field('city', t('journey.place.city'), { weight: 2 })}
+      </div>
+      <div className="journey-row">
+        {field('region', t('journey.place.region'))}
+        {field('country', t('journey.place.country'))}
+      </div>
+      <div className="journey-row">
+        {field('phone', t('journey.team.phone'), { type: 'tel' })}
+        {field('email', t('journey.team.email'), { type: 'email' })}
+        {field('web', t('journey.team.web'), { type: 'url' })}
+      </div>
     </div>
   )
 }
@@ -392,7 +468,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
   const step = state.steps[state.index]
   const [touched, setTouched] = useState(false)
   // The team group that is open (one at a time), and the planner disciplines that are switched on
-  const [openRole, setOpenRole] = useState<'client' | 'architect' | 'planner'>('client')
+  const [openRole, setOpenRole] = useState<'client' | 'architect' | 'planner' | 'more'>('client')
   const [planners, setPlanners] = useState<TeamRole[]>(() => PLANNERS.filter(role => Object.values(state.team[role] ?? {}).some(value => value !== '')))
 
   // Tabbing through a box that shows a grey suggestion takes it
@@ -514,6 +590,10 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
       // The floors of a linked model are the model's: shown, not changed
       const locked = state.levelsFromIfc
       const anchored = state.levels.some(level => level.elevation === 0)
+      // The counters show the floors that go into the project
+      const used = includedLevels(state)
+      const belowCount = used.filter(level => level.elevation < 0).length
+      const aboveCount = used.filter(level => level.elevation > 0).length
 
       return (
         <div className="journey-levels-body">
@@ -526,7 +606,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
               testId="journey-below"
               label={t('journey.levels.below')}
               hint={t('journey.levels.belowHint')}
-              value={state.below}
+              value={belowCount}
               max={MAX_BELOW}
               lessLabel={t('journey.levels.belowLess')}
               moreLabel={t('journey.levels.belowMore')}
@@ -537,7 +617,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
               testId="journey-above"
               label={t('journey.levels.above')}
               hint={t('journey.levels.aboveHint')}
-              value={state.above}
+              value={aboveCount}
               max={MAX_ABOVE}
               lessLabel={t('journey.levels.aboveLess')}
               moreLabel={t('journey.levels.aboveMore')}
@@ -549,6 +629,11 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
             <table className="journey-table" data-testid="journey-levels-table">
               <thead>
                 <tr>
+                  {locked && (
+                    <th scope="col" className="journey-check-col">
+                      <span className="journey-sr-only">{t('journey.levels.colInclude')}</span>
+                    </th>
+                  )}
                   <th scope="col">{t('journey.levels.colName')}</th>
                   <th scope="col" className="journey-num-col">
                     {t('journey.levels.colElevation')}
@@ -558,7 +643,19 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
               </thead>
               <tbody>
                 {state.levels.map((level, index) => (
-                  <tr key={index} data-testid="journey-level-row">
+                  <tr key={index} data-testid="journey-level-row" className={locked && state.skippedLevels.includes(index) ? 'is-skipped' : undefined}>
+                    {locked && (
+                      <td className="journey-check-col">
+                        <input
+                          type="checkbox"
+                          className="journey-level-check"
+                          data-testid="journey-level-include"
+                          checked={!state.skippedLevels.includes(index)}
+                          aria-label={`${t('journey.levels.include')} ${level.name}`}
+                          onChange={() => dispatch({ type: 'toggleLevel', index })}
+                        />
+                      </td>
+                    )}
                     <td>
                       <NameInput
                         label={`${t('journey.levels.colName')} ${index + 1}`}
@@ -591,7 +688,8 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
     }
 
     case 'team': {
-      const groups = ['client', 'architect', 'planner'] as const
+      // Client, architect and planner are always there; the specialist planners are an optional panel
+      const groups = ['client', 'architect', 'planner', 'more'] as const
       const filled = (role: TeamRole) => Object.values(state.team[role] ?? {}).some(value => value.trim() !== '')
 
       return (
@@ -601,7 +699,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
           <div className="journey-team">
             {groups.map(id => {
               const open = openRole === id
-              const roles: TeamRole[] = id === 'planner' ? PLANNERS : [id]
+              const roles: TeamRole[] = id === 'more' ? PLANNERS : [id]
 
               return (
                 <div className={`journey-card journey-team-group${open ? ' is-open' : ''}`} key={id} data-testid={`journey-team-group-${id}`}>
@@ -613,8 +711,8 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
                       </span>
                     )}
                   </button>
-                  {open && id !== 'planner' && <ContactForm role={id} state={state} dispatch={dispatch} t={t} />}
-                  {open && id === 'planner' && (
+                  {open && id !== 'more' && <ContactForm role={id} state={state} dispatch={dispatch} t={t} />}
+                  {open && id === 'more' && (
                     <>
                       <div className="journey-team-chips" role="group" aria-label={t('journey.team.planners')}>
                         {PLANNERS.map(role => (
@@ -665,7 +763,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
                   data-testid={`journey-phase-${phase}`}
                   onClick={() => toggle('hoaiPhase', phase)}
                 >
-                  <span className="journey-phase-dot">{i + 1}</span>
+                  <span className="journey-phase-dot">{phase.slice(2)}</span>
                   <span>{t(`setup.option.hoaiPhase.${phase}`)}</span>
                   {selected && <span className="journey-phase-here">{t('journey.phase.here')}</span>}
                 </button>
@@ -677,16 +775,16 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
 
     case 'catalog':
       return (
-        <>
+        <div className="journey-catalog-body">
           <Heading id={step}>{t('journey.catalog.title')}</Heading>
           <p className="journey-sub">{t('journey.catalog.hint')}</p>
           <div className="journey-card journey-catalog" data-testid="journey-catalog">
             <CatalogTree selected={state.catalog} onToggle={id => dispatch({ type: 'toggleCatalog', id })} t={t} testId="journey-catalog" />
           </div>
-          <p className="journey-sub" role="status" data-testid="journey-catalog-count">
+          <p className="journey-sub journey-catalog-count" role="status" data-testid="journey-catalog-count">
             {state.catalog.length} {t('journey.catalog.selected')}
           </p>
-        </>
+        </div>
       )
 
     case 'summary': {
@@ -694,7 +792,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
         [t('setup.field.projectName'), state.name.trim()],
         [t('setup.field.projectType'), state.projectTypes.map(type => t(`setup.option.projectType.${type}`)).join(', ')],
         [t('setup.field.buildingUse'), state.buildingUses.map(use => t(`setup.option.buildingUse.${use}`)).join(', ')],
-        [t('journey.summary.levels'), `${state.below} ${t('journey.summary.below')} + ${state.levels.find(level => level.elevation === 0)?.name ?? '–'} + ${state.above} ${t('journey.summary.above')}`],
+        [t('journey.summary.levels'), summaryLevels(state, t)],
         [t('journey.summary.place'), [streetLine(state), postalCityLine(state), stateCountryLine(state)].filter(part => part !== '').join(', ')],
         [t('setup.field.client'), state.team.client?.name ?? ''],
         [t('setup.field.hoaiPhase'), state.hoaiPhase ? t(`setup.option.hoaiPhase.${state.hoaiPhase}`) : ''],

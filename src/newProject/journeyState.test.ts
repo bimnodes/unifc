@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from './levels.ts'
-import { DEFAULT_ABOVE, DEFAULT_BELOW, STEPS_WITH_FILES, STEPS_WITHOUT_FILES, initialState, reduce, type JourneyEvent, type JourneyState } from './journeyState.ts'
+import { DEFAULT_ABOVE, DEFAULT_BELOW, STEPS_WITH_FILES, STEPS_WITHOUT_FILES, DEFAULT_PLANNER, EMPTY_CONTACT, includedLevels, initialState, reduce, type JourneyEvent, type JourneyState } from './journeyState.ts'
 
 const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) => events.reduce(reduce, state)
 const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
@@ -100,20 +100,13 @@ test('editing a height recomputes the elevations', () => {
   assert.deepEqual(state.levels.map(level => level.elevation), [7, 4, 0])
 })
 
-test('the first IFC links at once; a second one asks before replacing the first', () => {
+test('a second IFC replaces the first one without asking', () => {
   const first = run([{ type: 'linkIfc', file: file('a.ifc') }])
   assert.equal(first.linkedIfc?.name, 'a.ifc')
-  assert.equal(first.pending, null)
 
-  const asking = reduce(first, { type: 'linkIfc', file: file('b.ifc') })
-  assert.equal(asking.linkedIfc?.name, 'a.ifc')
-  assert.deepEqual(asking.pending, { kind: 'replace-ifc', file: file('b.ifc') })
-
-  const replaced = reduce(asking, { type: 'confirmReplaceIfc' })
-  assert.equal(replaced.linkedIfc?.name, 'b.ifc')
-  assert.equal(replaced.pending, null)
-
-  assert.equal(reduce(asking, { type: 'dismiss' }).linkedIfc?.name, 'a.ifc')
+  const second = reduce(first, { type: 'linkIfc', file: file('b.ifc') })
+  assert.equal(second.linkedIfc?.name, 'b.ifc')
+  assert.equal(second.pending, null)
 })
 
 test('the levels of a linked IFC replace the default ones and set the counters', () => {
@@ -160,16 +153,14 @@ test('an unreadable file is not added, leaves an error message and the journey s
   assert.equal(reduce(before, { type: 'fileFailed', file: file('x.txt'), reason: 'unsupported' }).errorKey, 'journey.error.unsupported')
 })
 
-test('attachments replace a file of the same name; plans start at scale 1 on the origin', () => {
+test('a file of the same name moves to the new floor; plans start at scale 1 on the origin', () => {
   const state = run([
     { type: 'addAttachment', file: file('a.dwg'), levelName: 'EG' },
-    { type: 'addAttachment', file: file('b.pdf'), levelName: 'EG' },
     { type: 'addAttachment', file: file('a.dwg'), levelName: '1. Obergeschoss' },
     { type: 'addPlan', file: file('c.pdf'), levelName: 'EG', page: 2 },
   ])
 
-  assert.deepEqual(state.attachments.map(item => item.file.name), ['b.pdf', 'a.dwg'])
-  assert.equal(state.attachments[1].levelName, '1. Obergeschoss')
+  assert.deepEqual(state.attachments.map(item => [item.file.name, item.levelName]), [['a.dwg', '1. Obergeschoss']])
   assert.deepEqual(state.plans, [{ file: file('c.pdf'), levelName: 'EG', page: 2, scale: 1, offset: { x: 0, y: 0 } }])
 })
 
@@ -180,7 +171,7 @@ test('contact details are set one by one for each role', () => {
     { type: 'setContact', role: 'lab', field: 'phone', value: '+49 30 1234' },
   ])
 
-  assert.deepEqual(state.team.client, { name: 'Ana', address: '', phone: '', email: 'ana@example.com', web: '' })
+  assert.deepEqual(state.team.client, { ...EMPTY_CONTACT, name: 'Ana', email: 'ana@example.com' })
   assert.equal(state.team.lab?.phone, '+49 30 1234')
   assert.equal(state.team.architect, undefined)
 })
@@ -188,7 +179,7 @@ test('contact details are set one by one for each role', () => {
 test('the first phase is selected from the start, and choosing it is not an answer to lose', () => {
   const state = initialState('de')
 
-  assert.equal(state.hoaiPhase, 'lp1')
+  assert.equal(state.hoaiPhase, 'lp0')
   assert.equal(reduce(state, { type: 'requestExit' }).done, 'exit')
   assert.equal(reduce(reduce(state, { type: 'set', field: 'hoaiPhase', value: 'lp3' }), { type: 'requestExit' }).pending?.kind, 'exit')
 })
@@ -213,11 +204,11 @@ test('renaming a floor keeps its files; removing the floor drops them; linking a
   const start = run([
     { type: 'editLevel', index: 0, patch: { name: 'Dachgeschoss' } },
     { type: 'addAttachment', file: file('a.dwg'), levelName: 'Dachgeschoss' },
-    { type: 'addPlan', file: file('p.pdf'), levelName: 'Dachgeschoss', page: 1 },
+    { type: 'addPlan', file: file('p.pdf'), levelName: '1. Obergeschoss', page: 1 },
   ])
   const renamed = reduce(start, { type: 'editLevel', index: 0, patch: { name: 'Dach' } })
   assert.equal(renamed.attachments[0].levelName, 'Dach')
-  assert.equal(renamed.plans[0].levelName, 'Dach')
+  assert.equal(renamed.plans[0].levelName, '1. Obergeschoss')
 
   const smaller = reduce(renamed, { type: 'setCounters', below: 0, above: 0 })
   assert.deepEqual([smaller.attachments.length, smaller.plans.length], [0, 0])
@@ -378,17 +369,14 @@ test('unlinking an IFC whose floors were never adopted leaves the floors of the 
   assert.deepEqual(state.levels, build(1, 3, 'de'))
 })
 
-test('a linked IFC, its floors adopted, then replaced after confirming', () => {
+test('replacing the linked IFC drops the files attached to the floors of the old one', () => {
   const state = run([
     { type: 'linkIfc', file: file('a.ifc') },
+    { type: 'addAttachment', file: file('x.dwg'), levelName: 'EG' },
     { type: 'linkIfc', file: file('b.ifc') },
   ])
-  assert.equal(state.linkedIfc?.name, 'a.ifc')
-  assert.equal(state.pending?.kind, 'replace-ifc')
-
-  const confirmed = reduce(state, { type: 'confirmReplaceIfc' })
-  assert.equal(confirmed.linkedIfc?.name, 'b.ifc')
-  assert.equal(confirmed.pending, null)
+  assert.equal(state.linkedIfc?.name, 'b.ifc')
+  assert.deepEqual(state.attachments, [])
 })
 
 test('removing the linked model clears the notice about its missing floors', () => {
@@ -548,4 +536,64 @@ test('boxes taken from a suggestion are not words of the user: a new street take
 
   // Taking a suggestion for a box that already has text changes nothing
   assert.equal(reduce(state, taken('city', 'Berlin')), state)
+})
+
+test('floors of a linked IFC can be switched off, and the project leaves them out', () => {
+  const linked = build(1, 2, 'de')
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: linked }])
+  assert.deepEqual(state.skippedLevels, [])
+  assert.equal(includedLevels(state).length, 4)
+
+  const off = reduce(state, { type: 'toggleLevel', index: 0 })
+  assert.deepEqual(includedLevels(off).map(level => level.name), linked.slice(1).map(level => level.name))
+  assert.equal(includedLevels(reduce(off, { type: 'toggleLevel', index: 0 })).length, 4)
+})
+
+test('without a linked IFC no floor can be switched off', () => {
+  const state = run([{ type: 'toggleLevel', index: 0 }])
+  assert.deepEqual(state.skippedLevels, [])
+  assert.equal(includedLevels(state).length, state.levels.length)
+})
+
+test('the last floor left on cannot be switched off', () => {
+  const state = run([{ type: 'adoptLevels', levels: build(0, 1, 'de') }, { type: 'toggleLevel', index: 0 }, { type: 'toggleLevel', index: 1 }])
+  assert.equal(includedLevels(state).length, 1)
+})
+
+test('the choice of floors starts over with another model or when the model is removed', () => {
+  const off = run([{ type: 'adoptLevels', levels: build(0, 2, 'de') }, { type: 'toggleLevel', index: 1 }])
+  assert.deepEqual(off.skippedLevels, [1])
+  assert.deepEqual(reduce(off, { type: 'adoptLevels', levels: build(0, 3, 'de') }).skippedLevels, [])
+  assert.deepEqual(reduce(off, { type: 'unlinkIfc' }).skippedLevels, [])
+})
+
+test('the planner comes filled in with the office details, and that is not an answer to lose', () => {
+  const state = initialState('de')
+
+  assert.deepEqual(state.team.planner, DEFAULT_PLANNER)
+  assert.equal(DEFAULT_PLANNER.name, 'IBV Defièbre-Stefan')
+  assert.equal(`${DEFAULT_PLANNER.street} ${DEFAULT_PLANNER.houseNumber}`, 'Im Biteh 16')
+  assert.equal(`${DEFAULT_PLANNER.postalCode} ${DEFAULT_PLANNER.city}`, '69124 Heidelberg')
+  assert.equal(reduce(state, { type: 'requestExit' }).done, 'exit')
+
+  // Changing it is one
+  const edited = run([{ type: 'setContact', role: 'planner', field: 'phone', value: '1' }])
+  assert.equal(reduce(edited, { type: 'requestExit' }).pending?.kind, 'exit')
+})
+
+test('a floor holds one file at most, whatever its type: a new one takes the place of the old one', () => {
+  const state = run([
+    { type: 'addAttachment', file: file('a.dwg'), levelName: 'EG' },
+    { type: 'addPlan', file: file('b.pdf'), levelName: 'EG', page: 1 },
+  ])
+  assert.deepEqual(state.attachments, [])
+  assert.deepEqual(state.plans.map(plan => plan.file.name), ['b.pdf'])
+
+  const back = reduce(state, { type: 'addAttachment', file: file('c.dwg'), levelName: 'EG' })
+  assert.deepEqual(back.plans, [])
+  assert.deepEqual(back.attachments.map(item => item.file.name), ['c.dwg'])
+
+  // The files of other floors stay
+  const other = reduce(back, { type: 'addPlan', file: file('d.pdf'), levelName: 'OG1', page: 1 })
+  assert.equal(other.attachments.length + other.plans.length, 2)
 })

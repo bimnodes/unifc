@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Box3, Color as ThreeColor, Vector3 } from 'three'
+import { Box3, Color as ThreeColor, Plane, Vector3 } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
@@ -11,7 +11,7 @@ import { writeProject } from './projectSetup/ifcNativeWrite'
 import { readCatalogSelection } from './projectSetup/ifcCatalog'
 import { readPlanRefs, readProjectId, writePlanPlacements, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
 import { PlanDialog } from './newProject/underlay/PlanDialog'
-import { noteHandle, recallPlan, rememberPlan } from './newProject/underlay/planStore'
+import { askLinked, noteHandle, recallLinked, recallPlan, rememberLinked, rememberPlan, type PlanHandle } from './newProject/underlay/planStore'
 import './newProject/new-project-journey.css'
 import { writeCatalog } from './projectSetup/ifcCatalogWrite'
 import { toggleCatalogNode } from './newProject/catalog/hlsk'
@@ -19,10 +19,11 @@ import { readLinkedReference } from './newProject/linkedReference'
 import type { ResolvedPlan } from './newProject/underlay/planMesh'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
+import type { PlanView } from './projectSetup/planSets'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
-import { canUsePickers, pickFiles, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
+import { canUsePickers, pickIfcFile, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
 
 const NO_PLANS: ResolvedPlan[] = []
 
@@ -48,8 +49,6 @@ interface IFCViewerProps {
   // Opens the file saved under another name, replacing the current session
   onReopen: (file: File, handle: IfcFileHandle) => void
 }
-
-const PLAN_TYPES = [{ description: 'PDF, DXF', accept: { 'application/octet-stream': ['.pdf', '.dxf'] } }]
 
 const buttonStyle = {
   padding: '8px 16px',
@@ -133,21 +132,26 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [planChanges, setPlanChanges] = useState<Record<string, PlanPlacement>>({})
   const [planDirty, setPlanDirty] = useState(false)
   const [adjusting, setAdjusting] = useState<string | null>(null)
-  const planInputRef = useRef<HTMLInputElement>(null)
-  const planPickFor = useRef<string | null>(null)
   const triedPlans = useRef(new Set<string>())
   const planFile = (planRef: PlanRef): File | undefined => plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
   const placementOf = (planRef: PlanRef): PlanPlacement => planChanges[planRef.id] ?? planRef
+  // The view of the Plans section on screen: a floor plan of one level, or 3D (null is plain 3D too)
+  const [planView, setPlanView] = useState<PlanView | null>(null)
+  // Counts the models that finished loading: a floor plan frames the building again once it is there
+  const [modelsLoaded, setModelsLoaded] = useState(0)
+  // The files under the floors never show in the 3D view: only in the floor plan of their own level
   const allPlans = useMemo(
     () =>
-      planRefs.flatMap(planRef => {
-        const file = plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
-        const { page, scale, offset } = planChanges[planRef.id] ?? planRef
-        return file ? [{ file, page, scale, offset, elevation: planRef.elevation }] : []
-      }),
-    [plans, planRefs, loadedPlans, planChanges]
+      planView?.kind !== 'plan'
+        ? NO_PLANS
+        : planRefs.flatMap(planRef => {
+            if (planRef.levelName !== planView.level.name || Math.abs(planRef.elevation - planView.level.elevation) > 1e-6) return []
+            const file = plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
+            const { page, scale, offset } = planChanges[planRef.id] ?? planRef
+            return file ? [{ file, page, scale, offset, elevation: planRef.elevation }] : []
+          }),
+    [plans, planRefs, loadedPlans, planChanges, planView]
   )
-  const lookedAtPlans = useRef(false)
   useEffect(() => {
     for (const plan of plans) void rememberPlan(projectId, plan.file)
   }, [plans, projectId])
@@ -160,6 +164,46 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   }, [planRefs, plans, projectId])
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
+  // The linked model is remembered by where it lies; a reopened project looks for it there by itself. If the
+  // browser wants a go-ahead first, the banner offers a single button for it.
+  const [pendingLinked, setPendingLinked] = useState<PlanHandle | null>(null)
+  useEffect(() => {
+    if (referenceFile) void rememberLinked(projectId, referenceFile)
+  }, [referenceFile, projectId])
+  useEffect(() => {
+    if (referenceFile || !linkedName || !projectId) return
+    let alive = true
+    void recallLinked(projectId, linkedName).then(({ file, handle }) => {
+      if (!alive) return
+      if (file) setReferenceFile(current => current ?? file)
+      else if (handle) setPendingLinked(handle)
+    })
+    return () => {
+      alive = false
+    }
+    // Only when the project (or the name it links to) changes: picking a file by hand must not trigger a search
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, linkedName])
+  async function chooseLinked() {
+    if (pendingLinked) {
+      const file = await askLinked(pendingLinked)
+      if (file) {
+        setReferenceFile(file)
+        setPendingLinked(null)
+        return
+      }
+    }
+    if (!canUsePickers()) {
+      referenceInputRef.current?.click()
+      return
+    }
+    const picked = await pickIfcFile()
+    if (picked) {
+      noteHandle(picked.file, picked.handle)
+      setPendingLinked(null)
+      setReferenceFile(picked.file)
+    }
+  }
   const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile || referenceResult.viewer !== viewerReady ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -384,13 +428,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     }
   }
 
-  // A plan file the user pointed at: it is drawn now, and remembered for the next time
-  function takePlan(id: string, file: File, handle?: IfcFileHandle) {
-    if (handle) noteHandle(file, handle)
-    setLoadedPlans(current => ({ ...current, [id]: file }))
-    void rememberPlan(projectId, file)
-  }
-
   function downloadIfc() {
     // ifcBytes of a huge file is only what the panels read: saving it would write a truncated IFC
     if (hugeFile) {
@@ -409,24 +446,36 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   }
 
 
-  // The background plans, lying on their floors
-  const plansDrawn = usePlanMeshes(
-    () => (viewerReady as any)?.context?.getScene() ?? null,
-    viewerReady,
-    allPlans,
-    built => {
-      // A project made here has no model of its own: look at the plans (once, when they arrive)
-      const controls = (viewerReady as any)?.context?.ifcCamera?.cameraControls
-      if (lookedAtPlans.current || built.length === 0 || !controls || referenceFile) return
-      lookedAtPlans.current = true
-      const box = new Box3()
-      built.forEach(mesh => box.expandByObject(mesh))
-      const center = box.getCenter(new Vector3())
-      const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1)
-      const eye = center.clone().add(new Vector3(0.4, 1, 0.6).normalize().multiplyScalar(radius * 2.4))
-      void controls.setLookAt(eye.x, eye.y, eye.z, center.x, center.y, center.z, false)
+  // The floor plan of a level, drawn on its floor
+  const plansDrawn = usePlanMeshes(() => (viewerReady as any)?.context?.getScene() ?? null, viewerReady, allPlans, () => {})
+
+  // A floor plan looks straight down at its level (orthographic, the building cut just above the floor);
+  // any other view is the free 3D one again
+  useEffect(() => {
+    const context = (viewerReady as any)?.context
+    const renderer = context?.getRenderer?.()
+    const camera = context?.ifcCamera
+    const controls = camera?.cameraControls
+    if (!renderer || !camera || !controls) return
+
+    if (planView?.kind !== 'plan') {
+      renderer.clippingPlanes = []
+      camera.projection = 0
+      return
     }
-  )
+
+    const floor = planView.level.elevation
+    renderer.clippingPlanes = [new Plane(new Vector3(0, -1, 0), floor + 1.5), new Plane(new Vector3(0, 1, 0), -(floor - 0.2))]
+
+    const box = new Box3()
+    context.getScene().traverse((object: any) => {
+      if (object.isMesh && object.name !== 'unifc-plan' && object.visible) box.expandByObject(object)
+    })
+    const center = box.isEmpty() ? new Vector3(0, floor, 0) : box.getCenter(new Vector3())
+    const extent = box.isEmpty() ? 20 : Math.max(box.getSize(new Vector3()).x, box.getSize(new Vector3()).z, 1)
+    camera.projection = 1
+    void controls.setLookAt(center.x, floor + extent * 1.5, center.z + 0.001, center.x, floor, center.z, false)
+  }, [planView, viewerReady, modelsLoaded])
 
   // The linked model: a worker reads it from disk and its geometry fills in next to the project's own
   useEffect(() => {
@@ -629,6 +678,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           const model = await (viewer as any).IFC.loader.parse(whole ? ifcBytes.buffer : ifcBytes.slice().buffer)
           ;(viewer as any).IFC.addIfcModel(model)
           ;(viewer as any).context.fitToFrame()
+          setModelsLoaded(count => count + 1)
 
           if (!spacesHiddenRef.current) {
             spacesHiddenRef.current = true
@@ -940,6 +990,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           onSelectObjects={(ids, label) => void selectObjects(ids, label)}
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
+          planView={planView?.id ?? null}
+          onPlanView={setPlanView}
         />
         <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           <div style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 5 }}>
@@ -958,8 +1010,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
                 </span>
                 {(referenceStatus === 'missing' || referenceStatus === 'failed') && (
                   <>
-                    <button data-testid="linked-pick" onClick={() => referenceInputRef.current?.click()} style={buttonStyle}>
-                      {t('viewer.linked.pick')}
+                    <button data-testid="linked-pick" onClick={() => void chooseLinked()} style={buttonStyle}>
+                      {pendingLinked ? t('viewer.linked.allow') : t('viewer.linked.pick')}
                     </button>
                     <input
                       ref={referenceInputRef}
@@ -977,53 +1029,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
                 )}
               </div>
             )}
-            {planRefs.map(planRef => {
-              const file = planFile(planRef)
-              return (
-                <div
-                  key={planRef.id}
-                  role="status"
-                  data-testid={file ? 'plan-row' : 'plan-banner'}
-                  style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px' }}
-                >
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${planRef.name} (${planRef.levelName})`}>
-                    {t('viewer.plan.name')} <strong>{planRef.name}</strong> ({planRef.levelName}){file ? '' : ` · ${t('viewer.linked.missing')}`}
-                  </span>
-                  {file ? (
-                    <button data-testid="plan-adjust" onClick={() => setAdjusting(planRef.id)} style={buttonStyle}>
-                      {t('journey.plan.configure')}
-                    </button>
-                  ) : (
-                    <button
-                      data-testid="plan-pick"
-                      onClick={async () => {
-                        planPickFor.current = planRef.id
-                        // The browser's own dialog gives a handle, so the file can be found again next time
-                        const picked = canUsePickers() ? await pickFiles(PLAN_TYPES) : null
-                        if (!canUsePickers()) planInputRef.current?.click()
-                        else if (picked?.[0]) takePlan(planRef.id, picked[0].file, picked[0].handle)
-                      }}
-                      style={buttonStyle}
-                    >
-                      {t('viewer.linked.pick')}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-            <input
-              ref={planInputRef}
-              type="file"
-              accept=".pdf,.dxf"
-              hidden
-              data-testid="plan-input"
-              onChange={event => {
-                const file = event.target.files?.[0]
-                const id = planPickFor.current
-                if (file && id) takePlan(id, file)
-                event.target.value = ''
-              }}
-            />
           </div>
           {hugeFile && (
             <p role="status" style={{ position: 'absolute', inset: 'auto 24px 24px', margin: 0, padding: '12px 16px', borderRadius: '8px', background: 'white', border: '1px solid #e5e7eb', color: '#374151', fontSize: '14px', zIndex: 5 }}>
