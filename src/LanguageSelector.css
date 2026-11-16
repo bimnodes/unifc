@@ -21,7 +21,7 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  background-color: white;
+  background-color: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: var(--shadow-lg);

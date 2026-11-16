@@ -44,9 +44,10 @@ interface IFCViewerProps {
 
 const buttonStyle = {
   padding: '8px 16px',
-  border: '1px solid #e5e7eb',
+  border: '1px solid var(--border)',
   borderRadius: '6px',
-  background: 'white',
+  background: 'var(--bg)',
+  color: 'var(--text-primary)',
   cursor: 'pointer',
   fontSize: '14px'
 } as const
@@ -170,8 +171,17 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       let saved: IfcFileHandle | null = null
 
       if (mode === 'saveAs') {
-        saved = await pickSaveTarget(fileName, target ?? undefined)
-        if (!saved) return
+        try {
+          saved = await pickSaveTarget(fileName, target ?? undefined)
+        } catch (error) {
+          // The browser refused its save dialog: an ordinary download still saves the file
+          console.error('Save dialog failed, downloading instead:', error)
+          mode = 'download'
+        }
+        if (mode === 'saveAs' && !saved) return
+      }
+
+      if (mode === 'saveAs' && saved) {
         // The new file name becomes the project name, so the reopened file shows it as its title
         const base = saved.name.replace(/[.]ifc$/i, '')
         if (base !== safeFileName(title)) values = { ...setup, projectName: base }
@@ -185,7 +195,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         const link = document.createElement('a')
         link.href = url
         link.download = fileName
+        // Attached to the page: Safari and Firefox ignore the click of a loose link
+        document.body.appendChild(link)
         link.click()
+        link.remove()
         // Not right away: some browsers start fetching the blob after click() returns
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
       } else {
@@ -795,7 +808,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <header style={{ padding: '16px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <header style={{ padding: '16px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
           <UniFCLogo size={40} />
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', minWidth: 0 }}>
@@ -833,7 +846,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         <div
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="overwrite-title" style={{ background: 'white', borderRadius: '10px', padding: '24px', maxWidth: '420px', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="overwrite-title" style={{ background: 'var(--bg)', color: 'var(--text-primary)', borderRadius: '10px', padding: '24px', maxWidth: '420px', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
             <h2 id="overwrite-title" style={{ margin: '0 0 8px', fontSize: '17px' }}>{t('overwriteTitle')}</h2>
             <p style={{ margin: '0 0 4px', fontWeight: 600, wordBreak: 'break-all' }}>{target.name}</p>
             <p style={{ margin: '0 0 20px', fontSize: '14px', color: '#6b7280' }}>{t('overwriteBody')}</p>
