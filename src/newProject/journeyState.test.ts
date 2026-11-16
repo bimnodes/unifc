@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from './levels.ts'
-import { STEPS_WITH_FILES, STEPS_WITHOUT_FILES, initialState, reduce, type JourneyEvent, type JourneyState } from './journeyState.ts'
+import { DEFAULT_ABOVE, DEFAULT_BELOW, STEPS_WITH_FILES, STEPS_WITHOUT_FILES, initialState, reduce, type JourneyEvent, type JourneyState } from './journeyState.ts'
 
 const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) => events.reduce(reduce, state)
 const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
@@ -286,12 +286,26 @@ test('an attachment can be removed by name; removing one that is not there chang
   assert.deepEqual(reduce(after, { type: 'removeAttachment', name: 'zzz' }).attachments.map(item => item.name), ['b.dwg'])
 })
 
-test('unlinking the IFC keeps the floors that were taken from it', () => {
-  const taken = build(1, 1, 'de')
-  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: taken }, { type: 'unlinkIfc' }])
+test('unlinking the IFC removes the floors taken from it and frees the counters', () => {
+  const taken = build(1, 1, 'de').map(level => ({ ...level, elevation: level.elevation + 10 }))
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: taken }])
+  // Tied to the model: no floor at 0, the counters do nothing
+  assert.deepEqual(reduce(state, { type: 'setCounters', below: 3, above: 3 }).levels, taken)
 
-  assert.equal(state.linkedIfc, null)
-  assert.deepEqual(state.levels, taken)
+  const unlinked = reduce(state, { type: 'unlinkIfc' })
+  assert.equal(unlinked.linkedIfc, null)
+  assert.deepEqual(unlinked.levels, build(DEFAULT_BELOW, DEFAULT_ABOVE, 'de'))
+  assert.equal(unlinked.levelsEdited, false)
+
+  const resized = reduce(unlinked, { type: 'setCounters', below: 2, above: 4 })
+  assert.equal(resized.levels.length, 7)
+  assert.equal(resized.below, 2)
+  assert.equal(resized.above, 4)
+})
+
+test('unlinking an IFC whose floors were never adopted leaves the floors of the user alone', () => {
+  const state = run([{ type: 'setCounters', below: 1, above: 3 }, { type: 'linkIfc', file: file('m.ifc') }, { type: 'unlinkIfc' }])
+  assert.deepEqual(state.levels, build(1, 3, 'de'))
 })
 
 test('a linked IFC, its floors adopted, then replaced after confirming', () => {
