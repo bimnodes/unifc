@@ -262,11 +262,6 @@
   gap: 12px;
 }
 
-.journey-subtitle {
-  margin: 8px 0 -4px;
-  font-size: 18px;
-}
-
 .journey-map iframe {
   display: block;
   width: 100%;
@@ -428,6 +423,36 @@
 .journey-table td.journey-num-col {
   width: 120px;
   text-align: right;
+}
+
+/* First screen: title, address and link are one block, centred between the top and the bottom of the
+   preview (equal margins), and the preview is as tall as the block needs */
+.journey-main:has(> .journey-left[data-step='name']) {
+  /* One wrapping line: it grows with the block, and the preview (stretched) grows with it */
+  flex-wrap: wrap;
+  overflow-y: auto;
+}
+
+.journey-left[data-step='name'] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0;
+  padding-block: 34px;
+}
+
+.journey-left[data-step='name'] > .journey-name-block {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-left[data-step='name'] .journey-field input {
+  padding: 8px 12px;
+}
+
+.journey-title-second {
+  margin-top: 6px;
 }
 
 /* Floors step: the block (title, text, counters, floors) starts 15% down the preview and ends 15%
@@ -763,6 +788,11 @@
 .journey-dialog-detail {
   font-weight: 600;
   word-break: break-all;
+}
+
+.journey-dialog-detail.is-text {
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .journey-preview-canvas {

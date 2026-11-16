@@ -3,6 +3,7 @@
 // rule runs under `node --test`. The screens only dispatch events and draw the state.
 
 import type { Language } from '../hooks/useLanguage'
+import type { AddressParts } from './address.ts'
 import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
 export type ChoiceGroup = 'type' | 'use'
@@ -33,6 +34,7 @@ export interface PlanEntry {
 export type Pending =
   | { kind: 'replace-ifc'; file: JourneyFile }
   | { kind: 'replace-levels'; levels: Level[] }
+  | { kind: 'fill-address'; address: AddressParts }
   | { kind: 'exit' }
 
 type TextField = 'name' | 'street' | 'houseNumber' | 'postalCode' | 'city' | 'region' | 'country' | 'mapsLink' | 'hoaiPhase'
@@ -56,6 +58,10 @@ export interface JourneyState {
   country: string
   // A pasted Google Maps link (what the map shows on the first screen)
   mapsLink: string
+  // What the map follows: the last of the link or the address boxes the user touched
+  mapSource: 'link' | 'address'
+  // The link whose address was already offered, so it is not asked twice
+  askedLink: string
   hoaiPhase: string
   participants: Record<string, string>
 
@@ -93,6 +99,8 @@ export type JourneyEvent =
   | { type: 'confirmReplaceIfc' }
   | { type: 'adoptLevels'; levels: Level[] | null }
   | { type: 'confirmReplaceLevels' }
+  | { type: 'offerAddress'; link: string; address: AddressParts }
+  | { type: 'confirmFillAddress' }
   | { type: 'addAttachment'; file: JourneyFile }
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
@@ -122,6 +130,8 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     region: '',
     country: '',
     mapsLink: '',
+    mapSource: 'address',
+    askedLink: '',
     hoaiPhase: '',
     participants: {},
     below: DEFAULT_BELOW,
@@ -166,10 +176,12 @@ function hasAnswers(state: JourneyState): boolean {
 const LIST = { type: 'projectTypes', use: 'buildingUses' } as const
 const MIXED = { type: 'mixedType', use: 'mixedUse' } as const
 
+const ADDRESS_FIELDS = new Set<string>(['street', 'houseNumber', 'postalCode', 'city', 'region', 'country'])
+
 const stepOf = (state: JourneyState): StepId => state.steps[state.index]
 
 // While a confirmation is open only its own answers (and clearing an error) do anything
-const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmExit', 'clearError'])
+const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmFillAddress', 'confirmExit', 'clearError'])
 
 export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
   // A journey that ended (finished or left) is not touched any more
@@ -195,7 +207,18 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return stepOf(state) === 'summary' ? { ...state, done: 'finish' } : state
 
     case 'set':
-      return { ...state, [event.field]: event.value }
+      return {
+        ...state,
+        [event.field]: event.value,
+        ...(event.field === 'mapsLink' ? { mapSource: 'link' as const } : ADDRESS_FIELDS.has(event.field) ? { mapSource: 'address' as const } : {}),
+      }
+
+    // A pasted link points at a place: ask once whether to fill the address boxes with its address
+    case 'offerAddress':
+      return { ...state, askedLink: event.link, pending: { kind: 'fill-address', address: event.address } }
+
+    case 'confirmFillAddress':
+      return state.pending?.kind === 'fill-address' ? { ...state, ...state.pending.address, pending: null } : state
 
     case 'setParticipant':
       return { ...state, participants: { ...state.participants, [event.id]: event.value } }

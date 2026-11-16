@@ -429,3 +429,36 @@ test('the address boxes and the map link are kept apart, and count as answers wh
   const linked = run([{ type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
   assert.equal(reduce(linked, { type: 'requestExit' }).pending?.kind, 'exit')
 })
+
+test('the map follows what the user touched last: the link or the address boxes', () => {
+  assert.equal(initialState('de').mapSource, 'address')
+  const pasted = run([{ type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
+  assert.equal(pasted.mapSource, 'link')
+  assert.equal(reduce(pasted, { type: 'set', field: 'city', value: 'Köln' }).mapSource, 'address')
+  assert.equal(reduce(pasted, { type: 'set', field: 'name', value: 'X' }).mapSource, 'link')
+})
+
+test('a pasted link offers its address once; accepting fills the six boxes, declining keeps them', () => {
+  const address = { street: 'Marienplatz', houseNumber: '1', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' }
+  const typed = run([{ type: 'set', field: 'city', value: 'Alt' }, { type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
+  const offered = reduce(typed, { type: 'offerAddress', link: '48.1,11.5', address })
+
+  assert.equal(offered.pending?.kind, 'fill-address')
+  assert.equal(offered.askedLink, '48.1,11.5')
+  // While the question is open nothing else changes
+  assert.deepEqual(reduce(offered, { type: 'set', field: 'city', value: 'X' }), offered)
+
+  const accepted = reduce(offered, { type: 'confirmFillAddress' })
+  assert.equal(accepted.pending, null)
+  assert.deepEqual([accepted.street, accepted.houseNumber, accepted.postalCode, accepted.city, accepted.region, accepted.country], ['Marienplatz', '1', '80331', 'München', 'Bayern', 'Deutschland'])
+  assert.equal(accepted.mapSource, 'link')
+  assert.equal(accepted.mapsLink, '48.1,11.5')
+
+  const declined = reduce(offered, { type: 'dismiss' })
+  assert.equal(declined.pending, null)
+  assert.equal(declined.city, 'Alt')
+  assert.equal(declined.askedLink, '48.1,11.5')
+
+  // Nothing to confirm without a question
+  assert.deepEqual(reduce(typed, { type: 'confirmFillAddress' }), typed)
+})

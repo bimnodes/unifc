@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEFAULT_TARGET,
   embedUrl,
   isShortMapsLink,
   mapTarget,
@@ -10,7 +9,9 @@ import {
   streetLine,
   targetOfAddress,
   targetOfLink,
+  userCountryTarget,
   type AddressParts,
+  type MapTarget,
 } from './address.ts'
 
 const EMPTY: AddressParts = { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '' }
@@ -80,12 +81,26 @@ test('short links are recognised, because the browser cannot follow them', () =>
   assert.equal(targetOfLink('https://maps.app.goo.gl/AbCdEf123'), null)
 })
 
-test('what the map shows: a valid link, else the typed address, else the default', () => {
+const HOME: MapTarget = { query: 'Deutschland', zoom: 5 }
+
+test('what the map shows: the last thing touched, the other if that has nothing, else the home country', () => {
   const typed = address({ city: 'Hamburg' })
-  assert.deepEqual(mapTarget('', EMPTY), DEFAULT_TARGET)
-  assert.deepEqual(mapTarget('', typed), { query: 'Hamburg', zoom: 13 })
-  assert.deepEqual(mapTarget('48.1,11.5', typed), { query: '48.1,11.5', zoom: 16 })
-  assert.deepEqual(mapTarget('no es un enlace', typed), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('', EMPTY, 'address', HOME), HOME)
+  assert.deepEqual(mapTarget('', typed, 'address', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('48.1,11.5', typed, 'link', HOME), { query: '48.1,11.5', zoom: 16 })
+  assert.deepEqual(mapTarget('48.1,11.5', typed, 'address', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('no es un enlace', typed, 'link', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('48.1,11.5', EMPTY, 'address', HOME), { query: '48.1,11.5', zoom: 16 })
+})
+
+test('the map starts on the country of the user: the region of the browser language, else the app language', () => {
+  assert.deepEqual(userCountryTarget(['de-AT', 'en'], 'de'), { query: 'Österreich', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['en', 'es-MX'], 'es'), { query: 'México', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['en-US'], 'en'), { query: 'United States', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['de'], 'de'), { query: 'Deutschland', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['es'], 'es'), { query: 'España', zoom: 5 })
+  assert.deepEqual(userCountryTarget([], 'en'), { query: 'United Kingdom', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['???'], 'de'), { query: 'Deutschland', zoom: 5 })
 })
 
 test('the embed address is encoded', () => {

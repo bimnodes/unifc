@@ -26,8 +26,30 @@ export interface MapTarget {
   zoom: number
 }
 
-// Where the map looks before anything is known
-export const DEFAULT_TARGET: MapTarget = { query: 'Deutschland', zoom: 6 }
+// The country the user is in, from the languages of the browser (the region of "de-AT" is Austria), and
+// failing that from the language of the app. It is only where the map starts.
+const REGION_OF_LANGUAGE: Record<string, string> = { de: 'DE', es: 'ES', en: 'GB' }
+
+export function userCountryTarget(browserLanguages: readonly string[], appLanguage: string): MapTarget {
+  let region = ''
+  for (const tag of browserLanguages) {
+    try {
+      region = new Intl.Locale(tag).region ?? ''
+    } catch {
+      region = ''
+    }
+    if (region !== '') break
+  }
+  region = region || REGION_OF_LANGUAGE[appLanguage] || 'DE'
+
+  let name = region
+  try {
+    name = new Intl.DisplayNames([appLanguage], { type: 'region' }).of(region) ?? region
+  } catch {
+    name = region
+  }
+  return { query: name, zoom: 5 }
+}
 
 // The closer the address, the closer the map: street 17, city 13, region 8, country 6
 export function targetOfAddress(address: AddressParts): MapTarget | null {
@@ -118,7 +140,12 @@ export function embedUrl(target: MapTarget): string {
   return `https://www.google.com/maps?q=${encodeURIComponent(target.query)}&z=${target.zoom}&output=embed`
 }
 
-// What the map shows: a valid link wins, then the typed address, then the default view
-export function mapTarget(link: string, address: AddressParts): MapTarget {
-  return targetOfLink(link) ?? targetOfAddress(address) ?? DEFAULT_TARGET
+export type MapSource = 'link' | 'address'
+
+// What the map shows: what the user touched last (the link or the address), the other if that one has
+// nothing to show, and the user's country when there is nothing at all
+export function mapTarget(link: string, address: AddressParts, source: MapSource, fallback: MapTarget): MapTarget {
+  const fromLink = targetOfLink(link)
+  const fromAddress = targetOfAddress(address)
+  return (source === 'link' ? (fromLink ?? fromAddress) : (fromAddress ?? fromLink)) ?? fallback
 }

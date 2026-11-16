@@ -1,9 +1,10 @@
 // The screens of the journey, one per step. They only draw the state and dispatch events.
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
-import { isShortMapsLink, postalCityLine, stateCountryLine, streetLine, targetOfLink } from './address.ts'
+import { postalCityLine, stateCountryLine, streetLine } from './address.ts'
 import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
+import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
 import { PlanDialog } from './underlay/PlanDialog'
@@ -12,6 +13,8 @@ interface StepProps {
   state: JourneyState
   dispatch: Dispatch<JourneyEvent>
   t: (key: string) => string
+  // What became of the pasted Google Maps link (first screen)
+  linkStatus?: LinkStatus
 }
 
 const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
@@ -340,7 +343,7 @@ function FilesStep({ state, dispatch, t }: StepProps) {
   )
 }
 
-export function StepContent({ state, dispatch, t }: StepProps) {
+export function StepContent({ state, dispatch, t, linkStatus = 'idle' }: StepProps) {
   const step = state.steps[state.index]
   const [touched, setTouched] = useState(false)
   const [showMoreTeam, setShowMoreTeam] = useState(false)
@@ -351,7 +354,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
   switch (step) {
     case 'name':
       return (
-        <>
+        <div className="journey-name-block">
           <Heading id={step} skipFocus>
             {t('journey.name.title')}
           </Heading>
@@ -371,7 +374,8 @@ export function StepContent({ state, dispatch, t }: StepProps) {
               {t('journey.name.required')}
             </p>
           )}
-          <h2 className="journey-subtitle">{t('journey.place.title')}</h2>
+          <h2 className="journey-title journey-title-second">{t('journey.place.title')}</h2>
+          <p className="journey-sub">{t('journey.place.hint')}</p>
           <div className="journey-row">
             <Field label={t('journey.place.street')} testId="journey-street" weight={3} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
             <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
@@ -391,12 +395,17 @@ export function StepContent({ state, dispatch, t }: StepProps) {
             value={state.mapsLink}
             onChange={value => dispatch({ type: 'set', field: 'mapsLink', value })}
           />
-          {state.mapsLink.trim() !== '' && targetOfLink(state.mapsLink) === null && (
-            <p className="journey-error" role="alert" data-testid="journey-maps-error">
-              {t(isShortMapsLink(state.mapsLink) ? 'journey.place.shortLink' : 'journey.place.badLink')}
+          {linkStatus === 'resolving' && (
+            <p className="journey-sub" role="status" data-testid="journey-maps-status">
+              {t('journey.place.resolving')}
             </p>
           )}
-        </>
+          {(linkStatus === 'bad' || linkStatus === 'failed') && (
+            <p className="journey-error" role="alert" data-testid="journey-maps-error">
+              {t(linkStatus === 'failed' ? 'journey.place.shortLinkFailed' : 'journey.place.badLink')}
+            </p>
+          )}
+        </div>
       )
 
     case 'files':

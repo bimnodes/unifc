@@ -9,12 +9,13 @@ import type { SetupValues } from '../projectSetup/ifcSetup.ts'
 import { answersToSetup } from './answersToSetup.ts'
 import { BuildingPreview } from './BuildingPreview'
 import { MapPreview } from './MapPreview'
-import { mapTarget, postalCityLine, stateCountryLine, streetLine } from './address.ts'
+import { mapTarget, postalCityLine, stateCountryLine, streetLine, userCountryTarget } from './address.ts'
 import type { Level } from './levels.ts'
 import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
 import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
 import { levelsOfLinked } from './linkedFile.ts'
+import { useMapsLink } from './useMapsLink.ts'
 import type { ResolvedPlan } from './underlay/planMesh.ts'
 import './new-project-journey.css'
 
@@ -100,6 +101,9 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   }, [state.linkedIfc])
 
   const pending = state.pending !== null
+  const mapsLink = useMapsLink(state, dispatch, step === 'name')
+  // Where the map starts: the user's country
+  const home = useMemo(() => userCountryTarget(navigator.languages ?? [navigator.language], language), [language])
   const previewPlans = useMemo(() => resolvePlans(state.plans, state.levels), [state.plans, state.levels])
 
   // The question that is open, if any: what it says and what each button does
@@ -111,6 +115,12 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         return { title: t('journey.files.replaceTitle'), body: t('journey.files.replaceBody'), detail: state.pending.file.name, confirm: { type: 'confirmReplaceIfc' } as JourneyEvent, confirmLabel: t('journey.files.replaceConfirm'), stayLabel: t('journey.files.replaceCancel') }
       case 'replace-levels':
         return { title: t('journey.levels.replaceTitle'), body: t('journey.levels.replaceBody'), detail: '', confirm: { type: 'confirmReplaceLevels' } as JourneyEvent, confirmLabel: t('journey.levels.replaceConfirm'), stayLabel: t('journey.levels.replaceCancel') }
+      case 'fill-address': {
+        const { address } = state.pending
+        const lines = [streetLine(address), postalCityLine(address), stateCountryLine(address)].filter(line => line !== '')
+        // Here yes is the main answer: the button for it is the highlighted one
+        return { yes: true, title: t('journey.place.offerTitle'), body: t('journey.place.offerBody'), detail: lines.join(', '), confirm: { type: 'confirmFillAddress' } as JourneyEvent, confirmLabel: t('journey.place.offerConfirm'), stayLabel: t('journey.place.offerCancel') }
+      }
       default:
         return null
     }
@@ -185,7 +195,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   }
 
   const showBuilding = step !== 'name'
-  const target = useMemo(() => mapTarget(state.mapsLink, state), [state])
+  const target = useMemo(() => mapTarget(mapsLink.link, state, state.mapSource, home), [mapsLink.link, state, home])
   const nameMissing = step === 'name' && state.name.trim() === ''
   const linkedShown = showBuilding && state.linkedIfc !== null
   const caption = linkedShown ? 'journey.caption.linked' : (CAPTION[step] ?? (() => 'journey.summary.caption'))(state)
@@ -228,7 +238,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
       <main className="journey-main" inert={pending}>
         <section className="journey-left" data-step={step}>
-          <StepContent state={state} dispatch={dispatch} t={t} />
+          <StepContent state={state} dispatch={dispatch} t={t} linkStatus={mapsLink.status} />
           {state.errorKey && step === 'files' && (
             <p className="journey-error" role="alert" data-testid="journey-file-error">
               {t(state.errorKey)}
@@ -292,12 +302,12 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
           <div className="journey-dialog" role="dialog" aria-modal="true" aria-labelledby="journey-dialog-title" onKeyDown={onDialogKeyDown}>
             <h2 id="journey-dialog-title">{dialog.title}</h2>
             <p>{dialog.body}</p>
-            {dialog.detail && <p className="journey-dialog-detail">{dialog.detail}</p>}
+            {dialog.detail && <p className={`journey-dialog-detail${'yes' in dialog ? ' is-text' : ''}`}>{dialog.detail}</p>}
             <div className="journey-dialog-actions">
-              <button className="journey-link" data-testid="journey-dialog-confirm" onClick={() => dispatch(dialog.confirm)}>
+              <button className={'yes' in dialog ? 'journey-primary' : 'journey-link'} data-testid="journey-dialog-confirm" autoFocus={'yes' in dialog} style={'yes' in dialog ? { order: 2 } : undefined} onClick={() => dispatch(dialog.confirm)}>
                 {dialog.confirmLabel}
               </button>
-              <button className="journey-primary" data-testid="journey-dialog-stay" autoFocus onClick={() => dispatch({ type: 'dismiss' })}>
+              <button className={'yes' in dialog ? 'journey-link' : 'journey-primary'} data-testid="journey-dialog-stay" autoFocus={!('yes' in dialog)} onClick={() => dispatch({ type: 'dismiss' })}>
                 {dialog.stayLabel}
               </button>
             </div>
