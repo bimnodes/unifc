@@ -51,7 +51,7 @@ function buildResult(state: JourneyState): JourneyResult {
     setup: answersToSetup(
       {
         name: state.name,
-        projectType: state.projectType,
+        projectType: state.projectTypes.join(', '),
         buildingUse: state.buildingUses.join(', '),
         street: state.street,
         postalCity: state.postalCity,
@@ -71,7 +71,7 @@ function buildResult(state: JourneyState): JourneyResult {
 
 const CAPTION: Record<string, (state: JourneyState) => string> = {
   name: () => 'journey.name.caption',
-  type: state => (state.projectType === '' || state.projectType === 'newBuild' ? 'journey.type.captionNew' : 'journey.type.captionExisting'),
+  type: state => (state.projectTypes.length === 0 || state.projectTypes.includes('newBuild') ? 'journey.type.captionNew' : 'journey.type.captionExisting'),
   use: () => 'journey.use.caption',
   levels: () => 'journey.levels.caption',
 }
@@ -243,7 +243,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
           <BuildingPreview
             levels={state.levels}
             showBuilding={showBuilding}
-            foundation={state.projectType === 'newBuild'}
+            foundation={state.projectTypes.includes('newBuild')}
             use={state.buildingUses.join(', ')}
             label={t(caption)}
             linkedFile={state.linkedIfc as File | null}

@@ -55,6 +55,18 @@ function Field({ label, value, onChange, testId, autoFocus, type = 'text' }: {
   )
 }
 
+// An on/off switch (grey off, green on) that lets a question take several answers
+function MixedSwitch({ label, on, testId, onChange }: { label: string; on: boolean; testId: string; onChange: (value: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className={`journey-switch${on ? ' is-on' : ''}`} data-testid={testId} onClick={() => onChange(!on)}>
+      <span className="journey-switch-track" aria-hidden="true">
+        <span className="journey-switch-thumb" />
+      </span>
+      <span className="journey-switch-label">{label}</span>
+    </button>
+  )
+}
+
 function Choice({ selected, title, description, onClick, testId }: {
   selected: boolean
   title: string
@@ -328,7 +340,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
   const [touched, setTouched] = useState(false)
   const [showMoreTeam, setShowMoreTeam] = useState(false)
 
-  const toggle = (field: 'projectType' | 'hoaiPhase', value: string) =>
+  const toggle = (field: 'hoaiPhase', value: string) =>
     dispatch({ type: 'set', field, value: state[field] === value ? '' : value })
 
   switch (step) {
@@ -365,15 +377,16 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         <>
           <Heading id={step}>{t('journey.type.title')}</Heading>
           <p className="journey-sub">{t('journey.type.hint')}</p>
+          <MixedSwitch label={t('setup.option.buildingUse.mixed')} on={state.mixedType} testId="journey-type-mixed" onChange={value => dispatch({ type: 'setMixed', group: 'type', value })} />
           <div className="journey-grid journey-grid-2">
             {PROJECT_TYPES.map(type => (
               <Choice
                 key={type}
                 testId={`journey-type-${type}`}
-                selected={state.projectType === type}
+                selected={state.projectTypes.includes(type)}
                 title={t(`setup.option.projectType.${type}`)}
                 description={t(`journey.type.${type}.desc`)}
-                onClick={() => toggle('projectType', type)}
+                onClick={() => dispatch({ type: 'toggleChoice', group: 'type', value: type })}
               />
             ))}
           </div>
@@ -385,20 +398,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         <>
           <Heading id={step}>{t('journey.use.title')}</Heading>
           <p className="journey-sub">{t('journey.use.hint')}</p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={state.mixedUse}
-            className={`journey-radio${state.mixedUse ? ' is-on' : ''}`}
-            data-testid="journey-use-mixed"
-            onClick={() => dispatch({ type: 'setMixedUse', value: !state.mixedUse })}
-          >
-            <span className="journey-radio-dot" aria-hidden="true" />
-            <span className="journey-radio-text">
-              <span className="journey-radio-title">{t('setup.option.buildingUse.mixed')}</span>
-              <span className="journey-radio-hint">{t('journey.use.mixedHint')}</span>
-            </span>
-          </button>
+          <MixedSwitch label={t('setup.option.buildingUse.mixed')} on={state.mixedUse} testId="journey-use-mixed" onChange={value => dispatch({ type: 'setMixed', group: 'use', value })} />
           <div className="journey-grid journey-grid-3">
             {BUILDING_USES.map(use => (
               <Choice
@@ -406,7 +406,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
                 testId={`journey-use-${use}`}
                 selected={state.buildingUses.includes(use)}
                 title={t(`setup.option.buildingUse.${use}`)}
-                onClick={() => dispatch({ type: 'toggleUse', value: use })}
+                onClick={() => dispatch({ type: 'toggleChoice', group: 'use', value: use })}
               />
             ))}
           </div>
@@ -557,7 +557,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
     case 'summary': {
       const rows: [string, string][] = [
         [t('setup.field.projectName'), state.name.trim()],
-        [t('setup.field.projectType'), state.projectType ? t(`setup.option.projectType.${state.projectType}`) : ''],
+        [t('setup.field.projectType'), state.projectTypes.map(type => t(`setup.option.projectType.${type}`)).join(', ')],
         [t('setup.field.buildingUse'), state.buildingUses.map(use => t(`setup.option.buildingUse.${use}`)).join(', ')],
         [t('journey.summary.levels'), `${state.below} ${t('journey.summary.below')} + ${state.levels.find(level => level.elevation === 0)?.name ?? '–'} + ${state.above} ${t('journey.summary.above')}`],
         [t('journey.summary.place'), [state.street, state.postalCity, state.stateCountry].filter(part => part.trim() !== '').join(', ')],

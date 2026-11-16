@@ -5,6 +5,8 @@
 import type { Language } from '../hooks/useLanguage'
 import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
+export type ChoiceGroup = 'type' | 'use'
+
 export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'place' | 'team' | 'phase' | 'summary'
 
 // 8 steps until the files screen exists, 9 with it
@@ -33,7 +35,7 @@ export type Pending =
   | { kind: 'replace-levels'; levels: Level[] }
   | { kind: 'exit' }
 
-type TextField = 'name' | 'projectType' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
+type TextField = 'name' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
 
 export interface JourneyState {
   language: Language
@@ -41,8 +43,9 @@ export interface JourneyState {
   index: number
 
   name: string
-  projectType: string
-  // Mixed use lets several uses be chosen; otherwise there is at most one
+  // With the mixed switch on, several can be chosen; otherwise there is at most one (project type and use)
+  mixedType: boolean
+  projectTypes: string[]
   mixedUse: boolean
   buildingUses: string[]
   street: string
@@ -78,8 +81,8 @@ export type JourneyEvent =
   | { type: 'set'; field: TextField; value: string }
   | { type: 'setParticipant'; id: string; value: string }
   | { type: 'setCounters'; below: number; above: number }
-  | { type: 'toggleUse'; value: string }
-  | { type: 'setMixedUse'; value: boolean }
+  | { type: 'toggleChoice'; group: ChoiceGroup; value: string }
+  | { type: 'setMixed'; group: ChoiceGroup; value: boolean }
   | { type: 'editElevation'; index: number; elevation: number }
   | { type: 'editLevel'; index: number; patch: { name?: string; height?: number } }
   | { type: 'linkIfc'; file: JourneyFile }
@@ -104,7 +107,8 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     steps: withFiles ? STEPS_WITH_FILES : STEPS_WITHOUT_FILES,
     index: 0,
     name: '',
-    projectType: '',
+    mixedType: false,
+    projectTypes: [],
     mixedUse: false,
     buildingUses: [],
     street: '',
@@ -137,10 +141,11 @@ const countersOf = (levels: Level[]) => ({
 function hasAnswers(state: JourneyState): boolean {
   return (
     state.name.trim() !== '' ||
-    [state.projectType, state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
+    [state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
       value => value.trim() !== ''
     ) ||
     Object.values(state.participants).some(value => value.trim() !== '') ||
+    state.projectTypes.length > 0 ||
     state.buildingUses.length > 0 ||
     state.levelsEdited ||
     state.below !== DEFAULT_BELOW ||
@@ -150,6 +155,9 @@ function hasAnswers(state: JourneyState): boolean {
     state.plans.length > 0
   )
 }
+
+const LIST = { type: 'projectTypes', use: 'buildingUses' } as const
+const MIXED = { type: 'mixedType', use: 'mixedUse' } as const
 
 const stepOf = (state: JourneyState): StepId => state.steps[state.index]
 
@@ -192,19 +200,19 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return { ...state, levels, ...countersOf(levels) }
     }
 
-    case 'toggleUse': {
-      const chosen = state.buildingUses.includes(event.value)
-      const buildingUses = chosen
-        ? state.buildingUses.filter(use => use !== event.value)
-        : state.mixedUse
-          ? [...state.buildingUses, event.value]
+    case 'toggleChoice': {
+      const chosen = state[LIST[event.group]]
+      const next = chosen.includes(event.value)
+        ? chosen.filter(item => item !== event.value)
+        : state[MIXED[event.group]]
+          ? [...chosen, event.value]
           : [event.value]
-      return { ...state, buildingUses }
+      return { ...state, [LIST[event.group]]: next }
     }
 
-    // Switching mixed use off leaves one use: the first chosen
-    case 'setMixedUse':
-      return { ...state, mixedUse: event.value, buildingUses: event.value ? state.buildingUses : state.buildingUses.slice(0, 1) }
+    // Switching mixed off leaves one choice: the first
+    case 'setMixed':
+      return { ...state, [MIXED[event.group]]: event.value, [LIST[event.group]]: event.value ? state[LIST[event.group]] : state[LIST[event.group]].slice(0, 1) }
 
     case 'editElevation': {
       const levels = setElevation(state.levels, event.index, event.elevation)

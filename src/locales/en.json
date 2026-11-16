@@ -480,7 +480,6 @@
   "journey.type.captionExisting": "Existing building: no foundation is drawn",
   "journey.use.title": "What will the building be used for?",
   "journey.use.hint": "The building is dressed according to the use you choose.",
-  "journey.use.mixedHint": "Choose several uses at once",
   "journey.use.caption": "Your building, dressed for its use",
   "journey.levels.title": "How many floors does it have?",
   "journey.levels.hint": "The ground floor is elevation 0. Count what is below and above it separately.",

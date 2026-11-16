@@ -480,7 +480,6 @@
   "journey.type.captionExisting": "Edificio existente: no se dibuja cimentación",
   "journey.use.title": "¿Para qué se usará el edificio?",
   "journey.use.hint": "El edificio se vestirá según el uso que elijas.",
-  "journey.use.mixedHint": "Elige varios usos a la vez",
   "journey.use.caption": "Tu edificio, vestido según su uso",
   "journey.levels.title": "¿Cuántas plantas tiene?",
   "journey.levels.hint": "La planta baja es la cota 0. Cuenta aparte lo que queda bajo y sobre ella.",

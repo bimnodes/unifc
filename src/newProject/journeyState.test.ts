@@ -28,7 +28,7 @@ test('skip moves on without an answer, except on the name step', () => {
 
   const state = run([{ type: 'set', field: 'name', value: 'Casa' }, { type: 'next' }, { type: 'skip' }, { type: 'skip' }])
   assert.equal(state.index, 3)
-  assert.equal(state.projectType, '')
+  assert.deepEqual(state.projectTypes, [])
   assert.deepEqual(state.buildingUses, [])
   assert.equal(state.mixedUse, false)
 })
@@ -46,7 +46,7 @@ test('back keeps everything that was answered', () => {
   const state = run([
     { type: 'set', field: 'name', value: 'Casa' },
     { type: 'next' },
-    { type: 'set', field: 'projectType', value: 'newBuild' },
+    { type: 'toggleChoice', group: 'type', value: 'newBuild' },
     { type: 'setCounters', below: 2, above: 3 },
     { type: 'back' },
     { type: 'back' },
@@ -54,7 +54,7 @@ test('back keeps everything that was answered', () => {
 
   assert.equal(state.index, 0)
   assert.equal(state.name, 'Casa')
-  assert.equal(state.projectType, 'newBuild')
+  assert.deepEqual(state.projectTypes, ['newBuild'])
   assert.equal(state.levels.length, 6)
   assert.equal(run([{ type: 'back' }]).index, 0)
 })
@@ -355,14 +355,14 @@ test('a plan can be removed', () => {
 })
 
 test('without mixed use one use at a time; with it several; switching it off keeps the first', () => {
-  const single = run([{ type: 'toggleUse', value: 'office' }, { type: 'toggleUse', value: 'school' }])
+  const single = run([{ type: 'toggleChoice', group: 'use', value: 'office' }, { type: 'toggleChoice', group: 'use', value: 'school' }])
   assert.deepEqual(single.buildingUses, ['school'])
-  assert.deepEqual(reduce(single, { type: 'toggleUse', value: 'school' }).buildingUses, [])
+  assert.deepEqual(reduce(single, { type: 'toggleChoice', group: 'use', value: 'school' }).buildingUses, [])
 
-  const mixed = run([{ type: 'setMixedUse', value: true }, { type: 'toggleUse', value: 'office' }, { type: 'toggleUse', value: 'kindergarten' }, { type: 'toggleUse', value: 'school' }, { type: 'toggleUse', value: 'office' }])
+  const mixed = run([{ type: 'setMixed', group: 'use', value: true }, { type: 'toggleChoice', group: 'use', value: 'office' }, { type: 'toggleChoice', group: 'use', value: 'kindergarten' }, { type: 'toggleChoice', group: 'use', value: 'school' }, { type: 'toggleChoice', group: 'use', value: 'office' }])
   assert.deepEqual(mixed.buildingUses, ['kindergarten', 'school'])
 
-  const off = reduce(mixed, { type: 'setMixedUse', value: false })
+  const off = reduce(mixed, { type: 'setMixed', group: 'use', value: false })
   assert.deepEqual(off.buildingUses, ['kindergarten'])
 })
 
@@ -383,4 +383,14 @@ test('a floor can be moved to another elevation between its neighbours; the grou
 
   const top = reduce(state, { type: 'editElevation', index: 0, elevation: 9 })
   assert.deepEqual(top.levels.map(level => level.elevation), [9, 3, 0])
+})
+
+test('the project type works the same way: one at a time, several with the mixed switch', () => {
+  const single = run([{ type: 'toggleChoice', group: 'type', value: 'newBuild' }, { type: 'toggleChoice', group: 'type', value: 'extension' }])
+  assert.deepEqual(single.projectTypes, ['extension'])
+
+  const mixed = run([{ type: 'setMixed', group: 'type', value: true }, { type: 'toggleChoice', group: 'type', value: 'newBuild' }, { type: 'toggleChoice', group: 'type', value: 'extension' }])
+  assert.deepEqual(mixed.projectTypes, ['newBuild', 'extension'])
+  assert.equal(mixed.mixedUse, false)
+  assert.deepEqual(reduce(mixed, { type: 'setMixed', group: 'type', value: false }).projectTypes, ['newBuild'])
 })
