@@ -11,7 +11,7 @@ export const EVIDENCE_DIR = resolve(HERE, '../../02-DOCS/wiki/sdd/evidence/new-p
 export const ROOT = resolve(HERE, '../..')
 
 // Step numbers are those of the approved sketch and never change, even while a screen is missing
-export const STEP_IDS = { 1: 'name', 2: 'files', 3: 'type', 4: 'use', 5: 'levels', 6: 'place', 7: 'team', 8: 'phase', 9: 'summary' }
+export const STEP_IDS = { 1: 'name', 2: 'files', 3: 'type', 4: 'use', 5: 'levels', 6: 'team', 7: 'phase', 8: 'summary' }
 const ORDER = Object.values(STEP_IDS)
 
 // Phases and cases register themselves here as their screens are built
@@ -184,11 +184,6 @@ export const stepChecks = {
     await page.getByTestId('journey-above-less').click()
     await page.getByTestId('journey-above-less').click()
     await eventually(async () => (await attr(page, 'data-levels')) === '5', 'the preview shrinks to 5 floors')
-  },
-
-  async place(page) {
-    await page.getByTestId('journey-street').fill('Calle de los Almendros 12')
-    await page.getByTestId('journey-postalCity').fill('28001 Madrid')
   },
 
   async team(page) {

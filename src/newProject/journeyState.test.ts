@@ -7,13 +7,14 @@ const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) =
 const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
 const file = (name: string) => ({ name })
 
-test('starts on the name step; 8 steps until the files screen exists, 9 with it', () => {
+test('starts on the name step; 7 steps until the files screen exists, 8 with it (the address is on the first screen)', () => {
   const plain = initialState('de')
   assert.equal(plain.index, 0)
   assert.deepEqual(plain.steps, STEPS_WITHOUT_FILES)
-  assert.equal(plain.steps.length, 8)
+  assert.equal(plain.steps.length, 7)
 
-  assert.equal(initialState('de', true).steps.length, 9)
+  assert.equal(initialState('de', true).steps.length, 8)
+  assert.ok(!STEPS_WITH_FILES.includes('place' as never))
   assert.equal(STEPS_WITH_FILES[1], 'files')
 })
 
@@ -414,4 +415,17 @@ test('the project type works the same way: one at a time, several with the mixed
   assert.deepEqual(mixed.projectTypes, ['newBuild', 'extension'])
   assert.equal(mixed.mixedUse, false)
   assert.deepEqual(reduce(mixed, { type: 'setMixed', group: 'type', value: false }).projectTypes, ['newBuild'])
+})
+
+test('the address boxes and the map link are kept apart, and count as answers when leaving', () => {
+  const state = initialState('de')
+  assert.deepEqual([state.street, state.houseNumber, state.postalCode, state.city, state.region, state.country, state.mapsLink], ['', '', '', '', '', '', ''])
+  assert.equal(reduce(state, { type: 'requestExit' }).done, 'exit')
+
+  const typed = run([{ type: 'set', field: 'houseNumber', value: '5' }])
+  assert.equal(typed.houseNumber, '5')
+  assert.equal(reduce(typed, { type: 'requestExit' }).pending?.kind, 'exit')
+
+  const linked = run([{ type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
+  assert.equal(reduce(linked, { type: 'requestExit' }).pending?.kind, 'exit')
 })

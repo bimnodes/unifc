@@ -18,7 +18,7 @@ const HELP = `Browser checks for the new-project journey.
 
 Usage:
   node scripts/e2e/new-project-journey.mjs --step <n,n>          screenshot steps (1 name, 2 files, 3 type, 4 use,
-                                                                 5 floors, 6 place, 7 team, 8 phase, 9 summary)
+                                                                 5 floors, 6 team, 7 phase, 8 summary)
   node scripts/e2e/new-project-journey.mjs --phase <1|2|3|all>   run a whole phase
   node scripts/e2e/new-project-journey.mjs --phase <n> --case <name>   run one case of a phase
   node scripts/e2e/new-project-journey.mjs --help
@@ -122,7 +122,7 @@ async function main() {
   }
 
   const dir = options.evidence ? EVIDENCE_DIR : join(tmpdir(), 'unifc-e2e')
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
+  const browser = await chromium.launch({ ...(process.env.E2E_BROWSER_CHANNEL ? { channel: process.env.E2E_BROWSER_CHANNEL } : {}), args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
   let errors = []
 
   try {

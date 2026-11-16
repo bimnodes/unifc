@@ -50,7 +50,14 @@ async function fullJourney(browser, options, lang, dir) {
   // 1 name, typed with the keyboard only, Enter goes on
   await snap(1, 'name')
   await page.keyboard.type(NAME)
-  await page.keyboard.press('Enter')
+  // The address is asked on the same screen, in separate boxes
+  await page.getByTestId('journey-street').fill('Calle de los Almendros')
+  await page.getByTestId('journey-houseNumber').fill('12')
+  await page.getByTestId('journey-postalCode').fill('28001')
+  await page.getByTestId('journey-city').fill('Madrid')
+  await page.getByTestId('journey-country').fill('España')
+  await eventually(async () => (await page.getByTestId('journey-map').getAttribute('data-query')) === 'Calle de los Almendros 12, 28001 Madrid, España', 'the map follows the address')
+  await page.getByTestId('journey-name').press('Enter')
 
   // 2 files: nothing to add here, so on
   await waitStep(page, 'files')
@@ -76,37 +83,29 @@ async function fullJourney(browser, options, lang, dir) {
   await snap(5, 'levels')
   await page.getByTestId('journey-next').click()
 
-  // 6 place, and back keeps what was typed
-  await waitStep(page, 'place')
-  await page.getByTestId('journey-street').fill('Calle de los Almendros 12')
-  await page.getByTestId('journey-postalCity').fill('28001 Madrid')
-  await page.getByTestId('journey-stateCountry').fill('España')
-  await snap(6, 'place')
+  // 6 team; back keeps the floors counters
+  await waitStep(page, 'team')
   await page.getByTestId('journey-back').click()
   await waitStep(page, 'levels')
   if ((await page.getByTestId('journey-below-value').textContent()) !== '2') fail('Back lost the floors counters')
   await page.getByTestId('journey-next').click()
-  await waitStep(page, 'place')
-  if ((await page.getByTestId('journey-street').inputValue()) !== 'Calle de los Almendros 12') fail('Back lost the street')
-  await page.getByTestId('journey-next').click()
 
-  // 7 team, 8 phase
   await waitStep(page, 'team')
   await page.getByTestId('journey-team-client').fill('Inmobiliaria Los Almendros S.L.')
-  await snap(7, 'team')
+  await snap(6, 'team')
   await page.getByTestId('journey-next').click()
   await waitStep(page, 'phase')
   await page.getByTestId('journey-phase-lp2').click()
-  await snap(8, 'phase')
+  await snap(7, 'phase')
   await page.getByTestId('journey-next').click()
 
-  // 9 summary
+  // 8 summary
   await waitStep(page, 'summary')
   const summary = await page.getByTestId('journey-summary').textContent()
   for (const text of [NAME, 'Calle de los Almendros 12', 'Inmobiliaria Los Almendros S.L.']) {
     if (!summary.includes(text)) fail(`The summary lacks "${text}"`)
   }
-  await snap(9, 'summary')
+  await snap(8, 'summary')
   await page.getByTestId('journey-finish').click()
 
   // The editor opens on the new project
@@ -193,7 +192,7 @@ async function keyboardJourney(browser, options) {
   await page.keyboard.press('Enter')
   await waitStep(page, 'type')
 
-  await tabTo(page, 'journey-type-')
+  await tabTo(page, 'journey-type-newBuild')
   await page.keyboard.press('Space')
   if ((await page.locator('[data-testid^="journey-type-"][aria-pressed="true"]').count()) !== 1) fail('A card could not be chosen with Space')
 

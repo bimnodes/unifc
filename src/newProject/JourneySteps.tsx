@@ -1,6 +1,7 @@
 // The screens of the journey, one per step. They only draw the state and dispatch events.
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
+import { isShortMapsLink, postalCityLine, stateCountryLine, streetLine, targetOfLink } from './address.ts'
 import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
@@ -37,20 +38,23 @@ function Heading({ id, children, skipFocus = false }: { id: string; children: st
   )
 }
 
-function Field({ label, value, onChange, testId, autoFocus, type = 'text' }: {
+function Field({ label, value, onChange, testId, autoFocus, type = 'text', weight, placeholder }: {
   label: string
   value: string
   onChange: (value: string) => void
   testId?: string
   autoFocus?: boolean
   type?: string
+  // Share of the row's width when boxes sit side by side
+  weight?: number
+  placeholder?: string
 }) {
   const id = `journey-field-${testId ?? label}`
 
   return (
-    <div className="journey-field">
+    <div className="journey-field" style={weight ? { flex: weight } : undefined}>
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} data-testid={testId} autoFocus={autoFocus} onChange={event => onChange(event.target.value)} />
+      <input id={id} type={type} value={value} placeholder={placeholder} data-testid={testId} autoFocus={autoFocus} onChange={event => onChange(event.target.value)} />
     </div>
   )
 }
@@ -367,6 +371,31 @@ export function StepContent({ state, dispatch, t }: StepProps) {
               {t('journey.name.required')}
             </p>
           )}
+          <h2 className="journey-subtitle">{t('journey.place.title')}</h2>
+          <div className="journey-row">
+            <Field label={t('journey.place.street')} testId="journey-street" weight={3} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
+            <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
+          </div>
+          <div className="journey-row">
+            <Field label={t('journey.place.postalCode')} testId="journey-postalCode" weight={1} value={state.postalCode} onChange={value => dispatch({ type: 'set', field: 'postalCode', value })} />
+            <Field label={t('journey.place.city')} testId="journey-city" weight={2} value={state.city} onChange={value => dispatch({ type: 'set', field: 'city', value })} />
+          </div>
+          <div className="journey-row">
+            <Field label={t('journey.place.region')} testId="journey-region" value={state.region} onChange={value => dispatch({ type: 'set', field: 'region', value })} />
+            <Field label={t('journey.place.country')} testId="journey-country" value={state.country} onChange={value => dispatch({ type: 'set', field: 'country', value })} />
+          </div>
+          <Field
+            label={t('journey.place.mapsLink')}
+            testId="journey-mapsLink"
+            placeholder={t('journey.place.mapsLinkHint')}
+            value={state.mapsLink}
+            onChange={value => dispatch({ type: 'set', field: 'mapsLink', value })}
+          />
+          {state.mapsLink.trim() !== '' && targetOfLink(state.mapsLink) === null && (
+            <p className="journey-error" role="alert" data-testid="journey-maps-error">
+              {t(isShortMapsLink(state.mapsLink) ? 'journey.place.shortLink' : 'journey.place.badLink')}
+            </p>
+          )}
         </>
       )
 
@@ -487,25 +516,6 @@ export function StepContent({ state, dispatch, t }: StepProps) {
       )
     }
 
-    case 'place':
-      return (
-        <>
-          <Heading id={step}>{t('journey.place.title')}</Heading>
-          <p className="journey-sub">{t('journey.place.hint')}</p>
-          <Field label={t('setup.field.street')} testId="journey-street" value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
-          <div className="journey-two">
-            <Field label={t('setup.field.postalCity')} testId="journey-postalCity" value={state.postalCity} onChange={value => dispatch({ type: 'set', field: 'postalCity', value })} />
-            <Field label={t('setup.field.stateCountry')} testId="journey-stateCountry" value={state.stateCountry} onChange={value => dispatch({ type: 'set', field: 'stateCountry', value })} />
-          </div>
-          <Field
-            label={`${t('setup.field.cadastral')} (${t('journey.place.optional')})`}
-            testId="journey-cadastral"
-            value={state.cadastral}
-            onChange={value => dispatch({ type: 'set', field: 'cadastral', value })}
-          />
-        </>
-      )
-
     case 'team':
       return (
         <>
@@ -563,7 +573,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         [t('setup.field.projectType'), state.projectTypes.map(type => t(`setup.option.projectType.${type}`)).join(', ')],
         [t('setup.field.buildingUse'), state.buildingUses.map(use => t(`setup.option.buildingUse.${use}`)).join(', ')],
         [t('journey.summary.levels'), `${state.below} ${t('journey.summary.below')} + ${state.levels.find(level => level.elevation === 0)?.name ?? '–'} + ${state.above} ${t('journey.summary.above')}`],
-        [t('journey.summary.place'), [state.street, state.postalCity, state.stateCountry].filter(part => part.trim() !== '').join(', ')],
+        [t('journey.summary.place'), [streetLine(state), postalCityLine(state), stateCountryLine(state)].filter(part => part !== '').join(', ')],
         [t('setup.field.client'), state.participants.client ?? ''],
         [t('setup.field.hoaiPhase'), state.hoaiPhase ? t(`setup.option.hoaiPhase.${state.hoaiPhase}`) : ''],
         [t('journey.summary.files'), [state.linkedIfc?.name, ...state.plans.map(plan => plan.file.name), ...state.attachments.map(file => file.name)].filter(Boolean).join(', ')],
