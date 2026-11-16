@@ -3,6 +3,7 @@
 // rule runs under `node --test`. The screens only dispatch events and draw the state.
 
 import type { Language } from '../hooks/useLanguage'
+import type { AddressParts } from './address.ts'
 import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
 export type ChoiceGroup = 'type' | 'use'
@@ -33,6 +34,7 @@ export interface PlanEntry {
 export type Pending =
   | { kind: 'replace-ifc'; file: JourneyFile }
   | { kind: 'replace-levels'; levels: Level[] }
+  | { kind: 'fill-address'; address: AddressParts }
   | { kind: 'exit' }
 
 type TextField = 'name' | 'street' | 'houseNumber' | 'postalCode' | 'city' | 'region' | 'country' | 'mapsLink' | 'hoaiPhase'
@@ -56,6 +58,13 @@ export interface JourneyState {
   country: string
   // A pasted Google Maps link (what the map shows on the first screen)
   mapsLink: string
+  // What the map follows: the last of the link or the address boxes the user touched
+  mapSource: 'link' | 'address'
+  // The link whose address was already offered, so it is not asked twice
+  askedLink: string
+  // Address boxes filled from a suggestion (button or Tab) and not touched since: they are not the user's own
+  // words, so a new street takes them away and asks again
+  autoFilled: string[]
   hoaiPhase: string
   participants: Record<string, string>
 
@@ -93,6 +102,9 @@ export type JourneyEvent =
   | { type: 'confirmReplaceIfc' }
   | { type: 'adoptLevels'; levels: Level[] | null }
   | { type: 'confirmReplaceLevels' }
+  | { type: 'offerAddress'; link: string; address: AddressParts }
+  | { type: 'confirmFillAddress' }
+  | { type: 'fillEmptyAddress'; address: AddressParts }
   | { type: 'addAttachment'; file: JourneyFile }
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
@@ -122,6 +134,9 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     region: '',
     country: '',
     mapsLink: '',
+    mapSource: 'address',
+    askedLink: '',
+    autoFilled: [],
     hoaiPhase: '',
     participants: {},
     below: DEFAULT_BELOW,
@@ -166,10 +181,14 @@ function hasAnswers(state: JourneyState): boolean {
 const LIST = { type: 'projectTypes', use: 'buildingUses' } as const
 const MIXED = { type: 'mixedType', use: 'mixedUse' } as const
 
+const ADDRESS_FIELDS = new Set<string>(['street', 'houseNumber', 'postalCode', 'city', 'region', 'country'])
+// What says where the place is: changing it by hand makes the suggestions start over
+const LOCATION_FIELDS = new Set<string>(['street', 'postalCode', 'city'])
+
 const stepOf = (state: JourneyState): StepId => state.steps[state.index]
 
 // While a confirmation is open only its own answers (and clearing an error) do anything
-const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmExit', 'clearError'])
+const WHILE_PENDING = new Set<JourneyEvent['type']>(['dismiss', 'confirmReplaceIfc', 'confirmReplaceLevels', 'confirmFillAddress', 'confirmExit', 'clearError'])
 
 export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
   // A journey that ended (finished or left) is not touched any more
@@ -194,8 +213,49 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'finish':
       return stepOf(state) === 'summary' ? { ...state, done: 'finish' } : state
 
-    case 'set':
-      return { ...state, [event.field]: event.value }
+    case 'set': {
+      const touchesAddress = ADDRESS_FIELDS.has(event.field)
+      let autoFilled = state.autoFilled
+      let cleared: Record<string, string> = {}
+
+      if (touchesAddress) {
+        const wasAuto = autoFilled.includes(event.field)
+        autoFilled = autoFilled.filter(field => field !== event.field)
+        // The user's own street, postal code or city: what was filled in for the old one no longer fits
+        if (!wasAuto && LOCATION_FIELDS.has(event.field)) {
+          cleared = Object.fromEntries(autoFilled.map(field => [field, '']))
+          autoFilled = []
+        }
+      }
+
+      return {
+        ...state,
+        ...cleared,
+        [event.field]: event.value,
+        autoFilled,
+        ...(event.field === 'mapsLink' ? { mapSource: 'link' as const } : touchesAddress ? { mapSource: 'address' as const } : {}),
+      }
+    }
+
+    // A pasted link points at a place: ask once whether to fill the address boxes with its address
+    case 'offerAddress':
+      return { ...state, askedLink: event.link, pending: { kind: 'fill-address', address: event.address } }
+
+    // The suggestions of the grey boxes, taken: only the boxes that are still empty
+    case 'fillEmptyAddress': {
+      const next = { ...state }
+      const taken: string[] = []
+      for (const key of ['street', 'houseNumber', 'postalCode', 'city', 'region', 'country'] as const) {
+        if (next[key].trim() === '' && event.address[key].trim() !== '') {
+          next[key] = event.address[key]
+          taken.push(key)
+        }
+      }
+      return taken.length === 0 ? state : { ...next, autoFilled: [...new Set([...state.autoFilled, ...taken])] }
+    }
+
+    case 'confirmFillAddress':
+      return state.pending?.kind === 'fill-address' ? { ...state, ...state.pending.address, autoFilled: [], pending: null } : state
 
     case 'setParticipant':
       return { ...state, participants: { ...state.participants, [event.id]: event.value } }

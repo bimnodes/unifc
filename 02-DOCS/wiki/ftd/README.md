@@ -23,6 +23,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Quitar el IFC vinculado libera las plantas](unlink-ifc-resets-levels.md) | 2026-11-16 | ✅ Shipped |
 | [Uso mixto con varias opciones y pantalla de plantas](journey-use-and-levels-ui.md) | 2026-11-16 | ✅ Shipped (PR #62) |
 | [Dirección en la primera pantalla y mapa de Google Maps](journey-address-and-map.md) | 2026-11-16 | ✅ Shipped |
+| [Dirección desde un enlace, enlaces cortos y márgenes](journey-address-from-link.md) | 2026-11-16 | ✅ Shipped (PR #64) |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

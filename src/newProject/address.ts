@@ -26,8 +26,34 @@ export interface MapTarget {
   zoom: number
 }
 
-// Where the map looks before anything is known
-export const DEFAULT_TARGET: MapTarget = { query: 'Deutschland', zoom: 6 }
+// The country the user is in, from the languages of the browser (the region of "de-AT" is Austria), and
+// failing that from the language of the app. It is only where the map starts.
+const REGION_OF_LANGUAGE: Record<string, string> = { de: 'DE', es: 'ES', en: 'GB' }
+
+// The region (ISO country code) of the user: from the browser languages, else from the app language
+export function userRegion(browserLanguages: readonly string[], appLanguage: string): string {
+  for (const tag of browserLanguages) {
+    try {
+      const region = new Intl.Locale(tag).region
+      if (region) return region
+    } catch {
+      // not a language tag: look at the next one
+    }
+  }
+  return REGION_OF_LANGUAGE[appLanguage] || 'DE'
+}
+
+export function userCountryTarget(browserLanguages: readonly string[], appLanguage: string): MapTarget {
+  const region = userRegion(browserLanguages, appLanguage)
+
+  let name = region
+  try {
+    name = new Intl.DisplayNames([appLanguage], { type: 'region' }).of(region) ?? region
+  } catch {
+    name = region
+  }
+  return { query: name, zoom: 5 }
+}
 
 // The closer the address, the closer the map: street 17, city 13, region 8, country 6
 export function targetOfAddress(address: AddressParts): MapTarget | null {
@@ -118,7 +144,50 @@ export function embedUrl(target: MapTarget): string {
   return `https://www.google.com/maps?q=${encodeURIComponent(target.query)}&z=${target.zoom}&output=embed`
 }
 
-// What the map shows: a valid link wins, then the typed address, then the default view
-export function mapTarget(link: string, address: AddressParts): MapTarget {
-  return targetOfLink(link) ?? targetOfAddress(address) ?? DEFAULT_TARGET
+export type MapSource = 'link' | 'address'
+
+// What the map shows: what the user touched last (the link or the address), the other if that one has
+// nothing to show, and the user's country when there is nothing at all
+export function mapTarget(link: string, address: AddressParts, source: MapSource, fallback: MapTarget): MapTarget {
+  const fromLink = targetOfLink(link)
+  const fromAddress = targetOfAddress(address)
+  return (source === 'link' ? (fromLink ?? fromAddress) : (fromAddress ?? fromLink)) ?? fallback
+}
+
+// What the typed address leaves open, taken from the place it most likely means: only the boxes that are
+// still empty get a suggestion (the others are empty here). null when there is nothing to suggest.
+export function suggestionFor(typed: AddressParts, found: AddressParts | null): AddressParts | null {
+  if (!found) return null
+  const suggestion: AddressParts = { ...EMPTY_ADDRESS }
+  let any = false
+  for (const key of Object.keys(EMPTY_ADDRESS) as (keyof AddressParts)[]) {
+    if (clean(typed[key]) === '' && clean(found[key]) !== '') {
+      suggestion[key] = clean(found[key])
+      any = true
+    }
+  }
+  return any ? suggestion : null
+}
+
+export const EMPTY_ADDRESS: AddressParts = { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '' }
+
+// A typed address is worth looking up once it names a street or a place (not just a country or a region)
+export function lookupQuery(address: AddressParts): string | null {
+  const street = streetLine(address)
+  const postalCity = postalCityLine(address)
+  if (clean(address.street).length < 3 && postalCity.length < 3) return null
+  return joined([street, postalCity, address.region, address.country], ', ')
+}
+
+// The number suggested for a street the user has typed and given no number to
+export const DEFAULT_HOUSE_NUMBER = '1'
+
+// The grey suggestions: what the most likely place says for the empty boxes, and a house number of 1 for
+// a typed street without one. null when there is nothing to suggest.
+export function buildSuggestion(typed: AddressParts, found: AddressParts | null): AddressParts | null {
+  const suggestion = suggestionFor(typed, found) ?? { ...EMPTY_ADDRESS }
+  if (clean(typed.street) !== '' && clean(typed.houseNumber) === '' && suggestion.houseNumber === '') {
+    suggestion.houseNumber = DEFAULT_HOUSE_NUMBER
+  }
+  return Object.values(suggestion).some(value => value !== '') ? suggestion : null
 }

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEFAULT_TARGET,
   embedUrl,
   isShortMapsLink,
   mapTarget,
@@ -10,7 +9,13 @@ import {
   streetLine,
   targetOfAddress,
   targetOfLink,
+  buildSuggestion,
+  lookupQuery,
+  suggestionFor,
+  userCountryTarget,
+  userRegion,
   type AddressParts,
+  type MapTarget,
 } from './address.ts'
 
 const EMPTY: AddressParts = { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '' }
@@ -80,14 +85,68 @@ test('short links are recognised, because the browser cannot follow them', () =>
   assert.equal(targetOfLink('https://maps.app.goo.gl/AbCdEf123'), null)
 })
 
-test('what the map shows: a valid link, else the typed address, else the default', () => {
+const HOME: MapTarget = { query: 'Deutschland', zoom: 5 }
+
+test('what the map shows: the last thing touched, the other if that has nothing, else the home country', () => {
   const typed = address({ city: 'Hamburg' })
-  assert.deepEqual(mapTarget('', EMPTY), DEFAULT_TARGET)
-  assert.deepEqual(mapTarget('', typed), { query: 'Hamburg', zoom: 13 })
-  assert.deepEqual(mapTarget('48.1,11.5', typed), { query: '48.1,11.5', zoom: 16 })
-  assert.deepEqual(mapTarget('no es un enlace', typed), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('', EMPTY, 'address', HOME), HOME)
+  assert.deepEqual(mapTarget('', typed, 'address', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('48.1,11.5', typed, 'link', HOME), { query: '48.1,11.5', zoom: 16 })
+  assert.deepEqual(mapTarget('48.1,11.5', typed, 'address', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('no es un enlace', typed, 'link', HOME), { query: 'Hamburg', zoom: 13 })
+  assert.deepEqual(mapTarget('48.1,11.5', EMPTY, 'address', HOME), { query: '48.1,11.5', zoom: 16 })
+})
+
+test('the map starts on the country of the user: the region of the browser language, else the app language', () => {
+  assert.deepEqual(userCountryTarget(['de-AT', 'en'], 'de'), { query: 'Österreich', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['en', 'es-MX'], 'es'), { query: 'México', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['en-US'], 'en'), { query: 'United States', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['de'], 'de'), { query: 'Deutschland', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['es'], 'es'), { query: 'España', zoom: 5 })
+  assert.deepEqual(userCountryTarget([], 'en'), { query: 'United Kingdom', zoom: 5 })
+  assert.deepEqual(userCountryTarget(['???'], 'de'), { query: 'Deutschland', zoom: 5 })
 })
 
 test('the embed address is encoded', () => {
   assert.equal(embedUrl({ query: 'Marienplatz 1, München', zoom: 17 }), 'https://www.google.com/maps?q=Marienplatz%201%2C%20M%C3%BCnchen&z=17&output=embed')
+})
+
+test('the region of the user: browser languages first, then the app language', () => {
+  assert.equal(userRegion(['de-AT', 'en'], 'de'), 'AT')
+  assert.equal(userRegion(['en', 'es-MX'], 'es'), 'MX')
+  assert.equal(userRegion(['de'], 'de'), 'DE')
+  assert.equal(userRegion([], 'es'), 'ES')
+})
+
+test('a typed address is looked up once it names a street or a place, not just a region or a country', () => {
+  assert.equal(lookupQuery(EMPTY), null)
+  assert.equal(lookupQuery(address({ country: 'Deutschland' })), null)
+  assert.equal(lookupQuery(address({ region: 'Bayern', country: 'Deutschland' })), null)
+  assert.equal(lookupQuery(address({ street: 'Ma' })), null)
+  assert.equal(lookupQuery(address({ street: 'Marienplatz' })), 'Marienplatz')
+  assert.equal(lookupQuery(address({ street: 'Marienplatz', houseNumber: '1', city: 'München' })), 'Marienplatz 1, München')
+  assert.equal(lookupQuery(address({ postalCode: '80331' })), '80331')
+})
+
+test('the suggestion only has what the typed boxes leave empty', () => {
+  const found = address({ street: 'Marienplatz', houseNumber: '8', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' })
+  assert.deepEqual(suggestionFor(address({ street: 'Marienplatz' }), found), address({ houseNumber: '8', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' }))
+  assert.deepEqual(suggestionFor(address({ street: 'Marienplatz', city: 'Köln', country: 'X' }), found), address({ houseNumber: '8', postalCode: '80331', region: 'Bayern' }))
+  assert.equal(suggestionFor(found, found), null)
+  assert.equal(suggestionFor(address({ street: 'x' }), null), null)
+  assert.equal(suggestionFor(address({ street: 'Marienplatz' }), address({ street: 'Marienplatz' })), null)
+})
+
+test('a typed street without a number suggests house number 1, with or without an answer from the lookup', () => {
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), null), address({ houseNumber: '1' }))
+  const found = address({ street: 'Marienplatz', postalCode: '80331', city: 'München' })
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), found), address({ houseNumber: '1', postalCode: '80331', city: 'München' }))
+  // The place's own number wins over the default
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), address({ houseNumber: '8' })), address({ houseNumber: '8' }))
+})
+
+test('no number is suggested without a street, or when the user gave one', () => {
+  assert.equal(buildSuggestion(EMPTY, null), null)
+  assert.equal(buildSuggestion(address({ city: 'Köln' }), null), null)
+  assert.equal(buildSuggestion(address({ street: 'Marienplatz', houseNumber: '5' }), null), null)
 })

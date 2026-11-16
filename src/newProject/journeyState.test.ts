@@ -429,3 +429,76 @@ test('the address boxes and the map link are kept apart, and count as answers wh
   const linked = run([{ type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
   assert.equal(reduce(linked, { type: 'requestExit' }).pending?.kind, 'exit')
 })
+
+test('the map follows what the user touched last: the link or the address boxes', () => {
+  assert.equal(initialState('de').mapSource, 'address')
+  const pasted = run([{ type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
+  assert.equal(pasted.mapSource, 'link')
+  assert.equal(reduce(pasted, { type: 'set', field: 'city', value: 'Köln' }).mapSource, 'address')
+  assert.equal(reduce(pasted, { type: 'set', field: 'name', value: 'X' }).mapSource, 'link')
+})
+
+test('a pasted link offers its address once; accepting fills the six boxes, declining keeps them', () => {
+  const address = { street: 'Marienplatz', houseNumber: '1', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' }
+  const typed = run([{ type: 'set', field: 'city', value: 'Alt' }, { type: 'set', field: 'mapsLink', value: '48.1,11.5' }])
+  const offered = reduce(typed, { type: 'offerAddress', link: '48.1,11.5', address })
+
+  assert.equal(offered.pending?.kind, 'fill-address')
+  assert.equal(offered.askedLink, '48.1,11.5')
+  // While the question is open nothing else changes
+  assert.deepEqual(reduce(offered, { type: 'set', field: 'city', value: 'X' }), offered)
+
+  const accepted = reduce(offered, { type: 'confirmFillAddress' })
+  assert.equal(accepted.pending, null)
+  assert.deepEqual([accepted.street, accepted.houseNumber, accepted.postalCode, accepted.city, accepted.region, accepted.country], ['Marienplatz', '1', '80331', 'München', 'Bayern', 'Deutschland'])
+  assert.equal(accepted.mapSource, 'link')
+  assert.equal(accepted.mapsLink, '48.1,11.5')
+
+  const declined = reduce(offered, { type: 'dismiss' })
+  assert.equal(declined.pending, null)
+  assert.equal(declined.city, 'Alt')
+  assert.equal(declined.askedLink, '48.1,11.5')
+
+  // Nothing to confirm without a question
+  assert.deepEqual(reduce(typed, { type: 'confirmFillAddress' }), typed)
+})
+
+test('taking the suggestions fills only the empty boxes and keeps what was typed', () => {
+  const typed = run([{ type: 'set', field: 'street', value: 'Marienplatz' }, { type: 'set', field: 'city', value: 'Köln' }])
+  const suggestion = { street: '', houseNumber: '8', postalCode: '50667', city: 'München', region: 'NRW', country: 'Deutschland' }
+  const after = reduce(typed, { type: 'fillEmptyAddress', address: suggestion })
+
+  assert.deepEqual([after.street, after.houseNumber, after.postalCode, after.city, after.region, after.country], ['Marienplatz', '8', '50667', 'Köln', 'NRW', 'Deutschland'])
+  assert.equal(after.mapSource, 'address')
+})
+
+test('boxes taken from a suggestion are not words of the user: a new street takes them away', () => {
+  const taken = (field: string, value: string) => ({ type: 'fillEmptyAddress', address: { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '', [field]: value } }) as JourneyEvent
+  const state = run([
+    { type: 'set', field: 'street', value: 'Marienplatz' },
+    taken('houseNumber', '1'),
+    taken('postalCode', '80331'),
+    taken('city', 'München'),
+    taken('country', 'Deutschland'),
+  ])
+  assert.deepEqual(state.autoFilled, ['houseNumber', 'postalCode', 'city', 'country'])
+  assert.equal(state.city, 'München')
+
+  // The house number is not a place: changing it keeps the rest, and the number becomes the user's own
+  const number = reduce(state, { type: 'set', field: 'houseNumber', value: '7' })
+  assert.deepEqual([number.houseNumber, number.postalCode, number.city], ['7', '80331', 'München'])
+  assert.ok(!number.autoFilled.includes('houseNumber'))
+
+  // Another street: what was filled in for the old one goes, the user's own words stay
+  const other = reduce(number, { type: 'set', field: 'street', value: 'Domkloster' })
+  assert.deepEqual([other.street, other.houseNumber, other.postalCode, other.city, other.country], ['Domkloster', '7', '', '', ''])
+  assert.deepEqual(other.autoFilled, [])
+
+  // Correcting a filled-in box by hand makes it the user's own, and keeps the others
+  const fixed = reduce(state, { type: 'set', field: 'city', value: 'Munich' })
+  assert.deepEqual([fixed.city, fixed.postalCode], ['Munich', '80331'])
+  assert.ok(!fixed.autoFilled.includes('city') && fixed.autoFilled.includes('postalCode'))
+
+  // Taking a suggestion for a box that already has text changes nothing
+  assert.equal(reduce(state, taken('city', 'Berlin')), state)
+})
