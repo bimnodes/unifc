@@ -35,9 +35,15 @@ export function answersToSetup(answers: Answers, language: Language): SetupValue
     if (value !== undefined && optionsOf(id)?.includes(value)) setup[id] = value
   }
 
+  // Several choices (mixed) are written together, in the order chosen
+  function putOptions(id: string, value: string | undefined) {
+    const chosen = (value ?? '').split(', ').filter(item => optionsOf(id)?.includes(item))
+    if (chosen.length > 0) setup[id] = chosen.join(', ')
+  }
+
   put('projectName', answers.name)
-  putOption('projectType', answers.projectType)
-  putOption('buildingUse', answers.buildingUse)
+  putOptions('projectType', answers.projectType)
+  putOptions('buildingUse', answers.buildingUse)
   put('street', answers.street)
   put('postalCity', answers.postalCity)
   put('stateCountry', answers.stateCountry)

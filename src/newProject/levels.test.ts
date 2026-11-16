@@ -8,22 +8,22 @@ const elevations = (levels: { elevation: number }[]) => levels.map(level => leve
 test('build: 2 below and 3 above gives six floors from top to bottom with their elevations', () => {
   const levels = build(2, 3, 'de')
 
-  assert.deepEqual(names(levels), ['3.OG', '2.OG', '1.OG', 'EG', 'UG1', 'UG2'])
+  assert.deepEqual(names(levels), ['3. Obergeschoss', '2. Obergeschoss', '1. Obergeschoss', 'Erdgeschoss', '-1. Untergeschoss', '-2. Untergeschoss'])
   assert.deepEqual(elevations(levels), [9, 6, 3, 0, -3, -6])
   assert.ok(levels.every(level => level.height === 3))
 })
 
 test('build: names follow the project language', () => {
-  assert.deepEqual(names(build(1, 1, 'en')), ['L1', 'GF', 'B1'])
-  assert.deepEqual(names(build(1, 1, 'es')), ['P1', 'PB', 'S1'])
-  assert.equal(levelName('de', 'ground', 0), 'EG')
-  assert.equal(levelName('es', 'below', 2), 'S2')
+  assert.deepEqual(names(build(1, 1, 'en')), ['1. Floor', 'Ground floor', '-1. Basement'])
+  assert.deepEqual(names(build(1, 1, 'es')), ['1. Planta', 'Planta baja', '-1. Sótano'])
+  assert.equal(levelName('de', 'ground', 0), 'Erdgeschoss')
+  assert.equal(levelName('es', 'below', 2), '-2. Sótano')
 })
 
 test('build: the ground floor always exists at elevation 0, even with no other floors', () => {
   const levels = build(0, 0, 'en')
 
-  assert.deepEqual(names(levels), ['GF'])
+  assert.deepEqual(names(levels), ['Ground floor'])
   assert.deepEqual(elevations(levels), [0])
 })
 
@@ -50,12 +50,12 @@ test('resize: keeps edited names and heights and only adds or removes at the end
   levels[1] = { ...levels[1], name: 'Galerie', height: 3.5 }
 
   const grown = resize(levels, 2, 3, 'de')
-  assert.deepEqual(names(grown), ['3.OG', '2.OG', 'Galerie', 'EG', 'UG1', 'UG2'])
+  assert.deepEqual(names(grown), ['3. Obergeschoss', '2. Obergeschoss', 'Galerie', 'Erdgeschoss', '-1. Untergeschoss', '-2. Untergeschoss'])
   assert.equal(grown.find(level => level.name === 'Galerie')?.height, 3.5)
 
   // Removing takes floors from the ends: the one next to the ground stays
   const shrunk = resize(grown, 0, 1, 'de')
-  assert.deepEqual(names(shrunk), ['Galerie', 'EG'])
+  assert.deepEqual(names(shrunk), ['Galerie', 'Erdgeschoss'])
 })
 
 test('resize: edited floors keep their place when floors are added on top', () => {
@@ -63,7 +63,7 @@ test('resize: edited floors keep their place when floors are added on top', () =
   levels[0] = { ...levels[0], name: 'Roof terrace' }
 
   const grown = resize(levels, 0, 3, 'en')
-  assert.deepEqual(names(grown), ['L3', 'L2', 'Roof terrace', 'GF'])
+  assert.deepEqual(names(grown), ['3. Floor', '2. Floor', 'Roof terrace', 'Ground floor'])
 })
 
 test('resize: recomputes elevations after adding floors', () => {

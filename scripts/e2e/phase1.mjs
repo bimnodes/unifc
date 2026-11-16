@@ -15,9 +15,9 @@ const LANGUAGES = ['de', 'en', 'es']
 
 // What the IFC must hold for 2 floors below and 3 above, per language (bottom to top)
 const EXPECTED = {
-  de: { floors: ['UG2', 'UG1', 'EG', '1.OG', '2.OG', '3.OG'], site: 'Grundstück', building: 'Gebäude' },
-  en: { floors: ['B2', 'B1', 'GF', 'L1', 'L2', 'L3'], site: 'Site', building: 'Building' },
-  es: { floors: ['S2', 'S1', 'PB', 'P1', 'P2', 'P3'], site: 'Parcela', building: 'Edificio' },
+  de: { floors: ['-2. Untergeschoss', '-1. Untergeschoss', 'Erdgeschoss', '1. Obergeschoss', '2. Obergeschoss', '3. Obergeschoss'], site: 'Grundstück', building: 'Gebäude' },
+  en: { floors: ['-2. Basement', '-1. Basement', 'Ground floor', '1. Floor', '2. Floor', '3. Floor'], site: 'Site', building: 'Building' },
+  es: { floors: ['-2. Sótano', '-1. Sótano', 'Planta baja', '1. Planta', '2. Planta', '3. Planta'], site: 'Parcela', building: 'Edificio' },
 }
 
 const ELEVATIONS = [-6, -3, 0, 3, 6, 9]

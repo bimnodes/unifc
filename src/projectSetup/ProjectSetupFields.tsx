@@ -40,6 +40,12 @@ export function ProjectSetupFields({ values, onChange: setValue, isNewProject }:
         {field.type === 'select' && (
           <select id={id} value={value} onChange={onChange}>
             <option value="">{t('setup.select')}</option>
+            {/* A value that is a list of options (mixed use) or an old one the list no longer has */}
+            {value !== '' && !field.options?.includes(value) && (
+              <option value={value}>
+                {value.split(', ').map(part => (field.options?.includes(part) ? t(`setup.option.${field.id}.${part}`) : part)).join(', ')}
+              </option>
+            )}
             {field.options?.map(option => (
               <option key={option} value={option}>
                 {t(`setup.option.${field.id}.${option}`)}

@@ -56,6 +56,7 @@ const USE_TINT: Record<string, string> = {
   school: '#f3e08a',
   hospital: '#f4b8b8',
   industrial: '#b8bfc7',
+  kindergarten: '#f7c6dd',
   mixed: '#c9b6e8',
   other: '#b7d9b0',
 }
@@ -218,7 +219,7 @@ export function BuildingPreview({ levels, showBuilding, foundation, use, label, 
     } else if (blocks) {
       for (const level of levels) {
         const height = Math.max(level.height, 0.5) * 0.92
-        const tint = level.elevation < 0 ? BASEMENT_TINT : (USE_TINT[use] ?? DEFAULT_TINT)
+        const tint = level.elevation < 0 ? BASEMENT_TINT : (USE_TINT[use.includes(', ') ? 'mixed' : use] ?? DEFAULT_TINT)
         const geometry = new BoxGeometry(WIDTH, height, DEPTH)
         const block = new Mesh(geometry, new MeshLambertMaterial({ color: new Color(tint) }))
         block.position.y = level.elevation + height / 2

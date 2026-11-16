@@ -40,7 +40,7 @@ async function give(page, ...files) {
 
 const levelRows = page =>
   page.getByTestId('journey-level-row').evaluateAll(rows =>
-    rows.map(row => ({ name: row.querySelector('input[type=text]').value, elevation: row.querySelectorAll('td')[1].textContent }))
+    rows.map(row => ({ name: row.querySelector('input[type=text]').value, elevation: row.querySelector('input[type=number]').value }))
   )
 
 async function finishJourney(page, lang) {
@@ -116,7 +116,7 @@ async function linkedLevels(browser, options, dir) {
     await app.page.getByTestId('journey-linked').waitFor()
     await goToStep(app.page, 'levels')
     const mm = await levelRows(app.page)
-    if (mm.length !== 5 || !mm[0].elevation.includes('12.0')) fail(`Millimetres were not converted: ${mm[0]?.elevation}`)
+    if (mm.length !== 5 || Number(mm[0].elevation) !== 12000) fail(`Millimetres were not converted: ${mm[0]?.elevation}`)
     errors.push(...app.errors)
     await app.context.close()
   }

@@ -28,8 +28,9 @@ test('skip moves on without an answer, except on the name step', () => {
 
   const state = run([{ type: 'set', field: 'name', value: 'Casa' }, { type: 'next' }, { type: 'skip' }, { type: 'skip' }])
   assert.equal(state.index, 3)
-  assert.equal(state.projectType, '')
-  assert.equal(state.buildingUse, '')
+  assert.deepEqual(state.projectTypes, [])
+  assert.deepEqual(state.buildingUses, [])
+  assert.equal(state.mixedUse, false)
 })
 
 test('every optional step can be skipped on the way to the summary', () => {
@@ -45,7 +46,7 @@ test('back keeps everything that was answered', () => {
   const state = run([
     { type: 'set', field: 'name', value: 'Casa' },
     { type: 'next' },
-    { type: 'set', field: 'projectType', value: 'newBuild' },
+    { type: 'toggleChoice', group: 'type', value: 'newBuild' },
     { type: 'setCounters', below: 2, above: 3 },
     { type: 'back' },
     { type: 'back' },
@@ -53,7 +54,7 @@ test('back keeps everything that was answered', () => {
 
   assert.equal(state.index, 0)
   assert.equal(state.name, 'Casa')
-  assert.equal(state.projectType, 'newBuild')
+  assert.deepEqual(state.projectTypes, ['newBuild'])
   assert.equal(state.levels.length, 6)
   assert.equal(run([{ type: 'back' }]).index, 0)
 })
@@ -71,12 +72,12 @@ test('next never goes past the summary, and only finish ends the journey there',
 test('counters rebuild the floors and are limited to 0..10 below and 0..50 above', () => {
   const state = run([{ type: 'setCounters', below: 2, above: 3 }])
 
-  assert.deepEqual(state.levels.map(level => level.name), ['3.OG', '2.OG', '1.OG', 'EG', 'UG1', 'UG2'])
+  assert.deepEqual(state.levels.map(level => level.name), ['3. Obergeschoss', '2. Obergeschoss', '1. Obergeschoss', 'Erdgeschoss', '-1. Untergeschoss', '-2. Untergeschoss'])
   assert.deepEqual([state.below, state.above], [2, 3])
 
   const clamped = run([{ type: 'setCounters', below: 99, above: 999 }])
   assert.deepEqual([clamped.below, clamped.above], [10, 50])
-  assert.deepEqual(run([{ type: 'setCounters', below: -3, above: Number.NaN }]).levels.map(level => level.name), ['EG'])
+  assert.deepEqual(run([{ type: 'setCounters', below: -3, above: Number.NaN }]).levels.map(level => level.name), ['Erdgeschoss'])
 })
 
 test('a floor edited by hand survives a later change of the counters', () => {
@@ -87,7 +88,7 @@ test('a floor edited by hand survives a later change of the counters', () => {
   ])
 
   assert.ok(state.levelsEdited)
-  assert.deepEqual(state.levels.map(level => level.name), ['3.OG', '2.OG', 'Galerie', 'EG', 'UG1'])
+  assert.deepEqual(state.levels.map(level => level.name), ['3. Obergeschoss', '2. Obergeschoss', 'Galerie', 'Erdgeschoss', '-1. Untergeschoss'])
   assert.equal(state.levels.find(level => level.name === 'Galerie')?.height, 3.5)
 })
 
@@ -203,8 +204,8 @@ test('while a confirmation is open, navigation does nothing', () => {
 })
 
 test('the project language decides the floor names from the start', () => {
-  assert.deepEqual(initialState('en').levels.map(level => level.name).slice(-1), ['GF'])
-  assert.deepEqual(initialState('es').levels.map(level => level.name).slice(-1), ['PB'])
+  assert.deepEqual(initialState('en').levels.map(level => level.name).slice(-1), ['Ground floor'])
+  assert.deepEqual(initialState('es').levels.map(level => level.name).slice(-1), ['Planta baja'])
 })
 
 test('events never change the state they receive', () => {
@@ -247,6 +248,27 @@ test('floors taken from another model (none at elevation 0) are not rebuilt by t
   assert.deepEqual([after.below, after.above], [1, 1])
 })
 
+test('the floors of a linked IFC cannot be added, removed, renamed or moved', () => {
+  const linked = [
+    { name: 'Dach', elevation: 6, height: 3 },
+    { name: 'EG', elevation: 0, height: 3 },
+    { name: 'KG', elevation: -3, height: 3 },
+  ]
+  const state = run([{ type: 'linkIfc', file: file('m.ifc') }, { type: 'adoptLevels', levels: linked }])
+
+  for (const event of [
+    { type: 'setCounters', below: 3, above: 3 },
+    { type: 'editLevel', index: 0, patch: { name: 'X' } },
+    { type: 'editElevation', index: 0, elevation: 9 },
+  ] as JourneyEvent[]) {
+    assert.deepEqual(reduce(state, event), state)
+  }
+
+  // Free again once the model is removed
+  const free = reduce(state, { type: 'unlinkIfc' })
+  assert.equal(reduce(free, { type: 'editLevel', index: 0, patch: { name: 'X' } }).levels[0].name, 'X')
+})
+
 test('editing a floor that does not exist changes nothing and is not an edit', () => {
   const before = named()
   const after = reduce(before, { type: 'editLevel', index: 99, patch: { name: 'X' } })
@@ -258,7 +280,7 @@ test('editing a floor that does not exist changes nothing and is not an edit', (
 test('an edit with a missing name keeps the name', () => {
   const state = run([{ type: 'editLevel', index: 0, patch: { name: undefined, height: 4 } }])
 
-  assert.equal(state.levels[0].name, '2.OG')
+  assert.equal(state.levels[0].name, '2. Obergeschoss')
   assert.equal(state.levels[0].height, 4)
 })
 
@@ -351,4 +373,45 @@ test('a plan can be moved to another floor and page, scaled and shifted; bad val
 test('a plan can be removed', () => {
   const state = run([{ type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 }, { type: 'removePlan', name: 'p.pdf' }])
   assert.equal(state.plans.length, 0)
+})
+
+test('without mixed use one use at a time; with it several; switching it off keeps the first', () => {
+  const single = run([{ type: 'toggleChoice', group: 'use', value: 'office' }, { type: 'toggleChoice', group: 'use', value: 'school' }])
+  assert.deepEqual(single.buildingUses, ['school'])
+  assert.deepEqual(reduce(single, { type: 'toggleChoice', group: 'use', value: 'school' }).buildingUses, [])
+
+  const mixed = run([{ type: 'setMixed', group: 'use', value: true }, { type: 'toggleChoice', group: 'use', value: 'office' }, { type: 'toggleChoice', group: 'use', value: 'kindergarten' }, { type: 'toggleChoice', group: 'use', value: 'school' }, { type: 'toggleChoice', group: 'use', value: 'office' }])
+  assert.deepEqual(mixed.buildingUses, ['kindergarten', 'school'])
+
+  const off = reduce(mixed, { type: 'setMixed', group: 'use', value: false })
+  assert.deepEqual(off.buildingUses, ['kindergarten'])
+})
+
+test('a floor can be moved to another elevation between its neighbours; the ground floor cannot', () => {
+  const state = initialState('de')
+  const ids = state.levels.map(level => level.elevation) // [6, 3, 0]
+  assert.deepEqual(ids, [6, 3, 0])
+
+  const moved = reduce(state, { type: 'editElevation', index: 1, elevation: 4 })
+  assert.deepEqual(moved.levels.map(level => level.elevation), [6, 4, 0])
+  assert.deepEqual(moved.levels.map(level => level.height), [3, 2, 4])
+  assert.equal(moved.levelsEdited, true)
+
+  assert.equal(reduce(state, { type: 'editElevation', index: 2, elevation: 1 }), state)
+  assert.equal(reduce(state, { type: 'editElevation', index: 1, elevation: 6 }), state)
+  assert.equal(reduce(state, { type: 'editElevation', index: 1, elevation: 0 }), state)
+  assert.equal(reduce(state, { type: 'editElevation', index: 0, elevation: Number.NaN }), state)
+
+  const top = reduce(state, { type: 'editElevation', index: 0, elevation: 9 })
+  assert.deepEqual(top.levels.map(level => level.elevation), [9, 3, 0])
+})
+
+test('the project type works the same way: one at a time, several with the mixed switch', () => {
+  const single = run([{ type: 'toggleChoice', group: 'type', value: 'newBuild' }, { type: 'toggleChoice', group: 'type', value: 'extension' }])
+  assert.deepEqual(single.projectTypes, ['extension'])
+
+  const mixed = run([{ type: 'setMixed', group: 'type', value: true }, { type: 'toggleChoice', group: 'type', value: 'newBuild' }, { type: 'toggleChoice', group: 'type', value: 'extension' }])
+  assert.deepEqual(mixed.projectTypes, ['newBuild', 'extension'])
+  assert.equal(mixed.mixedUse, false)
+  assert.deepEqual(reduce(mixed, { type: 'setMixed', group: 'type', value: false }).projectTypes, ['newBuild'])
 })
