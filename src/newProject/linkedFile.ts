@@ -7,7 +7,7 @@ import { readLinkedLevels } from './linkedLevels.ts'
 
 export type FileKind = 'ifc' | 'pdf' | 'dxf' | 'dwg' | 'other'
 
-export const ACCEPTED_FILES = '.ifc,.pdf,.dxf,.dwg'
+export const ACCEPTED_FILES = '.ifc'
 
 export function kindOfFile(name: string): FileKind {
   const extension = /\.([^.]+)$/.exec(name.trim().toLowerCase())?.[1]

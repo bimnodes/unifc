@@ -7,13 +7,14 @@ const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) =
 const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
 const file = (name: string) => ({ name })
 
-test('starts on the name step; 7 steps until the files screen exists, 8 with it (the address is on the first screen)', () => {
+test('starts on the name step; 8 steps until the files screen exists, 9 with it (the address is on the first screen)', () => {
   const plain = initialState('de')
   assert.equal(plain.index, 0)
   assert.deepEqual(plain.steps, STEPS_WITHOUT_FILES)
-  assert.equal(plain.steps.length, 7)
+  assert.equal(plain.steps.length, 8)
 
-  assert.equal(initialState('de', true).steps.length, 8)
+  assert.equal(initialState('de', true).steps.length, 9)
+  assert.deepEqual(STEPS_WITH_FILES.slice(-3), ['phase', 'catalog', 'summary'])
   assert.ok(!STEPS_WITH_FILES.includes('place' as never))
   assert.equal(STEPS_WITH_FILES[1], 'files')
 })
@@ -161,23 +162,65 @@ test('an unreadable file is not added, leaves an error message and the journey s
 
 test('attachments replace a file of the same name; plans start at scale 1 on the origin', () => {
   const state = run([
-    { type: 'addAttachment', file: file('a.dwg') },
-    { type: 'addAttachment', file: file('b.pdf') },
-    { type: 'addAttachment', file: file('a.dwg') },
+    { type: 'addAttachment', file: file('a.dwg'), levelName: 'EG' },
+    { type: 'addAttachment', file: file('b.pdf'), levelName: 'EG' },
+    { type: 'addAttachment', file: file('a.dwg'), levelName: '1. Obergeschoss' },
     { type: 'addPlan', file: file('c.pdf'), levelName: 'EG', page: 2 },
   ])
 
-  assert.deepEqual(state.attachments.map(item => item.name), ['b.pdf', 'a.dwg'])
+  assert.deepEqual(state.attachments.map(item => item.file.name), ['b.pdf', 'a.dwg'])
+  assert.equal(state.attachments[1].levelName, '1. Obergeschoss')
   assert.deepEqual(state.plans, [{ file: file('c.pdf'), levelName: 'EG', page: 2, scale: 1, offset: { x: 0, y: 0 } }])
 })
 
-test('participants are set one by one', () => {
+test('contact details are set one by one for each role', () => {
   const state = run([
-    { type: 'setParticipant', id: 'client', value: 'Ana' },
-    { type: 'setParticipant', id: 'owner', value: 'Luis' },
+    { type: 'setContact', role: 'client', field: 'name', value: 'Ana' },
+    { type: 'setContact', role: 'client', field: 'email', value: 'ana@example.com' },
+    { type: 'setContact', role: 'lab', field: 'phone', value: '+49 30 1234' },
   ])
 
-  assert.deepEqual(state.participants, { client: 'Ana', owner: 'Luis' })
+  assert.deepEqual(state.team.client, { name: 'Ana', address: '', phone: '', email: 'ana@example.com', web: '' })
+  assert.equal(state.team.lab?.phone, '+49 30 1234')
+  assert.equal(state.team.architect, undefined)
+})
+
+test('the first phase is selected from the start, and choosing it is not an answer to lose', () => {
+  const state = initialState('de')
+
+  assert.equal(state.hoaiPhase, 'lp1')
+  assert.equal(reduce(state, { type: 'requestExit' }).done, 'exit')
+  assert.equal(reduce(reduce(state, { type: 'set', field: 'hoaiPhase', value: 'lp3' }), { type: 'requestExit' }).pending?.kind, 'exit')
+})
+
+test('catalog: ticking a group ticks all below it, unticking one service leaves the rest', () => {
+  const group = run([{ type: 'toggleCatalog', id: '430' }])
+  assert.deepEqual(group.catalog, ['430'])
+
+  const all = run([{ type: 'toggleCatalog', id: '410.0' }])
+  assert.ok(all.catalog.includes('410.0') && all.catalog.includes('410.0.0') && all.catalog.includes('410.0.10'))
+  assert.ok(!all.catalog.includes('410'))
+
+  const less = reduce(all, { type: 'toggleCatalog', id: '410.0.3' })
+  assert.ok(!less.catalog.includes('410.0.3') && less.catalog.includes('410.0.4'))
+  assert.equal(reduce(less, { type: 'toggleCatalog', id: 'nope' }).catalog.length, less.catalog.length)
+})
+
+test('renaming a floor keeps its files; removing the floor drops them; linking an IFC clears them', () => {
+  const start = run([
+    { type: 'editLevel', index: 0, patch: { name: 'Dachgeschoss' } },
+    { type: 'addAttachment', file: file('a.dwg'), levelName: 'Dachgeschoss' },
+    { type: 'addPlan', file: file('p.pdf'), levelName: 'Dachgeschoss', page: 1 },
+  ])
+  const renamed = reduce(start, { type: 'editLevel', index: 0, patch: { name: 'Dach' } })
+  assert.equal(renamed.attachments[0].levelName, 'Dach')
+  assert.equal(renamed.plans[0].levelName, 'Dach')
+
+  const smaller = reduce(renamed, { type: 'setCounters', below: 0, above: 0 })
+  assert.deepEqual([smaller.attachments.length, smaller.plans.length], [0, 0])
+
+  const linked = reduce(renamed, { type: 'linkIfc', file: file('m.ifc') })
+  assert.deepEqual([linked.attachments.length, linked.plans.length], [0, 0])
 })
 
 test('leaving with nothing answered is immediate; with answers it asks first', () => {
@@ -220,8 +263,9 @@ test('events never change the state they receive', () => {
     { type: 'setCounters', below: 1, above: 1 },
     { type: 'editLevel', index: 0, patch: { name: 'X' } },
     { type: 'linkIfc', file: file('a.ifc') },
-    { type: 'addAttachment', file: file('a.dwg') },
-    { type: 'setParticipant', id: 'client', value: 'Ana' },
+    { type: 'addAttachment', file: file('a.dwg'), levelName: 'X' },
+    { type: 'setContact', role: 'client', field: 'name', value: 'Ana' },
+    { type: 'toggleCatalog', id: '410' },
     { type: 'next' },
   ] as JourneyEvent[]) {
     state = frozen(reduce(state, event))
@@ -302,11 +346,11 @@ test('once the journey is done, no event changes anything', () => {
 })
 
 test('an attachment can be removed by name; removing one that is not there changes nothing', () => {
-  const state = run([{ type: 'addAttachment', file: file('a.pdf') }, { type: 'addAttachment', file: file('b.dwg') }])
+  const state = run([{ type: 'addAttachment', file: file('a.pdf'), levelName: 'EG' }, { type: 'addAttachment', file: file('b.dwg'), levelName: 'EG' }])
   const after = reduce(state, { type: 'removeAttachment', name: 'a.pdf' })
 
-  assert.deepEqual(after.attachments.map(item => item.name), ['b.dwg'])
-  assert.deepEqual(reduce(after, { type: 'removeAttachment', name: 'zzz' }).attachments.map(item => item.name), ['b.dwg'])
+  assert.deepEqual(after.attachments.map(item => item.file.name), ['b.dwg'])
+  assert.deepEqual(reduce(after, { type: 'removeAttachment', name: 'zzz' }).attachments.map(item => item.file.name), ['b.dwg'])
 })
 
 test('unlinking the IFC removes the floors taken from it and frees the counters', () => {

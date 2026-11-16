@@ -18,7 +18,7 @@ const HELP = `Browser checks for the new-project journey.
 
 Usage:
   node scripts/e2e/new-project-journey.mjs --step <n,n>          screenshot steps (1 name, 2 files, 3 type, 4 use,
-                                                                 5 floors, 6 team, 7 phase, 8 summary)
+                                                                 5 floors, 6 team, 7 phase, 8 catalog, 9 summary)
   node scripts/e2e/new-project-journey.mjs --phase <1|2|3|all>   run a whole phase
   node scripts/e2e/new-project-journey.mjs --phase <n> --case <name>   run one case of a phase
   node scripts/e2e/new-project-journey.mjs --help

@@ -25,6 +25,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Dirección en la primera pantalla y mapa de Google Maps](journey-address-and-map.md) | 2026-11-16 | ✅ Shipped |
 | [Dirección desde un enlace, enlaces cortos y márgenes](journey-address-from-link.md) | 2026-11-16 | ✅ Shipped (PR #64) |
 | [Modo oscuro legible y «IFC speichern»](dark-mode-and-save-ifc.md) | 2026-11-16 | ✅ Shipped |
+| [Recorrido: solo IFC, archivos por nivel, equipo con contacto y catálogo HLSK](journey-files-team-catalog.md) | 2026-11-16 | ✅ Shipped |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

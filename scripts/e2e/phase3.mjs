@@ -17,6 +17,12 @@ const waitStep = (page, id) => page.locator(`[data-step="${id}"]`).waitFor()
 const editorButton = (page, lang) => page.getByRole('button', { name: message(lang, 'downloadIfc') })
 const dialog = page => page.getByTestId('plan-dialog')
 
+// A plan goes to a floor in the floors table: the ground floor, the last row
+async function givePlan(page, file) {
+  if ((await page.locator('[data-step]').first().getAttribute('data-step')) !== 'levels') await goToStep(page, 'levels')
+  await page.getByTestId('journey-level-file-input').last().setInputFiles(file)
+}
+
 async function toFiles(page) {
   await startJourney(page)
   await page.getByTestId('journey-name').fill(NAME)
@@ -41,7 +47,7 @@ async function planRender(browser, options, dir) {
   await toFiles(page)
 
   // A PDF with three pages: the dialog opens, the page can be chosen
-  await page.getByTestId('journey-file-input').setInputFiles(files.pdf)
+  await givePlan(page, files.pdf)
   await dialog(page).waitFor()
   await eventually(async () => (await page.getByTestId('plan-page').locator('option').count()) === 3, 'the three pages of the PDF are offered')
   await eventually(async () => (await page.getByTestId('plan-measure').evaluate(canvas => canvas.width)) === 520, 'the page is drawn')
@@ -55,7 +61,7 @@ async function planRender(browser, options, dir) {
   if (!(await page.getByTestId('journey-plan').textContent()).includes('plan-3-pages.pdf')) fail('The PDF is not listed as a plan')
 
   // A DXF: drawn with real lines, and no page choice
-  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await givePlan(page, files.dxf)
   await dialog(page).waitFor()
   await eventually(async () => (await darkShare(page, 'plan-measure')) > 0.001, 'the DXF lines are drawn')
   if ((await page.getByTestId('plan-page').count()) !== 0) fail('A DXF has no pages')
@@ -78,7 +84,7 @@ async function planAssign(browser, options, dir) {
   const { page, errors, context } = await openApp(browser, { ...options, lang })
 
   await toFiles(page)
-  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await givePlan(page, files.dxf)
   await dialog(page).waitFor()
   await eventually(async () => (await darkShare(page, 'plan-measure')) > 0.001, 'the DXF is drawn')
 
@@ -120,7 +126,8 @@ async function planAssign(browser, options, dir) {
 
   await page.getByTestId('plan-done').click()
   await dialog(page).waitFor({ state: 'detached' })
-  if (!(await page.getByTestId('journey-plan').textContent()).includes('1. Floor')) fail('The plan row must name its floor')
+  // The plan sits in the row of its floor (floors are listed top first: 2., 1., ground)
+  if ((await page.getByTestId('journey-level-row').nth(1).getByTestId('journey-plan').count()) !== 1) fail('The plan must show in the row of its floor')
 
   // Opening it again shows what was set
   await page.getByTestId('journey-plan-edit').click()
@@ -135,10 +142,6 @@ async function planAssign(browser, options, dir) {
   if (options.evidence) await shot(page, dir, 'phase3-preview-plan.png')
 
   // Removing it takes it away
-  await page.getByTestId('journey-back').click()
-  await page.getByTestId('journey-back').click()
-  await page.getByTestId('journey-back').click()
-  await waitStep(page, 'files')
   await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} plan.dxf` }).click()
   await eventually(async () => (await page.getByTestId('journey-plan').count()) === 0, 'the plan is removed')
 
@@ -153,11 +156,11 @@ async function editorPlan(browser, options, dir) {
   const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
 
   await toFiles(page)
-  await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
+  await givePlan(page, files.dxf)
   await dialog(page).waitFor()
   await page.getByTestId('plan-level').selectOption('1. Floor')
   await page.getByTestId('plan-done').click()
-  await page.getByTestId('journey-file-input').setInputFiles(files.pdf)
+  await givePlan(page, files.pdf)
   await dialog(page).waitFor()
   await page.getByTestId('plan-done').click()
 
@@ -183,7 +186,7 @@ async function editorPlan(browser, options, dir) {
   await saved.saveAs(path)
   const bytes = await readFile(path)
   if (readLinkedReference(bytes) !== null) fail('Plans are not a linked model')
-  if ((bytes.toString('latin1').match(/unifc:attachment/g) ?? []).length !== 2) fail('The IFC must name both plan files')
+  if ((bytes.toString('latin1').match(/unifc:attachment/g) ?? []).length !== 4) fail('The IFC must name both plan files (document and reference each)')
 
   await context.close()
   console.log('editor-plan: ok')

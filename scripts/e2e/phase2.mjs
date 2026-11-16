@@ -38,6 +38,12 @@ async function give(page, ...files) {
   await page.getByTestId('journey-file-input').setInputFiles(files)
 }
 
+// Files of a floor (PDF, DXF, DWG) are added in the floors table, on the ground floor (the last row)
+async function giveToFloor(page, ...files) {
+  if ((await currentStep(page)) !== 'levels') await goToStep(page, 'levels')
+  await page.getByTestId('journey-level-file-input').last().setInputFiles(files)
+}
+
 const levelRows = page =>
   page.getByTestId('journey-level-row').evaluateAll(rows =>
     rows.map(row => ({ name: row.querySelector('input[type=text]').value, elevation: row.querySelector('input[type=number]').value }))
@@ -214,7 +220,7 @@ async function attachments(browser, options, dir) {
   const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
 
   await toFiles(page)
-  await give(page, files.dwg, second, third)
+  await giveToFloor(page, files.dwg, second, third)
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'three attachments listed')
   if ((await page.getByTestId('journey-plan').count()) !== 0) fail('A DWG is not drawn: it must not become a plan')
   if (options.evidence) await shot(page, dir, 'phase2-files-attached.png')
@@ -222,7 +228,7 @@ async function attachments(browser, options, dir) {
   // Take one away and put it back
   await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} second.dwg` }).click()
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 2, 'one attachment removed')
-  await give(page, second)
+  await giveToFloor(page, second)
   await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'attachment added again')
 
   await goToStep(page, 'summary')
@@ -243,7 +249,9 @@ async function attachments(browser, options, dir) {
   const saved = await readFile(await download(page, lang))
   if (readLinkedReference(saved) !== null) fail('Attachments must not be read back as a linked model')
   const text = saved.toString('latin1')
-  if ((text.match(/unifc:attachment/g) ?? []).length !== 3) fail('The IFC must hold three attachment marks')
+  // Each file is a document record and a reference (both marked), tied to the ground floor
+  if ((text.match(/unifc:attachment/g) ?? []).length !== 6) fail('The IFC must hold three marked documents')
+  if ((text.match(/IFCDOCUMENTINFORMATION/g) ?? []).length !== 3 || (text.match(/IFCRELASSOCIATESDOCUMENT/g) ?? []).length !== 3) fail('Each file needs its document information and association')
 
   await context.close()
   console.log('attachments-doc: ok')
@@ -286,7 +294,7 @@ async function reopen(browser, options, dir) {
   const { page, errors, context } = await openApp(browser, { ...options, lang }, { acceptDownloads: true, noPickers: true })
 
   await toFiles(page)
-  await give(page, files.ifc5, files.dwg)
+  await give(page, files.ifc5)
   await page.getByTestId('journey-linked').waitFor()
   await finishJourney(page, lang)
 
