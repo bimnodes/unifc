@@ -9,6 +9,7 @@ import {
   streetLine,
   targetOfAddress,
   targetOfLink,
+  buildSuggestion,
   lookupQuery,
   suggestionFor,
   userCountryTarget,
@@ -134,4 +135,18 @@ test('the suggestion only has what the typed boxes leave empty', () => {
   assert.equal(suggestionFor(found, found), null)
   assert.equal(suggestionFor(address({ street: 'x' }), null), null)
   assert.equal(suggestionFor(address({ street: 'Marienplatz' }), address({ street: 'Marienplatz' })), null)
+})
+
+test('a typed street without a number suggests house number 1, with or without an answer from the lookup', () => {
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), null), address({ houseNumber: '1' }))
+  const found = address({ street: 'Marienplatz', postalCode: '80331', city: 'München' })
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), found), address({ houseNumber: '1', postalCode: '80331', city: 'München' }))
+  // The place's own number wins over the default
+  assert.deepEqual(buildSuggestion(address({ street: 'Marienplatz' }), address({ houseNumber: '8' })), address({ houseNumber: '8' }))
+})
+
+test('no number is suggested without a street, or when the user gave one', () => {
+  assert.equal(buildSuggestion(EMPTY, null), null)
+  assert.equal(buildSuggestion(address({ city: 'Köln' }), null), null)
+  assert.equal(buildSuggestion(address({ street: 'Marienplatz', houseNumber: '5' }), null), null)
 })

@@ -178,3 +178,16 @@ export function lookupQuery(address: AddressParts): string | null {
   if (clean(address.street).length < 3 && postalCity.length < 3) return null
   return joined([street, postalCity, address.region, address.country], ', ')
 }
+
+// The number suggested for a street the user has typed and given no number to
+export const DEFAULT_HOUSE_NUMBER = '1'
+
+// The grey suggestions: what the most likely place says for the empty boxes, and a house number of 1 for
+// a typed street without one. null when there is nothing to suggest.
+export function buildSuggestion(typed: AddressParts, found: AddressParts | null): AddressParts | null {
+  const suggestion = suggestionFor(typed, found) ?? { ...EMPTY_ADDRESS }
+  if (clean(typed.street) !== '' && clean(typed.houseNumber) === '' && suggestion.houseNumber === '') {
+    suggestion.houseNumber = DEFAULT_HOUSE_NUMBER
+  }
+  return Object.values(suggestion).some(value => value !== '') ? suggestion : null
+}

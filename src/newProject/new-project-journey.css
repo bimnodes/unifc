@@ -462,6 +462,11 @@
   flex-shrink: 0;
 }
 
+.journey-field.is-right label,
+.journey-field.is-right input {
+  text-align: right;
+}
+
 .journey-field input::placeholder {
   color: #9ca3af;
 }

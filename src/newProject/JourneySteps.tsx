@@ -1,7 +1,7 @@
 // The screens of the journey, one per step. They only draw the state and dispatch events.
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
-import { postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
+import { EMPTY_ADDRESS, postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
 import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
@@ -43,7 +43,7 @@ function Heading({ id, children, skipFocus = false }: { id: string; children: st
   )
 }
 
-function Field({ label, value, onChange, testId, autoFocus, type = 'text', weight, placeholder }: {
+function Field({ label, value, onChange, testId, autoFocus, type = 'text', weight, placeholder, suggestion, onTakeSuggestion, right = false }: {
   label: string
   value: string
   onChange: (value: string) => void
@@ -53,13 +53,29 @@ function Field({ label, value, onChange, testId, autoFocus, type = 'text', weigh
   // Share of the row's width when boxes sit side by side
   weight?: number
   placeholder?: string
+  // Grey text in an empty box: tabbing out of the box takes it as if it had been typed
+  suggestion?: string
+  onTakeSuggestion?: (value: string) => void
+  // Text and label against the right edge (numbers)
+  right?: boolean
 }) {
   const id = `journey-field-${testId ?? label}`
 
   return (
-    <div className="journey-field" style={weight ? { flex: weight } : undefined}>
+    <div className={`journey-field${right ? ' is-right' : ''}`} style={weight ? { flex: weight } : undefined}>
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} placeholder={placeholder} data-testid={testId} autoFocus={autoFocus} onChange={event => onChange(event.target.value)} />
+      <input
+        id={id}
+        type={type}
+        value={value}
+        placeholder={suggestion ?? placeholder}
+        data-testid={testId}
+        autoFocus={autoFocus}
+        onChange={event => onChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Tab' && suggestion && value.trim() === '') onTakeSuggestion?.(suggestion)
+        }}
+      />
     </div>
   )
 }
@@ -350,6 +366,10 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
   const [touched, setTouched] = useState(false)
   const [showMoreTeam, setShowMoreTeam] = useState(false)
 
+  // Tabbing through a box that shows a grey suggestion takes it
+  const take = (field: keyof AddressParts) => (value: string) =>
+    dispatch({ type: 'fillEmptyAddress', address: { ...EMPTY_ADDRESS, [field]: value } })
+
   const toggle = (field: 'hoaiPhase', value: string) =>
     dispatch({ type: 'set', field, value: state[field] === value ? '' : value })
 
@@ -386,16 +406,16 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
           </div>
           <p className="journey-sub">{t('journey.place.hint')}</p>
           <div className="journey-row">
-            <Field label={t('journey.place.street')} testId="journey-street" weight={3} placeholder={suggestion?.street} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
-            <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} placeholder={suggestion?.houseNumber} value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
+            <Field label={t('journey.place.street')} testId="journey-street" weight={3} suggestion={suggestion?.street || undefined} onTakeSuggestion={take('street')} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
+            <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} suggestion={suggestion?.houseNumber || undefined} onTakeSuggestion={take('houseNumber')} right value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
           </div>
           <div className="journey-row">
-            <Field label={t('journey.place.postalCode')} testId="journey-postalCode" weight={1} placeholder={suggestion?.postalCode} value={state.postalCode} onChange={value => dispatch({ type: 'set', field: 'postalCode', value })} />
-            <Field label={t('journey.place.city')} testId="journey-city" weight={2} placeholder={suggestion?.city} value={state.city} onChange={value => dispatch({ type: 'set', field: 'city', value })} />
+            <Field label={t('journey.place.postalCode')} testId="journey-postalCode" weight={1} suggestion={suggestion?.postalCode || undefined} onTakeSuggestion={take('postalCode')} value={state.postalCode} onChange={value => dispatch({ type: 'set', field: 'postalCode', value })} />
+            <Field label={t('journey.place.city')} testId="journey-city" weight={2} suggestion={suggestion?.city || undefined} onTakeSuggestion={take('city')} value={state.city} onChange={value => dispatch({ type: 'set', field: 'city', value })} />
           </div>
           <div className="journey-row">
-            <Field label={t('journey.place.region')} testId="journey-region" placeholder={suggestion?.region} value={state.region} onChange={value => dispatch({ type: 'set', field: 'region', value })} />
-            <Field label={t('journey.place.country')} testId="journey-country" placeholder={suggestion?.country} value={state.country} onChange={value => dispatch({ type: 'set', field: 'country', value })} />
+            <Field label={t('journey.place.region')} testId="journey-region" suggestion={suggestion?.region || undefined} onTakeSuggestion={take('region')} value={state.region} onChange={value => dispatch({ type: 'set', field: 'region', value })} />
+            <Field label={t('journey.place.country')} testId="journey-country" suggestion={suggestion?.country || undefined} onTakeSuggestion={take('country')} value={state.country} onChange={value => dispatch({ type: 'set', field: 'country', value })} />
           </div>
           <Field
             label={t('journey.place.mapsLink')}

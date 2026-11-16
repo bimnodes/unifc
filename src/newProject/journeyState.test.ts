@@ -471,3 +471,34 @@ test('taking the suggestions fills only the empty boxes and keeps what was typed
   assert.deepEqual([after.street, after.houseNumber, after.postalCode, after.city, after.region, after.country], ['Marienplatz', '8', '50667', 'Köln', 'NRW', 'Deutschland'])
   assert.equal(after.mapSource, 'address')
 })
+
+test('boxes taken from a suggestion are not words of the user: a new street takes them away', () => {
+  const taken = (field: string, value: string) => ({ type: 'fillEmptyAddress', address: { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '', [field]: value } }) as JourneyEvent
+  const state = run([
+    { type: 'set', field: 'street', value: 'Marienplatz' },
+    taken('houseNumber', '1'),
+    taken('postalCode', '80331'),
+    taken('city', 'München'),
+    taken('country', 'Deutschland'),
+  ])
+  assert.deepEqual(state.autoFilled, ['houseNumber', 'postalCode', 'city', 'country'])
+  assert.equal(state.city, 'München')
+
+  // The house number is not a place: changing it keeps the rest, and the number becomes the user's own
+  const number = reduce(state, { type: 'set', field: 'houseNumber', value: '7' })
+  assert.deepEqual([number.houseNumber, number.postalCode, number.city], ['7', '80331', 'München'])
+  assert.ok(!number.autoFilled.includes('houseNumber'))
+
+  // Another street: what was filled in for the old one goes, the user's own words stay
+  const other = reduce(number, { type: 'set', field: 'street', value: 'Domkloster' })
+  assert.deepEqual([other.street, other.houseNumber, other.postalCode, other.city, other.country], ['Domkloster', '7', '', '', ''])
+  assert.deepEqual(other.autoFilled, [])
+
+  // Correcting a filled-in box by hand makes it the user's own, and keeps the others
+  const fixed = reduce(state, { type: 'set', field: 'city', value: 'Munich' })
+  assert.deepEqual([fixed.city, fixed.postalCode], ['Munich', '80331'])
+  assert.ok(!fixed.autoFilled.includes('city') && fixed.autoFilled.includes('postalCode'))
+
+  // Taking a suggestion for a box that already has text changes nothing
+  assert.equal(reduce(state, taken('city', 'Berlin')), state)
+})
