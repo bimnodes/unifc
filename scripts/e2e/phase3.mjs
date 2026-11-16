@@ -84,8 +84,8 @@ async function planAssign(browser, options, dir) {
 
   // The floors on offer are the journey's own (default: ground floor and two above)
   const floors = await page.getByTestId('plan-level').locator('option').allTextContents()
-  if (floors.join() !== 'L2,L1,GF') fail(`Floors on offer: ${floors.join(', ')}`)
-  await page.getByTestId('plan-level').selectOption('L1')
+  if (floors.join() !== '2. Floor,1. Floor,Ground floor') fail(`Floors on offer: ${floors.join(', ')}`)
+  await page.getByTestId('plan-level').selectOption('1. Floor')
 
   // Without two points or a distance there is no scale
   await page.getByTestId('plan-metres').fill('10')
@@ -120,12 +120,12 @@ async function planAssign(browser, options, dir) {
 
   await page.getByTestId('plan-done').click()
   await dialog(page).waitFor({ state: 'detached' })
-  if (!(await page.getByTestId('journey-plan').textContent()).includes('L1')) fail('The plan row must name its floor')
+  if (!(await page.getByTestId('journey-plan').textContent()).includes('1. Floor')) fail('The plan row must name its floor')
 
   // Opening it again shows what was set
   await page.getByTestId('journey-plan-edit').click()
   await dialog(page).waitFor()
-  if ((await page.getByTestId('plan-level').inputValue()) !== 'L1') fail('The floor was not kept')
+  if ((await page.getByTestId('plan-level').inputValue()) !== '1. Floor') fail('The floor was not kept')
   if (Math.abs(Number(await page.getByTestId('plan-scale').getAttribute('data-scale')) - scale) > 1e-12) fail('The scale was not kept')
   await page.getByTestId('plan-done').click()
 
@@ -155,7 +155,7 @@ async function editorPlan(browser, options, dir) {
   await toFiles(page)
   await page.getByTestId('journey-file-input').setInputFiles(files.dxf)
   await dialog(page).waitFor()
-  await page.getByTestId('plan-level').selectOption('L1')
+  await page.getByTestId('plan-level').selectOption('1. Floor')
   await page.getByTestId('plan-done').click()
   await page.getByTestId('journey-file-input').setInputFiles(files.pdf)
   await dialog(page).waitFor()

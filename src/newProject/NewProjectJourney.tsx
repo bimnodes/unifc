@@ -8,6 +8,8 @@ import { UniFCLogo } from '../UniFCLogo'
 import type { SetupValues } from '../projectSetup/ifcSetup.ts'
 import { answersToSetup } from './answersToSetup.ts'
 import { BuildingPreview } from './BuildingPreview'
+import { MapPreview } from './MapPreview'
+import { mapTarget, postalCityLine, stateCountryLine, streetLine } from './address.ts'
 import type { Level } from './levels.ts'
 import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
 import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
@@ -53,10 +55,9 @@ function buildResult(state: JourneyState): JourneyResult {
         name: state.name,
         projectType: state.projectTypes.join(', '),
         buildingUse: state.buildingUses.join(', '),
-        street: state.street,
-        postalCity: state.postalCity,
-        stateCountry: state.stateCountry,
-        cadastral: state.cadastral,
+        street: streetLine(state),
+        postalCity: postalCityLine(state),
+        stateCountry: stateCountryLine(state),
         participants: state.participants,
         hoaiPhase: state.hoaiPhase,
       },
@@ -184,6 +185,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   }
 
   const showBuilding = step !== 'name'
+  const target = useMemo(() => mapTarget(state.mapsLink, state), [state])
   const nameMissing = step === 'name' && state.name.trim() === ''
   const linkedShown = showBuilding && state.linkedIfc !== null
   const caption = linkedShown ? 'journey.caption.linked' : (CAPTION[step] ?? (() => 'journey.summary.caption'))(state)
@@ -240,17 +242,21 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
         </section>
 
         <aside className="journey-preview">
-          <BuildingPreview
-            levels={state.levels}
-            showBuilding={showBuilding}
-            foundation={state.projectTypes.includes('newBuild')}
-            use={state.buildingUses.join(', ')}
-            label={t(caption)}
-            linkedFile={state.linkedIfc as File | null}
-            loadingText={t('journey.preview.loading')}
-            failedText={t('journey.preview.failed')}
-            plans={previewPlans}
-          />
+          {step === 'name' ? (
+            <MapPreview target={target} title={t('journey.name.caption')} />
+          ) : (
+            <BuildingPreview
+              levels={state.levels}
+              showBuilding={showBuilding}
+              foundation={state.projectTypes.includes('newBuild')}
+              use={state.buildingUses.join(', ')}
+              label={t(caption)}
+              linkedFile={state.linkedIfc as File | null}
+              loadingText={t('journey.preview.loading')}
+              failedText={t('journey.preview.failed')}
+              plans={previewPlans}
+            />
+          )}
           <p className="journey-caption">{t(caption)}</p>
         </aside>
       </main>

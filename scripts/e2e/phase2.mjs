@@ -77,8 +77,16 @@ async function linkedLevels(browser, options, dir) {
   if ((await page.getByTestId('journey-above-value').textContent()) !== '4') fail('The counter above must follow the model')
   if (options.evidence) await shot(page, dir, 'phase2-levels-linked.png')
 
-  // A floor edited by hand, then another model: two questions, and keeping mine keeps it
-  await page.getByTestId('journey-level-row').first().locator('input[type=text]').fill('Galerie')
+  // The model's floors cannot be changed while it is linked: counters, names and heights are locked
+  for (const id of ['below-less', 'below-more', 'above-less', 'above-more']) {
+    if (!(await page.getByTestId(`journey-${id}`).isDisabled())) fail(`The ${id} button must be locked with a linked model`)
+  }
+  const boxes = page.getByTestId('journey-level-row').locator('input')
+  for (let i = 0; i < (await boxes.count()); i++) {
+    if (!(await boxes.nth(i).isDisabled())) fail('A floor box must be locked with a linked model')
+  }
+
+  // Another model: one question (keeping the current one keeps it), and its floors replace the others
   await backTo(page, 'files')
   await give(page, files.ifc5mm)
   await dialog(page).waitFor()
@@ -89,16 +97,31 @@ async function linkedLevels(browser, options, dir) {
 
   await give(page, files.ifc5mm)
   await page.getByTestId('journey-dialog-confirm').click()
-  await dialog(page).waitFor() // now the floors: edited by hand, so it asks first
+  await dialog(page).waitFor({ state: 'detached' }) // the floors were the model's, not edited: no second question
+  await goToStep(page, 'levels')
+  if ((await levelRows(page)).length !== 5) fail('The new model did not bring its five floors')
+
+  // Removing the model frees the floors: the defaults are back and can be edited
+  await backTo(page, 'files')
+  await page.getByTestId('journey-linked').getByRole('button').click()
+  await goToStep(page, 'levels')
+  rows = await levelRows(page)
+  if (rows.length !== 3) fail(`Removing the model must bring back the default floors: ${rows.map(row => row.name).join(', ')}`)
+  await page.getByTestId('journey-level-row').first().locator('input[type=text]').fill('Galerie')
+
+  // A floor edited by hand, then a model: it asks, and keeping mine keeps it
+  await backTo(page, 'files')
+  await give(page, files.ifc5)
+  await dialog(page).waitFor()
   if (options.evidence) await shot(page, dir, 'phase2-replace-levels.png')
   await page.getByTestId('journey-dialog-stay').click()
   await dialog(page).waitFor({ state: 'detached' })
   await goToStep(page, 'levels')
   if (!(await levelRows(page)).some(row => row.name === 'Galerie')) fail('Keeping my floors lost the edited one')
 
-  // And replacing them: the model's floors come back (in millimetres: the same metres)
+  // And replacing them: the model's floors come back
   await backTo(page, 'files')
-  await give(page, files.ifc5)
+  await give(page, files.ifc5mm)
   await page.getByTestId('journey-dialog-confirm').click()
   await dialog(page).waitFor()
   await page.getByTestId('journey-dialog-confirm').click()
@@ -156,11 +179,11 @@ async function linkedOnlyModel(browser, options, dir) {
   if (options.evidence) await shot(page, dir, 'phase2-preview-linked.png')
   if (page.workers().length < 1) fail('The linked model must be read by a worker')
 
-  // Taking it away brings the blocks back
+  // Taking it away brings the blocks back, with the default floors (the model's floors leave with it)
   await backTo(page, 'files')
   await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} levels-m.ifc` }).click()
   await goToStep(page, 'levels')
-  await eventually(async () => (await attr(page, 'data-mode')) === 'building' && (await attr(page, 'data-blocks')) === '5', 'the blocks come back')
+  await eventually(async () => (await attr(page, 'data-mode')) === 'building' && (await attr(page, 'data-blocks')) === '3', 'the default blocks come back')
   await eventually(async () => page.workers().length === 0, 'the worker ends when the model is removed')
 
   // Link again and leave: the worker ends with the journey

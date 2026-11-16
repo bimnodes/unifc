@@ -7,11 +7,11 @@ import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
 export type ChoiceGroup = 'type' | 'use'
 
-export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'place' | 'team' | 'phase' | 'summary'
+export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'team' | 'phase' | 'summary'
 
-// 8 steps until the files screen exists, 9 with it
-export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', 'place', 'team', 'phase', 'summary']
-export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'place', 'team', 'phase', 'summary']
+// 7 steps until the files screen exists, 8 with it (the address is asked on the first screen)
+export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', 'team', 'phase', 'summary']
+export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'team', 'phase', 'summary']
 
 export const DEFAULT_BELOW = 0
 export const DEFAULT_ABOVE = 2
@@ -35,7 +35,7 @@ export type Pending =
   | { kind: 'replace-levels'; levels: Level[] }
   | { kind: 'exit' }
 
-type TextField = 'name' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
+type TextField = 'name' | 'street' | 'houseNumber' | 'postalCode' | 'city' | 'region' | 'country' | 'mapsLink' | 'hoaiPhase'
 
 export interface JourneyState {
   language: Language
@@ -49,9 +49,13 @@ export interface JourneyState {
   mixedUse: boolean
   buildingUses: string[]
   street: string
-  postalCity: string
-  stateCountry: string
-  cadastral: string
+  houseNumber: string
+  postalCode: string
+  city: string
+  region: string
+  country: string
+  // A pasted Google Maps link (what the map shows on the first screen)
+  mapsLink: string
   hoaiPhase: string
   participants: Record<string, string>
 
@@ -112,9 +116,12 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     mixedUse: false,
     buildingUses: [],
     street: '',
-    postalCity: '',
-    stateCountry: '',
-    cadastral: '',
+    houseNumber: '',
+    postalCode: '',
+    city: '',
+    region: '',
+    country: '',
+    mapsLink: '',
     hoaiPhase: '',
     participants: {},
     below: DEFAULT_BELOW,
@@ -141,7 +148,7 @@ const countersOf = (levels: Level[]) => ({
 function hasAnswers(state: JourneyState): boolean {
   return (
     state.name.trim() !== '' ||
-    [state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
+    [state.street, state.houseNumber, state.postalCode, state.city, state.region, state.country, state.mapsLink, state.hoaiPhase].some(
       value => value.trim() !== ''
     ) ||
     Object.values(state.participants).some(value => value.trim() !== '') ||
