@@ -3,7 +3,7 @@
 // rule runs under `node --test`. The screens only dispatch events and draw the state.
 
 import type { Language } from '../hooks/useLanguage'
-import { build, recompute, resize, type Level } from './levels.ts'
+import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
 export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'place' | 'team' | 'phase' | 'summary'
 
@@ -33,7 +33,7 @@ export type Pending =
   | { kind: 'replace-levels'; levels: Level[] }
   | { kind: 'exit' }
 
-type TextField = 'name' | 'projectType' | 'buildingUse' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
+type TextField = 'name' | 'projectType' | 'street' | 'postalCity' | 'stateCountry' | 'cadastral' | 'hoaiPhase'
 
 export interface JourneyState {
   language: Language
@@ -42,7 +42,9 @@ export interface JourneyState {
 
   name: string
   projectType: string
-  buildingUse: string
+  // Mixed use lets several uses be chosen; otherwise there is at most one
+  mixedUse: boolean
+  buildingUses: string[]
   street: string
   postalCity: string
   stateCountry: string
@@ -76,6 +78,9 @@ export type JourneyEvent =
   | { type: 'set'; field: TextField; value: string }
   | { type: 'setParticipant'; id: string; value: string }
   | { type: 'setCounters'; below: number; above: number }
+  | { type: 'toggleUse'; value: string }
+  | { type: 'setMixedUse'; value: boolean }
+  | { type: 'editElevation'; index: number; elevation: number }
   | { type: 'editLevel'; index: number; patch: { name?: string; height?: number } }
   | { type: 'linkIfc'; file: JourneyFile }
   | { type: 'confirmReplaceIfc' }
@@ -100,7 +105,8 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     index: 0,
     name: '',
     projectType: '',
-    buildingUse: '',
+    mixedUse: false,
+    buildingUses: [],
     street: '',
     postalCity: '',
     stateCountry: '',
@@ -131,10 +137,11 @@ const countersOf = (levels: Level[]) => ({
 function hasAnswers(state: JourneyState): boolean {
   return (
     state.name.trim() !== '' ||
-    [state.projectType, state.buildingUse, state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
+    [state.projectType, state.street, state.postalCity, state.stateCountry, state.cadastral, state.hoaiPhase].some(
       value => value.trim() !== ''
     ) ||
     Object.values(state.participants).some(value => value.trim() !== '') ||
+    state.buildingUses.length > 0 ||
     state.levelsEdited ||
     state.below !== DEFAULT_BELOW ||
     state.above !== DEFAULT_ABOVE ||
@@ -183,6 +190,25 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       if (!state.levels.some(level => level.elevation === 0)) return state
       const levels = resize(state.levels, event.below, event.above, state.language)
       return { ...state, levels, ...countersOf(levels) }
+    }
+
+    case 'toggleUse': {
+      const chosen = state.buildingUses.includes(event.value)
+      const buildingUses = chosen
+        ? state.buildingUses.filter(use => use !== event.value)
+        : state.mixedUse
+          ? [...state.buildingUses, event.value]
+          : [event.value]
+      return { ...state, buildingUses }
+    }
+
+    // Switching mixed use off leaves one use: the first chosen
+    case 'setMixedUse':
+      return { ...state, mixedUse: event.value, buildingUses: event.value ? state.buildingUses : state.buildingUses.slice(0, 1) }
+
+    case 'editElevation': {
+      const levels = setElevation(state.levels, event.index, event.elevation)
+      return levels ? { ...state, levels, levelsEdited: true } : state
     }
 
     case 'editLevel': {

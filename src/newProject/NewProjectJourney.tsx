@@ -52,7 +52,7 @@ function buildResult(state: JourneyState): JourneyResult {
       {
         name: state.name,
         projectType: state.projectType,
-        buildingUse: state.buildingUse,
+        buildingUse: state.buildingUses.join(', '),
         street: state.street,
         postalCity: state.postalCity,
         stateCountry: state.stateCountry,
@@ -244,7 +244,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
             levels={state.levels}
             showBuilding={showBuilding}
             foundation={state.projectType === 'newBuild'}
-            use={state.buildingUse}
+            use={state.buildingUses.join(', ')}
             label={t(caption)}
             linkedFile={state.linkedIfc as File | null}
             loadingText={t('journey.preview.loading')}

@@ -21,9 +21,9 @@ export const MAX_ABOVE = 50
 export const DEFAULT_HEIGHT = 3
 
 const NAMES: Record<Language, Record<LevelKind, (n: number) => string>> = {
-  de: { above: n => `${n}.OG`, ground: () => 'EG', below: n => `UG${n}` },
-  en: { above: n => `L${n}`, ground: () => 'GF', below: n => `B${n}` },
-  es: { above: n => `P${n}`, ground: () => 'PB', below: n => `S${n}` },
+  de: { above: n => `${n}. Obergeschoss`, ground: () => 'Erdgeschoss', below: n => `-${n}. Untergeschoss` },
+  en: { above: n => `${n}. Floor`, ground: () => 'Ground floor', below: n => `-${n}. Basement` },
+  es: { above: n => `${n}. Planta`, ground: () => 'Planta baja', below: n => `-${n}. Sótano` },
 }
 
 // n is 1 for the first floor above or below the ground floor (ignored for the ground floor)
@@ -74,6 +74,25 @@ function anchored(levels: Level[], ground: number): Level[] {
   }
 
   return result
+}
+
+// Moves one floor to a new elevation, keeping every other floor where it is: the heights of this floor
+// and of the one below it absorb the change. null when the move is not possible: the ground floor
+// is the anchor, and a floor has to stay strictly between its neighbours.
+export function setElevation(levels: Level[], index: number, elevation: number): Level[] | null {
+  const level = levels[index]
+  if (!level || !Number.isFinite(elevation)) return null
+  if (level.elevation === 0 && levels.findIndex(other => other.elevation === 0) === index) return null
+
+  const above = levels[index - 1]
+  const below = levels[index + 1]
+  if ((above && elevation >= above.elevation) || (below && elevation <= below.elevation)) return null
+
+  const next = levels.map(item => ({ ...item }))
+  next[index].elevation = elevation
+  if (above) next[index].height = above.elevation - elevation
+  if (below) next[index + 1].height = elevation - below.elevation
+  return recompute(next)
 }
 
 // Changes the counters without touching what the user edited: floors are only added or removed at

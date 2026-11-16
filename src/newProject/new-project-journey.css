@@ -381,7 +381,120 @@
 }
 
 .journey-number {
-  max-width: 90px;
+  display: block;
+  max-width: 96px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.journey-number:disabled {
+  opacity: 0.6;
+  background: transparent;
+}
+
+.journey-table th.journey-num-col,
+.journey-table td.journey-num-col {
+  width: 120px;
+  text-align: right;
+}
+
+/* Floors step: the block (title, text, counters, floors) starts 15% down the preview and ends 15%
+   above its bottom. Both columns are as tall as the preview, so the thirds are those of its height. */
+.journey-left[data-step='levels'] {
+  display: grid;
+  grid-template-rows: minmax(0, 15fr) minmax(0, 70fr) minmax(0, 15fr);
+  gap: 0;
+}
+
+.journey-levels-body {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.journey-left[data-step='levels'] > .journey-notice {
+  grid-row: 3;
+  align-self: start;
+  margin-top: 8px;
+}
+
+.journey-levels-body .journey-table-box {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+/* The two counters side by side, to leave room for the floors below */
+.journey-counters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.journey-counters .journey-counter {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.journey-counters .journey-counter-controls {
+  align-self: stretch;
+  justify-content: space-between;
+}
+
+/* Mixed use */
+.journey-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  padding: 8px 14px 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.journey-radio:hover {
+  border-color: var(--primary);
+}
+
+.journey-radio-dot {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 4px var(--bg);
+}
+
+.journey-radio.is-on {
+  border-color: var(--primary);
+}
+
+.journey-radio.is-on .journey-radio-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.journey-radio-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-radio-title {
+  font-weight: 600;
+}
+
+.journey-radio-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 /* Phases */
@@ -511,6 +624,16 @@
 }
 
 @media (max-width: 860px) {
+  .journey-left[data-step='levels'] {
+    display: flex;
+    gap: 16px;
+  }
+
+  .journey-levels-body .journey-table-box {
+    flex: none;
+    max-height: 210px;
+  }
+
   .journey-main {
     flex-direction: column-reverse;
     padding: 20px;

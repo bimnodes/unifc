@@ -23,7 +23,7 @@ test('writes an IFC4 file with the project, its site and its building', () => {
 test('2 below and 3 above gives six floors from -6 to +9 with their names', () => {
   const floors = tree(make()).children[0].children[0].children
 
-  assert.deepEqual(floors.map(floor => floor.name), ['UG2', 'UG1', 'EG', '1.OG', '2.OG', '3.OG'])
+  assert.deepEqual(floors.map(floor => floor.name), ['-2. Untergeschoss', '-1. Untergeschoss', 'Erdgeschoss', '1. Obergeschoss', '2. Obergeschoss', '3. Obergeschoss'])
   assert.deepEqual(floors.map(floor => floor.elevation), [-6, -3, 0, 3, 6, 9])
 })
 
@@ -33,9 +33,9 @@ test('site, building and floors are named in the project language', () => {
     return [site.name, site.children[0].name, site.children[0].children[2].name]
   }
 
-  assert.deepEqual(names('de'), ['Grundstück', 'Gebäude', 'EG'])
-  assert.deepEqual(names('en'), ['Site', 'Building', 'GF'])
-  assert.deepEqual(names('es'), ['Parcela', 'Edificio', 'PB'])
+  assert.deepEqual(names('de'), ['Grundstück', 'Gebäude', 'Erdgeschoss'])
+  assert.deepEqual(names('en'), ['Site', 'Building', 'Ground floor'])
+  assert.deepEqual(names('es'), ['Parcela', 'Edificio', 'Planta baja'])
 })
 
 test('names with quotes and accents survive the round trip', () => {

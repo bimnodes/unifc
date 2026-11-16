@@ -37,7 +37,9 @@ export function answersToSetup(answers: Answers, language: Language): SetupValue
 
   put('projectName', answers.name)
   putOption('projectType', answers.projectType)
-  putOption('buildingUse', answers.buildingUse)
+  // Several uses (mixed use) are written together, in the order chosen
+  const uses = (answers.buildingUse ?? '').split(', ').filter(use => optionsOf('buildingUse')?.includes(use))
+  if (uses.length > 0) setup.buildingUse = uses.join(', ')
   put('street', answers.street)
   put('postalCity', answers.postalCity)
   put('stateCountry', answers.stateCountry)

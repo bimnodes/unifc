@@ -14,7 +14,7 @@ interface StepProps {
 }
 
 const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
-const BUILDING_USES = ['residential', 'office', 'school', 'hospital', 'industrial', 'mixed', 'other']
+const BUILDING_USES = ['residential', 'office', 'school', 'hospital', 'industrial', 'kindergarten', 'other']
 const PHASES = ['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9']
 // The three people asked for at once; the rest of the participants group is behind "add another"
 const MAIN_TEAM = ['client', 'generalPlanner', 'contractor']
@@ -90,23 +90,24 @@ function NameInput({ value, label, onValid }: { value: string; label: string; on
   )
 }
 
-// A number box that keeps what is being typed (even empty or half-written) and only passes on valid
-// numbers; when the user leaves it, it shows the value the state holds
-function HeightInput({ value, label, onValid }: { value: number; label: string; onValid: (value: number) => void }) {
+// A number box for a floor's height above the ground floor: it keeps what is being typed (even empty
+// or half-written), passes on only numbers, and shows the value the state holds when the user leaves it
+// (a height the floor cannot take, such as one above its neighbour, is dropped there)
+function ElevationInput({ value, label, disabled, onValid }: { value: number; label: string; disabled: boolean; onValid: (value: number) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
 
   return (
     <input
       type="number"
       className="journey-number"
-      min={0.5}
       step={0.5}
       aria-label={label}
+      disabled={disabled}
       value={typed ?? String(value)}
       onChange={event => {
         setTyped(event.target.value)
         const parsed = Number.parseFloat(event.target.value)
-        if (Number.isFinite(parsed) && parsed > 0) onValid(parsed)
+        if (Number.isFinite(parsed)) onValid(parsed)
       }}
       onBlur={() => setTyped(null)}
     />
@@ -327,10 +328,8 @@ export function StepContent({ state, dispatch, t }: StepProps) {
   const [touched, setTouched] = useState(false)
   const [showMoreTeam, setShowMoreTeam] = useState(false)
 
-  const toggle = (field: 'projectType' | 'buildingUse' | 'hoaiPhase', value: string) =>
+  const toggle = (field: 'projectType' | 'hoaiPhase', value: string) =>
     dispatch({ type: 'set', field, value: state[field] === value ? '' : value })
-
-  const number = new Intl.NumberFormat(state.language, { minimumFractionDigits: 1, maximumFractionDigits: 3, signDisplay: 'exceptZero' })
 
   switch (step) {
     case 'name':
@@ -386,9 +385,29 @@ export function StepContent({ state, dispatch, t }: StepProps) {
         <>
           <Heading id={step}>{t('journey.use.title')}</Heading>
           <p className="journey-sub">{t('journey.use.hint')}</p>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={state.mixedUse}
+            className={`journey-radio${state.mixedUse ? ' is-on' : ''}`}
+            data-testid="journey-use-mixed"
+            onClick={() => dispatch({ type: 'setMixedUse', value: !state.mixedUse })}
+          >
+            <span className="journey-radio-dot" aria-hidden="true" />
+            <span className="journey-radio-text">
+              <span className="journey-radio-title">{t('setup.option.buildingUse.mixed')}</span>
+              <span className="journey-radio-hint">{t('journey.use.mixedHint')}</span>
+            </span>
+          </button>
           <div className="journey-grid journey-grid-3">
             {BUILDING_USES.map(use => (
-              <Choice key={use} testId={`journey-use-${use}`} selected={state.buildingUse === use} title={t(`setup.option.buildingUse.${use}`)} onClick={() => toggle('buildingUse', use)} />
+              <Choice
+                key={use}
+                testId={`journey-use-${use}`}
+                selected={state.buildingUses.includes(use)}
+                title={t(`setup.option.buildingUse.${use}`)}
+                onClick={() => dispatch({ type: 'toggleUse', value: use })}
+              />
             ))}
           </div>
         </>
@@ -399,39 +418,42 @@ export function StepContent({ state, dispatch, t }: StepProps) {
       const anchored = state.levels.some(level => level.elevation === 0)
 
       return (
-        <>
+        <div className="journey-levels-body">
           <Heading id={step}>{t('journey.levels.title')}</Heading>
           <p className="journey-sub">{t('journey.levels.hint')}</p>
           {!anchored && <p className="journey-sub">{t('journey.levels.linked')}</p>}
-          <Counter
-            testId="journey-below"
-            label={t('journey.levels.below')}
-            hint={t('journey.levels.belowHint')}
-            value={state.below}
-            max={MAX_BELOW}
-            lessLabel={t('journey.levels.belowLess')}
-            moreLabel={t('journey.levels.belowMore')}
-            disabled={!anchored}
-            onChange={below => dispatch({ type: 'setCounters', below, above: state.above })}
-          />
-          <Counter
-            testId="journey-above"
-            label={t('journey.levels.above')}
-            hint={t('journey.levels.aboveHint')}
-            value={state.above}
-            max={MAX_ABOVE}
-            lessLabel={t('journey.levels.aboveLess')}
-            moreLabel={t('journey.levels.aboveMore')}
-            disabled={!anchored}
-            onChange={above => dispatch({ type: 'setCounters', below: state.below, above })}
-          />
+          <div className="journey-counters">
+            <Counter
+              testId="journey-below"
+              label={t('journey.levels.below')}
+              hint={t('journey.levels.belowHint')}
+              value={state.below}
+              max={MAX_BELOW}
+              lessLabel={t('journey.levels.belowLess')}
+              moreLabel={t('journey.levels.belowMore')}
+              disabled={!anchored}
+              onChange={below => dispatch({ type: 'setCounters', below, above: state.above })}
+            />
+            <Counter
+              testId="journey-above"
+              label={t('journey.levels.above')}
+              hint={t('journey.levels.aboveHint')}
+              value={state.above}
+              max={MAX_ABOVE}
+              lessLabel={t('journey.levels.aboveLess')}
+              moreLabel={t('journey.levels.aboveMore')}
+              disabled={!anchored}
+              onChange={above => dispatch({ type: 'setCounters', below: state.below, above })}
+            />
+          </div>
           <div className="journey-card journey-table-box">
             <table className="journey-table" data-testid="journey-levels-table">
               <thead>
                 <tr>
                   <th scope="col">{t('journey.levels.colName')}</th>
-                  <th scope="col">{t('journey.levels.colElevation')}</th>
-                  <th scope="col">{t('journey.levels.colHeight')}</th>
+                  <th scope="col" className="journey-num-col">
+                    {t('journey.levels.colElevation')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -444,12 +466,13 @@ export function StepContent({ state, dispatch, t }: StepProps) {
                         onValid={name => dispatch({ type: 'editLevel', index, patch: { name } })}
                       />
                     </td>
-                    <td>{number.format(level.elevation)}</td>
-                    <td>
-                      <HeightInput
-                        value={level.height}
-                        label={`${t('journey.levels.colHeight')} ${level.name}`}
-                        onValid={height => dispatch({ type: 'editLevel', index, patch: { height } })}
+                    <td className="journey-num-col">
+                      <ElevationInput
+                        value={level.elevation}
+                        label={`${t('journey.levels.colElevation')} ${level.name}`}
+                        // The ground floor is the anchor of every other height
+                        disabled={anchored && level.elevation === 0}
+                        onValid={elevation => dispatch({ type: 'editElevation', index, elevation })}
                       />
                     </td>
                   </tr>
@@ -457,7 +480,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
               </tbody>
             </table>
           </div>
-        </>
+        </div>
       )
     }
 
@@ -535,7 +558,7 @@ export function StepContent({ state, dispatch, t }: StepProps) {
       const rows: [string, string][] = [
         [t('setup.field.projectName'), state.name.trim()],
         [t('setup.field.projectType'), state.projectType ? t(`setup.option.projectType.${state.projectType}`) : ''],
-        [t('setup.field.buildingUse'), state.buildingUse ? t(`setup.option.buildingUse.${state.buildingUse}`) : ''],
+        [t('setup.field.buildingUse'), state.buildingUses.map(use => t(`setup.option.buildingUse.${use}`)).join(', ')],
         [t('journey.summary.levels'), `${state.below} ${t('journey.summary.below')} + ${state.levels.find(level => level.elevation === 0)?.name ?? '–'} + ${state.above} ${t('journey.summary.above')}`],
         [t('journey.summary.place'), [state.street, state.postalCity, state.stateCountry].filter(part => part.trim() !== '').join(', ')],
         [t('setup.field.client'), state.participants.client ?? ''],

@@ -25,7 +25,7 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
       { id: 'projectDescription', type: 'textarea' },
       { id: 'buildingProject', type: 'text' },
       { id: 'projectType', type: 'select', options: ['newBuild', 'conversion', 'refurbishment', 'extension'] },
-      { id: 'buildingUse', type: 'select', options: ['residential', 'office', 'school', 'hospital', 'industrial', 'mixed', 'other'] },
+      { id: 'buildingUse', type: 'select', options: ['residential', 'office', 'school', 'hospital', 'industrial', 'kindergarten', 'other'] },
       { id: 'projectStatus', type: 'select', options: ['preparation', 'planning', 'execution', 'completed'] },
       { id: 'projectStart', type: 'date' },
       { id: 'projectEnd', type: 'date' },
