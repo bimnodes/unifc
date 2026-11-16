@@ -116,7 +116,7 @@ async function linkedLevels(browser, options, dir) {
     await app.page.getByTestId('journey-linked').waitFor()
     await goToStep(app.page, 'levels')
     const mm = await levelRows(app.page)
-    if (mm.length !== 5 || Number(mm[0].elevation) !== 12) fail(`Millimetres were not converted: ${mm[0]?.elevation}`)
+    if (mm.length !== 5 || Number(mm[0].elevation) !== 12000) fail(`Millimetres were not converted: ${mm[0]?.elevation}`)
     errors.push(...app.errors)
     await app.context.close()
   }

@@ -102,7 +102,7 @@ function NameInput({ value, label, onValid }: { value: string; label: string; on
   )
 }
 
-// A number box for a floor's height above the ground floor: it keeps what is being typed (even empty
+// A number box for a floor's height above the ground floor, in millimetres (the state holds metres): it keeps what is being typed (even empty
 // or half-written), passes on only numbers, and shows the value the state holds when the user leaves it
 // (a height the floor cannot take, such as one above its neighbour, is dropped there)
 function ElevationInput({ value, label, disabled, onValid }: { value: number; label: string; disabled: boolean; onValid: (value: number) => void }) {
@@ -112,14 +112,14 @@ function ElevationInput({ value, label, disabled, onValid }: { value: number; la
     <input
       type="number"
       className="journey-number"
-      step={0.5}
+      step={100}
       aria-label={label}
       disabled={disabled}
-      value={typed ?? String(value)}
+      value={typed ?? String(Math.round(value * 1000))}
       onChange={event => {
         setTyped(event.target.value)
         const parsed = Number.parseFloat(event.target.value)
-        if (Number.isFinite(parsed)) onValid(parsed)
+        if (Number.isFinite(parsed)) onValid(parsed / 1000)
       }}
       onBlur={() => setTyped(null)}
     />

@@ -492,7 +492,7 @@
   "journey.levels.aboveLess": "Ein Obergeschoss entfernen",
   "journey.levels.aboveMore": "Ein Obergeschoss hinzufügen",
   "journey.levels.colName": "Name",
-  "journey.levels.colElevation": "Höhe (m)",
+  "journey.levels.colElevation": "Höhe (mm)",
   "journey.levels.caption": "Das Gebäude wächst nach oben und unten, wenn du die Zahlen änderst",
   "journey.place.title": "Wo wird gebaut?",
   "journey.place.hint": "Die Adresse wird für die Projektdaten verwendet.",

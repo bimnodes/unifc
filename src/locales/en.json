@@ -492,7 +492,7 @@
   "journey.levels.aboveLess": "Remove a floor above",
   "journey.levels.aboveMore": "Add a floor above",
   "journey.levels.colName": "Name",
-  "journey.levels.colElevation": "Height (m)",
+  "journey.levels.colElevation": "Height (mm)",
   "journey.levels.caption": "The building grows up and down as you change the numbers",
   "journey.place.title": "Where is it being built?",
   "journey.place.hint": "The address is used for the project data.",

@@ -19,7 +19,8 @@ Dos ajustes del recorrido que el usuario pidió al probarlo en local.
 **Paso «plantas»**
 - Título, texto, contadores (inferiores y superiores) y tabla forman un bloque que empieza al 15 % de la altura de la imagen de la derecha y acaba al 15 % de su final (la tabla ocupa el espacio que queda y hace scroll). Los dos contadores van lado a lado. En pantallas estrechas vuelve la disposición normal.
 - Nombres completos por defecto: `-1. Untergeschoss`, `Erdgeschoss`, `1. Obergeschoss`… (en es: `-1. Sótano`, `Planta baja`, `1. Planta`; en en: `-1. Basement`, `Ground floor`, `1. Floor`). Un IFC vinculado sigue mandando con sus propios nombres.
-- Se quita la columna «Geschosshöhe (m)» y sus cajas. Queda «Höhe (m)» (es: «Altura (m)», en: «Height (m)»), editable y alineada a la derecha: es la cota de la planta. Una planta solo puede quedar estrictamente entre sus vecinas; la planta baja (cota 0) no se edita. Mover una cota ajusta las alturas de esa planta y de la de debajo, y el resto no se mueve.
+- Se quita la columna «Geschosshöhe (m)» y sus cajas. Queda «Höhe (mm)» (es: «Altura (mm)», en: «Height (mm)»), editable y alineada a la derecha: es la cota de la planta, en milímetros (el estado sigue en metros).
+- Las cajas de la tabla no se mueven al aparecer la barra de scroll (`scrollbar-gutter: stable`) y su foco es un anillo fino de 1 px dentro del hueco entre filas. Una planta solo puede quedar estrictamente entre sus vecinas; la planta baja (cota 0) no se edita. Mover una cota ajusta las alturas de esa planta y de la de debajo, y el resto no se mueve.
 
 ## Checklist
 - [x] Tests del estado (uso y tipo con y sin mixto, cota editable) y de nombres
@@ -27,6 +28,9 @@ Dos ajustes del recorrido que el usuario pidió al probarlo en local.
 - [x] Medido en el navegador: bloque al 15,0 % arriba y 15,0 % abajo
 - [ ] Probado por el usuario en el localhost
 - [ ] Guiones e2e (`scripts/e2e`) con textos y cotas actualizados; sin ejecutar aún (falta el navegador de Playwright en este equipo)
+
+## Incidencia corregida
+Un commit anterior de este PR cortó el CSS del recorrido desde «Mixed use» hasta el final (fases, lista de archivos, resumen, diálogos y media queries), y el panel de archivos se veía solo en texto. Restaurado; comprobadas todas las clases del CSS original.
 
 ## Next step
 Que el usuario pruebe y confirme; entonces fusionar y marcar como Shipped.

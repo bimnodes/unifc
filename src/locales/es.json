@@ -492,7 +492,7 @@
   "journey.levels.aboveLess": "Quitar una planta superior",
   "journey.levels.aboveMore": "Añadir una planta superior",
   "journey.levels.colName": "Nombre",
-  "journey.levels.colElevation": "Altura (m)",
+  "journey.levels.colElevation": "Altura (mm)",
   "journey.levels.caption": "El edificio crece hacia arriba y hacia abajo al cambiar los números",
   "journey.place.title": "¿Dónde se construye?",
   "journey.place.hint": "La dirección sirve para los datos del proyecto.",
