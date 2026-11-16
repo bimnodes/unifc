@@ -462,3 +462,12 @@ test('a pasted link offers its address once; accepting fills the six boxes, decl
   // Nothing to confirm without a question
   assert.deepEqual(reduce(typed, { type: 'confirmFillAddress' }), typed)
 })
+
+test('taking the suggestions fills only the empty boxes and keeps what was typed', () => {
+  const typed = run([{ type: 'set', field: 'street', value: 'Marienplatz' }, { type: 'set', field: 'city', value: 'Köln' }])
+  const suggestion = { street: '', houseNumber: '8', postalCode: '50667', city: 'München', region: 'NRW', country: 'Deutschland' }
+  const after = reduce(typed, { type: 'fillEmptyAddress', address: suggestion })
+
+  assert.deepEqual([after.street, after.houseNumber, after.postalCode, after.city, after.region, after.country], ['Marienplatz', '8', '50667', 'Köln', 'NRW', 'Deutschland'])
+  assert.equal(after.mapSource, 'address')
+})

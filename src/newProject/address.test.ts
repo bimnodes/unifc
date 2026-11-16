@@ -9,7 +9,10 @@ import {
   streetLine,
   targetOfAddress,
   targetOfLink,
+  lookupQuery,
+  suggestionFor,
   userCountryTarget,
+  userRegion,
   type AddressParts,
   type MapTarget,
 } from './address.ts'
@@ -105,4 +108,30 @@ test('the map starts on the country of the user: the region of the browser langu
 
 test('the embed address is encoded', () => {
   assert.equal(embedUrl({ query: 'Marienplatz 1, München', zoom: 17 }), 'https://www.google.com/maps?q=Marienplatz%201%2C%20M%C3%BCnchen&z=17&output=embed')
+})
+
+test('the region of the user: browser languages first, then the app language', () => {
+  assert.equal(userRegion(['de-AT', 'en'], 'de'), 'AT')
+  assert.equal(userRegion(['en', 'es-MX'], 'es'), 'MX')
+  assert.equal(userRegion(['de'], 'de'), 'DE')
+  assert.equal(userRegion([], 'es'), 'ES')
+})
+
+test('a typed address is looked up once it names a street or a place, not just a region or a country', () => {
+  assert.equal(lookupQuery(EMPTY), null)
+  assert.equal(lookupQuery(address({ country: 'Deutschland' })), null)
+  assert.equal(lookupQuery(address({ region: 'Bayern', country: 'Deutschland' })), null)
+  assert.equal(lookupQuery(address({ street: 'Ma' })), null)
+  assert.equal(lookupQuery(address({ street: 'Marienplatz' })), 'Marienplatz')
+  assert.equal(lookupQuery(address({ street: 'Marienplatz', houseNumber: '1', city: 'München' })), 'Marienplatz 1, München')
+  assert.equal(lookupQuery(address({ postalCode: '80331' })), '80331')
+})
+
+test('the suggestion only has what the typed boxes leave empty', () => {
+  const found = address({ street: 'Marienplatz', houseNumber: '8', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' })
+  assert.deepEqual(suggestionFor(address({ street: 'Marienplatz' }), found), address({ houseNumber: '8', postalCode: '80331', city: 'München', region: 'Bayern', country: 'Deutschland' }))
+  assert.deepEqual(suggestionFor(address({ street: 'Marienplatz', city: 'Köln', country: 'X' }), found), address({ houseNumber: '8', postalCode: '80331', region: 'Bayern' }))
+  assert.equal(suggestionFor(found, found), null)
+  assert.equal(suggestionFor(address({ street: 'x' }), null), null)
+  assert.equal(suggestionFor(address({ street: 'Marienplatz' }), address({ street: 'Marienplatz' })), null)
 })

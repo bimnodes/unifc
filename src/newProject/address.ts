@@ -30,17 +30,21 @@ export interface MapTarget {
 // failing that from the language of the app. It is only where the map starts.
 const REGION_OF_LANGUAGE: Record<string, string> = { de: 'DE', es: 'ES', en: 'GB' }
 
-export function userCountryTarget(browserLanguages: readonly string[], appLanguage: string): MapTarget {
-  let region = ''
+// The region (ISO country code) of the user: from the browser languages, else from the app language
+export function userRegion(browserLanguages: readonly string[], appLanguage: string): string {
   for (const tag of browserLanguages) {
     try {
-      region = new Intl.Locale(tag).region ?? ''
+      const region = new Intl.Locale(tag).region
+      if (region) return region
     } catch {
-      region = ''
+      // not a language tag: look at the next one
     }
-    if (region !== '') break
   }
-  region = region || REGION_OF_LANGUAGE[appLanguage] || 'DE'
+  return REGION_OF_LANGUAGE[appLanguage] || 'DE'
+}
+
+export function userCountryTarget(browserLanguages: readonly string[], appLanguage: string): MapTarget {
+  const region = userRegion(browserLanguages, appLanguage)
 
   let name = region
   try {
@@ -148,4 +152,29 @@ export function mapTarget(link: string, address: AddressParts, source: MapSource
   const fromLink = targetOfLink(link)
   const fromAddress = targetOfAddress(address)
   return (source === 'link' ? (fromLink ?? fromAddress) : (fromAddress ?? fromLink)) ?? fallback
+}
+
+// What the typed address leaves open, taken from the place it most likely means: only the boxes that are
+// still empty get a suggestion (the others are empty here). null when there is nothing to suggest.
+export function suggestionFor(typed: AddressParts, found: AddressParts | null): AddressParts | null {
+  if (!found) return null
+  const suggestion: AddressParts = { ...EMPTY_ADDRESS }
+  let any = false
+  for (const key of Object.keys(EMPTY_ADDRESS) as (keyof AddressParts)[]) {
+    if (clean(typed[key]) === '' && clean(found[key]) !== '') {
+      suggestion[key] = clean(found[key])
+      any = true
+    }
+  }
+  return any ? suggestion : null
+}
+
+export const EMPTY_ADDRESS: AddressParts = { street: '', houseNumber: '', postalCode: '', city: '', region: '', country: '' }
+
+// A typed address is worth looking up once it names a street or a place (not just a country or a region)
+export function lookupQuery(address: AddressParts): string | null {
+  const street = streetLine(address)
+  const postalCity = postalCityLine(address)
+  if (clean(address.street).length < 3 && postalCity.length < 3) return null
+  return joined([street, postalCity, address.region, address.country], ', ')
 }

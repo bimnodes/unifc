@@ -504,6 +504,7 @@
   "journey.place.mapsLink": "Google-Maps-Link (optional)",
   "journey.place.mapsLinkHint": "Link aus Google Maps einfügen",
   "journey.place.badLink": "Das ist kein Google-Maps-Link, den die Karte anzeigen kann.",
+  "journey.place.useSuggestions": "Vorschläge übernehmen",
   "journey.place.hint": "Gib eine Adresse ein oder füge einen Google-Maps-Link ein. Die Karte zeigt den Ort.",
   "journey.place.resolving": "Der Kurzlink wird geöffnet …",
   "journey.place.shortLinkFailed": "Der Kurzlink konnte nicht geöffnet werden. Prüfe die Verbindung oder füge den vollständigen Link aus der Adressleiste ein.",

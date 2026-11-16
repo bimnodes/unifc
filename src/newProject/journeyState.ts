@@ -101,6 +101,7 @@ export type JourneyEvent =
   | { type: 'confirmReplaceLevels' }
   | { type: 'offerAddress'; link: string; address: AddressParts }
   | { type: 'confirmFillAddress' }
+  | { type: 'fillEmptyAddress'; address: AddressParts }
   | { type: 'addAttachment'; file: JourneyFile }
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
@@ -216,6 +217,15 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     // A pasted link points at a place: ask once whether to fill the address boxes with its address
     case 'offerAddress':
       return { ...state, askedLink: event.link, pending: { kind: 'fill-address', address: event.address } }
+
+    // The suggestions of the grey boxes, taken: only the boxes that are still empty
+    case 'fillEmptyAddress': {
+      const next = { ...state }
+      for (const key of ['street', 'houseNumber', 'postalCode', 'city', 'region', 'country'] as const) {
+        if (next[key].trim() === '' && event.address[key].trim() !== '') next[key] = event.address[key]
+      }
+      return next
+    }
 
     case 'confirmFillAddress':
       return state.pending?.kind === 'fill-address' ? { ...state, ...state.pending.address, pending: null } : state

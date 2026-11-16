@@ -451,6 +451,21 @@
   padding: 8px 12px;
 }
 
+.journey-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.journey-suggest {
+  flex-shrink: 0;
+}
+
+.journey-field input::placeholder {
+  color: #9ca3af;
+}
+
 .journey-title-second {
   margin-top: 6px;
 }

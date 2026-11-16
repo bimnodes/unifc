@@ -504,6 +504,7 @@
   "journey.place.mapsLink": "Google Maps link (optional)",
   "journey.place.mapsLinkHint": "Paste a link from Google Maps",
   "journey.place.badLink": "That is not a Google Maps link the map can show.",
+  "journey.place.useSuggestions": "Use the suggestions",
   "journey.place.hint": "Enter an address or paste a Google Maps link. The map shows the place.",
   "journey.place.resolving": "Opening the short link…",
   "journey.place.shortLinkFailed": "The short link could not be opened. Check the connection or paste the full link from the address bar.",

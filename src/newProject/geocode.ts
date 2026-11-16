@@ -63,8 +63,8 @@ export const reverseGeocode = (query: string, language: string, signal?: AbortSi
 }
 
 // A name or an address written out -> the address of the best match
-export const searchGeocode = (query: string, language: string, signal?: AbortSignal) =>
-  ask(`search?q=${encodeURIComponent(query)}&limit=1`, language, signal).then(addressOfPlace)
+export const searchGeocode = (query: string, language: string, signal?: AbortSignal, countryCode?: string) =>
+  ask(`search?q=${encodeURIComponent(query)}&limit=1${countryCode ? `&countrycodes=${encodeURIComponent(countryCode.toLowerCase())}` : ''}`, language, signal).then(addressOfPlace)
 
 const COORDINATES = /^-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?$/
 

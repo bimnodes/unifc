@@ -15,6 +15,7 @@ import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
 import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
 import { levelsOfLinked } from './linkedFile.ts'
+import { useAddressSuggestion } from './useAddressSuggestion.ts'
 import { useMapsLink } from './useMapsLink.ts'
 import type { ResolvedPlan } from './underlay/planMesh.ts'
 import './new-project-journey.css'
@@ -102,6 +103,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
   const pending = state.pending !== null
   const mapsLink = useMapsLink(state, dispatch, step === 'name')
+  const suggestion = useAddressSuggestion(state, step === 'name' && !pending)
   // Where the map starts: the user's country
   const home = useMemo(() => userCountryTarget(navigator.languages ?? [navigator.language], language), [language])
   const previewPlans = useMemo(() => resolvePlans(state.plans, state.levels), [state.plans, state.levels])
@@ -238,7 +240,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
       <main className="journey-main" inert={pending}>
         <section className="journey-left" data-step={step}>
-          <StepContent state={state} dispatch={dispatch} t={t} linkStatus={mapsLink.status} />
+          <StepContent state={state} dispatch={dispatch} t={t} linkStatus={mapsLink.status} suggestion={suggestion} />
           {state.errorKey && step === 'files' && (
             <p className="journey-error" role="alert" data-testid="journey-file-error">
               {t(state.errorKey)}

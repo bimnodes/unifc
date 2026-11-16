@@ -1,7 +1,7 @@
 // The screens of the journey, one per step. They only draw the state and dispatch events.
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
-import { postalCityLine, stateCountryLine, streetLine } from './address.ts'
+import { postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
 import { SETUP_GROUPS } from '../projectSetup/fields.ts'
 import type { JourneyEvent, JourneyState } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
@@ -15,6 +15,8 @@ interface StepProps {
   t: (key: string) => string
   // What became of the pasted Google Maps link (first screen)
   linkStatus?: LinkStatus
+  // What the typed address leaves open, from the most likely place: shown grey in the empty boxes
+  suggestion?: AddressParts | null
 }
 
 const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
@@ -343,7 +345,7 @@ function FilesStep({ state, dispatch, t }: StepProps) {
   )
 }
 
-export function StepContent({ state, dispatch, t, linkStatus = 'idle' }: StepProps) {
+export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestion = null }: StepProps) {
   const step = state.steps[state.index]
   const [touched, setTouched] = useState(false)
   const [showMoreTeam, setShowMoreTeam] = useState(false)
@@ -374,19 +376,26 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle' }: StepPro
               {t('journey.name.required')}
             </p>
           )}
-          <h2 className="journey-title journey-title-second">{t('journey.place.title')}</h2>
+          <div className="journey-title-row">
+            <h2 className="journey-title journey-title-second">{t('journey.place.title')}</h2>
+            {suggestion && (
+              <button type="button" className="journey-link journey-suggest" data-testid="journey-suggest" onClick={() => dispatch({ type: 'fillEmptyAddress', address: suggestion })}>
+                {t('journey.place.useSuggestions')}
+              </button>
+            )}
+          </div>
           <p className="journey-sub">{t('journey.place.hint')}</p>
           <div className="journey-row">
-            <Field label={t('journey.place.street')} testId="journey-street" weight={3} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
-            <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
+            <Field label={t('journey.place.street')} testId="journey-street" weight={3} placeholder={suggestion?.street} value={state.street} onChange={value => dispatch({ type: 'set', field: 'street', value })} />
+            <Field label={t('journey.place.houseNumber')} testId="journey-houseNumber" weight={1} placeholder={suggestion?.houseNumber} value={state.houseNumber} onChange={value => dispatch({ type: 'set', field: 'houseNumber', value })} />
           </div>
           <div className="journey-row">
-            <Field label={t('journey.place.postalCode')} testId="journey-postalCode" weight={1} value={state.postalCode} onChange={value => dispatch({ type: 'set', field: 'postalCode', value })} />
-            <Field label={t('journey.place.city')} testId="journey-city" weight={2} value={state.city} onChange={value => dispatch({ type: 'set', field: 'city', value })} />
+            <Field label={t('journey.place.postalCode')} testId="journey-postalCode" weight={1} placeholder={suggestion?.postalCode} value={state.postalCode} onChange={value => dispatch({ type: 'set', field: 'postalCode', value })} />
+            <Field label={t('journey.place.city')} testId="journey-city" weight={2} placeholder={suggestion?.city} value={state.city} onChange={value => dispatch({ type: 'set', field: 'city', value })} />
           </div>
           <div className="journey-row">
-            <Field label={t('journey.place.region')} testId="journey-region" value={state.region} onChange={value => dispatch({ type: 'set', field: 'region', value })} />
-            <Field label={t('journey.place.country')} testId="journey-country" value={state.country} onChange={value => dispatch({ type: 'set', field: 'country', value })} />
+            <Field label={t('journey.place.region')} testId="journey-region" placeholder={suggestion?.region} value={state.region} onChange={value => dispatch({ type: 'set', field: 'region', value })} />
+            <Field label={t('journey.place.country')} testId="journey-country" placeholder={suggestion?.country} value={state.country} onChange={value => dispatch({ type: 'set', field: 'country', value })} />
           </div>
           <Field
             label={t('journey.place.mapsLink')}

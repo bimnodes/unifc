@@ -19,17 +19,18 @@ El usuario pidió que el mapa fuera bidireccional (clic en el mapa → pregunta 
 - **Mapa según lo último tocado**: si se escribe en las casillas, el mapa sigue la dirección; si se pega un enlace, sigue el enlace (`mapSource`).
 - **Enlace pegado → rellenar**: tras una pausa se busca la dirección del lugar (Nominatim de OpenStreetMap: coordenadas → dirección, o nombre → dirección) y se pregunta «¿Usar esta dirección?». Al aceptar se rellenan las seis casillas (las que el lugar no da quedan vacías); al rechazar no cambia nada. Se pregunta una sola vez por enlace.
 - **Enlaces cortos** (`maps.app.goo.gl`, `goo.gl/maps`, `g.co`, `share.google`): se siguen en el servidor. Producción: Cloudflare Pages Function `functions/api/resolve-maps-link.ts`; local: un middleware de Vite con el mismo código (`src/newProject/resolveMapsLink.ts`). Solo sigue direcciones de Google (máx. 6 saltos, cada salto se comprueba), solo devuelve páginas de Google Maps y nunca pide otra cosa. Si no se puede abrir (sin conexión, enlace caído) avisa de pegar el enlace completo.
+- **Sugerencias en gris**: al escribir una calle o un lugar (no basta con país o provincia), tras una pausa de 1,1 s se busca el sitio más probable (Nominatim; sin país escrito, se prefiere el país del usuario) y las casillas vacías muestran en gris lo que falta (postal, localidad, estado, país…). Cambian al ajustar los datos; lo escrito nunca se toca y las sugerencias no se guardan solas: el botón «Vorschläge übernehmen» (a la derecha del título «Wo wird gebaut?») las escribe, solo en las casillas vacías. No hay sugerencias mientras el mapa sigue a un enlace pegado.
 - En la pregunta de la dirección, «Usar esta dirección» es el botón destacado.
 
 ## Checklist
-- [x] Tests: `address` (país del usuario, qué muestra el mapa), `geocode` (4), `resolveMapsLink` (8, red simulada), estado (oferta y confirmación); `npx tsc -b`, lint sin errores, `npm test` (190) verdes
+- [x] Tests: `address` (país del usuario, qué muestra el mapa, sugerencias), `geocode` (4), `resolveMapsLink` (8, red simulada), estado (oferta y confirmación); `npx tsc -b`, lint sin errores, `npm test` (194) verdes
 - [x] Medido en el navegador: márgenes 34/34, pregunta con el enlace pegado y casillas rellenadas, el mapa vuelve a seguir la dirección al editar, aviso del enlace corto que no se puede abrir
 - [x] E2E de la fase 1 verde (`E2E_BROWSER_CHANNEL=msedge`)
 - [ ] Probado con un enlace corto real de Google (no se pudo hacer sin un enlace real; el servidor está probado solo con red simulada)
 - [ ] Probado por el usuario en el localhost
 
 ## Notas
-- Nominatim (OpenStreetMap) recibe las coordenadas o el nombre del enlace pegado; sin clave, uso moderado (una petición por enlace).
+- Nominatim (OpenStreetMap) recibe las coordenadas o el nombre del enlace pegado y, para las sugerencias, la dirección que se escribe; sin clave. Su política de uso del servidor público pide no hacer una petición por pulsación: por eso hay pausa de 1,1 s y mínimo de 3 letras. Si el uso crece, habría que usar un servicio de geocodificación propio o de pago.
 - La función de Cloudflare solo existe en producción y en el servidor de desarrollo de Vite; un `vite build` estático sin Pages no la incluye.
 
 ## Next step
