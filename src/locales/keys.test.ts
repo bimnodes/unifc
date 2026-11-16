@@ -24,7 +24,7 @@ test('no translation is empty', () => {
 
 // Keys the journey state can hand to the screens (errorKey, and `journey.notice.<notice>`)
 test('every message the journey state can show exists in all three languages', () => {
-  const emitted = ['journey.error.unsupported', 'journey.error.unreadable', 'journey.notice.noLevels']
+  const emitted = ['journey.error.unsupported', 'journey.error.unreadable', 'journey.error.unsupportedLevel', 'journey.notice.noLevels']
 
   for (const [language, messages] of Object.entries({ de, en, es })) {
     assert.deepEqual(emitted.filter(key => !(key in messages)), [], `${language} lacks a message`)

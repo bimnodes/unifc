@@ -711,3 +711,12 @@ button.ps-icon:hover {
   width: 18px;
   height: 18px;
 }
+
+.ps-catalog-title {
+  margin: 2px 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}

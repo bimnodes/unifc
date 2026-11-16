@@ -71,7 +71,7 @@ function enumeration(arg: string | undefined): string {
   return arg && /^\.[A-Z0-9_]+\.$/i.test(arg) ? arg.slice(1, -1).toLowerCase() : ''
 }
 
-function refs(arg: string | undefined): string[] {
+export function refs(arg: string | undefined): string[] {
   if (!arg || arg[0] !== '(') return []
   return splitArgs(arg).map(ref).filter(id => id !== '')
 }

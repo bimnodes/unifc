@@ -79,8 +79,15 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* "safe": a tall screen (the team forms) starts at the top and scrolls instead of growing upwards out of view */
+  justify-content: safe center;
   gap: 16px;
+}
+
+.journey-left[data-step='team'] {
+  overflow-y: auto;
+  /* Room for the focus ring of the boxes at the edges */
+  padding: 4px;
 }
 
 .journey-title {
@@ -860,4 +867,164 @@
   border: 2px solid var(--border, #cbd5e1);
   border-radius: 12px;
   background: #fff;
+}
+
+/* Files of a floor, in the floors table */
+.journey-level-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.journey-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.journey-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
+
+/* Team: three groups, one open at a time */
+.journey-team {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-team-group {
+  padding: 4px 16px;
+}
+
+.journey-team-group.is-open {
+  padding-bottom: 14px;
+  border-color: var(--primary);
+}
+
+.journey-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.journey-team-done {
+  color: var(--secondary);
+}
+
+.journey-contact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.journey-contact .journey-field input {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.journey-team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.journey-chip-toggle {
+  padding: 6px 14px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.journey-chip-toggle.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  font-weight: 600;
+}
+
+.journey-team-sub {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* HLSK catalog */
+.journey-catalog {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+.journey-catalog-root {
+  padding: 4px 0 6px;
+  font-weight: 700;
+}
+
+.journey-catalog-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-catalog-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.journey-catalog-fold {
+  flex: none;
+  width: 22px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.journey-catalog-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.journey-catalog-code {
+  flex: none;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Floors table: the name keeps room, the files column takes the rest */
+.journey-table td:first-child {
+  min-width: 150px;
+}
+
+.journey-contact .journey-field:nth-child(3) {
+  grid-column: 1 / -1;
 }

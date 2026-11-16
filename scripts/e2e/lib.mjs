@@ -11,7 +11,7 @@ export const EVIDENCE_DIR = resolve(HERE, '../../02-DOCS/wiki/sdd/evidence/new-p
 export const ROOT = resolve(HERE, '../..')
 
 // Step numbers are those of the approved sketch and never change, even while a screen is missing
-export const STEP_IDS = { 1: 'name', 2: 'files', 3: 'type', 4: 'use', 5: 'levels', 6: 'team', 7: 'phase', 8: 'summary' }
+export const STEP_IDS = { 1: 'name', 2: 'files', 3: 'type', 4: 'use', 5: 'levels', 6: 'team', 7: 'phase', 8: 'catalog', 9: 'summary' }
 const ORDER = Object.values(STEP_IDS)
 
 // Phases and cases register themselves here as their screens are built

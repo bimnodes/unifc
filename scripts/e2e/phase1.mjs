@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readProjectValues } from '../../src/projectSetup/ifcNative.ts'
 import { SETUP_FIELD_IDS } from '../../src/projectSetup/fields.ts'
+import { readCatalogFromText } from '../../src/projectSetup/ifcCatalog.ts'
 import { readStructureFromText } from '../../src/projectSetup/ifcStructure.ts'
 import { makeAll } from './fixtures/make.mjs'
 import { STEP_IDS, cases, currentStep, eventually, message, openApp, phases, shot, startJourney } from './lib.mjs'
@@ -91,21 +92,40 @@ async function fullJourney(browser, options, lang, dir) {
   await page.getByTestId('journey-next').click()
 
   await waitStep(page, 'team')
-  await page.getByTestId('journey-team-client').fill('Inmobiliaria Los Almendros S.L.')
+  await page.getByTestId('journey-team-client-name').fill('Inmobiliaria Los Almendros S.L.')
+  await page.getByTestId('journey-team-client-address').fill('Calle Mayor 1, 28013 Madrid')
+  await page.getByTestId('journey-team-client-phone').fill('+34 91 000 00 00')
+  await page.getByTestId('journey-team-client-email').fill('info@almendros.example')
+  await page.getByTestId('journey-team-client-web').fill('https://almendros.example')
+  // The planner group offers its disciplines; the lab one gets a phone number
+  await page.getByTestId('journey-team-open-planner').click()
+  await page.getByTestId('journey-planner-lab').click()
+  await page.getByTestId('journey-team-lab-phone').fill('+34 91 111 11 11')
   await snap(6, 'team')
   await page.getByTestId('journey-next').click()
   await waitStep(page, 'phase')
+  // The first phase is selected from the start; choosing another moves the choice
+  if ((await page.getByTestId('journey-phase-lp1').getAttribute('aria-pressed')) !== 'true') fail('The first phase must be selected by default')
   await page.getByTestId('journey-phase-lp2').click()
   await snap(7, 'phase')
   await page.getByTestId('journey-next').click()
 
-  // 8 summary
+  // 8 catalog: a subgroup with all its services, and a whole group
+  await waitStep(page, 'catalog')
+  await page.getByTestId('journey-catalog-fold-410').click()
+  await page.getByTestId('journey-catalog-410.1').check()
+  await page.getByTestId('journey-catalog-430').check()
+  await eventually(async () => (await page.getByTestId('journey-catalog-count').textContent()).startsWith('2 '), 'two nodes ticked')
+  await snap(8, 'catalog')
+  await page.getByTestId('journey-next').click()
+
+  // 9 summary
   await waitStep(page, 'summary')
   const summary = await page.getByTestId('journey-summary').textContent()
   for (const text of [NAME, 'Calle de los Almendros 12', 'Inmobiliaria Los Almendros S.L.']) {
     if (!summary.includes(text)) fail(`The summary lacks "${text}"`)
   }
-  await snap(8, 'summary')
+  await snap(9, 'summary')
   await page.getByTestId('journey-finish').click()
 
   // The editor opens on the new project
@@ -138,6 +158,15 @@ async function fullJourney(browser, options, lang, dir) {
   const path = join(await mkdtemp(join(tmpdir(), 'unifc-journey-')), download.suggestedFilename())
   await download.saveAs(path)
   const text = await readFile(path, 'utf8')
+
+  // Team: organisation with role and addresses, assigned to the project; catalog: nested groups
+  for (const needle of ['IFCACTORROLE(.CLIENT.', "IFCACTORROLE(.USERDEFINED.,'Laborplanung'", 'IFCPOSTALADDRESS', 'IFCTELECOMADDRESS', 'IFCRELASSIGNSTOACTOR', 'IFCRELASSIGNSTOGROUP']) {
+    if (!text.includes(needle)) fail(`The IFC lacks ${needle}`)
+  }
+  const catalog = readCatalogFromText(text)
+  if (catalog.length !== 1 || catalog[0].children.map(group => group.name).join() !== '410 Abwasser-, Wasser- und Gasanlagen,430 Lüftung- und Klimatechnik') {
+    fail('The catalog was not written as the user ticked it')
+  }
 
   const project = readStructureFromText(text)[0]
   if (project?.name !== NAME) fail(`The IFC project is called "${project?.name}"`)

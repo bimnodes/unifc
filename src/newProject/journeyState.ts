@@ -4,15 +4,25 @@
 
 import type { Language } from '../hooks/useLanguage'
 import type { AddressParts } from './address.ts'
+import { toggleCatalogNode } from './catalog/hlsk.ts'
 import { build, recompute, resize, setElevation, type Level } from './levels.ts'
 
 export type ChoiceGroup = 'type' | 'use'
 
-export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'team' | 'phase' | 'summary'
+export type StepId = 'name' | 'files' | 'type' | 'use' | 'levels' | 'team' | 'phase' | 'catalog' | 'summary'
 
-// 7 steps until the files screen exists, 8 with it (the address is asked on the first screen)
-export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', 'team', 'phase', 'summary']
-export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'team', 'phase', 'summary']
+// 8 steps until the files screen exists, 9 with it (the address is asked on the first screen)
+export const STEPS_WITHOUT_FILES: StepId[] = ['name', 'type', 'use', 'levels', 'team', 'phase', 'catalog', 'summary']
+export const STEPS_WITH_FILES: StepId[] = ['name', 'files', 'type', 'use', 'levels', 'team', 'phase', 'catalog', 'summary']
+
+// The phase that is selected when the screen opens
+export const DEFAULT_PHASE = 'lp1'
+
+// The people of the project, each one an organisation with its contact details
+export const TEAM_ROLES = ['client', 'architect', 'structural', 'electrical', 'lab'] as const
+export type TeamRole = (typeof TEAM_ROLES)[number]
+export type ContactField = 'name' | 'address' | 'phone' | 'email' | 'web'
+export type Contact = Record<ContactField, string>
 
 export const DEFAULT_BELOW = 0
 export const DEFAULT_ABOVE = 2
@@ -20,6 +30,12 @@ export const DEFAULT_ABOVE = 2
 // A browser File satisfies this; the tests use plain objects
 export interface JourneyFile {
   name: string
+}
+
+// A file the user attached to a floor (a drawing that is not drawn in the preview: .dwg)
+export interface AttachmentEntry {
+  file: JourneyFile
+  levelName: string
 }
 
 export interface PlanEntry {
@@ -66,7 +82,10 @@ export interface JourneyState {
   // words, so a new street takes them away and asks again
   autoFilled: string[]
   hoaiPhase: string
-  participants: Record<string, string>
+  // Who takes part: role -> contact details (only roles the user filled in)
+  team: Partial<Record<TeamRole, Contact>>
+  // Ticked nodes of the HLSK catalog (ids of newProject/catalog/hlsk.ts)
+  catalog: string[]
 
   below: number
   above: number
@@ -77,7 +96,7 @@ export interface JourneyState {
   levelsFromIfc: boolean
 
   linkedIfc: JourneyFile | null
-  attachments: JourneyFile[]
+  attachments: AttachmentEntry[]
   plans: PlanEntry[]
 
   pending: Pending | null
@@ -92,7 +111,8 @@ export type JourneyEvent =
   | { type: 'skip' }
   | { type: 'finish' }
   | { type: 'set'; field: TextField; value: string }
-  | { type: 'setParticipant'; id: string; value: string }
+  | { type: 'setContact'; role: TeamRole; field: ContactField; value: string }
+  | { type: 'toggleCatalog'; id: string }
   | { type: 'setCounters'; below: number; above: number }
   | { type: 'toggleChoice'; group: ChoiceGroup; value: string }
   | { type: 'setMixed'; group: ChoiceGroup; value: boolean }
@@ -105,13 +125,13 @@ export type JourneyEvent =
   | { type: 'offerAddress'; link: string; address: AddressParts }
   | { type: 'confirmFillAddress' }
   | { type: 'fillEmptyAddress'; address: AddressParts }
-  | { type: 'addAttachment'; file: JourneyFile }
+  | { type: 'addAttachment'; file: JourneyFile; levelName: string }
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
   | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
   | { type: 'updatePlan'; name: string; patch: Partial<Pick<PlanEntry, 'levelName' | 'page' | 'scale' | 'offset'>> }
   | { type: 'removePlan'; name: string }
-  | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' }
+  | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' | 'unsupportedLevel' }
   | { type: 'clearError' }
   | { type: 'requestExit' }
   | { type: 'confirmExit' }
@@ -137,8 +157,9 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     mapSource: 'address',
     askedLink: '',
     autoFilled: [],
-    hoaiPhase: '',
-    participants: {},
+    hoaiPhase: DEFAULT_PHASE,
+    team: {},
+    catalog: [],
     below: DEFAULT_BELOW,
     above: DEFAULT_ABOVE,
     levels: build(DEFAULT_BELOW, DEFAULT_ABOVE, language),
@@ -154,6 +175,8 @@ export function initialState(language: Language, withFiles = false): JourneyStat
   }
 }
 
+export const EMPTY_CONTACT: Contact = { name: '', address: '', phone: '', email: '', web: '' }
+
 const countersOf = (levels: Level[]) => ({
   below: levels.filter(level => level.elevation < 0).length,
   above: levels.filter(level => level.elevation > 0).length,
@@ -163,10 +186,12 @@ const countersOf = (levels: Level[]) => ({
 function hasAnswers(state: JourneyState): boolean {
   return (
     state.name.trim() !== '' ||
-    [state.street, state.houseNumber, state.postalCode, state.city, state.region, state.country, state.mapsLink, state.hoaiPhase].some(
+    [state.street, state.houseNumber, state.postalCode, state.city, state.region, state.country, state.mapsLink].some(
       value => value.trim() !== ''
     ) ||
-    Object.values(state.participants).some(value => value.trim() !== '') ||
+    state.hoaiPhase !== DEFAULT_PHASE ||
+    state.catalog.length > 0 ||
+    Object.values(state.team).some(contact => Object.values(contact ?? {}).some(value => value.trim() !== '')) ||
     state.projectTypes.length > 0 ||
     state.buildingUses.length > 0 ||
     state.levelsEdited ||
@@ -257,8 +282,13 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'confirmFillAddress':
       return state.pending?.kind === 'fill-address' ? { ...state, ...state.pending.address, autoFilled: [], pending: null } : state
 
-    case 'setParticipant':
-      return { ...state, participants: { ...state.participants, [event.id]: event.value } }
+    case 'setContact': {
+      const contact: Contact = { ...EMPTY_CONTACT, ...state.team[event.role], [event.field]: event.value }
+      return { ...state, team: { ...state.team, [event.role]: contact } }
+    }
+
+    case 'toggleCatalog':
+      return { ...state, catalog: toggleCatalogNode(state.catalog, event.id) }
 
     case 'setCounters': {
       // The floors of a linked model are the model's: they are not changed here
@@ -266,7 +296,9 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       // Floors taken from another model have no ground floor at 0 to anchor on: they are edited one by one
       if (!state.levels.some(level => level.elevation === 0)) return state
       const levels = resize(state.levels, event.below, event.above, state.language)
-      return { ...state, levels, ...countersOf(levels) }
+      // Files of a floor that no longer exists go with it
+      const exists = (item: { levelName: string }) => levels.some(level => level.name === item.levelName)
+      return { ...state, levels, ...countersOf(levels), plans: state.plans.filter(exists), attachments: state.attachments.filter(exists) }
     }
 
     case 'toggleChoice': {
@@ -296,14 +328,21 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       const levels = state.levels.map((level, i) =>
         i === event.index ? { ...level, name: name ?? level.name, height: height ?? level.height } : level
       )
-      return { ...state, levels: recompute(levels), levelsEdited: true }
+      // The files of a floor follow it when it is renamed
+      const before = state.levels[event.index].name
+      const follow = name !== undefined && name !== before
+      const rename = <T extends { levelName: string }>(item: T): T => (follow && item.levelName === before ? { ...item, levelName: name } : item)
+      return { ...state, levels: recompute(levels), levelsEdited: true, plans: state.plans.map(rename), attachments: state.attachments.map(rename) }
     }
 
+    // A linked model brings its own floors, so the files attached to the floors of this journey go
     case 'linkIfc':
-      return state.linkedIfc === null ? { ...state, linkedIfc: event.file } : { ...state, pending: { kind: 'replace-ifc', file: event.file } }
+      return state.linkedIfc === null
+        ? { ...state, linkedIfc: event.file, plans: [], attachments: [] }
+        : { ...state, pending: { kind: 'replace-ifc', file: event.file } }
 
     case 'confirmReplaceIfc':
-      return state.pending?.kind === 'replace-ifc' ? { ...state, linkedIfc: state.pending.file, pending: null } : state
+      return state.pending?.kind === 'replace-ifc' ? { ...state, linkedIfc: state.pending.file, plans: [], attachments: [], pending: null } : state
 
     case 'adoptLevels': {
       if (event.levels === null || event.levels.length === 0) return { ...state, notice: 'noLevels' }
@@ -317,10 +356,10 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
         : state
 
     case 'addAttachment':
-      return { ...state, attachments: [...state.attachments.filter(item => item.name !== event.file.name), event.file] }
+      return { ...state, attachments: [...state.attachments.filter(item => item.file.name !== event.file.name), { file: event.file, levelName: event.levelName }] }
 
     case 'removeAttachment':
-      return { ...state, attachments: state.attachments.filter(item => item.name !== event.name) }
+      return { ...state, attachments: state.attachments.filter(item => item.file.name !== event.name) }
 
     // The floors taken from the model leave with it: the counters work again from the defaults.
     // Floors the user typed (or the defaults) were never the model's and stay.
@@ -351,7 +390,7 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return { ...state, plans: state.plans.filter(plan => plan.file.name !== event.name) }
 
     case 'fileFailed':
-      return { ...state, errorKey: event.reason === 'unsupported' ? 'journey.error.unsupported' : 'journey.error.unreadable' }
+      return { ...state, errorKey: event.reason === 'unsupported' ? 'journey.error.unsupported' : event.reason === 'unsupportedLevel' ? 'journey.error.unsupportedLevel' : 'journey.error.unreadable' }
 
     case 'clearError':
       return { ...state, errorKey: null }

@@ -11,10 +11,10 @@ import { BuildingPreview } from './BuildingPreview'
 import { MapPreview } from './MapPreview'
 import { mapTarget, postalCityLine, stateCountryLine, streetLine, userCountryTarget } from './address.ts'
 import type { Level } from './levels.ts'
-import { generateProjectIfc, type Reference } from './generateProjectIfc.ts'
-import { initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry } from './journeyState.ts'
+import { generateProjectIfc, type Reference, type TeamMember } from './generateProjectIfc.ts'
+import { TEAM_ROLES, initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry, type TeamRole } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
-import { levelsOfLinked } from './linkedFile.ts'
+import { kindOfFile, levelsOfLinked } from './linkedFile.ts'
 import { useAddressSuggestion } from './useAddressSuggestion.ts'
 import { useMapsLink } from './useMapsLink.ts'
 import type { ResolvedPlan } from './underlay/planMesh.ts'
@@ -40,18 +40,31 @@ export interface NewProjectJourneyProps {
 function resolvePlans(plans: PlanEntry[], levels: Level[]): ResolvedPlan[] {
   return plans.flatMap(plan => {
     const floor = levels.find(level => level.name === plan.levelName)
-    return floor ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
+    return floor && kindOfFile(plan.file.name) !== 'dwg' ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
   })
 }
 
-function buildResult(state: JourneyState): JourneyResult {
+// Where each role's name is written in the Project setup panel
+const SETUP_FIELD_OF_ROLE: Partial<Record<TeamRole, string>> = { client: 'client', architect: 'plannerArchitecture', structural: 'plannerStructure', electrical: 'plannerMEP' }
+
+function buildResult(state: JourneyState, t: (key: string) => string): JourneyResult {
+  // Every file of a floor is tied to that floor in the IFC; the linked model hangs on the project
   const references: Reference[] = [
     ...(state.linkedIfc ? [{ name: state.linkedIfc.name, kind: 'linked-model' as const }] : []),
-    ...[...state.attachments, ...state.plans.map(plan => plan.file)].map(file => ({ name: file.name, kind: 'attachment' as const })),
+    ...state.plans.map(plan => ({ name: plan.file.name, kind: 'attachment' as const, levelName: plan.levelName })),
+    ...state.attachments.map(item => ({ name: item.file.name, kind: 'attachment' as const, levelName: item.levelName })),
   ]
+  const team: TeamMember[] = TEAM_ROLES.flatMap(role => {
+    const contact = state.team[role]
+    return contact ? [{ ...contact, role, roleLabel: t(`journey.team.${role}`) }] : []
+  })
+
+  const participants: Record<string, string> = {}
+  for (const [role, field] of Object.entries(SETUP_FIELD_OF_ROLE)) participants[field!] = state.team[role as TeamRole]?.name ?? ''
+  participants.clientAddress = state.team.client?.address ?? ''
 
   return {
-    ifcText: generateProjectIfc({ name: state.name.trim(), language: state.language, levels: state.levels, references }),
+    ifcText: generateProjectIfc({ name: state.name.trim(), language: state.language, levels: state.levels, references, team, catalog: state.catalog }),
     setup: answersToSetup(
       {
         name: state.name,
@@ -60,14 +73,14 @@ function buildResult(state: JourneyState): JourneyResult {
         street: streetLine(state),
         postalCity: postalCityLine(state),
         stateCountry: stateCountryLine(state),
-        participants: state.participants,
+        participants,
         hoaiPhase: state.hoaiPhase,
       },
       state.language
     ),
     // The files screen only ever puts real File objects in the state
     reference: state.linkedIfc as File | null,
-    attachments: state.attachments as File[],
+    attachments: [...state.plans.map(plan => plan.file), ...state.attachments.map(item => item.file)] as File[],
     plans: resolvePlans(state.plans, state.levels),
   }
 }
@@ -77,6 +90,7 @@ const CAPTION: Record<string, (state: JourneyState) => string> = {
   type: state => (state.projectTypes.length === 0 || state.projectTypes.includes('newBuild') ? 'journey.type.captionNew' : 'journey.type.captionExisting'),
   use: () => 'journey.use.caption',
   levels: () => 'journey.levels.caption',
+  catalog: () => 'journey.catalog.caption',
 }
 
 export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) {
@@ -89,7 +103,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
 
   useEffect(() => {
     if (state.done === 'exit') onExit()
-    else if (state.done === 'finish') onFinish(buildResult(state))
+    else if (state.done === 'finish') onFinish(buildResult(state, t))
     // The result is built once, from the state at the moment the journey ends
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done])
@@ -241,7 +255,7 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
       <main className="journey-main" inert={pending}>
         <section className="journey-left" data-step={step}>
           <StepContent state={state} dispatch={dispatch} t={t} linkStatus={mapsLink.status} suggestion={suggestion} />
-          {state.errorKey && step === 'files' && (
+          {state.errorKey && (step === 'files' || step === 'levels') && (
             <p className="journey-error" role="alert" data-testid="journey-file-error">
               {t(state.errorKey)}
             </p>
