@@ -55,6 +55,8 @@ export interface JourneyState {
   levels: Level[]
   // The user changed a floor's name or height by hand
   levelsEdited: boolean
+  // The list of floors came from the linked IFC (so it goes away with it)
+  levelsFromIfc: boolean
 
   linkedIfc: JourneyFile | null
   attachments: JourneyFile[]
@@ -109,6 +111,7 @@ export function initialState(language: Language, withFiles = false): JourneyStat
     above: DEFAULT_ABOVE,
     levels: build(DEFAULT_BELOW, DEFAULT_ABOVE, language),
     levelsEdited: false,
+    levelsFromIfc: false,
     linkedIfc: null,
     attachments: [],
     plans: [],
@@ -200,12 +203,12 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'adoptLevels': {
       if (event.levels === null || event.levels.length === 0) return { ...state, notice: 'noLevels' }
       if (state.levelsEdited) return { ...state, pending: { kind: 'replace-levels', levels: event.levels } }
-      return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, notice: null }
+      return { ...state, levels: event.levels, ...countersOf(event.levels), levelsEdited: false, levelsFromIfc: true, notice: null }
     }
 
     case 'confirmReplaceLevels':
       return state.pending?.kind === 'replace-levels'
-        ? { ...state, levels: state.pending.levels, ...countersOf(state.pending.levels), levelsEdited: false, pending: null }
+        ? { ...state, levels: state.pending.levels, ...countersOf(state.pending.levels), levelsEdited: false, levelsFromIfc: true, pending: null }
         : state
 
     case 'addAttachment':
@@ -214,9 +217,13 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
     case 'removeAttachment':
       return { ...state, attachments: state.attachments.filter(item => item.name !== event.name) }
 
-    // The floors taken from the model stay: they are now the user's own list
-    case 'unlinkIfc':
-      return { ...state, linkedIfc: null, notice: null }
+    // The floors taken from the model leave with it: the counters work again from the defaults.
+    // Floors the user typed (or the defaults) were never the model's and stay.
+    case 'unlinkIfc': {
+      if (!state.levelsFromIfc) return { ...state, linkedIfc: null, notice: null }
+      const levels = build(DEFAULT_BELOW, DEFAULT_ABOVE, state.language)
+      return { ...state, linkedIfc: null, notice: null, levels, ...countersOf(levels), levelsEdited: false, levelsFromIfc: false }
+    }
 
     case 'addPlan':
       return {
