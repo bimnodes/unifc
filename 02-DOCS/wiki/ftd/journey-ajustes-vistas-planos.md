@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: cambios/2026-11-16
-status: in-progress
+status: done
+merged: 2026-11-16
+pr: #68
 ---
 
 # Recorrido de proyecto nuevo: ajustes de pasos 2-8, Ansichten und Pläne y archivos como objetos
@@ -37,4 +39,4 @@ Fuera:
 - Decisiones: todos los conjuntos de Ansichten muestran el mismo archivo de fondo del nivel (el IFC no liga geometría y Kostengruppe); corte de planta a 1,5 m sobre el suelo.
 
 ## Next
-Resolver lo que diga el revisor, commit, PR, merge.
+Fusionado en main el 2026-11-16 (cd45935).
