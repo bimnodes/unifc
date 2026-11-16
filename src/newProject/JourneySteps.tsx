@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { EMPTY_ADDRESS, postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
-import { CATALOG, catalogState, type CatalogNode } from './catalog/hlsk.ts'
+import { CatalogTree } from '../projectSetup/CatalogTree'
 import { EMPTY_CONTACT, type ContactField, type JourneyEvent, type JourneyState, type TeamRole } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
-import { PlanDialog } from './underlay/PlanDialog'
+import { canUsePickers, pickFiles, type IfcFileHandle } from '../fileAccess.ts'
+import { noteHandle } from './underlay/planStore.ts'
 
 interface StepProps {
   state: JourneyState
@@ -23,6 +24,7 @@ const PROJECT_TYPES = ['newBuild', 'refurbishment', 'extension', 'conversion']
 const BUILDING_USES = ['residential', 'office', 'school', 'hospital', 'industrial', 'kindergarten', 'other']
 const PHASES = ['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6', 'lp7', 'lp8', 'lp9']
 // The people asked for: three groups; the planners are split by discipline
+const PLAN_TYPES = [{ description: 'PDF, DXF, DWG', accept: { 'application/octet-stream': ['.pdf', '.dxf', '.dwg'] } }]
 const PLANNERS: TeamRole[] = ['structural', 'electrical', 'lab']
 const CONTACT_FIELDS: ContactField[] = ['name', 'web', 'address', 'phone', 'email']
 
@@ -298,53 +300,56 @@ function FilesStep({ state, dispatch, t }: StepProps) {
   )
 }
 
-// The files of one floor in the floors table: the ones added (a PDF or DXF is also drawn behind the
-// floor and can be set up; a DWG is only attached) and the button to add more
+// The files of one floor in the floors table: only their names, on one line (cut with "..." when they do not
+// fit, the whole name shows when the mouse rests on it), and the button to add more. A PDF or DXF is also drawn
+// behind the floor, and its scale and position are set later, in the viewer; a DWG is only attached.
 function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [editing, setEditing] = useState<string | null>(null)
   const plans = state.plans.filter(plan => plan.levelName === levelName)
   const attached = state.attachments.filter(item => item.levelName === levelName)
 
-  const take = (list: FileList | null) => {
+  const take = (files: { file: File; handle?: IfcFileHandle }[]) => {
     dispatch({ type: 'clearError' })
 
-    for (const file of Array.from(list ?? [])) {
+    for (const { file, handle } of files) {
       const kind = kindOfFile(file.name)
-      if (kind === 'dwg') dispatch({ type: 'addAttachment', file, levelName })
-      else if (kind === 'pdf' || kind === 'dxf') {
-        // A PDF or DXF is drawn behind the floor: its screen opens at once to set the scale and position
-        dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
-        setEditing(file.name)
+      if (kind !== 'dwg' && kind !== 'pdf' && kind !== 'dxf') {
+        dispatch({ type: 'fileFailed', file, reason: 'unsupportedLevel' })
+        continue
       }
-      else dispatch({ type: 'fileFailed', file, reason: 'unsupportedLevel' })
+
+      // Where the file came from is kept, so the project can find it again when it is reopened
+      if (handle) noteHandle(file, handle)
+      if (kind === 'dwg') dispatch({ type: 'addAttachment', file, levelName })
+      else dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
     }
   }
 
+  // With the browser's own file dialog the file comes with a handle; without it, a plain file box
+  const choose = async () => {
+    if (!canUsePickers()) {
+      inputRef.current?.click()
+      return
+    }
+
+    const picked = await pickFiles(PLAN_TYPES)
+    if (picked) take(picked)
+  }
+
+  const chip = (file: File, onRemove: () => void, testId: string) => (
+    <span className="journey-chip" key={file.name} data-testid={testId} title={file.name}>
+      <span className="journey-chip-name">{file.name}</span>
+      <button type="button" className="journey-chip-remove" aria-label={`${t('journey.files.remove')} ${file.name}`} onClick={onRemove}>
+        ×
+      </button>
+    </span>
+  )
+
   return (
     <div className="journey-level-files" data-testid="journey-level-files">
-      {plans.map(plan => (
-        <span className="journey-chip" key={plan.file.name} data-testid="journey-plan">
-          <span className="journey-tag">{kindOfFile(plan.file.name).toUpperCase()}</span>
-          <span className="journey-chip-name">{plan.file.name}</span>
-          <button type="button" className="journey-link" data-testid="journey-plan-edit" onClick={() => setEditing(plan.file.name)}>
-            {t('journey.plan.configure')}
-          </button>
-          <button type="button" className="journey-link" aria-label={`${t('journey.files.remove')} ${plan.file.name}`} onClick={() => dispatch({ type: 'removePlan', name: plan.file.name })}>
-            ×
-          </button>
-        </span>
-      ))}
-      {attached.map(item => (
-        <span className="journey-chip" key={item.file.name} data-testid="journey-attachment">
-          <span className="journey-tag">{kindOfFile(item.file.name).toUpperCase()}</span>
-          <span className="journey-chip-name">{item.file.name}</span>
-          <button type="button" className="journey-link" aria-label={`${t('journey.files.remove')} ${item.file.name}`} onClick={() => dispatch({ type: 'removeAttachment', name: item.file.name })}>
-            ×
-          </button>
-        </span>
-      ))}
-      <button type="button" className="journey-link" data-testid="journey-level-add-file" aria-label={`${t('journey.levels.fileFor')} ${levelName}`} onClick={() => inputRef.current?.click()}>
+      {plans.map(plan => chip(plan.file as File, () => dispatch({ type: 'removePlan', name: plan.file.name }), 'journey-plan'))}
+      {attached.map(item => chip(item.file as File, () => dispatch({ type: 'removeAttachment', name: item.file.name }), 'journey-attachment'))}
+      <button type="button" className="journey-link journey-level-add" data-testid="journey-level-add-file" aria-label={`${t('journey.levels.fileFor')} ${levelName}`} onClick={() => void choose()}>
         {t('journey.levels.addFile')}
       </button>
       <input
@@ -355,19 +360,10 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
         hidden
         data-testid="journey-level-file-input"
         onChange={event => {
-          take(event.target.files)
+          take(Array.from(event.target.files ?? []).map(file => ({ file })))
           event.target.value = ''
         }}
       />
-      {editing && state.plans.some(plan => plan.file.name === editing) && (
-        <PlanDialog
-          plan={state.plans.find(plan => plan.file.name === editing)!}
-          levels={state.levels}
-          t={t}
-          onChange={patch => dispatch({ type: 'updatePlan', name: editing, patch })}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </div>
   )
 }
@@ -389,49 +385,6 @@ function ContactForm({ role, state, dispatch, t }: StepProps & { role: TeamRole 
         />
       ))}
     </div>
-  )
-}
-
-// A node of the HLSK catalog with a box that ticks it and everything below it; groups fold open
-function CatalogRow({ node, state, dispatch, t, depth = 0 }: StepProps & { node: CatalogNode; depth?: number }) {
-  const [open, setOpen] = useState(false)
-  const mark = catalogState(state.catalog, node.id)
-  const box = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (box.current) box.current.indeterminate = mark === 'some'
-  }, [mark])
-
-  return (
-    <li className="journey-catalog-item">
-      <div className="journey-catalog-row" style={{ paddingLeft: depth * 18 }}>
-        {node.children.length > 0 ? (
-          <button
-            type="button"
-            className="journey-catalog-fold"
-            aria-expanded={open}
-            aria-label={`${open ? t('journey.catalog.collapse') : t('journey.catalog.expand')} ${node.name}`}
-            data-testid={`journey-catalog-fold-${node.id}`}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? '▾' : '▸'}
-          </button>
-        ) : (
-          <span className="journey-catalog-fold" aria-hidden="true" />
-        )}
-        <label className="journey-catalog-label">
-          <input ref={box} type="checkbox" checked={mark === 'all'} data-testid={`journey-catalog-${node.id}`} onChange={() => dispatch({ type: 'toggleCatalog', id: node.id })} />
-          {node.code && <span className="journey-catalog-code">{node.code}</span>}
-          <span>{node.name}</span>
-        </label>
-      </div>
-      {open && node.children.length > 0 && (
-        <ul className="journey-catalog-list">
-          {node.children.map(child => (
-            <CatalogRow key={child.id} node={child} state={state} dispatch={dispatch} t={t} depth={depth + 1} />
-          ))}
-        </ul>
-      )}
-    </li>
   )
 }
 
@@ -624,7 +577,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
                       />
                     </td>
                     {!locked && (
-                      <td>
+                      <td className="journey-files-cell">
                         <LevelFiles state={state} dispatch={dispatch} t={t} levelName={level.name} />
                       </td>
                     )}
@@ -728,12 +681,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
           <Heading id={step}>{t('journey.catalog.title')}</Heading>
           <p className="journey-sub">{t('journey.catalog.hint')}</p>
           <div className="journey-card journey-catalog" data-testid="journey-catalog">
-            <div className="journey-catalog-root">400 Bauwerke - Technische Anlagen</div>
-            <ul className="journey-catalog-list">
-              {CATALOG.map(node => (
-                <CatalogRow key={node.id} node={node} state={state} dispatch={dispatch} t={t} />
-              ))}
-            </ul>
+            <CatalogTree selected={state.catalog} onToggle={id => dispatch({ type: 'toggleCatalog', id })} t={t} testId="journey-catalog" />
           </div>
           <p className="journey-sub" role="status" data-testid="journey-catalog-count">
             {state.catalog.length} {t('journey.catalog.selected')}

@@ -63,10 +63,10 @@ test('the ticked catalog becomes IfcGroups nested with IfcRelAssignsToGroup, anc
   const names = [...text.matchAll(/IFCGROUP\('[^']+',\$,'([^']+)'/g)].map(match => match[1])
   // Umlauts are written the STEP way
   assert.deepEqual(names, [
+    '400 Bauwerke - Technische Anlagen',
     '410 Abwasser-, Wasser- und Gasanlagen',
     '411 Grundleitungen und Abläufe',
     'Grundleitungen | Anschlüsse und Einbauten - Kanalgrundrohr (KG-Rohr)',
-    '400 Bauwerke - Technische Anlagen',
   ].map(encodeStepString))
   assert.equal((text.match(/IFCRELASSIGNSTOGROUP/g) ?? []).length, 3)
   assert.doesNotMatch(generateProjectIfc({ name: 'X', language: 'de', levels: floors, references: [] }), /IFCGROUP/)

@@ -194,12 +194,15 @@ test('the first phase is selected from the start, and choosing it is not an answ
 })
 
 test('catalog: ticking a group ticks all below it, unticking one service leaves the rest', () => {
-  const group = run([{ type: 'toggleCatalog', id: '430' }])
-  assert.deepEqual(group.catalog, ['430'])
+  const group = run([{ type: 'toggleCatalog', id: '430.1' }])
+  assert.deepEqual(group.catalog, ['430.1.0', '430.1.1'])
 
+  // The choice is always service lines: a subgroup is never in the list itself
   const all = run([{ type: 'toggleCatalog', id: '410.0' }])
-  assert.ok(all.catalog.includes('410.0') && all.catalog.includes('410.0.0') && all.catalog.includes('410.0.10'))
-  assert.ok(!all.catalog.includes('410'))
+  assert.ok(all.catalog.includes('410.0.0') && all.catalog.includes('410.0.10'))
+  assert.ok(!all.catalog.includes('410.0') && !all.catalog.includes('410'))
+  assert.equal(reduce(all, { type: 'toggleCatalog', id: '410.0' }).catalog.length, 0)
+  assert.ok(run([{ type: 'toggleCatalog', id: '400' }]).catalog.length > 200)
 
   const less = reduce(all, { type: 'toggleCatalog', id: '410.0.3' })
   assert.ok(!less.catalog.includes('410.0.3') && less.catalog.includes('410.0.4'))

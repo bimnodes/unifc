@@ -720,3 +720,19 @@ button.ps-icon:hover {
   letter-spacing: 0.05em;
   color: var(--text-secondary);
 }
+
+/* Structure: the panel is split in two halves (floors above, Kostengruppen below), each one scrolling by itself */
+.ps-card.ps-half {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ps-half .ps-catalog-title {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  margin: -10px -10px 6px;
+  padding: 10px 14px 6px;
+  background: var(--ps-card);
+}

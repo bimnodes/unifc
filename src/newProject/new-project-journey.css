@@ -869,30 +869,59 @@
   background: #fff;
 }
 
-/* Files of a floor, in the floors table */
+/* Files of a floor, in the floors table: one line each, so every row keeps the same height */
+.journey-table td.journey-files-cell {
+  max-width: 260px;
+  vertical-align: middle;
+}
+
+.journey-table td {
+  vertical-align: middle;
+}
+
 .journey-level-files {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 6px;
+  min-width: 0;
+  /* Never wraps: what does not fit is cut, and the full name is in the tooltip */
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .journey-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 2px 6px;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 3px 4px 3px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 13px;
+  line-height: 1.2;
 }
 
 .journey-chip-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 160px;
+}
+
+.journey-chip-remove {
+  flex: none;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.journey-level-add {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Team: three groups, one open at a time */
@@ -971,60 +1000,30 @@
   color: var(--text-secondary);
 }
 
-/* HLSK catalog */
+/* HLSK catalog: the tree itself is in projectSetup/CatalogTree.css */
 .journey-catalog {
   max-height: 46vh;
   overflow: auto;
   padding: 8px 12px;
 }
 
-.journey-catalog-root {
-  padding: 4px 0 6px;
-  font-weight: 700;
+/* The measuring picture scrolls inside its frame when it is enlarged */
+.journey-plan-scroll {
+  max-width: 520px;
+  max-height: 340px;
+  overflow: auto;
+  border: 2px solid var(--border, #cbd5e1);
+  border-radius: 12px;
 }
 
-.journey-catalog-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.journey-catalog-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 2px 0;
-}
-
-.journey-catalog-fold {
-  flex: none;
-  width: 22px;
+.journey-plan-scroll .journey-plan-canvas {
   border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
+  border-radius: 0;
 }
 
-.journey-catalog-label {
+.journey-plan-zoom {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.journey-catalog-code {
-  flex: none;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Floors table: the name keeps room, the files column takes the rest */
-.journey-table td:first-child {
-  min-width: 150px;
-}
-
-.journey-contact .journey-field:nth-child(3) {
-  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
 }

@@ -17,6 +17,9 @@ interface PropertiesDockProps {
   values: SetupValues
   onChange: (id: string, value: string) => void
   isNewProject: boolean
+  // Ticked service lines of the HLSK catalog, and how to tick one (undefined: not editable)
+  catalog: string[]
+  onCatalogToggle?: (id: string) => void
   // Selects these express ids in the 3D view
   onSelectObjects: (ids: number[], label: string) => void
   // The user picked this element in the 3D view: show it in the Objects section (n tells repeats apart)
@@ -38,7 +41,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -143,7 +146,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, onSel
       // Hierarchy: project on top, three levels below it
       icon: ['M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6z', 'M12 8v4M6 16v-2a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2'],
       accent: ['#0d9488', '#0f766e'],
-      content: <StructureView ifcBytes={ifcBytes} />,
+      content: <StructureView ifcBytes={ifcBytes} catalog={catalog} onCatalogToggle={onCatalogToggle} />,
     },
     {
       id: 'docs',

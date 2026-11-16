@@ -112,10 +112,16 @@ async function fullJourney(browser, options, lang, dir) {
 
   // 8 catalog: a subgroup with all its services, and a whole group
   await waitStep(page, 'catalog')
+  // Every node folds and ends in a square: 400 and the groups too
+  await page.getByTestId('journey-catalog-fold-400').click()
+  await page.getByTestId('journey-catalog-fold-400').click()
   await page.getByTestId('journey-catalog-fold-410').click()
-  await page.getByTestId('journey-catalog-410.1').check()
-  await page.getByTestId('journey-catalog-430').check()
-  await eventually(async () => (await page.getByTestId('journey-catalog-count').textContent()).startsWith('2 '), 'two nodes ticked')
+  await page.getByTestId('journey-catalog-box-410.1').click()
+  await page.getByTestId('journey-catalog-box-430').click()
+  if ((await page.getByTestId('journey-catalog-box-410.1').getAttribute('aria-checked')) !== 'true') fail('A ticked subgroup must show its tick')
+  if ((await page.getByTestId('journey-catalog-box-410').getAttribute('aria-checked')) !== 'mixed') fail('A group with part of its lines ticked must show the dash')
+  if ((await page.getByTestId('journey-catalog-box-420').getAttribute('aria-checked')) !== 'false') fail('Nothing ticked: grey square')
+  await eventually(async () => Number.parseInt(await page.getByTestId('journey-catalog-count').textContent(), 10) > 20, 'the lines ticked are counted')
   await snap(8, 'catalog')
   await page.getByTestId('journey-next').click()
 
@@ -142,6 +148,12 @@ async function fullJourney(browser, options, lang, dir) {
   }, `Structure lists ${EXPECTED[lang].floors.join(', ')}`)
   if (options.evidence) await shot(page, dir, `phase1-${lang}-editor.png`)
 
+  // The catalog is in Structure too, with what was ticked, and it can be changed from there
+  if ((await page.getByTestId('structure-catalog-tree-box-430').getAttribute('aria-checked')) !== 'true') fail('Structure must show the ticked group')
+  if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'false') fail('Structure must show the rest as not ticked')
+  await page.getByTestId('structure-catalog-tree-box-470').click()
+  if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'true') fail('Ticking in Structure must show the tick')
+
   // What was answered is unsaved work: going back asks first, and staying keeps the editor
   let asked = null
   page.once('dialog', async dialog => {
@@ -164,7 +176,7 @@ async function fullJourney(browser, options, lang, dir) {
     if (!text.includes(needle)) fail(`The IFC lacks ${needle}`)
   }
   const catalog = readCatalogFromText(text)
-  if (catalog.length !== 1 || catalog[0].children.map(group => group.name).join() !== '410 Abwasser-, Wasser- und Gasanlagen,430 Lüftung- und Klimatechnik') {
+  if (catalog.length !== 1 || catalog[0].children.map(group => group.name).join() !== '410 Abwasser-, Wasser- und Gasanlagen,430 Lüftung- und Klimatechnik,470 Nutzungsspezifische und verfahrenstechnische Anlagen') {
     fail('The catalog was not written as the user ticked it')
   }
 
@@ -339,7 +351,50 @@ const runLanguages = async ({ browser, options, dir }) => {
   return errors
 }
 
+// A file that already lives somewhere is saved in place, without asking: the dialog opens once (first save of a
+// new project) and never again. The browser's file dialog is replaced by one that counts its calls.
+async function saveInPlace(browser, options) {
+  const lang = 'en'
+  const { page, errors, context } = await openApp(browser, { ...options, lang })
+  await page.evaluate(() => {
+    window.__calls = { dialog: 0, writes: 0 }
+    window.showSaveFilePicker = async options => {
+      window.__calls.dialog++
+      return {
+        name: options.suggestedName,
+        getFile: async () => new File([], options.suggestedName),
+        createWritable: async () => ({ write: async () => window.__calls.writes++, close: async () => {} }),
+      }
+    }
+  })
+
+  await startJourney(page)
+  await page.getByTestId('journey-name').fill(NAME)
+  await page.getByTestId('journey-next').click()
+  for (let guard = 0; guard < 10 && (await currentStep(page)) !== 'summary'; guard++) await page.getByTestId('journey-skip').click()
+  await page.getByTestId('journey-finish').click()
+  await editorButton(page, lang).waitFor({ timeout: 30000 })
+
+  await editorButton(page, lang).click()
+  await eventually(async () => (await page.evaluate(() => window.__calls.writes)) === 1, 'the first save writes the file')
+
+  // More work, saved again: no dialog, no question
+  await page.getByText(message(lang, 'structure.title'), { exact: true }).first().click()
+  await page.getByTestId('structure-catalog-tree-box-470').click()
+  await editorButton(page, lang).click()
+  await eventually(async () => (await page.evaluate(() => window.__calls.writes)) === 2, 'the second save writes the same file')
+  const calls = await page.evaluate(() => window.__calls)
+  if (calls.dialog !== 1) fail(`The save dialog must open once, it opened ${calls.dialog} times`)
+  if ((await page.getByRole('dialog').count()) !== 0) fail('Saving a file that already lives somewhere must not ask anything')
+  if ((await page.getByTestId('save-as').count()) !== 1) fail('"Save as" stays available as its own button')
+
+  await context.close()
+  console.log('save-in-place: ok')
+  return errors
+}
+
 cases['1:journey'] = runLanguages
+cases['1:save-in-place'] = ({ browser, options }) => saveInPlace(browser, options)
 cases['1:keyboard'] = ({ browser, options }) => keyboardJourney(browser, options)
 cases['1:exit'] = ({ browser, options }) => exitJourney(browser, options)
 cases['1:regression'] = ({ browser, options }) => regression(browser, options)
@@ -348,6 +403,7 @@ phases['1'] = async ctx => [
   ...(await runLanguages(ctx)),
   ...(await keyboardJourney(ctx.browser, ctx.options)),
   ...(await exitJourney(ctx.browser, ctx.options)),
+  ...(await saveInPlace(ctx.browser, ctx.options)),
   ...(await regression(ctx.browser, ctx.options)),
 ]
 
