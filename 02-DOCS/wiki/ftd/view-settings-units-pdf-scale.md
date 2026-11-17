@@ -3,7 +3,7 @@ author: bimnodes
 branch: feat/sesion-2026-11-17
 status: done
 merged: 2026-11-17
-pr: pending
+pr: #69
 ---
 
 # Ajustes de vista, unidades del proyecto, valores de partida por Kostengruppe y escala de PDF con dos puntos
@@ -35,7 +35,7 @@ Fuera:
 - [x] e2e Chromium (Edge) fases 1, 2 y 3: OK
 - [x] Navegador (Edge, proyecto con PDF en la planta baja): acordeón de plantas, valores de partida frente a vistas cambiadas, lectura de los valores en el IFC descargado, árbol de Ajustes › Vistas con popup, escala de PDF con dos puntos, nombres de sección y pestañas de Documentación
 - [x] Capturas del popup y del árbol revisadas
-- [ ] PR mergeado, `main...origin/main` = `0 0`, árbol limpio
+- [x] PR #69 mergeado, `main...origin/main` = `0 0`, árbol limpio
 
 ## Evidence
 - `npm test`: ℹ tests 256 / pass 256 / fail 0. `--phase all`: `OK`.
