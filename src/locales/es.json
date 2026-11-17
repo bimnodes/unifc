@@ -656,5 +656,11 @@
   "plans.sheets.desc": "Planos con cajetín (Plankopf): próximamente.",
   "objects.files": "Archivos {type}",
   "objects.files.open": "Abrir su vista",
-  "objects.files.linked": "vinculado"
+  "objects.files.linked": "vinculado",
+  "viewcube.front": "Frente",
+  "viewcube.back": "Atrás",
+  "viewcube.right": "Derecha",
+  "viewcube.left": "Izquierda",
+  "viewcube.top": "Arriba",
+  "viewcube.bottom": "Abajo"
 }

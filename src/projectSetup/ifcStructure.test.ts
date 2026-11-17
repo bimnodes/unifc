@@ -41,6 +41,24 @@ test('builds the spatial tree with floors ordered by elevation and element count
   assert.equal(tree[0].rooms, 1)
 })
 
+test('rooms put into their level by containment, and statements written with spaces, are still read', () => {
+  const tree = readStructureFromText(
+    ifc(`#1 = IFCPROJECT('p',$,'Demo',$,$,$,$,$,$);
+#3 = IFCBUILDING ('b',$,'Haus',$,$,$,$,$,.ELEMENT.,$,$,$);
+#5 = IFCBUILDINGSTOREY('o1',$,'EG',$,$,$,$,$,.ELEMENT.,0.);
+#6 = IFCSPACE('sp',$,'Hall',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);
+#7=IFCSPACEHEATERTYPE('h',$,'x',$,$,$,$,$,$,.CONVECTOR.);
+#8=IFCRELAGGREGATES('r1',$,$,$,#1,(#3));
+#9=IFCRELAGGREGATES('r3',$,$,$,#3,(#5));
+#11=IFCRELCONTAINEDINSPATIALSTRUCTURE('c',$,$,$,(#6,#20),#5);`),
+  )
+  const level = tree[0].children[0].children[0]
+
+  assert.deepEqual(level.children.map(c => c.name), ['Hall'])
+  assert.equal(level.rooms, 1)
+  assert.equal(level.elements, 1)
+})
+
 test('files without relations list each spatial entity as a root; no structure gives an empty list', () => {
   const tree = readStructureFromText(ifc(`#2=IFCSITE('s',$,'Site',$,$,$,$,$,.ELEMENT.,$);`))
   assert.deepEqual(tree.map(n => n.name), ['Site'])

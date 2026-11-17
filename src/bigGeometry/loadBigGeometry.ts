@@ -20,6 +20,7 @@ import {
   ShaderMaterial,
   Uint8BufferAttribute,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
   type Material,
   type PerspectiveCamera,
@@ -44,6 +45,9 @@ export interface BigGeometryHandle {
   // While the camera moves only the biggest elements are drawn
   setMoving: (moving: boolean) => void
   describe: (id: number) => Promise<DescribedElement>
+  // Where each room lies (known once `done` resolves), and how far the model sits from its own coordinates
+  spaces: Map<number, Box3>
+  offset: Vector3
 }
 
 export interface BigGeometryOptions {
@@ -95,6 +99,8 @@ export function loadBigGeometry({ file, scene, renderer, camera, onGrow, onProgr
   const waiting = new Map<number, (element: DescribedElement) => void>()
   let ticket = 0
   let shown = false
+  const spaces = new Map<number, Box3>()
+  const offset = new Vector3()
 
   const materialFor = ([r, g, b, a]: [number, number, number, number]) => {
     const key = `${r},${g},${b},${a}`
@@ -157,6 +163,12 @@ export function loadBigGeometry({ file, scene, renderer, camera, onGrow, onProgr
       } else if (message.kind === 'described') {
         waiting.get(message.ticket)?.({ type: message.type, name: message.name })
         waiting.delete(message.ticket)
+      } else if (message.kind === 'spaces') {
+        const { boxes } = message
+        for (let i = 0; i + 6 < boxes.length; i += 7) {
+          spaces.set(boxes[i], new Box3(new Vector3(boxes[i + 1], boxes[i + 2], boxes[i + 3]), new Vector3(boxes[i + 4], boxes[i + 5], boxes[i + 6])))
+        }
+        offset.set(...message.offset)
       } else if (message.kind === 'done') {
         onGrow(box, true)
         resolve({ elements: message.elements })
@@ -180,6 +192,8 @@ export function loadBigGeometry({ file, scene, renderer, camera, onGrow, onProgr
       dispose()
     },
     done,
+    spaces,
+    offset,
 
     pick(x, y) {
       const view = camera() as PerspectiveCamera

@@ -119,6 +119,44 @@ function describe(ticket: number, id: number) {
   post({ kind: 'described', ticket, id, type, name })
 }
 
+// The box of every room, measured the way the geometry is placed (the rooms themselves are not drawn)
+function postSpaces(api: WEBIFC.IfcAPI, modelID: number) {
+  const boxes: number[] = []
+
+  try {
+    api.StreamAllMeshesWithTypes(modelID, [WEBIFC.IFCSPACE], mesh => {
+      let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
+
+      for (let g = 0; g < mesh.geometries.size(); g++) {
+        const placed = mesh.geometries.get(g)
+        const geometry = api.GetGeometry(modelID, placed.geometryExpressID)
+        const data = api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize())
+        const m = placed.flatTransformation
+
+        for (let v = 0; v < data.length / 6; v++) {
+          const x = data[v * 6], y = data[v * 6 + 1], z = data[v * 6 + 2]
+          const px = m[0] * x + m[4] * y + m[8] * z + m[12]
+          const py = m[1] * x + m[5] * y + m[9] * z + m[13]
+          const pz = m[2] * x + m[6] * y + m[10] * z + m[14]
+          minX = Math.min(minX, px); maxX = Math.max(maxX, px)
+          minY = Math.min(minY, py); maxY = Math.max(maxY, py)
+          minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz)
+        }
+        geometry.delete?.()
+      }
+
+      if (minX <= maxX) boxes.push(mesh.expressID, minX, minY, minZ, maxX, maxY, maxZ)
+      mesh.delete?.()
+    })
+  } catch (error) {
+    console.error('Could not measure the rooms:', error)
+  }
+
+  // The translation web-ifc applied to bring the model to the origin
+  const moved = api.GetCoordinationMatrix(modelID)
+  post({ kind: 'spaces', boxes: new Float64Array(boxes), offset: [moved?.[12] ?? 0, moved?.[13] ?? 0, moved?.[14] ?? 0] })
+}
+
 async function run({ file, wasmPath }: { file: File; wasmPath: string }) {
   const api = new WEBIFC.IfcAPI()
   api.SetWasmPath(wasmPath)
@@ -217,6 +255,7 @@ async function run({ file, wasmPath }: { file: File; wasmPath: string }) {
   })
 
   for (const group of groups.values()) flush(group)
+  postSpaces(api, modelID)
   // Left open: elements are described from it (selection)
   describeApi = { api, modelID }
   post({ kind: 'done', elements })

@@ -656,5 +656,11 @@
   "plans.sheets.desc": "Plans with a title block (Plankopf): coming soon.",
   "objects.files": "{type} files",
   "objects.files.open": "Open its view",
-  "objects.files.linked": "linked"
+  "objects.files.linked": "linked",
+  "viewcube.front": "Front",
+  "viewcube.back": "Back",
+  "viewcube.right": "Right",
+  "viewcube.left": "Left",
+  "viewcube.top": "Top",
+  "viewcube.bottom": "Bottom"
 }
