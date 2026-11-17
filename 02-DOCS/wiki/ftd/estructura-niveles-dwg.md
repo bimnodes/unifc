@@ -35,10 +35,11 @@ Fuera:
 - [x] Escala automática del DWG — `dxfShapes.test.ts` + 2 DWG reales (0,0254 y 0,001)
 - [x] Usuario confirma que el DWG se ve («ahora sí se ve»)
 - [x] Revisión independiente (tier 1): corregidos id máximo con bucle (fallaba en IFC grandes), análisis de borrado solo de lo necesario, un único módulo WASM, aviso solo de la vista actual, escala sugerida sin pisar la manual, cm en la estimación y cuenta de bloques anidados
-- [ ] e2e de `scripts/e2e/` — no ejecutados; su DWG de prueba es falso y puede fallar ahora que un DWG se dibuja
+- [x] e2e de `scripts/e2e/` (fases 1, 2 y 3): todos OK tras actualizar dos pruebas desfasadas — los DWG ahora son planos (no adjuntos) y el aviso del modelo vinculado desaparece al cargarlo (cambio llegado en #69); el DWG de prueba sigue siendo falso, un DWG real lo ejercitaría de verdad
 
 ## Evidence
 - `npx tsc -p tsconfig.app.json --noEmit` limpio; `npm run build` OK.
+- e2e `node scripts/e2e/new-project-journey.mjs --phase all`: OK.
 - `npm test`: 272 pasan, 0 fallan.
 - `npx oxlint`: solo avisos que ya existían.
 - `rsc risk`: tier 1, un revisor; sus hallazgos 1, 2, 4, 5, 6, 7 y 8 corregidos, con tests nuevos (274 pasan).

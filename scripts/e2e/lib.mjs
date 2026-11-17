@@ -25,6 +25,8 @@ export const cases = {}
 const KNOWN_ERRORS = [
   /Failed to load IFC: TypeError: Cannot read properties of undefined \(reading 'index'\)[\s\S]*mergeBufferGeometries/,
   /^Could not read the IFC: Error: Not an IFC file/,
+  // The DWG of the file tests is a stand-in, not a drawing: it is listed and attached, and cannot be drawn
+  /^Could not draw a plan: Error: (Not a readable DWG|The DWG has nothing to draw)/,
 ]
 const isKnown = text => KNOWN_ERRORS.some(pattern => pattern.test(text))
 
