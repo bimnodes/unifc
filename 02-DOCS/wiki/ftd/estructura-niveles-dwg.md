@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: trabajo/nueva-sesion
-status: in-progress
+status: done
+merged: 2026-11-17
+pr: #71
 ---
 
 # Estructura editable, DWG como plano, snap y zoom a todo
@@ -44,4 +46,4 @@ Fuera:
 - Licencia: la librería de DWG es GPL-3.0 y el repo no declara licencia; decisión pendiente del usuario.
 
 ## Next
-Mergeada la rama: decidir la licencia de la librería DWG, revisar los e2e y los pendientes del revisor.
+Fusionado en main el 2026-11-17 (3ebb0e5).
