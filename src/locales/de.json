@@ -656,5 +656,11 @@
   "plans.sheets.desc": "Pläne mit Plankopf: folgt in Kürze.",
   "objects.files": "{type}-Dateien",
   "objects.files.open": "Ansicht öffnen",
-  "objects.files.linked": "verknüpft"
+  "objects.files.linked": "verknüpft",
+  "viewcube.front": "Vorne",
+  "viewcube.back": "Hinten",
+  "viewcube.right": "Rechts",
+  "viewcube.left": "Links",
+  "viewcube.top": "Oben",
+  "viewcube.bottom": "Unten"
 }

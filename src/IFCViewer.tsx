@@ -5,8 +5,10 @@ import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGe
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
 import { fitView, type Vec3 } from './fitCamera'
+import { SectionSlider } from './SectionSlider'
+import { ViewCube } from './ViewCube'
 import { newGuid } from './ifcGuid'
-import { safeFileName, type SetupValues } from './projectSetup/ifcSetup'
+import { condenseForReading, decodeForReading, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { writeProject } from './projectSetup/ifcNativeWrite'
 import { readCatalogSelection } from './projectSetup/ifcCatalog'
 import { readPlanRefs, readProjectId, writePlanPlacements, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
@@ -25,7 +27,8 @@ import { DistanceDialog, PdfBar } from './projectSetup/PdfScaleTools'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { levelsOf, type PlanView } from './projectSetup/planSets'
-import { readStructure } from './projectSetup/ifcStructure'
+import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
+import { lengthUnitToMetre } from './newProject/linkedLevels'
 import { DEFAULT_VIEW_SETTINGS, configKey, defaultsFor, effectiveSettings, sameDefaults, sameSettings, settingsFromDefaults, viewRange, type ViewConfig } from './projectSetup/viewSettings'
 import { ViewSettingsDialog } from './projectSetup/ViewSettingsDialog'
 import { EditableTitle } from './EditableTitle'
@@ -34,6 +37,14 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { canUsePickers, pickIfcFile, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
 
 const NO_PLANS: ResolvedPlan[] = []
+// How much wider than the room itself a room is cut, in metres: enough for the walls, floor and ceiling around it
+const ROOM_WALL = 0.3
+// The two handles of the vertical cut stay at least this far apart, in metres
+const SLICE_GAP = 0.3
+// How far inside a room's floor and ceiling the vertical cut starts, in metres
+const EDGE_INSET = 0.015
+// How far below the underside of the ceiling (or the slab above) the top of the cut starts, in metres
+const CEILING_INSET = 0.05
 
 interface IFCViewerProps {
   // File name without extension; null for a project created in the app
@@ -115,6 +126,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
   const spacesHiddenRef = useRef(false)
+  // Where each room (IfcSpace) lies, measured before the rooms are taken out of the drawing
+  const spaceBoxesRef = useRef<Map<number, Box3>>(new Map())
 
   // Element selection state
   const hoveredElementRef = useRef<SelectedElement | null>(null)
@@ -128,6 +141,25 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // The viewer once it exists (the linked model needs its scene), and the linked model's own state
   const [viewerReady, setViewerReady] = useState<IfcViewerAPI | null>(null)
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
+  // The linked model's geometry once built (its rooms and where it sits), and what its structure says: when a model
+  // is linked, Structure shows that one, not the new project's own (which has levels but no rooms)
+  const linkedRef = useRef<BigGeometryHandle | null>(null)
+  const [linkedReady, setLinkedReady] = useState(0)
+  const [linkedBytes, setLinkedBytes] = useState<{ file: File; bytes: Uint8Array } | null>(null)
+  const linkedStructure = linkedBytes?.file === referenceFile ? linkedBytes?.bytes ?? null : null
+  const structureBytes = linkedStructure ?? ifcBytes
+  const structureFromLinked = linkedStructure !== null
+  useEffect(() => {
+    if (!referenceFile) return
+    let alive = true
+    const file = referenceFile
+    void condenseForReading(file)
+      .then(bytes => alive && setLinkedBytes({ file, bytes }))
+      .catch(error => console.error('Could not read the linked model structure:', error))
+    return () => {
+      alive = false
+    }
+  }, [referenceFile])
   const [referenceResult, setReferenceResult] = useState<{ file: File; viewer: IfcViewerAPI; ok: boolean } | null>(null)
   const referenceInputRef = useRef<HTMLInputElement>(null)
   // The background plans the file remembers: the floor and where each one lies, never the file itself. The
@@ -152,9 +184,25 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [savedViewsKey, setSavedViewsKey] = useState(() => configKey(fileViews))
   const viewsChanged = configKey(viewConfig) !== savedViewsKey
   const [configuring, setConfiguring] = useState<PlanView | null>(null)
+  // What the Structure section shows in 3D: the whole model, one level (cut between its floor and the next one's, in
+  // metres, null for no top) or one room (by express id). `n` tells repeats apart.
+  // The vertical cut of the Structure view: the heights it can move in and where the two handles are (metres, world)
+  const [slice, setSlice] = useState<{ min: number; max: number; value: [number, number] } | null>(null)
+  const [structureScope, setStructureScope] = useState<{ node: string; kind: 'all' | 'level' | 'room'; id: number; range: [number, number | null]; n: number } | null>(null)
   // The cost group whose starting settings for views are being edited (Settings > Views)
   const [configuringGroup, setConfiguringGroup] = useState<string | null>(null)
   const levels = useMemo(() => levelsOf(readStructure(ifcBytes)), [ifcBytes])
+  // The levels of the structure on show, in metres, lowest first: a level reaches up to the next one
+  const structureLevels = useMemo(() => {
+    const unit = lengthUnitToMetre(decodeForReading(structureBytes))
+    const found: number[] = []
+    const walk = (node: StructureNode) => {
+      if (node.type === 'IFCBUILDINGSTOREY' && node.elevation !== null) found.push(node.elevation * unit)
+      node.children.forEach(walk)
+    }
+    readStructure(structureBytes).forEach(walk)
+    return { unit, elevations: found.sort((a, b) => a - b) }
+  }, [structureBytes])
   // A plan (PDF, DXF) clicked in a floor plan view: its id, the view it was clicked in and, while it is being
   // scaled, the points picked so far (null: not scaling; two points: waiting for the real distance)
   const [pdf, setPdf] = useState<{ id: string; name: string; view: string; points: Vector3[] | null } | null>(null)
@@ -372,7 +420,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // viewer with the same free margin on every side whatever the zoom was: a third of the width
   // of the sections panel (the limiting side gets exactly that margin)
   async function frameSelection(context: any, controls: any, subset: any, marginFactor: number) {
-    const camera = context.getCamera()
     // A subset shares the vertices of the whole model and only lists its own triangles in the
     // index, so Box3.setFromObject would measure the entire model: use the indexed vertices only
     const box = new Box3()
@@ -385,6 +432,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         box.expandByPoint(point.fromBufferAttribute(positions, index[i]).applyMatrix4(subset.matrixWorld))
       }
     }
+    await frameBox(context, controls, box, marginFactor)
+  }
+
+  async function frameBox(context: any, controls: any, box: Box3, marginFactor: number) {
+    const camera = context.getCamera()
     const container = containerRef.current
     if (box.isEmpty() || !container) return
 
@@ -530,7 +582,31 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
         context.getScene().traverse((object: any) => {
           if (object.isMesh && object.visible) box.expandByObject(object)
         })
-        if (!box.isEmpty()) void controls.fitToBox(box, true)
+        // A cut view (level, room): what is left of the model is what is fitted, the slider's heights included
+        const planes = renderer.clippingPlanes
+        if (planes?.length === 6 && !box.isEmpty()) {
+          box.intersect(new Box3(new Vector3(-planes[0].constant, -planes[2].constant, -planes[4].constant), new Vector3(planes[1].constant, planes[3].constant, planes[5].constant)))
+        }
+        // The orientation stays as it is (fitToBox turns the camera): only the centre and the distance, or the zoom in
+        // orthographic, change
+        if (box.isEmpty()) return
+        const active = context.getCamera()
+        if (active.isOrthographicCamera) {
+          const centre = box.getCenter(new Vector3())
+          const inverse = active.quaternion.clone().invert()
+          const extent = new Box3()
+          for (const x of [box.min.x, box.max.x])
+            for (const y of [box.min.y, box.max.y])
+              for (const z of [box.min.z, box.max.z]) extent.expandByPoint(new Vector3(x - centre.x, y - centre.y, z - centre.z).applyQuaternion(inverse))
+          const size = extent.getSize(new Vector3())
+          const ortho = camera.orthographicCamera
+          const zoom = Math.min((ortho.right - ortho.left) / Math.max(size.x * 1.1, 0.5), (ortho.top - ortho.bottom) / Math.max(size.y * 1.1, 0.5))
+          const target = controls.getTarget(new Vector3()) as Vector3
+          const position = controls.getPosition(new Vector3()) as Vector3
+          const offset = position.clone().sub(target)
+          void controls.setLookAt(centre.x + offset.x, centre.y + offset.y, centre.z + offset.z, centre.x, centre.y, centre.z, true)
+          void controls.zoomTo(zoom, true)
+        } else void frameBox(context, controls, box, 0.4)
       }
       return
     }
@@ -576,6 +652,122 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     frame(true)
     zoomAll.current = () => frame(false)
   }, [planView, viewerReady, modelsLoaded, activeSettings, plansDrawn])
+
+  // The Structure section picked a node: the viewer goes 3D and the model is cut to it. A level keeps everything from its
+  // floor to the next level's; a room keeps what lies in its box (a little wider, so the walls around it show), every
+  // element cut at that box; the building shows whole. The camera goes over what is left.
+  useEffect(() => {
+    if (!structureScope || planView !== null) return
+    const context = (viewerReady as any)?.context
+    const renderer = context?.getRenderer?.()
+    const controls = context?.ifcCamera?.cameraControls
+    if (!context || !renderer || !controls) return
+
+    clearSelection()
+    renderer.clippingPlanes = []
+    // The model where it lies; a floor's elevation is in the model's own units and own coordinates
+    const whole = new Box3()
+    context.getScene().traverse((object: any) => {
+      if (object.isMesh && object.visible) whole.expandByObject(object)
+    })
+    const linked = structureFromLinked ? linkedRef.current : null
+    const big = linked ?? bigRef.current
+    const offsetY = big?.offset.y ?? 0
+
+    let cut: Box3 | null = null
+    if (structureScope.kind === 'level' && !whole.isEmpty()) {
+      const [bottom, top] = structureScope.range
+      cut = new Box3(new Vector3(whole.min.x, bottom + offsetY, whole.min.z), new Vector3(whole.max.x, top === null ? whole.max.y : top + offsetY, whole.max.z))
+    } else if (structureScope.kind === 'room') {
+      const room = big ? big.spaces.get(structureScope.id) : spaceBoxesRef.current.get(structureScope.id)
+      if (room) {
+        cut = room.clone().expandByScalar(ROOM_WALL)
+        // Never beyond the level the room is in: from its floor level up to the next level, where a room's own box may reach higher
+        const middle = (room.min.y + room.max.y) / 2 - offsetY
+        const elevations = structureLevels.elevations
+        const own = elevations.filter(elevation => elevation <= middle).pop()
+        if (own !== undefined) {
+          const above = elevations.find(elevation => elevation > own + 1e-6)
+          cut.min.y = Math.max(cut.min.y, own + offsetY)
+          if (above !== undefined) cut.max.y = Math.min(cut.max.y, above + offsetY)
+        }
+      }
+    }
+
+    if (!cut || cut.isEmpty()) {
+      setSlice(null)
+      zoomAll.current()
+      return
+    }
+
+    // Where the cut starts: a room's own box runs from the top of its floor to the underside of its ceiling, so the cut
+    // goes 1.5 cm inside those (the floor slab / Geschossdecke / foundation below and the ceiling or slab above stay out);
+    // a level takes the rooms that lie in it. Without rooms, the cut keeps the whole range.
+    const rooms = big ? big.spaces : spaceBoxesRef.current
+    let low = cut.min.y
+    let high = cut.max.y
+    if (structureScope.kind === 'room') {
+      const room = rooms.get(structureScope.id)
+      if (room) {
+        // The ceiling (a ceiling, or the slab of the room above, or the roof) is found by shooting rays up from inside the
+        // room: the lowest thing they meet is its underside, and the cut goes CEILING_INSET below it
+        const meshes: any[] = []
+        context.getScene().traverse((object: any) => object.isMesh && object.visible && meshes.push(object))
+        const caster = new Raycaster()
+        const up = new Vector3(0, 1, 0)
+        const startY = room.min.y + Math.min(1, (room.max.y - room.min.y) / 2)
+        const centre = room.getCenter(new Vector3())
+        const dx = (room.max.x - room.min.x) / 4
+        const dz = (room.max.z - room.min.z) / 4
+        let ceiling = Infinity
+        for (const [ox, oz] of [[0, 0], [dx, 0], [-dx, 0], [0, dz], [0, -dz]]) {
+          caster.set(new Vector3(centre.x + ox, startY, centre.z + oz), up)
+          const hit = caster.intersectObjects(meshes, false).find(h => h.point.y > startY + 0.05)
+          if (hit) ceiling = Math.min(ceiling, hit.point.y)
+        }
+        low = room.min.y + EDGE_INSET
+        high = (Number.isFinite(ceiling) ? ceiling : room.max.y) - CEILING_INSET
+      }
+    } else if (cut.max.y > cut.min.y) {
+      let floor = Infinity
+      let ceiling = -Infinity
+      for (const room of rooms.values()) {
+        const middle = (room.min.y + room.max.y) / 2
+        if (middle < cut.min.y || middle > cut.max.y) continue
+        floor = Math.min(floor, room.min.y)
+        ceiling = Math.max(ceiling, Math.min(room.max.y, cut.max.y))
+      }
+      if (floor < ceiling) [low, high] = [floor + EDGE_INSET, ceiling - CEILING_INSET]
+    }
+    low = Math.max(low, cut.min.y)
+    high = Math.min(Math.max(high, low + SLICE_GAP), cut.max.y)
+    renderer.clippingPlanes = [
+      new Plane(new Vector3(1, 0, 0), -cut.min.x),
+      new Plane(new Vector3(-1, 0, 0), cut.max.x),
+      new Plane(new Vector3(0, 1, 0), -low),
+      new Plane(new Vector3(0, -1, 0), high),
+      new Plane(new Vector3(0, 0, 1), -cut.min.z),
+      new Plane(new Vector3(0, 0, -1), cut.max.z),
+    ]
+    setSlice({ min: cut.min.y, max: cut.max.y, value: [low, high] })
+    const framed = cut.clone()
+    framed.min.y = low
+    framed.max.y = high
+    void frameBox(context, controls, framed, 0.2)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [structureScope, viewerReady, modelsLoaded, linkedReady])
+
+  // The slider shortens the cut box vertically: the two horizontal planes follow its handles
+  useEffect(() => {
+    const renderer = (viewerReady as any)?.context?.getRenderer?.()
+    if (!slice || !structureScope || planView !== null || !renderer || renderer.clippingPlanes.length !== 6) return
+    const [low, high] = slice.value
+    renderer.clippingPlanes[2].constant = -low
+    renderer.clippingPlanes[3].constant = high
+  }, [slice, structureScope, planView, viewerReady])
+  useEffect(() => {
+    if (!structureScope || planView !== null) setSlice(null)
+  }, [structureScope, planView])
 
   // Click on a plan (PDF, DXF) in a floor plan view: it is picked; with "scale with two points" the next two clicks
   // mark the points, whatever lies under them, and the real distance between them sets the scale of the plan
@@ -727,8 +919,13 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       },
     })
 
+    linkedRef.current = handle
     handle.done
-      .then(() => alive && setReferenceResult({ file, viewer: viewerReady, ok: true }))
+      .then(() => {
+        if (!alive) return
+        setReferenceResult({ file, viewer: viewerReady, ok: true })
+        setLinkedReady(count => count + 1)
+      })
       .catch(error => {
         console.error('Could not draw the linked model:', error)
         handle.cancel()
@@ -737,6 +934,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
 
     return () => {
       alive = false
+      if (linkedRef.current === handle) linkedRef.current = null
       handle.cancel()
     }
   }, [viewerReady, referenceFile])
@@ -745,6 +943,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     if (!containerRef.current) return
 
     spacesHiddenRef.current = false
+    spaceBoxesRef.current = new Map()
     const listeners: Array<{ elem: HTMLElement; type: string; handler: any }> = []
 
     const initViewer = async () => {
@@ -926,6 +1125,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
                 // Find all meshes and hide space geometry
                 scene.traverse((child: any) => {
                   if (child.isMesh && child.geometry?.attributes?.expressID) {
+                    child.updateWorldMatrix(true, false)
                     const geometry = child.geometry
                     const expressIds = geometry.attributes.expressID.array as Uint32Array
 
@@ -941,6 +1141,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
                           newIndices.push(indices[i], indices[i + 1], indices[i + 2])
                         } else {
                           hiddenCount++
+                          let box = spaceBoxesRef.current.get(expressId)
+                          if (!box) spaceBoxesRef.current.set(expressId, (box = new Box3()))
+                          for (let corner = 0; corner < 3; corner++) box.expandByPoint(new Vector3().fromBufferAttribute(geometry.attributes.position, indices[i + corner]).applyMatrix4(child.matrixWorld))
                         }
                       }
 
@@ -1217,8 +1420,25 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           reveal={reveal}
           hasSelection={selectedElements.length > 0}
           planView={planView?.id ?? null}
-          onPlanView={setPlanView}
+          onPlanView={view => {
+            setPlanView(view)
+            setStructureScope(null)
+          }}
           onConfigureView={setConfiguring}
+          structureBytes={structureBytes}
+          structureView={structureScope?.node ?? null}
+          onStructureView={node => {
+            setPlanView(null)
+            const bottom = (node.elevation ?? 0) * structureLevels.unit
+            const above = structureLevels.elevations.find(elevation => elevation > bottom + 1e-6)
+            setStructureScope(previous => ({
+              node: node.id,
+              kind: node.type === 'IFCBUILDINGSTOREY' && node.elevation !== null ? 'level' : node.type === 'IFCSPACE' ? 'room' : 'all',
+              id: Number(node.id),
+              range: [bottom, above ?? null],
+              n: (previous?.n ?? 0) + 1,
+            }))
+          }}
           lockedViews={lockedViews}
           units={units}
           onUnitChange={hugeFile ? undefined : (kind, id) => setUnits(current => ({ ...current, [kind]: id }))}
@@ -1227,6 +1447,23 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           onConfigureDefaults={hugeFile ? undefined : setConfiguringGroup}
         />
         <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+          {planView === null && (
+            <div style={{ position: 'absolute', right: 34, top: 34, bottom: 34, zIndex: 5, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+              <div style={{ pointerEvents: 'auto', padding: 12 }}>
+                <ViewCube context={(viewerReady as any)?.context} />
+              </div>
+              {slice && structureScope && structureScope.kind !== 'all' && (
+                <SectionSlider
+                  min={slice.min}
+                  max={slice.max}
+                  value={slice.value}
+                  gap={SLICE_GAP}
+                  label="Vertical cut"
+                  onChange={value => setSlice(current => current && { ...current, value })}
+                />
+              )}
+            </div>
+          )}
           {shownPdf && (
             <PdfBar
               name={shownPdf.name}
@@ -1288,7 +1525,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
             />
           )}
           <div style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 5 }}>
-            {linkedName && (
+            {linkedName && referenceStatus !== 'ready' && (
               <div
                 role="status"
                 data-testid="linked-banner"

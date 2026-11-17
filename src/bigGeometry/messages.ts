@@ -18,6 +18,9 @@ export interface GeometryBatch {
 export type WorkerOutput =
   | GeometryBatch
   | { kind: 'progress'; done: number; total: number }
+  // Where each room (IfcSpace) lies, in the same coordinates as the geometry: id, then min x y z and max x y z, for
+  // every room; and how far the model was moved from its own coordinates (what to add to a floor's elevation)
+  | { kind: 'spaces'; boxes: Float64Array; offset: [number, number, number] }
   | { kind: 'done'; elements: number }
   | { kind: 'described'; ticket: number; id: number; type: string; name: string }
   | { kind: 'error'; message: string }

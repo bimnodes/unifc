@@ -58,6 +58,18 @@ export function entities(text: string, type: string): Entity[] {
     at = text.indexOf(needle, at + needle.length)
   }
 
+  // Nothing at the fast path, yet the name is in the file (a longer name that starts with it, like IFCSPACEHEATER, also lands here and just finds nothing):
+  // some exporters write spaces around '=' or '(' or lower case
+  if (found.length === 0 && text.toUpperCase().includes(type)) {
+    const loose = new RegExp(String.raw`#(\d+)\s*=\s*${type}\s*\(`, 'gi')
+
+    for (let match = loose.exec(text); match; match = loose.exec(text)) {
+      const from = match.index + match[0].length
+      const end = statementEnd(text, from)
+      if (end > 0) found.push({ id: match[1], args: splitArgs(`(${text.slice(from, end)}`) })
+    }
+  }
+
   return found
 }
 
@@ -117,7 +129,17 @@ export function readStructureFromText(text: string): StructureNode[] {
 
   for (const { args } of entities(text, 'IFCRELCONTAINEDINSPATIALSTRUCTURE')) {
     const holder = nodes.get(ref(args[5]))
-    if (holder) holder.elements += refs(args[4]).length
+    if (!holder) continue
+
+    // Some exporters (Revit's IFC2x3 among them) put the rooms into their level this way instead of aggregating them
+    const held = refs(args[4]).filter(id => {
+      const room = nodes.get(id)
+      if (!room || room === holder || hasParent.has(id)) return !room
+      holder.children.push(room)
+      hasParent.add(id)
+      return false
+    })
+    holder.elements += held.length
   }
 
   // Parents hold no cycles (every node has at most one parent), so this terminates
