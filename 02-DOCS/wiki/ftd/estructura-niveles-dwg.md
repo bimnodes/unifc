@@ -31,7 +31,7 @@ Fuera:
 - [x] Offset 5 cm y cubo/slider en 3D — constantes y condición de render
 - [x] Lectura DWG real en Node y en navegador (4 lecturas seguidas) — `dwgShapes.test.ts`
 - [x] DXF/DWG vectoriales en WebGL — 1229 px oscuros en escena de prueba
-- [x] Snap — función pura con tests (`snap.test.ts`); el cuadradito en pantalla no lo he visto yo ni el usuario lo ha confirmado explícitamente
+- [x] Snap — función pura con tests (`snap.test.ts`); el cuadradito en pantalla lo confirma el usuario (2026-11-17)
 - [x] Escala automática del DWG — `dxfShapes.test.ts` + 2 DWG reales (0,0254 y 0,001)
 - [x] Usuario confirma que el DWG se ve («ahora sí se ve»)
 - [x] Revisión independiente (tier 1): corregidos id máximo con bucle (fallaba en IFC grandes), análisis de borrado solo de lo necesario, un único módulo WASM, aviso solo de la vista actual, escala sugerida sin pisar la manual, cm en la estimación y cuenta de bloques anidados
@@ -43,7 +43,7 @@ Fuera:
 - `npx oxlint`: solo avisos que ya existían.
 - `rsc risk`: tier 1, un revisor; sus hallazgos 1, 2, 4, 5, 6, 7 y 8 corregidos, con tests nuevos (274 pasan).
 - Pendientes que dejó el revisor, sin corregir: recorte de la sección de habitación tras recargar el modelo al borrar un nivel (3), rendimiento del snap con planos enormes (9), tinte del plano vectorial seleccionado y etiqueta «Vertical cut» sin traducir (10), y el visor que no se libera al salir del editor (ya existía).
-- Licencia: la librería de DWG es GPL-3.0 y el repo no declara licencia; decisión pendiente del usuario.
+- Licencia: la librería de DWG es GPL-3.0 y el repo no declara licencia. Decisión del usuario (2026-11-17): uso interno y privado por ahora; será comercial en el futuro, así que habrá que sustituir o relicenciar la lectura de DWG antes de distribuir (aislada en `dwgShapes.ts`).
 
 ## Next
 Fusionado en main el 2026-11-17 (3ebb0e5).
