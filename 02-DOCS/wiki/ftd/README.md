@@ -28,7 +28,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Recorrido: solo IFC, archivos por nivel, equipo con contacto y catálogo HLSK](journey-files-team-catalog.md) | 2026-11-16 | ✅ Shipped |
 | [Kostengruppen completas, planos que vuelven solos, guardado en el sitio](catalog-tree-and-plan-reopen.md) | 2026-11-16 | ✅ Shipped |
 | [Ajustes de vista, unidades del proyecto, valores por Kostengruppe y escala de PDF](view-settings-units-pdf-scale.md) | 2026-11-17 | ✅ Shipped (PR #69) |
-| [Struktur con vistas 3D por nivel y habitación, slider vertical y view cube](struktur-vistas-3d-slider-viewcube.md) | 2026-11-17 | ✅ Shipped |
+| [Struktur con vistas 3D por nivel y habitación, slider vertical y view cube](struktur-vistas-3d-slider-viewcube.md) | 2026-11-17 | ✅ Shipped (PR #70) |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

@@ -3,7 +3,7 @@ author: bimnodes
 branch: feat/session171126_1
 status: done
 merged: 2026-11-17
-pr: pending
+pr: #70
 ---
 
 # Struktur con vistas 3D por nivel y habitación, slider vertical y view cube
