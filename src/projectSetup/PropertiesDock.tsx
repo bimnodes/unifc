@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { ComingSoonView } from './ComingSoonView'
-import { DocumentsView } from './DocumentsView'
+import { DocumentationView } from './DocumentationView'
 import { ExportView } from './ExportView'
 import type { SetupValues } from './ifcSetup'
 import { findObject, readObjects } from './ifcObjects'
 import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
 import { PlansView } from './PlansView'
+import { UnitsSettings } from './UnitsSettings'
+import { ViewsSettings } from './ViewsSettings'
+import type { ViewDefaults } from './viewSettings'
+import type { ProjectUnits, UnitKind } from './units'
 import { levelsOf, type PlanView } from './planSets'
 import { readStructure } from './ifcStructure'
 import { readProjectFiles } from './projectFiles'
@@ -14,7 +18,7 @@ import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
 import './ProjectSetupPanel.css'
 
-type SectionId = 'setup' | 'structure' | 'docs' | 'calc' | 'objects' | 'plans' | 'presentations' | 'export' | 'connect' | 'settings'
+type SectionId = 'setup' | 'structure' | 'docs' | 'objects' | 'plans' | 'presentations' | 'export' | 'connect' | 'settings'
 
 interface PropertiesDockProps {
   ifcBytes: Uint8Array
@@ -33,6 +37,16 @@ interface PropertiesDockProps {
   // The view of the Plans section on screen (null: the plain 3D view), and how to show another
   planView: string | null
   onPlanView: (view: PlanView) => void
+  onConfigureView: (view: PlanView) => void
+  lockedViews: ReadonlySet<string>
+  // Project units, and how to change them (undefined: not editable)
+  units: ProjectUnits
+  onUnitChange?: (kind: UnitKind, id: string) => void
+  onUnitsReset?: () => void
+  // What each set of views starts with, and how to change it (undefined: not editable)
+  viewDefaults: Record<string, ViewDefaults>
+  // The gear of a cost group in Settings > Views (undefined: not editable)
+  onConfigureDefaults?: (id: string) => void
 }
 
 interface Section {
@@ -48,7 +62,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView, onConfigureView, lockedViews, units, onUnitChange, onUnitsReset, viewDefaults, onConfigureDefaults }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -139,7 +153,6 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
   const projectFiles = useMemo(() => readProjectFiles(ifcBytes), [ifcBytes])
   // Asks the Plans section to show its Views tab, with the set of the chosen view open
   const [plansFocus, setPlansFocus] = useState(0)
-  const levelsWithFile = useMemo(() => new Set(projectFiles.flatMap(file => (file.levelName === null ? [] : [file.levelName]))), [projectFiles])
   const levels = useMemo(() => levelsOf(readStructure(ifcBytes)), [ifcBytes])
 
   // From a file listed in Objects: its floor plan in the coordination set, in the Plans section
@@ -177,17 +190,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('docs.title'),
       icon: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5M9 13h6M9 17h6'],
       accent: ['#ea580c', '#c2410c'],
-      content: <DocumentsView ifcBytes={ifcBytes} />,
-    },
-    {
-      id: 'calc',
-      title: t('calc.title'),
-      icon: [
-        'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
-        'M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01',
-      ],
-      accent: ['#7c3aed', '#6d28d9'],
-      content: <ComingSoonView descriptionKey="calc.desc" />,
+      content: <DocumentationView ifcBytes={ifcBytes} />,
     },
     {
       id: 'objects',
@@ -201,7 +204,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('plans.title'),
       icon: ['M3 4h18v16H3z', 'M3 9h18M9 4v16M13 14h4M13 17h4'],
       accent: ['#65a30d', '#4d7c0f'],
-      content: <PlansView ifcBytes={ifcBytes} catalog={catalog} levelsWithFile={levelsWithFile} active={planView} focus={plansFocus} onSelect={onPlanView} />,
+      content: <PlansView ifcBytes={ifcBytes} catalog={catalog} files={projectFiles} active={planView} focus={plansFocus} onSelect={onPlanView} onConfigure={onConfigureView} locked={lockedViews} />,
     },
     {
       id: 'presentations',
@@ -229,7 +232,12 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('settings.title'),
       icon: ['M12 3a9 9 0 0 1 0 18 9 9 0 0 1 0-18z', 'M12 8v.01M12 12v.01M12 16v.01'],
       accent: ['#8b5cf6', '#7c3aed'],
-      content: <ComingSoonView descriptionKey="settings.desc" />,
+      content: (
+        <>
+          <UnitsSettings units={units} onChange={onUnitChange} onReset={onUnitsReset} />
+          <ViewsSettings catalog={catalog} defaults={viewDefaults} onConfigure={onConfigureDefaults} />
+        </>
+      ),
     },
   ]
 

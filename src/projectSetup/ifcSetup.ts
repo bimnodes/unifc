@@ -7,7 +7,13 @@
 
 import { SETUP_FIELD_IDS } from './fields.ts'
 import { condenseFile, condenseStep } from './stepCondense.ts'
+import { UNIT_PROPERTY, UNITS_PSET } from './units.ts'
+
+// The set of the view settings (ifcViews.ts) and the start of its property names, kept when reading a huge file
+const VIEWS_PSET_NAME = 'Pset_UniFC_ViewSettings'
 import { AT_START, STATEMENT, findEntity, splitArgs, statementEnd } from './stepText.ts'
+
+const UNIT_PROPERTY_NAMES = new Set(Object.values(UNIT_PROPERTY))
 
 export const PSET_NAME = 'Pset_UniFC_ProjectSetup'
 
@@ -49,11 +55,11 @@ function keepForReading(head: string): boolean {
 
   const type = match[1].toUpperCase()
   if (READ_TYPES.has(type) || type.endsWith('TYPE') || type.endsWith('STYLE')) return true
-  if (type === 'IFCPROPERTYSET') return head.includes(PSET_NAME)
+  if (type === 'IFCPROPERTYSET') return head.includes(PSET_NAME) || head.includes(UNITS_PSET) || head.includes(VIEWS_PSET_NAME)
 
   if (type === 'IFCPROPERTYSINGLEVALUE') {
     const name = /\(\s*'((?:[^']|'')*)'/.exec(head.slice(match[0].length))
-    return name !== null && SETUP_FIELD_IDS.has(decodeStepString(name[1]))
+    return name !== null && (SETUP_FIELD_IDS.has(decodeStepString(name[1])) || UNIT_PROPERTY_NAMES.has(name[1]) || /^(Default|View)\./.test(name[1]))
   }
 
   return false

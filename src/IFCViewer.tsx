@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Box3, Color as ThreeColor, Plane, Vector3 } from 'three'
+import { BufferGeometry, Box3, Color as ThreeColor, Float32BufferAttribute, Group, Line, LineBasicMaterial, Plane, Points, PointsMaterial, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
@@ -14,12 +14,20 @@ import { PlanDialog } from './newProject/underlay/PlanDialog'
 import { askLinked, noteHandle, recallLinked, recallPlan, rememberLinked, rememberPlan, type PlanHandle } from './newProject/underlay/planStore'
 import './newProject/new-project-journey.css'
 import { writeCatalog } from './projectSetup/ifcCatalogWrite'
-import { toggleCatalogNode } from './newProject/catalog/hlsk'
+import { readUnits, writeUnits } from './projectSetup/ifcUnits'
+import { readViews, writeViews } from './projectSetup/ifcViews'
+import { DEFAULT_UNITS, sameUnits, type ProjectUnits } from './projectSetup/units'
+import { CATALOG_TREE, catalogLabel, catalogNode, toggleCatalogNode } from './newProject/catalog/hlsk'
 import { readLinkedReference } from './newProject/linkedReference'
-import type { ResolvedPlan } from './newProject/underlay/planMesh'
+import { planKey, type ResolvedPlan } from './newProject/underlay/planMesh'
+import { MAX_SCALE, MIN_SCALE } from './newProject/underlay/scale'
+import { DistanceDialog, PdfBar } from './projectSetup/PdfScaleTools'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
-import type { PlanView } from './projectSetup/planSets'
+import { levelsOf, type PlanView } from './projectSetup/planSets'
+import { readStructure } from './projectSetup/ifcStructure'
+import { DEFAULT_VIEW_SETTINGS, configKey, defaultsFor, effectiveSettings, sameDefaults, sameSettings, settingsFromDefaults, viewRange, type ViewConfig } from './projectSetup/viewSettings'
+import { ViewSettingsDialog } from './projectSetup/ViewSettingsDialog'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
@@ -137,6 +145,23 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const placementOf = (planRef: PlanRef): PlanPlacement => planChanges[planRef.id] ?? planRef
   // The view of the Plans section on screen: a floor plan of one level, or 3D (null is plain 3D too)
   const [planView, setPlanView] = useState<PlanView | null>(null)
+  // Cut height and scale chosen for each view, and the view whose settings window is open
+  // What every set of views starts with, and the views the user changed: a view not changed follows its set
+  const fileViews = useMemo(() => readViews(ifcBytes), [ifcBytes])
+  const [viewConfig, setViewConfig] = useState<ViewConfig>(fileViews)
+  const [savedViewsKey, setSavedViewsKey] = useState(() => configKey(fileViews))
+  const viewsChanged = configKey(viewConfig) !== savedViewsKey
+  const [configuring, setConfiguring] = useState<PlanView | null>(null)
+  // The cost group whose starting settings for views are being edited (Settings > Views)
+  const [configuringGroup, setConfiguringGroup] = useState<string | null>(null)
+  const levels = useMemo(() => levelsOf(readStructure(ifcBytes)), [ifcBytes])
+  // A plan (PDF, DXF) clicked in a floor plan view: its id, the view it was clicked in and, while it is being
+  // scaled, the points picked so far (null: not scaling; two points: waiting for the real distance)
+  const [pdf, setPdf] = useState<{ id: string; name: string; view: string; points: Vector3[] | null } | null>(null)
+  const shownPdf = pdf && pdf.view === planView?.id ? pdf : null
+  const lockedViews = useMemo(() => new Set(Object.entries(viewConfig.views).filter(([, value]) => value.locked).map(([id]) => id)), [viewConfig])
+  // Memoised: the floor plan frames the building again whenever this changes
+  const activeSettings = useMemo(() => (planView ? effectiveSettings(viewConfig, planView.id) : DEFAULT_VIEW_SETTINGS), [viewConfig, planView])
   // Counts the models that finished loading: a floor plan frames the building again once it is there
   const [modelsLoaded, setModelsLoaded] = useState(0)
   // The files under the floors never show in the 3D view: only in the floor plan of their own level
@@ -148,7 +173,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
             if (planRef.levelName !== planView.level.name || Math.abs(planRef.elevation - planView.level.elevation) > 1e-6) return []
             const file = plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
             const { page, scale, offset } = planChanges[planRef.id] ?? planRef
-            return file ? [{ file, page, scale, offset, elevation: planRef.elevation }] : []
+            return file ? [{ id: planRef.id, file, page, scale, offset, elevation: planRef.elevation }] : []
           }),
     [plans, planRefs, loadedPlans, planChanges, planView]
   )
@@ -226,9 +251,17 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const [catalog, setCatalog] = useState<string[]>(fileCatalog)
   const [savedCatalog, setSavedCatalog] = useState<string[]>(fileCatalog)
 
+  // The project units (Projekteinheiten): what the file holds and what is saved
+  const fileUnits = useMemo(() => readUnits(ifcBytes), [ifcBytes])
+  const [units, setUnits] = useState<ProjectUnits>(fileUnits)
+  const [savedUnits, setSavedUnits] = useState<ProjectUnits>(fileUnits)
+  const unitsChanged = !sameUnits(units, savedUnits)
+
   const catalogChanged = catalog.length !== savedCatalog.length || catalog.some(id => !savedCatalog.includes(id))
   const hasUnsaved =
     catalogChanged ||
+    unitsChanged ||
+    viewsChanged ||
     planDirty || Object.keys({ ...setup, ...savedSetup }).some(id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim())
 
   useEffect(() => {
@@ -282,7 +315,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       // The catalog groups are rewritten only when the choice changed, so other files are left as they are
       const withCatalog = catalogChanged ? writeCatalog(written.data, catalog) : written.data
       // The scale and position set in the viewer are written into the plan references
-      const data = planDirty ? writePlanPlacements(withCatalog, planChanges) : withCatalog
+      const withPlans = planDirty ? writePlanPlacements(withCatalog, planChanges) : withCatalog
+      // The units are rewritten only when they changed
+      const withUnits = unitsChanged ? writeUnits(withPlans, units, newGuid) : withPlans
+      // The view settings are rewritten only when they changed
+      const data = viewsChanged ? writeViews(withUnits, viewConfig, newGuid) : withUnits
 
       if (mode === 'download') {
         const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
@@ -309,6 +346,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       setSetup(values)
       setSavedSetup(values)
       setSavedCatalog(catalog)
+      setSavedUnits(units)
+      setSavedViewsKey(configKey(viewConfig))
       setPlanDirty(false)
       setSavedOnce(true)
 
@@ -446,6 +485,27 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   }
 
 
+  // The camera-controls bindings of the free 3D view, kept to give them back when a floor plan closes
+  const freeControls = useRef<{ mouse: Record<string, number>; touch: Record<string, number> } | null>(null)
+
+  // Double click on the mouse wheel: zoom to everything, in 2D and in 3D
+  const zoomAll = useRef<() => void>(() => {})
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    let last = 0
+    const onDown = (event: MouseEvent) => {
+      if (event.button !== 1) return
+      event.preventDefault()
+      if (event.timeStamp - last < 400) {
+        last = 0
+        zoomAll.current()
+      } else last = event.timeStamp
+    }
+    element.addEventListener('mousedown', onDown, true)
+    return () => element.removeEventListener('mousedown', onDown, true)
+  }, [])
+
   // The floor plan of a level, drawn on its floor
   const plansDrawn = usePlanMeshes(() => (viewerReady as any)?.context?.getScene() ?? null, viewerReady, allPlans, () => {})
 
@@ -458,24 +518,190 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     const controls = camera?.cameraControls
     if (!renderer || !camera || !controls) return
 
+    // Free orbit for 3D; a floor plan is 2D, so the left button and one finger pan instead of rotating
+    const free = freeControls.current ?? (freeControls.current = { mouse: { ...controls.mouseButtons }, touch: { ...controls.touches } })
     if (planView?.kind !== 'plan') {
       renderer.clippingPlanes = []
       camera.projection = 0
+      Object.assign(controls.mouseButtons, free.mouse)
+      Object.assign(controls.touches, free.touch)
+      zoomAll.current = () => {
+        const box = new Box3()
+        context.getScene().traverse((object: any) => {
+          if (object.isMesh && object.visible) box.expandByObject(object)
+        })
+        if (!box.isEmpty()) void controls.fitToBox(box, true)
+      }
       return
     }
+    controls.mouseButtons.left = 2 // TRUCK
+    controls.mouseButtons.right = 2
+    controls.touches.one = 64 // TOUCH_TRUCK
+    controls.touches.two = 512 // TOUCH_ZOOM
+    controls.touches.three = 0
 
-    const floor = planView.level.elevation
-    renderer.clippingPlanes = [new Plane(new Vector3(0, -1, 0), floor + 1.5), new Plane(new Vector3(0, 1, 0), -(floor - 0.2))]
+    const range = viewRange(activeSettings, planView.level, levels)
+    const floor = range.base.elevation
+    renderer.clippingPlanes = [new Plane(new Vector3(0, -1, 0), range.top), new Plane(new Vector3(0, 1, 0), -range.bottom)]
 
-    const box = new Box3()
-    context.getScene().traverse((object: any) => {
-      if (object.isMesh && object.name !== 'unifc-plan' && object.visible) box.expandByObject(object)
-    })
-    const center = box.isEmpty() ? new Vector3(0, floor, 0) : box.getCenter(new Vector3())
-    const extent = box.isEmpty() ? 20 : Math.max(box.getSize(new Vector3()).x, box.getSize(new Vector3()).z, 1)
-    camera.projection = 1
-    void controls.setLookAt(center.x, floor + extent * 1.5, center.z + 0.001, center.x, floor, center.z, false)
-  }, [planView, viewerReady, modelsLoaded])
+    // Everything that is on screen, the drawn plans (PDF, DXF) included
+    const visibleBox = () => {
+      const box = new Box3()
+      context.getScene().traverse((object: any) => {
+        if (object.isMesh && object.visible) box.expandByObject(object)
+      })
+      return box
+    }
+    const height = containerRef.current?.clientHeight ?? 0
+    // The size of the orthographic frustum at zoom 1 comes from the perspective view it was switched from, so it is read
+    const frustum = () => {
+      const ortho = camera.orthographicCamera
+      return { width: ortho.right - ortho.left, height: ortho.top - ortho.bottom }
+    }
+    const fitZoom = (size: Vector3) => {
+      const { width: frustumWidth, height: frustumHeight } = frustum()
+      return Math.min(frustumHeight / Math.max(size.z * 1.1, 1), frustumWidth / Math.max(size.x * 1.1, 1))
+    }
+    const frame = (scaled: boolean) => {
+      const box = visibleBox()
+      const size = box.isEmpty() ? new Vector3(20, 0, 20) : box.getSize(new Vector3())
+      const center = box.isEmpty() ? new Vector3(0, floor, 0) : box.getCenter(new Vector3())
+      camera.projection = 1
+      // Straight above, far enough over the building but inside the camera's depth range, whatever the size of the plans
+      void controls.setLookAt(center.x, floor + 100, center.z + 0.001, center.x, floor, center.z, false)
+      // 1:N on a 96 dpi screen: pixels per metre times the metres the frustum shows per pixel of the canvas
+      const zoom = scaled && activeSettings.scale && height > 0 ? ((1000 / activeSettings.scale) * (96 / 25.4) * frustum().height) / height : fitZoom(size)
+      void controls.zoomTo(zoom, false)
+    }
+    frame(true)
+    zoomAll.current = () => frame(false)
+  }, [planView, viewerReady, modelsLoaded, activeSettings, plansDrawn])
+
+  // Click on a plan (PDF, DXF) in a floor plan view: it is picked; with "scale with two points" the next two clicks
+  // mark the points, whatever lies under them, and the real distance between them sets the scale of the plan
+  useEffect(() => {
+    const context = (viewerReady as any)?.context
+    const element = containerRef.current
+    if (!context || !element || !shownPdf || planView?.kind !== 'plan') return
+
+    const scene = context.getScene()
+    const planMeshes = () => {
+      const found: Mesh[] = []
+      scene.traverse((object: any) => object.name === 'unifc-plan' && found.push(object))
+      return found
+    }
+    const own = allPlans.find(plan => plan.id === shownPdf.id)
+    const ownKey = own ? planKey(own) : null
+    // The picked plan is tinted
+    for (const mesh of planMeshes()) (mesh.material as any).color.set(mesh.userData.key === ownKey ? 0xfff3c4 : 0xffffff)
+
+    return () => {
+      for (const mesh of planMeshes()) (mesh.material as any).color.set(0xffffff)
+    }
+  }, [viewerReady, shownPdf, allPlans, planView, plansDrawn])
+
+  useEffect(() => {
+    const context = (viewerReady as any)?.context
+    const element = containerRef.current
+    if (!context || !element || planView?.kind !== 'plan') return
+
+    const view = planView.id
+    let down: { x: number; y: number } | null = null
+    const onDown = (event: MouseEvent) => (down = { x: event.clientX, y: event.clientY })
+
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 4)) return
+      const canvas = context.getRenderer().domElement as HTMLCanvasElement
+      const rect = canvas.getBoundingClientRect()
+      // Only clicks on the drawing itself, not on the windows laid over it
+      if (event.target !== canvas) return
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return
+
+      const ray = new Raycaster()
+      ray.setFromCamera(new Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1), context.getCamera())
+
+      // Marking the points: the click is for the measure, not for the model under it
+      if (shownPdf?.points && shownPdf.points.length < 2) {
+        event.stopPropagation()
+        const elevation = planRefs.find(planRef => planRef.id === shownPdf.id)?.elevation ?? planView.level.elevation
+        const at = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -(elevation + 0.03)), new Vector3())
+        if (at) setPdf({ ...shownPdf, points: [...shownPdf.points, at] })
+        return
+      }
+      if (shownPdf?.points) return
+
+      const meshes: Mesh[] = []
+      context.getScene().traverse((object: any) => object.name === 'unifc-plan' && meshes.push(object))
+      const hit = ray.intersectObjects(meshes, false)[0]
+      const plan = hit ? allPlans.find(item => planKey(item) === hit.object.userData.key) : undefined
+      setPdf(plan?.id ? { id: plan.id, name: plan.file.name, view, points: null } : null)
+    }
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setPdf(current => (current?.points ? { ...current, points: null } : null))
+    }
+
+    element.addEventListener('mousedown', onDown, true)
+    element.addEventListener('click', onClick, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      element.removeEventListener('mousedown', onDown, true)
+      element.removeEventListener('click', onClick, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [viewerReady, planView, shownPdf, allPlans, planRefs])
+
+  // The two points, and the line between them, drawn over the plan
+  useEffect(() => {
+    const scene = (viewerReady as any)?.context?.getScene()
+    const points = shownPdf?.points
+    if (!scene || !points || points.length === 0) return
+
+    const group = new Group()
+    group.name = 'unifc-measure'
+    const lift = (point: Vector3) => [point.x, point.y + 0.02, point.z]
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(points.flatMap(lift), 3))
+    const dots = new Points(geometry, new PointsMaterial({ color: 0xea580c, size: 12, sizeAttenuation: false, depthTest: false, transparent: true }))
+    dots.renderOrder = 999
+    group.add(dots)
+    if (points.length === 2) {
+      const line = new Line(geometry, new LineBasicMaterial({ color: 0xea580c, depthTest: false, transparent: true }))
+      line.renderOrder = 998
+      group.add(line)
+    }
+    scene.add(group)
+
+    return () => {
+      scene.remove(group)
+      geometry.dispose()
+    }
+  }, [viewerReady, shownPdf?.points])
+
+  // The real distance is known: the plan takes the new scale, growing or shrinking around the first point, so that
+  // point stays where it is. It is the placement of the plan itself, so every view that shows it follows.
+  const scalePdf = (realMetres: number): boolean => {
+    const points = shownPdf?.points
+    const planRef = planRefs.find(item => item.id === shownPdf?.id)
+    if (!shownPdf || !points || points.length < 2 || !planRef) return false
+
+    const [a, b] = points
+    const measured = Math.hypot(b.x - a.x, b.z - a.z)
+    if (!(measured > 0)) return false
+
+    const current = { ...placementOf(planRef), ...planChanges[planRef.id] }
+    const factor = realMetres / measured
+    const scale = current.scale * factor
+    if (!(scale >= MIN_SCALE && scale <= MAX_SCALE)) return false
+
+    // Floor coordinates: x east, y north (the scene's -z)
+    const offset = { x: a.x - (a.x - current.offset.x) * factor, y: -a.z - (-a.z - current.offset.y) * factor }
+    setPlanChanges(changes => ({ ...changes, [planRef.id]: { ...current, scale, offset } }))
+    setPlanDirty(true)
+    setPdf({ ...shownPdf, points: null })
+    return true
+  }
 
   // The linked model: a worker reads it from disk and its geometry fills in next to the project's own
   useEffect(() => {
@@ -992,8 +1218,75 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           hasSelection={selectedElements.length > 0}
           planView={planView?.id ?? null}
           onPlanView={setPlanView}
+          onConfigureView={setConfiguring}
+          lockedViews={lockedViews}
+          units={units}
+          onUnitChange={hugeFile ? undefined : (kind, id) => setUnits(current => ({ ...current, [kind]: id }))}
+          onUnitsReset={hugeFile ? undefined : () => setUnits(DEFAULT_UNITS)}
+          viewDefaults={viewConfig.defaults}
+          onConfigureDefaults={hugeFile ? undefined : setConfiguringGroup}
         />
         <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+          {shownPdf && (
+            <PdfBar
+              name={shownPdf.name}
+              point={!shownPdf.points ? 0 : shownPdf.points.length === 0 ? 1 : 2}
+              onStart={() => setPdf({ ...shownPdf, points: [] })}
+              onCancel={() => setPdf(shownPdf.points ? { ...shownPdf, points: null } : null)}
+            />
+          )}
+          {shownPdf?.points?.length === 2 && (
+            <DistanceDialog
+              measured={Math.hypot(shownPdf.points[1].x - shownPdf.points[0].x, shownPdf.points[1].z - shownPdf.points[0].z)}
+              units={units}
+              onApply={scalePdf}
+              onCancel={() => setPdf({ ...shownPdf, points: null })}
+            />
+          )}
+          {configuringGroup && (
+            <ViewSettingsDialog
+              key={`group-${configuringGroup}`}
+              defaultsMode
+              title={catalogLabel(catalogNode(configuringGroup) ?? CATALOG_TREE)}
+              is2D
+              own={null}
+              levels={[]}
+              units={units}
+              value={settingsFromDefaults(defaultsFor(viewConfig.defaults, configuringGroup))}
+              onReset={configuringGroup in viewConfig.defaults ? () => {
+                setViewConfig(config => {
+                  const { [configuringGroup]: _dropped, ...rest } = config.defaults
+                  return { ...config, defaults: rest }
+                })
+                setConfiguringGroup(null)
+              } : undefined}
+              onApply={value => {
+                // Only a real change gives the group defaults of its own; until then it takes its parent's
+                const { cut, bottomOffset, topOffset, scale } = value
+                const next = { cut, bottomOffset, topOffset, scale }
+                if (configuringGroup in viewConfig.defaults || !sameDefaults(next, defaultsFor(viewConfig.defaults, configuringGroup)))
+                  setViewConfig(config => ({ ...config, defaults: { ...config.defaults, [configuringGroup]: next } }))
+                setConfiguringGroup(null)
+              }}
+            />
+          )}
+          {configuring && (
+            <ViewSettingsDialog
+              key={configuring.id}
+              title={configuring.kind === '3d' ? t('plans.view3d') : `${t('plans.viewPlan')} ${configuring.level.name}`}
+              is2D={configuring.kind === 'plan'}
+              own={configuring.kind === 'plan' ? configuring.level : null}
+              levels={levels}
+              units={units}
+              value={effectiveSettings(viewConfig, configuring.id)}
+              onApply={value => {
+                // Only a real change marks the view as the user's own; until then it follows the settings of its set
+                const current = effectiveSettings(viewConfig, configuring.id)
+                if (viewConfig.views[configuring.id] || !sameSettings(value, current)) setViewConfig(config => ({ ...config, views: { ...config.views, [configuring.id]: value } }))
+                setConfiguring(null)
+              }}
+            />
+          )}
           <div style={{ position: 'absolute', inset: '16px 24px auto', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 5 }}>
             {linkedName && (
               <div

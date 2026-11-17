@@ -56,6 +56,7 @@ export function usePlanMeshes(
           disposePlanMesh(result.mesh)
           continue
         }
+        result.mesh.userData.key = result.key
         scene.add(result.mesh)
         built.current.set(result.key, result.mesh)
         // The user may have moved it while it was being drawn
