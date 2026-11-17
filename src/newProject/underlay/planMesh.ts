@@ -6,6 +6,8 @@ import { renderPlan } from './planRender.ts'
 
 // A plan placed on a floor that exists: the elevation is that floor's, in metres
 export interface ResolvedPlan {
+  // Id of the plan reference in the IFC, when it has one (to tell which plan a click landed on)
+  id?: string
   file: File
   page: number | null
   // Metres per drawing unit

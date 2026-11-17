@@ -804,3 +804,547 @@ button.ps-icon:hover {
 .ps-plan-set:hover {
   background: var(--primary-light);
 }
+
+.ps-view-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ps-view-line .ps-obj-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.ps-view-gear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted, inherit);
+  cursor: pointer;
+}
+
+.ps-view-gear:hover,
+.ps-view-gear[aria-pressed='true'] {
+  background: var(--primary-light);
+}
+
+@keyframes ps-vd-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+
+.ps-vd-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.ps-vd {
+  width: min(440px, calc(100% - 32px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  animation: ps-vd-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.ps-vd-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #65a30d, #4d7c0f);
+  color: #fff;
+}
+
+.ps-vd-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.ps-vd-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.ps-vd-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.ps-vd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px 6px;
+}
+
+.ps-vd-field {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ps-vd-field:focus-within,
+.ps-vd-field:hover {
+  border-color: #65a30d;
+  box-shadow: 0 0 0 3px rgba(101, 163, 13, 0.15);
+}
+
+.ps-vd-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.ps-vd-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ps-vd-input em {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.ps-vd-input input,
+.ps-vd-select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ps-vd-input input {
+  width: 74px;
+  text-align: right;
+}
+
+.ps-vd-select {
+  max-width: 210px;
+}
+
+.ps-vd-field:has(.ps-vd-chips) {
+  grid-template-columns: 12px 1fr;
+}
+
+.ps-vd-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ps-vd-chips button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s;
+}
+
+.ps-vd-chips button:hover {
+  transform: translateY(-1px);
+}
+
+.ps-vd-chips button.on {
+  border-color: transparent;
+  background: linear-gradient(135deg, #65a30d, #4d7c0f);
+  color: #fff;
+}
+
+.ps-vd-note {
+  margin: 0;
+  padding: 22px 20px 8px;
+  font-size: 13px;
+}
+
+.ps-vd-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 20px 18px;
+}
+
+.ps-vd-apply {
+  padding: 9px 28px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #65a30d, #4d7c0f);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(77, 124, 15, 0.4);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.ps-vd-apply:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 9px 20px rgba(77, 124, 15, 0.5);
+}
+
+.ps-vd-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.ps-vd-diagram {
+  width: 100%;
+  margin-bottom: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--border) 25%, transparent);
+  color: var(--text-h);
+}
+
+.ps-vd-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ps-vd-lock:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.ps-vd-lock.on {
+  background: #fff;
+  color: #3f6212;
+}
+
+.ps-vd-radio {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.ps-vd-lock.on .ps-vd-radio::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ps-vd.locked .ps-vd-body {
+  opacity: 0.6;
+}
+
+.ps-vd input:disabled,
+.ps-vd select:disabled,
+.ps-vd-chips button:disabled {
+  cursor: not-allowed;
+}
+
+.ps-vd-lockinfo {
+  margin-right: auto;
+  align-self: center;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.ps-vd-foot {
+  gap: 12px;
+}
+
+.ps-view-gear.locked {
+  color: #65a30d;
+}
+
+.ps-set-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.ps-set-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.ps-set-reset {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* A view of the Plans section: the row (name and gear) is one block; unfolded, the files share its tint */
+.ps-view-item {
+  border-radius: 8px;
+}
+
+.ps-view-item.open,
+.ps-view-line.active {
+  background: var(--primary-light);
+}
+
+.ps-view-line {
+  border-radius: 8px;
+}
+
+.ps-view-line.active {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ps-view-line .ps-obj-row,
+.ps-view-line .ps-obj-row:hover {
+  background: none;
+}
+
+.ps-view-line .ps-view-gear {
+  margin-right: 4px;
+  margin-left: auto;
+  flex: none;
+}
+
+.ps-view-line .ps-view-gear:hover {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.ps-view-item.open .ps-obj-row:hover {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.ps-vd {
+  text-align: left;
+}
+
+.ps-vd-diagram text {
+  font-family: inherit;
+}
+
+/* Units of the project: a folded subgroup of Settings */
+.ps-set-group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ps-set-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-set-head:hover {
+  background: var(--primary-light);
+}
+
+.ps-set-body {
+  padding: 4px 12px 12px;
+}
+
+/* The scale row has no dot: its label is centred over the chips */
+.ps-vd-field:has(.ps-vd-chips) {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
+.ps-vd-field:has(.ps-vd-chips) .ps-vd-dot {
+  display: none;
+}
+
+.ps-vd-field:has(.ps-vd-chips) .ps-vd-chips {
+  grid-column: auto;
+  justify-content: center;
+}
+
+/* A plan (PDF, DXF) picked in the viewer */
+.ps-pdfbar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+
+.ps-pdfbar-name {
+  overflow: hidden;
+  max-width: 220px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-pdfbar-step {
+  color: #ea580c;
+  font-weight: 700;
+}
+
+.ps-pdfbar button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #65a30d, #4d7c0f);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ps-pdfbar button.ps-pdfbar-close {
+  padding: 2px 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ps-vd-apply:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ps-vd-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Unfolded, the item carries the tint for the row and its files, so the row does not add a second layer */
+.ps-view-item.open .ps-view-line.active {
+  background: none;
+}
+
+.ps-set-views {
+  margin: 10px 0 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ps-set-views legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ps-set-views .ps-vd-input input {
+  width: 90px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  text-align: right;
+}
+
+.ps-set-views .ps-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ps-set-group {
+  flex: none;
+  margin-bottom: 10px;
+}
+
+.ps-set-group .ps-set-head {
+  font-size: 14px;
+}
+
+.ps-view-gear.custom {
+  color: #65a30d;
+}
+
+.ps-vd-reset {
+  margin-right: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ps-vd-reset:hover {
+  background: var(--border);
+}
