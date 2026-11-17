@@ -662,5 +662,15 @@
   "viewcube.right": "Derecha",
   "viewcube.left": "Izquierda",
   "viewcube.top": "Arriba",
-  "viewcube.bottom": "Abajo"
+  "viewcube.bottom": "Abajo",
+  "structure.addLevel": "Añadir nivel",
+  "structure.levelName": "Nombre del nivel",
+  "structure.levelElevation": "Cota (m)",
+  "structure.addConfirm": "Añadir",
+  "structure.cancel": "Cancelar",
+  "structure.removeLevel": "Eliminar nivel",
+  "structure.removeConfirm": "¿Eliminar el nivel «{name}» con sus {rooms} habitaciones y {elements} elementos? Se puede deshacer cerrando sin guardar.",
+  "structure.newLevelName": "Nivel {n}",
+  "viewer.zoomAll": "Zoom a todo",
+  "viewer.planFailed": "No se pudo dibujar «{name}»: {reason}"
 }

@@ -10,15 +10,19 @@ export function usePlanMeshes(
   getScene: () => Scene | null,
   ready: unknown,
   plans: ResolvedPlan[],
-  changed: (built: Mesh[]) => void
+  changed: (built: Mesh[]) => void,
+  // A plan that could not be drawn: which file and why (it is also logged)
+  failed?: (plan: ResolvedPlan, error: unknown) => void
 ): number {
   const [count, setCount] = useState(0)
   const built = useRef(new Map<string, Mesh>())
   const latest = useRef(plans)
   const notify = useRef(changed)
+  const fail = useRef(failed)
   useEffect(() => {
     latest.current = plans
     notify.current = changed
+    fail.current = failed
   })
 
   const keys = plans.map(planKey).join(';')
@@ -45,6 +49,8 @@ export function usePlanMeshes(
           mesh => ({ key, mesh }),
           error => {
             console.error('Could not draw a plan:', error)
+            // Only for a view that is still on screen
+            if (alive) fail.current?.(plan, error)
             return null
           }
         )

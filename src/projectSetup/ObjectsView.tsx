@@ -171,9 +171,9 @@ export function ObjectsView({ categories, ui, setUi, onSelect, files, onOpenPlan
                   <button
                     className="ps-obj-row"
                     data-testid="objects-file"
-                    disabled={file.levelName === null || file.type === 'DWG'}
-                    title={file.levelName === null || file.type === 'DWG' ? file.name : t('objects.files.open')}
-                    onClick={() => file.levelName !== null && file.type !== 'DWG' && onOpenPlan(file.levelName)}
+                    disabled={file.levelName === null}
+                    title={file.levelName === null ? file.name : t('objects.files.open')}
+                    onClick={() => file.levelName !== null && onOpenPlan(file.levelName)}
                   >
                     <span className="ps-node-name">{file.name}</span>
                     <span className="ps-node-type">{file.linkedModel ? t('objects.files.linked') : (file.levelName ?? '')}</span>

@@ -1,22 +1,30 @@
-// Turns a PDF page or a DXF drawing into a picture the 3D views and the alignment screen can use.
+// Turns a PDF page or a DXF or DWG drawing into a picture the 3D views and the alignment screen can use.
 // Both libraries load only when a plan is actually opened, so the rest of the app does not carry them.
 
-import { readDxfShapes } from './dxfShapes.ts'
+import { guessMetresPerUnit, readDxfShapes, type DxfShapes } from './dxfShapes.ts'
 
 export interface PlanImage {
   canvas: HTMLCanvasElement
   // Size of the drawing in its own units (PDF: points; DXF: the drawing's unit)
   width: number
   height: number
+  // A DXF or DWG also comes as its lines (pairs of points x, y in the drawing's units, from the lower-left corner of the
+  // picture), so a 3D view can draw them as vectors that stay sharp at any zoom
+  segments?: Float32Array
+  // Metres per drawing unit when the file says it
+  unit?: number
 }
 
 const MAX_PIXELS = 1600
 // A DXF is read as text in memory: refuse the absurd ones instead of freezing the tab
 const MAX_CACHED_PAGES = 6
 const MAX_DXF_BYTES = 30 * 1024 * 1024
+// A DWG is read in memory by a WebAssembly library: the same kind of limit, a little higher (it is packed tighter)
+const MAX_DWG_BYTES = 60 * 1024 * 1024
 
 export const isPdf = (name: string) => /\.pdf$/i.test(name)
 export const isDxf = (name: string) => /\.dxf$/i.test(name)
+export const isDwg = (name: string) => /\.dwg$/i.test(name)
 
 async function pdfjs() {
   const lib = await import('pdfjs-dist')
@@ -66,8 +74,16 @@ async function renderPdf(file: File, page: number): Promise<PlanImage> {
 
 async function renderDxf(file: File): Promise<PlanImage> {
   if (file.size > MAX_DXF_BYTES) throw new Error('The DXF is too big to draw')
+  return drawShapes(readDxfShapes(await file.text()))
+}
 
-  const { paths, box } = readDxfShapes(await file.text())
+async function renderDwg(file: File): Promise<PlanImage> {
+  if (file.size > MAX_DWG_BYTES) throw new Error('The DWG is too big to draw')
+  const { readDwgShapes } = await import('./dwgShapes.ts')
+  return drawShapes(await readDwgShapes(await file.arrayBuffer()))
+}
+
+function drawShapes({ paths, box, unit }: DxfShapes): PlanImage {
   // A little air around the drawing, so the outermost lines are not cut by the edge of the picture
   const margin = Math.max(box.maxX - box.minX, box.maxY - box.minY, 1e-9) * 0.02
   const minX = box.minX - margin
@@ -98,15 +114,29 @@ async function renderDxf(file: File): Promise<PlanImage> {
   }
   context.stroke()
 
-  return { canvas, width, height }
+  // Every path as separate segments: the lines of the drawing, relative to the corner of the picture
+  let count = 0
+  for (const path of paths) count += Math.max(path.length - 1, 0)
+  const segments = new Float32Array(count * 4)
+  let at = 0
+  for (const path of paths) {
+    for (let i = 1; i < path.length; i++) {
+      segments[at++] = path[i - 1].x - minX
+      segments[at++] = path[i - 1].y - minY
+      segments[at++] = path[i].x - minX
+      segments[at++] = path[i].y - minY
+    }
+  }
+
+  return { canvas, width, height, segments, unit }
 }
 
 // Each file and page is drawn once: moving a plan redraws the views, not the picture
 const drawn = new WeakMap<File, Map<number, Promise<PlanImage>>>()
 
-// page is for a PDF (1 is the first); a DXF has none
+// page is for a PDF (1 is the first); a DXF or DWG has none
 export function renderPlan(file: File, page: number | null): Promise<PlanImage> {
-  if (!isPdf(file.name) && !isDxf(file.name)) return Promise.reject(new Error('Only PDF and DXF can be drawn'))
+  if (!isPdf(file.name) && !isDxf(file.name) && !isDwg(file.name)) return Promise.reject(new Error('Only PDF, DXF and DWG can be drawn'))
 
   const key = isPdf(file.name) ? (page ?? 1) : 0
   const pages = drawn.get(file) ?? new Map<number, Promise<PlanImage>>()
@@ -116,10 +146,22 @@ export function renderPlan(file: File, page: number | null): Promise<PlanImage> 
   if (!result) {
     // Browsing a long PDF keeps only the last few pages
     if (pages.size >= MAX_CACHED_PAGES) pages.delete(pages.keys().next().value as number)
-    result = isPdf(file.name) ? renderPdf(file, key) : renderDxf(file)
+    result = isPdf(file.name) ? renderPdf(file, key) : isDwg(file.name) ? renderDwg(file) : renderDxf(file)
     // A failure is not kept: the next try draws again
     result.catch(() => pages.delete(key))
     pages.set(key, result)
   }
   return result
+}
+
+// The scale a DXF or DWG should start at, in metres per drawing unit: the unit the file declares, else the one that gives
+// the building a plausible size. null for a PDF (its page is in points: it is scaled by the user) or a file that cannot be drawn.
+export async function suggestPlanScale(file: File): Promise<number | null> {
+  if (!isDxf(file.name) && !isDwg(file.name)) return null
+  try {
+    const image = await renderPlan(file, null)
+    return image.unit ?? guessMetresPerUnit(Math.max(image.width, image.height))
+  } catch {
+    return null
+  }
 }

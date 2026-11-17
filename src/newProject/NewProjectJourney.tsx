@@ -14,7 +14,7 @@ import type { Level } from './levels.ts'
 import { generateProjectIfc, type Reference, type TeamMember } from './generateProjectIfc.ts'
 import { EMPTY_CONTACT, TEAM_ROLES, includedLevels, initialState, reduce, type JourneyEvent, type JourneyState, type PlanEntry, type TeamRole } from './journeyState.ts'
 import { StepContent } from './JourneySteps'
-import { kindOfFile, levelsOfLinked } from './linkedFile.ts'
+import { levelsOfLinked } from './linkedFile.ts'
 import { useAddressSuggestion } from './useAddressSuggestion.ts'
 import { useMapsLink } from './useMapsLink.ts'
 import type { ResolvedPlan } from './underlay/planMesh.ts'
@@ -40,7 +40,7 @@ export interface NewProjectJourneyProps {
 function resolvePlans(plans: PlanEntry[], levels: Level[]): ResolvedPlan[] {
   return plans.flatMap(plan => {
     const floor = levels.find(level => level.name === plan.levelName)
-    return floor && kindOfFile(plan.file.name) !== 'dwg' ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
+    return floor ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
   })
 }
 

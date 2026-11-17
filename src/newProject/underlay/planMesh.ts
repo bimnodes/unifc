@@ -1,7 +1,7 @@
 // A background plan as a flat picture in a three.js scene: lying on its floor, at its scale, with its
 // lower-left corner where the user put it. Shared by the journey's preview and the editor.
 
-import { CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
+import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import { renderPlan } from './planRender.ts'
 
 // A plan placed on a floor that exists: the elevation is that floor's, in metres
@@ -20,11 +20,31 @@ export interface ResolvedPlan {
 // The picture itself, at the size of the drawing (one unit = one metre until placePlanMesh scales it)
 export async function buildPlanMesh(plan: ResolvedPlan): Promise<Mesh> {
   const image = await renderPlan(plan.file, plan.page)
-  const texture = new CanvasTexture(image.canvas)
+  // A PDF is a picture. A DXF or DWG is drawn as its lines instead: the plane stays (it gives the plan its size and
+  // is what a click lands on) but shows nothing, and the lines on it stay sharp however far the view zooms in.
+  const vector = image.segments !== undefined && image.segments.length > 0
   const mesh = new Mesh(
     new PlaneGeometry(image.width, image.height),
-    new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false })
+    vector
+      ? new MeshBasicMaterial({ transparent: true, opacity: 0, side: DoubleSide, depthWrite: false })
+      : new MeshBasicMaterial({ map: new CanvasTexture(image.canvas), transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false })
   )
+
+  if (vector && image.segments) {
+    const positions = new Float32Array((image.segments.length / 2) * 3)
+    for (let i = 0, j = 0; i < image.segments.length; i += 2, j += 3) {
+      positions[j] = image.segments[i] - image.width / 2
+      positions[j + 1] = image.segments[i + 1] - image.height / 2
+      positions[j + 2] = 0
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const lines = new LineSegments(geometry, new LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.9, depthWrite: false }))
+    lines.name = 'unifc-plan-lines'
+    // A click is for the plane: the lines are only to look at
+    lines.raycast = () => {}
+    mesh.add(lines)
+  }
 
   // Flat, with the drawing's up pointing north (the scene's -z)
   mesh.rotation.x = -Math.PI / 2
@@ -50,6 +70,12 @@ export function planKey(plan: ResolvedPlan): string {
 }
 
 export function disposePlanMesh(mesh: Mesh) {
+  for (const child of mesh.children) {
+    if (child instanceof LineSegments) {
+      child.geometry.dispose()
+      ;(child.material as LineBasicMaterial).dispose()
+    }
+  }
   mesh.geometry.dispose()
   const material = mesh.material as MeshBasicMaterial
   material.map?.dispose()

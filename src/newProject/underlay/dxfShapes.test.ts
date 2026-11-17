@@ -65,3 +65,19 @@ test('paper-space and hidden entities are not part of the plan', () => {
   const { box } = readDxfShapes(dxf(line(0, 0, 4, 3) + paper))
   assert.deepEqual(box, { minX: 0, minY: 0, maxX: 4, maxY: 3 })
 })
+
+test('the unit a file declares gives metres per unit, and a file that says nothing gets a plausible size', async () => {
+  const { guessMetresPerUnit, metresPerUnit } = await import('./dxfShapes.ts')
+  assert.equal(metresPerUnit(4), 0.001)
+  assert.equal(metresPerUnit(5), 0.01)
+  assert.equal(metresPerUnit(6), 1)
+  assert.equal(metresPerUnit(0), undefined)
+  assert.equal(metresPerUnit(undefined), undefined)
+  // a 20 m house: 20 units in metres, 20 000 in millimetres
+  assert.equal(guessMetresPerUnit(20), 1)
+  assert.equal(guessMetresPerUnit(20_000), 0.001)
+  assert.equal(guessMetresPerUnit(2_880_000), 0.001)
+  assert.equal(guessMetresPerUnit(0), 1)
+  // a 30 m building in centimetres
+  assert.equal(guessMetresPerUnit(3000), 0.01)
+})

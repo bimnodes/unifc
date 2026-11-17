@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { BufferGeometry, Box3, Color as ThreeColor, Float32BufferAttribute, Group, Line, LineBasicMaterial, Plane, Points, PointsMaterial, Raycaster, Vector2, Vector3, type Mesh } from 'three'
+import { BufferGeometry, Box3, Matrix4, Color as ThreeColor, Float32BufferAttribute, Group, Line, LineBasicMaterial, Plane, Points, PointsMaterial, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
 import { IFCSPACE } from 'web-ifc'
 import { useLanguage } from './hooks/useLanguage'
@@ -25,9 +25,11 @@ import { planKey, type ResolvedPlan } from './newProject/underlay/planMesh'
 import { MAX_SCALE, MIN_SCALE } from './newProject/underlay/scale'
 import { DistanceDialog, PdfBar } from './projectSetup/PdfScaleTools'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
+import { nearestVertex } from './newProject/underlay/snap'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { levelsOf, type PlanView } from './projectSetup/planSets'
 import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
+import { addStorey, removeStorey } from './projectSetup/ifcStructureWrite'
 import { lengthUnitToMetre } from './newProject/linkedLevels'
 import { DEFAULT_VIEW_SETTINGS, configKey, defaultsFor, effectiveSettings, sameDefaults, sameSettings, settingsFromDefaults, viewRange, type ViewConfig } from './projectSetup/viewSettings'
 import { ViewSettingsDialog } from './projectSetup/ViewSettingsDialog'
@@ -41,9 +43,9 @@ const NO_PLANS: ResolvedPlan[] = []
 const ROOM_WALL = 0.3
 // The two handles of the vertical cut stay at least this far apart, in metres
 const SLICE_GAP = 0.3
-// How far inside a room's floor and ceiling the vertical cut starts, in metres
-const EDGE_INSET = 0.015
-// How far below the underside of the ceiling (or the slab above) the top of the cut starts, in metres
+// How far inside a room's floor the vertical cut starts, in metres (5 cm: the floor slab stays out)
+const EDGE_INSET = 0.05
+// How far below the underside of the ceiling (or the slab above) the top of the cut starts, in metres (5 cm)
 const CEILING_INSET = 0.05
 
 interface IFCViewerProps {
@@ -121,7 +123,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -138,6 +140,18 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const bigRef = useRef<BigGeometryHandle | null>(null)
 
   const { t } = useLanguage()
+  // The file as the editor holds it: levels added or removed in Structure change it right away, and saving writes it.
+  // The 3D view keeps its own copy (viewBytes), which only changes when something that has geometry is removed.
+  const [ifcBytes, setIfcBytes] = useState(sourceBytes)
+  const [viewBytes, setViewBytes] = useState(sourceBytes)
+  const [structureDirty, setStructureDirty] = useState(false)
+  const [lastSource, setLastSource] = useState(sourceBytes)
+  if (lastSource !== sourceBytes) {
+    setLastSource(sourceBytes)
+    setIfcBytes(sourceBytes)
+    setViewBytes(sourceBytes)
+    setStructureDirty(false)
+  }
   // The viewer once it exists (the linked model needs its scene), and the linked model's own state
   const [viewerReady, setViewerReady] = useState<IfcViewerAPI | null>(null)
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
@@ -207,6 +221,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   // scaled, the points picked so far (null: not scaling; two points: waiting for the real distance)
   const [pdf, setPdf] = useState<{ id: string; name: string; view: string; points: Vector3[] | null } | null>(null)
   const shownPdf = pdf && pdf.view === planView?.id ? pdf : null
+  // The corner or end of a line the cursor is on while the two points of a scale are being picked: where it shows on screen
+  // (px, inside the viewer) and where it lies in the scene, so the click takes exactly that point
+  const [snap, setSnap] = useState<{ x: number; y: number } | null>(null)
+  const snapPoint = useRef<Vector3 | null>(null)
   const lockedViews = useMemo(() => new Set(Object.entries(viewConfig.views).filter(([, value]) => value.locked).map(([id]) => id)), [viewConfig])
   // Memoised: the floor plan frames the building again whenever this changes
   const activeSettings = useMemo(() => (planView ? effectiveSettings(viewConfig, planView.id) : DEFAULT_VIEW_SETTINGS), [viewConfig, planView])
@@ -308,6 +326,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   const catalogChanged = catalog.length !== savedCatalog.length || catalog.some(id => !savedCatalog.includes(id))
   const hasUnsaved =
     catalogChanged ||
+    structureDirty ||
     unitsChanged ||
     viewsChanged ||
     planDirty || Object.keys({ ...setup, ...savedSetup }).some(id => (setup[id] ?? '').trim() !== (savedSetup[id] ?? '').trim())
@@ -397,6 +416,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       setSavedUnits(units)
       setSavedViewsKey(configKey(viewConfig))
       setPlanDirty(false)
+      setStructureDirty(false)
       setSavedOnce(true)
 
       // Saved under another name or place: continue working on that file, not on the old one
@@ -405,6 +425,28 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       console.error('Could not write IFC:', error)
       setDownloadFailed(true)
     }
+  }
+
+  // Structure: a new level, or one removed with its rooms and everything in it. Only the editor's own file changes (a
+  // linked model's structure is read-only); the 3D view starts over when what it shows lost elements.
+  function addLevel(name: string, elevation: number) {
+    const unit = lengthUnitToMetre(decodeForReading(ifcBytes))
+    const next = addStorey(ifcBytes, name, elevation / unit)
+    if (next === ifcBytes) return
+    setIfcBytes(next)
+    setStructureDirty(true)
+  }
+
+  function removeLevel(node: StructureNode) {
+    const message = t('structure.removeConfirm').replace('{name}', node.name || node.id).replace('{rooms}', String(node.rooms)).replace('{elements}', String(node.elements))
+    if (!window.confirm(message)) return
+    const next = removeStorey(ifcBytes, node.id)
+    if (next === ifcBytes) return
+    setIfcBytes(next)
+    setViewBytes(next)
+    setStructureDirty(true)
+    setStructureScope(scope => (scope?.node === node.id ? null : scope))
+    setPlanView(null)
   }
 
   // Removes the selection: the marking in the viewer and the list
@@ -559,7 +601,16 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
   }, [])
 
   // The floor plan of a level, drawn on its floor
-  const plansDrawn = usePlanMeshes(() => (viewerReady as any)?.context?.getScene() ?? null, viewerReady, allPlans, () => {})
+  const [planProblem, setPlanProblem] = useState<string | null>(null)
+  // Each view starts without the notice: its plans are drawn again and bring their own
+  useEffect(() => setPlanProblem(null), [planView])
+  const plansDrawn = usePlanMeshes(
+    () => (viewerReady as any)?.context?.getScene() ?? null,
+    viewerReady,
+    allPlans,
+    () => {},
+    (plan, error) => setPlanProblem(t('viewer.planFailed').replace('{name}', plan.file.name).replace('{reason}', error instanceof Error ? error.message : String(error)))
+  )
 
   // A floor plan looks straight down at its level (orthographic, the building cut just above the floor);
   // any other view is the free 3D one again
@@ -701,7 +752,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
     }
 
     // Where the cut starts: a room's own box runs from the top of its floor to the underside of its ceiling, so the cut
-    // goes 1.5 cm inside those (the floor slab / Geschossdecke / foundation below and the ceiling or slab above stay out);
+    // goes 5 cm inside those (the floor slab / Geschossdecke / foundation below and the ceiling or slab above stay out);
     // a level takes the rooms that lie in it. Without rooms, the cut keeps the whole range.
     const rooms = big ? big.spaces : spaceBoxesRef.current
     let low = cut.min.y
@@ -816,8 +867,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       if (shownPdf?.points && shownPdf.points.length < 2) {
         event.stopPropagation()
         const elevation = planRefs.find(planRef => planRef.id === shownPdf.id)?.elevation ?? planView.level.elevation
-        const at = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -(elevation + 0.03)), new Vector3())
+        const at = snapPoint.current?.clone() ?? ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -(elevation + 0.03)), new Vector3())
         if (at) setPdf({ ...shownPdf, points: [...shownPdf.points, at] })
+        snapPoint.current = null
+        setSnap(null)
         return
       }
       if (shownPdf?.points) return
@@ -843,6 +896,83 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       window.removeEventListener('keydown', onKey)
     }
   }, [viewerReady, planView, shownPdf, allPlans, planRefs])
+
+  // Like the object snap of a CAD program: while the two points are picked, a small square shows on the corner or end of
+  // a line of the plan (a DXF or DWG) that is near the cursor, and the click takes that exact point
+  useEffect(() => {
+    const context = (viewerReady as any)?.context
+    const element = containerRef.current
+    snapPoint.current = null
+    if (!context || !element || !shownPdf?.points || shownPdf.points.length >= 2 || planView?.kind !== 'plan') return
+
+    const plan = allPlans.find(item => item.id === shownPdf.id)
+    const key = plan ? planKey(plan) : null
+    let mesh: Mesh | undefined
+    context.getScene().traverse((object: any) => {
+      if (object.name === 'unifc-plan' && object.userData.key === key) mesh = object
+    })
+    const lines = mesh?.children.find(child => child.name === 'unifc-plan-lines') as { geometry: BufferGeometry; matrixWorld: Matrix4 } | undefined
+    if (!mesh || !lines) return
+    mesh.updateMatrixWorld(true)
+
+    // The vertices in the scene, once
+    const local = lines.geometry.getAttribute('position')
+    const world = new Float32Array(local.count * 3)
+    const point = new Vector3()
+    for (let i = 0; i < local.count; i++) {
+      point.fromBufferAttribute(local, i).applyMatrix4(lines.matrixWorld)
+      world.set([point.x, point.y, point.z], i * 3)
+    }
+
+    const REACH = 14
+    let frame = 0
+    const onMove = (event: MouseEvent) => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const canvas = context.getRenderer().domElement as HTMLCanvasElement
+        const rect = canvas.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        const camera = context.getCamera()
+        camera.updateMatrixWorld()
+        const probe = new Vector3()
+        const found = nearestVertex(
+          world,
+          (x, y, z) => {
+            probe.set(x, y, z).project(camera)
+            if (probe.z > 1) return null
+            return { x: rect.left + (probe.x * 0.5 + 0.5) * rect.width, y: rect.top + (-probe.y * 0.5 + 0.5) * rect.height }
+          },
+          { x: event.clientX, y: event.clientY },
+          REACH
+        )
+        if (!found) {
+          snapPoint.current = null
+          setSnap(null)
+        } else {
+          snapPoint.current = new Vector3(world[found.index * 3], world[found.index * 3 + 1], world[found.index * 3 + 2])
+          setSnap({ x: found.x - box.left, y: found.y - box.top })
+        }
+      })
+    }
+    // The view moved under a still cursor: the square would be out of place
+    const clear = () => {
+      cancelAnimationFrame(frame)
+      snapPoint.current = null
+      setSnap(null)
+    }
+
+    element.addEventListener('mousemove', onMove)
+    element.addEventListener('wheel', clear, { passive: true })
+    element.addEventListener('mouseleave', clear)
+    return () => {
+      cancelAnimationFrame(frame)
+      element.removeEventListener('mousemove', onMove)
+      element.removeEventListener('wheel', clear)
+      element.removeEventListener('mouseleave', clear)
+      snapPoint.current = null
+      setSnap(null)
+    }
+  }, [viewerReady, planView, shownPdf, allPlans])
 
   // The two points, and the line between them, drawn over the plan
   useEffect(() => {
@@ -1099,8 +1229,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           // made two more copies of the file, which a 1+ GB project cannot afford.
           const loaderManager = (viewer as any).IFC.loader.ifcManager
           await loaderManager.applyWebIfcConfig({ COORDINATE_TO_ORIGIN: false, USE_FAST_BOOLS: true })
-          const whole = ifcBytes.byteOffset === 0 && ifcBytes.byteLength === ifcBytes.buffer.byteLength
-          const model = await (viewer as any).IFC.loader.parse(whole ? ifcBytes.buffer : ifcBytes.slice().buffer)
+          const whole = viewBytes.byteOffset === 0 && viewBytes.byteLength === viewBytes.buffer.byteLength
+          const model = await (viewer as any).IFC.loader.parse(whole ? viewBytes.buffer : viewBytes.slice().buffer)
           ;(viewer as any).IFC.addIfcModel(model)
           ;(viewer as any).context.fitToFrame()
           setModelsLoaded(count => count + 1)
@@ -1343,7 +1473,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
       })
       listeners.length = 0
     }
-  }, [t, ifcBytes])
+  }, [t, viewBytes])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
@@ -1439,6 +1569,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
               n: (previous?.n ?? 0) + 1,
             }))
           }}
+          onAddLevel={hugeFile || structureFromLinked ? undefined : addLevel}
+          onRemoveLevel={hugeFile || structureFromLinked ? undefined : removeLevel}
           lockedViews={lockedViews}
           units={units}
           onUnitChange={hugeFile ? undefined : (kind, id) => setUnits(current => ({ ...current, [kind]: id }))}
@@ -1447,7 +1579,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
           onConfigureDefaults={hugeFile ? undefined : setConfiguringGroup}
         />
         <div ref={containerRef} data-testid="viewer-container" data-plans={plansDrawn} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
-          {planView === null && (
+          {planView?.kind !== 'plan' && (
             <div style={{ position: 'absolute', right: 34, top: 34, bottom: 34, zIndex: 5, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
               <div style={{ pointerEvents: 'auto', padding: 12 }}>
                 <ViewCube context={(viewerReady as any)?.context} />
@@ -1463,6 +1595,20 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes, hugeFile, initialSet
                 />
               )}
             </div>
+          )}
+          {planProblem && planView?.kind === 'plan' && (
+            <p className="viewer-plan-problem" role="alert" data-testid="plan-problem">
+              {planProblem}
+            </p>
+          )}
+          {snap && <div className="viewer-snap" data-testid="snap-marker" style={{ left: snap.x, top: snap.y }} />}
+          {planView?.kind === 'plan' && (
+            <button className="viewer-zoom-all" data-testid="zoom-all" title={t('viewer.zoomAll')} onClick={() => zoomAll.current()}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+              </svg>
+              {t('viewer.zoomAll')}
+            </button>
           )}
           {shownPdf && (
             <PdfBar

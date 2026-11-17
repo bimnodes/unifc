@@ -19,6 +19,21 @@ export interface Box {
 export interface DxfShapes {
   paths: Pt[][]
   box: Box
+  // Metres per drawing unit when the file says what its unit is (INSUNITS); undefined when it does not
+  unit?: number
+}
+
+// AutoCAD's INSUNITS code -> metres per unit (0, unitless, and the codes that no building is drawn in give nothing)
+export function metresPerUnit(code: unknown): number | undefined {
+  const table: Record<number, number> = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1, 7: 1000 }
+  return typeof code === 'number' ? table[code] : undefined
+}
+
+// A drawing whose file does not say its unit: metres when it is up to 300 units across, centimetres up to 5000 (a 3 to
+// 50 m building), millimetres beyond (a building is at least 5 m, which is 5000 mm)
+export function guessMetresPerUnit(extent: number): number {
+  if (!(extent > 0) || extent <= 300) return 1
+  return extent < 5000 ? 0.01 : 0.001
 }
 
 const SEGMENTS_PER_TURN = 48
@@ -47,13 +62,19 @@ function arc(centre: Pt, radius: number, start: number, end: number): Pt[] {
 }
 
 export function readDxfShapes(text: string): DxfShapes {
-  let entities: any[]
+  let parsed: any
   try {
-    entities = (new DxfParser().parseSync(text) as any)?.entities ?? []
+    parsed = new DxfParser().parseSync(text)
   } catch {
     throw new Error('Not a readable DXF: nothing to draw')
   }
 
+  return { ...shapesFromEntities(parsed?.entities ?? []), unit: metresPerUnit(parsed?.header?.$INSUNITS) }
+}
+
+// The same drawing rules for any source of entities shaped like the DXF parser's (the DWG reader hands over its own
+// in that shape): LINE and polylines with `vertices`, CIRCLE and ARC with `center`, `radius` and angles in radians
+export function shapesFromEntities(entities: any[]): DxfShapes {
   const paths: Pt[][] = []
 
   for (const entity of entities) {
