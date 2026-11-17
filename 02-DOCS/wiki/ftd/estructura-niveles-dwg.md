@@ -33,7 +33,7 @@ Fuera:
 - [x] DXF/DWG vectoriales en WebGL — 1229 px oscuros en escena de prueba
 - [x] Snap — función pura con tests (`snap.test.ts`); el cuadradito en pantalla lo confirma el usuario (2026-11-17)
 - [x] Escala automática del DWG — `dxfShapes.test.ts` + 2 DWG reales (0,0254 y 0,001)
-- [x] Usuario confirma que el DWG se ve («ahora sí se ve»)
+- [x] Usuario confirma que el DWG se ve («ahora sí se ve»); con su DWG real (AutoCAD 2013, 949 trazos, mm → escala 0,001) todo el recorrido, el plano y el cuadradito funcionan en localhost (2026-11-17)
 - [x] Revisión independiente (tier 1): corregidos id máximo con bucle (fallaba en IFC grandes), análisis de borrado solo de lo necesario, un único módulo WASM, aviso solo de la vista actual, escala sugerida sin pisar la manual, cm en la estimación y cuenta de bloques anidados
 - [x] e2e de `scripts/e2e/` (fases 1, 2 y 3): todos OK tras actualizar dos pruebas desfasadas — los DWG ahora son planos (no adjuntos) y el aviso del modelo vinculado desaparece al cargarlo (cambio llegado en #69); el DWG de prueba sigue siendo falso, un DWG real lo ejercitaría de verdad
 
