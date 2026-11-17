@@ -662,5 +662,15 @@
   "viewcube.right": "Right",
   "viewcube.left": "Left",
   "viewcube.top": "Top",
-  "viewcube.bottom": "Bottom"
+  "viewcube.bottom": "Bottom",
+  "structure.addLevel": "Add level",
+  "structure.levelName": "Level name",
+  "structure.levelElevation": "Elevation (m)",
+  "structure.addConfirm": "Add",
+  "structure.cancel": "Cancel",
+  "structure.removeLevel": "Remove level",
+  "structure.removeConfirm": "Remove level “{name}” with its {rooms} rooms and {elements} elements? You can undo it by closing without saving.",
+  "structure.newLevelName": "Level {n}",
+  "viewer.zoomAll": "Zoom all",
+  "viewer.planFailed": "Could not draw “{name}”: {reason}"
 }

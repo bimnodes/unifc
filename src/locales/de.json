@@ -662,5 +662,15 @@
   "viewcube.right": "Rechts",
   "viewcube.left": "Links",
   "viewcube.top": "Oben",
-  "viewcube.bottom": "Unten"
+  "viewcube.bottom": "Unten",
+  "structure.addLevel": "Geschoss hinzufügen",
+  "structure.levelName": "Name des Geschosses",
+  "structure.levelElevation": "Höhe (m)",
+  "structure.addConfirm": "Hinzufügen",
+  "structure.cancel": "Abbrechen",
+  "structure.removeLevel": "Geschoss löschen",
+  "structure.removeConfirm": "Geschoss „{name}“ mit {rooms} Räumen und {elements} Elementen löschen? Rückgängig durch Schließen ohne Speichern.",
+  "structure.newLevelName": "Geschoss {n}",
+  "viewer.zoomAll": "Zoom Alles",
+  "viewer.planFailed": "„{name}“ konnte nicht gezeichnet werden: {reason}"
 }

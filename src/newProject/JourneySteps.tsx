@@ -9,6 +9,7 @@ import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
 import { canUsePickers, pickFiles, pickIfcFile, type IfcFileHandle } from '../fileAccess.ts'
 import { noteHandle } from './underlay/planStore.ts'
+import { suggestPlanScale } from './underlay/planRender.ts'
 
 interface StepProps {
   state: JourneyState
@@ -349,8 +350,8 @@ function FilesStep({ state, dispatch, t }: StepProps) {
 
 // The file of one floor in the floors table: one at most, whatever its type. Empty, a button to add it; with a
 // file, its name on one line (cut with "..." when it does not fit, the whole name shows when the mouse rests
-// on it) and one button to take it away. A PDF or DXF is also drawn behind the floor, and its scale and
-// position are set later, in the viewer; a DWG is only attached.
+// on it) and one button to take it away. A PDF, DXF or DWG is also drawn behind the floor, and its scale and
+// position are set later, in the viewer.
 function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const plan = state.plans.find(item => item.levelName === levelName)
@@ -373,8 +374,9 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
 
     // Where the file came from is kept, so the project can find it again when it is reopened
     if (handle) noteHandle(file, handle)
-    if (kind === 'dwg') dispatch({ type: 'addAttachment', file, levelName })
-    else dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
+    dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
+    // A DXF or DWG starts at the size its own unit gives (a drawing in millimetres would otherwise be a thousand times too big)
+    if (kind !== 'pdf') void suggestPlanScale(file).then(scale => scale && dispatch({ type: 'suggestPlanScale', name: file.name, scale }))
   }
 
   // With the browser's own file dialog the file comes with a handle; without it, a plain file box

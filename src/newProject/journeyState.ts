@@ -32,7 +32,7 @@ export interface JourneyFile {
   name: string
 }
 
-// A file the user attached to a floor (a drawing that is not drawn in the preview: .dwg)
+// A file the user attached to a floor (any file that is not a PDF, DXF or DWG: it is not drawn)
 export interface AttachmentEntry {
   file: JourneyFile
   levelName: string
@@ -130,6 +130,7 @@ export type JourneyEvent =
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
   | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
+  | { type: 'suggestPlanScale'; name: string; scale: number }
   | { type: 'updatePlan'; name: string; patch: Partial<Pick<PlanEntry, 'levelName' | 'page' | 'scale' | 'offset'>> }
   | { type: 'removePlan'; name: string }
   | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' | 'unsupportedLevel' }
@@ -414,6 +415,11 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
           { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } },
         ],
       }
+
+    case 'suggestPlanScale':
+      // A suggestion arrives after the file is read: a scale the user already set by hand stays
+      if (!(Number.isFinite(event.scale) && event.scale > 0)) return state
+      return { ...state, plans: state.plans.map(plan => (plan.file.name === event.name && plan.scale === 1 ? { ...plan, scale: event.scale } : plan)) }
 
     case 'updatePlan': {
       const { scale, page } = event.patch

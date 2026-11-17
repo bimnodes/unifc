@@ -1348,3 +1348,101 @@ button.ps-icon:hover {
 .ps-vd-reset:hover {
   background: var(--border);
 }
+
+.ps-add-level {
+  margin: 8px 4px 4px;
+  padding: 7px 12px;
+  border: 1px dashed var(--ps-border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ps-add-level:hover:not(:disabled) {
+  background: var(--primary-light);
+}
+
+.ps-add-level:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ps-add-level-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 4px 4px;
+}
+
+.ps-add-level-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ps-add-level-actions .ps-add-level {
+  margin: 0;
+}
+
+.ps-level-remove {
+  opacity: 0;
+}
+
+.ps-view-line:hover .ps-level-remove,
+.ps-level-remove:focus-visible {
+  opacity: 1;
+}
+
+.viewer-zoom-all {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.viewer-zoom-all:hover {
+  background: var(--accent-bg);
+}
+
+/* The point a click would take while scaling a plan: a square on the corner or end of a line, like a CAD object snap */
+.viewer-snap {
+  position: absolute;
+  z-index: 7;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #ea580c;
+  background: rgba(234, 88, 12, 0.12);
+  pointer-events: none;
+}
+
+.viewer-plan-problem {
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+}

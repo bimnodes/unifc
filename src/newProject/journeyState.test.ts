@@ -597,3 +597,13 @@ test('a floor holds one file at most, whatever its type: a new one takes the pla
   const other = reduce(back, { type: 'addPlan', file: file('d.pdf'), levelName: 'OG1', page: 1 })
   assert.equal(other.attachments.length + other.plans.length, 2)
 })
+
+test('a suggested plan scale applies only while the scale is still the default', () => {
+  const start = run([{ type: 'addPlan', file: file('p.dwg'), levelName: 'EG', page: null }])
+  const suggested = reduce(start, { type: 'suggestPlanScale', name: 'p.dwg', scale: 0.001 })
+  assert.equal(suggested.plans[0].scale, 0.001)
+  // the user set it by hand before a slower suggestion came in
+  const manual = reduce(reduce(start, { type: 'updatePlan', name: 'p.dwg', patch: { scale: 0.02 } }), { type: 'suggestPlanScale', name: 'p.dwg', scale: 0.001 })
+  assert.equal(manual.plans[0].scale, 0.02)
+  assert.equal(reduce(start, { type: 'suggestPlanScale', name: 'p.dwg', scale: -1 }).plans[0].scale, 1)
+})

@@ -43,6 +43,9 @@ interface PropertiesDockProps {
   structureBytes: Uint8Array
   structureView: string | null
   onStructureView: (node: StructureNode) => void
+  // Adds a level / removes one with all that belongs to it (undefined: the structure is not editable)
+  onAddLevel?: (name: string, elevation: number) => void
+  onRemoveLevel?: (node: StructureNode) => void
   lockedViews: ReadonlySet<string>
   // Project units, and how to change them (undefined: not editable)
   units: ProjectUnits
@@ -67,7 +70,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView, onConfigureView, structureBytes, structureView, onStructureView, lockedViews, units, onUnitChange, onUnitsReset, viewDefaults, onConfigureDefaults }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView, onConfigureView, structureBytes, structureView, onStructureView, onAddLevel, onRemoveLevel, lockedViews, units, onUnitChange, onUnitsReset, viewDefaults, onConfigureDefaults }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -188,7 +191,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       // Hierarchy: project on top, three levels below it
       icon: ['M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6z', 'M12 8v4M6 16v-2a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2'],
       accent: ['#0d9488', '#0f766e'],
-      content: <StructureView ifcBytes={structureBytes} catalog={catalog} onCatalogToggle={onCatalogToggle} active={structureView} onSelect={onStructureView} />,
+      content: <StructureView ifcBytes={structureBytes} catalog={catalog} onCatalogToggle={onCatalogToggle} active={structureView} onSelect={onStructureView} onAddLevel={onAddLevel} onRemoveLevel={onRemoveLevel} />,
     },
     {
       id: 'docs',
