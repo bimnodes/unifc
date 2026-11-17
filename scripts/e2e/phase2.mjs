@@ -213,23 +213,23 @@ async function attachments(browser, options, dir) {
   await floorInputs.nth(0).setInputFiles(files.dwg)
   await floorInputs.nth(1).setInputFiles(second)
   await floorInputs.nth(2).setInputFiles(third)
-  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'three attachments listed')
+  await eventually(async () => (await page.getByTestId('journey-plan').count()) === 3, 'three plans listed')
   // A floor with a file offers no button to add another: only to take it away
   if ((await page.getByTestId('journey-level-add-file').count()) !== 0) fail('A floor with a file must not offer to add another')
 
   // Choosing a file for a floor that has one (the input is still there for the dialog) replaces it
   await floorInputs.nth(2).setInputFiles(fourth)
-  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'one file for the floor')
+  await eventually(async () => (await page.getByTestId('journey-plan').count()) === 3, 'one file for the floor')
   if (!(await page.getByTestId('journey-level-files').nth(2).textContent()).includes('fourth.dwg')) fail('The new file must take the place of the old one')
   if ((await page.getByTestId('journey-level-files').nth(2).textContent()).includes('third.dwg')) fail('The old file must be gone')
-  if ((await page.getByTestId('journey-plan').count()) !== 0) fail('A DWG is not drawn: it must not become a plan')
+  // A DWG is a plan like a PDF or a DXF (the one of this test is not a real drawing, so it is listed but cannot be drawn)
   if (options.evidence) await shot(page, dir, 'phase2-files-attached.png')
 
   // Take one away and put it back
   await page.getByRole('button', { name: `${message(lang, 'journey.files.remove')} second.dwg` }).click()
-  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 2, 'one attachment removed')
+  await eventually(async () => (await page.getByTestId('journey-plan').count()) === 2, 'one plan removed')
   await floorInputs.nth(1).setInputFiles(second)
-  await eventually(async () => (await page.getByTestId('journey-attachment').count()) === 3, 'attachment added again')
+  await eventually(async () => (await page.getByTestId('journey-plan').count()) === 3, 'plan added again')
 
   await goToStep(page, 'summary')
   const summary = await page.getByTestId('journey-summary').textContent()
@@ -304,10 +304,10 @@ async function reopen(browser, options, dir) {
   await page.getByTestId('journey-linked').waitFor()
   await finishJourney(page, lang)
 
-  // The editor draws the linked model beside the project's own
+  // The editor draws the linked model beside the project's own; its notice goes once it is drawn (before, it says missing,
+  // loading or failed)
   const banner = page.getByTestId('linked-banner')
-  await eventually(async () => (await banner.getAttribute('data-state')) === 'ready', 'the editor draws the linked model', 60000)
-  if (!(await banner.textContent()).includes('levels-m.ifc')) fail('The editor must name the linked model')
+  await eventually(async () => (await banner.count()) === 0, 'the editor draws the linked model', 60000)
   if (options.evidence) await shot(page, dir, 'phase2-editor-linked.png')
 
   // The saved file says which one it was linked to, and not the attachment
@@ -320,8 +320,7 @@ async function reopen(browser, options, dir) {
   // Reopened in the same browser: without handles (Safari, Firefox) the copy kept when it was linked is used
   await page.setInputFiles('input[type=file]', path)
   await editorButton(page, lang).waitFor({ timeout: 60000 })
-  await banner.waitFor()
-  await eventually(async () => (await banner.getAttribute('data-state')) === 'ready', 'the model comes back from the copy', 60000)
+  await eventually(async () => (await banner.count()) === 0, 'the model comes back from the copy', 60000)
   if ((await page.getByTestId('linked-pick').count()) !== 0) fail('Nothing to point at once it is loaded')
 
   // Another browser knows nothing of it: the name shows, the model is missing, and the project opens all the same
@@ -335,7 +334,7 @@ async function reopen(browser, options, dir) {
   if (options.evidence) await shot(other.page, dir, 'phase2-reopen-missing.png')
 
   await other.page.getByTestId('linked-input').setInputFiles(files.ifc5)
-  await eventually(async () => (await otherBanner.getAttribute('data-state')) === 'ready', 'the model is drawn once pointed at again', 60000)
+  await eventually(async () => (await otherBanner.count()) === 0, 'the model is drawn once pointed at again', 60000)
   if ((await other.page.getByTestId('linked-pick').count()) !== 0) fail('Nothing to point at once it is loaded')
   errors.push(...other.errors)
   await other.context.close()
@@ -383,7 +382,7 @@ async function reopenFound(browser, options, dir) {
   await page.getByTestId('journey-linked').waitFor()
   await finishJourney(page, lang)
   const banner = page.getByTestId('linked-banner')
-  await eventually(async () => (await banner.getAttribute('data-state')) === 'ready', 'the editor draws the linked model', 60000)
+  await eventually(async () => (await banner.count()) === 0, 'the editor draws the linked model', 60000)
 
   // Saved (the dialog writes into the private file system) and read back
   await editorButton(page, lang).click()
@@ -408,7 +407,7 @@ async function reopenFound(browser, options, dir) {
   await home(page).waitFor()
   await page.setInputFiles('input[type=file]', path)
   await editorButton(page, lang).waitFor({ timeout: 60000 })
-  await eventually(async () => (await page.getByTestId('linked-banner').getAttribute('data-state')) === 'ready', 'the linked model comes back by itself', 60000)
+  await eventually(async () => (await page.getByTestId('linked-banner').count()) === 0, 'the linked model comes back by itself', 60000)
   if ((await page.getByTestId('linked-pick').count()) !== 0) fail('Nothing to point at when the model was found')
 
   await context.close()
@@ -434,7 +433,7 @@ async function bigLinked(browser, options, dir) {
   if (options.evidence) await shot(page, dir, 'phase2-preview-big.png')
 
   await finishJourney(page, lang)
-  await eventually(async () => (await page.getByTestId('linked-banner').getAttribute('data-state')) === 'ready', 'the editor draws the huge model', 240000)
+  await eventually(async () => (await page.getByTestId('linked-banner').count()) === 0, 'the editor draws the huge model', 240000)
 
   await context.close()
   console.log('big-linked: ok')
