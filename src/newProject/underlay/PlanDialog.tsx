@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { PlanEntry } from '../journeyState.ts'
 import type { Level } from '../levels.ts'
 import { FOOTPRINT } from './footprint.ts'
+import { getPdfSnapGeometry } from './pdfSnapGeometry.ts'
 import { isPdf, pdfPageCount, renderPlan, type PlanImage } from './planRender.ts'
 import { distance, scaleFromTwoPoints, type Point } from './scale.ts'
+import { SnapIndex } from './snap.ts'
 
 export interface PlanDialogProps {
   plan: PlanEntry
@@ -19,6 +21,20 @@ export interface PlanDialogProps {
 const MEASURE_WIDTH = 520
 const ZOOM_STEPS = [1, 1.5, 2, 3, 4, 6, 8]
 const PLACE = { width: 520, height: 340, pixelsPerMetre: 12 }
+// The snap square, in screen pixels whatever the zoom is
+const SNAP_SQUARE = 14
+
+// What the pointer would take on the measuring picture: the snapped point of a vector PDF, if one is near. The picture is measured
+// from its own corner, so scrolling does not make the lines be placed again.
+function snapIn(index: SnapIndex | null, image: PlanImage | null, canvas: HTMLCanvasElement, clientX: number, clientY: number) {
+  if (!image || !index) return null
+  const rect = canvas.getBoundingClientRect()
+  index.prepare(
+    (x, y) => ({ x: (x / image.width) * rect.width, y: (1 - y / image.height) * rect.height }),
+    `${rect.width},${rect.height}`
+  )
+  return index.find({ x: clientX - rect.left, y: clientY - rect.top })
+}
 
 export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogProps) {
   const file = plan.file as File
@@ -32,6 +48,17 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
   // The measuring picture can be enlarged (and scrolled) to place the two points exactly
   const [zoomIndex, setZoomIndex] = useState(0)
   const zoom = ZOOM_STEPS[zoomIndex]
+  // The snap of a vector PDF: the corner, end or point of a line under the pointer (in the drawing's units), the lines of the
+  // page (read when the page is drawn) and why there are none
+  // Both belong to the picture they were found for: a new picture (another page or file) makes them stale at once
+  const [hoverOf, setHover] = useState<{ image: PlanImage; x: number; y: number; kind: 'vertex' | 'segment' } | null>(null)
+  const [noteOf, setSnapNote] = useState<{ image: PlanImage; note: 'none' | 'tooComplex' } | null>(null)
+  const hover = hoverOf?.image === image ? hoverOf : null
+  const snapNote = noteOf?.image === image ? noteOf.note : null
+  const snapIndex = useRef<SnapIndex | null>(null)
+  const hoverFrame = useRef(0)
+  // The last place the pointer was over the picture, to look again when the lines arrive after it stopped
+  const pointerAt = useRef<{ canvas: HTMLCanvasElement; x: number; y: number } | null>(null)
   const measureRef = useRef<HTMLCanvasElement>(null)
   const placeRef = useRef<HTMLCanvasElement>(null)
 
@@ -71,6 +98,31 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
     }
   }, [file, plan.page])
 
+  // The lines of the PDF page, read once the page is drawn (measuring is what this screen is for). A page change, another file
+  // or closing the screen drops the old ones, so a late answer never snaps to the wrong page.
+  useEffect(() => {
+    snapIndex.current = null
+    if (!pdf || !image) return
+    let alive = true
+    getPdfSnapGeometry(file, plan.page)
+      .then(result => {
+        if (!alive) return
+        if (result.status === 'ready') {
+          snapIndex.current = new SnapIndex(result.segments, result.vertices)
+          // The pointer may already be resting on a line
+          const resting = pointerAt.current
+          const found = resting && snapIn(snapIndex.current, image, resting.canvas, resting.x, resting.y)
+          if (found) setHover({ image, x: found.x, y: found.y, kind: found.kind })
+        } else setSnapNote({ image, note: result.status })
+      })
+      .catch(error => console.error('Could not read the lines of the PDF:', error))
+    return () => {
+      alive = false
+      cancelAnimationFrame(hoverFrame.current)
+      snapIndex.current = null
+    }
+  }, [file, pdf, plan.page, image])
+
   // The measuring picture: the plan and the two points
   useEffect(() => {
     const canvas = measureRef.current
@@ -99,7 +151,18 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
       context.lineTo(b.x, b.y)
       context.stroke()
     }
-  }, [image, points, zoom])
+
+    // The square of the snap, drawn here and not on the picture of the plan itself
+    if (hover) {
+      const { x, y } = toPixel(hover)
+      const size = (SNAP_SQUARE * canvas.width) / (canvas.getBoundingClientRect().width || canvas.width)
+      context.strokeStyle = '#ea580c'
+      context.fillStyle = 'rgba(234, 88, 12, 0.12)'
+      context.lineWidth = size / 7
+      context.fillRect(x - size / 2, y - size / 2, size, size)
+      context.strokeRect(x - size / 2, y - size / 2, size, size)
+    }
+  }, [image, points, zoom, hover])
 
   // The placing picture: the outline of the building, the floor origin, and the plan where it sits
   useEffect(() => {
@@ -136,10 +199,31 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
     context.stroke()
   }, [image, plan.scale, plan.offset.x, plan.offset.y])
 
+  const snapAt = (canvas: HTMLCanvasElement, clientX: number, clientY: number) => snapIn(snapIndex.current, image, canvas, clientX, clientY)
+
+  const moveOver = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const { currentTarget: canvas, clientX, clientY } = event
+    pointerAt.current = { canvas, x: clientX, y: clientY }
+    cancelAnimationFrame(hoverFrame.current)
+    hoverFrame.current = requestAnimationFrame(() => {
+      const found = snapAt(canvas, clientX, clientY)
+      const next = found && image ? { image, x: found.x, y: found.y, kind: found.kind } : null
+      setHover(current => (current?.x === next?.x && current?.y === next?.y && current?.kind === next?.kind ? current : next))
+    })
+  }
+
+  const leave = () => {
+    pointerAt.current = null
+    cancelAnimationFrame(hoverFrame.current)
+    setHover(null)
+  }
+
   const measure = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (!image) return
     const rect = event.currentTarget.getBoundingClientRect()
-    const point = {
+    // The same point the square shows (found again here, so a click with no move before it takes it too)
+    const snapped = snapAt(event.currentTarget, event.clientX, event.clientY)
+    const point = snapped ? { x: snapped.x, y: snapped.y } : {
       x: ((event.clientX - rect.left) / rect.width) * image.width,
       y: (1 - (event.clientY - rect.top) / rect.height) * image.height,
     }
@@ -250,6 +334,11 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
             +
           </button>
         </div>
+        {pdf && snapNote && (
+          <p className="journey-sub" role="status" data-testid="plan-snap-note">
+            {t(snapNote === 'none' ? 'journey.plan.noSnap' : 'journey.plan.snapTooBig')}
+          </p>
+        )}
         <div className="journey-plan-scroll">
           <canvas
             ref={measureRef}
@@ -257,7 +346,10 @@ export function PlanDialog({ plan, levels, t, onChange, onClose }: PlanDialogPro
             style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
             data-testid="plan-measure"
             data-points={points.length}
+            data-snap={hover ? `${hover.x.toFixed(2)},${hover.y.toFixed(2)},${hover.kind}` : ''}
             onClick={measure}
+            onMouseMove={moveOver}
+            onMouseLeave={leave}
           />
         </div>
         <div className="journey-two">

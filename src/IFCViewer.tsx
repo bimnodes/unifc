@@ -25,7 +25,9 @@ import { planKey, type ResolvedPlan } from './newProject/underlay/planMesh'
 import { MAX_SCALE, MIN_SCALE } from './newProject/underlay/scale'
 import { DistanceDialog, PdfBar } from './projectSetup/PdfScaleTools'
 import { usePlanMeshes } from './newProject/underlay/usePlanMeshes'
-import { nearestVertex } from './newProject/underlay/snap'
+import { nearestVertex, SnapIndex } from './newProject/underlay/snap'
+import { getPdfSnapGeometry } from './newProject/underlay/pdfSnapGeometry'
+import { isPdf } from './newProject/underlay/planRender'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
 import { levelsOf, type PlanView } from './projectSetup/planSets'
 import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
@@ -223,7 +225,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const shownPdf = pdf && pdf.view === planView?.id ? pdf : null
   // The corner or end of a line the cursor is on while the two points of a scale are being picked: where it shows on screen
   // (px, inside the viewer) and where it lies in the scene, so the click takes exactly that point
-  const [snap, setSnap] = useState<{ x: number; y: number } | null>(null)
+  const [snap, setSnap] = useState<{ x: number; y: number; kind?: 'vertex' | 'segment' } | null>(null)
+  // Why a PDF has no snap (no vector lines, or too many of them): the points are then marked by hand
+  const [snapNote, setSnapNote] = useState<'none' | 'tooComplex' | null>(null)
   const snapPoint = useRef<Vector3 | null>(null)
   const lockedViews = useMemo(() => new Set(Object.entries(viewConfig.views).filter(([, value]) => value.locked).map(([id]) => id)), [viewConfig])
   // Memoised: the floor plan frames the building again whenever this changes
@@ -974,6 +978,98 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     }
   }, [viewerReady, planView, shownPdf, allPlans])
 
+  // The same for a PDF: its lines are not drawn as vectors (the picture stays as it is), so they are read from the page when the
+  // measure starts. Corners and ends first (14 px); with none near, the point of a line under the cursor (8 px).
+  useEffect(() => {
+    const context = (viewerReady as any)?.context
+    const element = containerRef.current
+    if (!context || !element || !shownPdf?.points || shownPdf.points.length >= 2 || planView?.kind !== 'plan') return
+
+    const plan = allPlans.find(item => item.id === shownPdf.id)
+    if (!plan || !isPdf(plan.file.name)) return
+    const key = planKey(plan)
+    let mesh: Mesh | undefined
+    context.getScene().traverse((object: any) => {
+      if (object.name === 'unifc-plan' && object.userData.key === key) mesh = object
+    })
+    if (!mesh || mesh.children.some(child => child.name === 'unifc-plan-lines')) return
+    const sheet = mesh
+    const { width, height } = sheet.userData as { width: number; height: number }
+
+    // Everything async or per-frame checks this: a change of plan, page or mode ends it
+    let alive = true
+    let frame = 0
+    let index: SnapIndex | null = null
+    snapPoint.current = null
+    setSnapNote(null)
+    // Where the pointer last was: the lines may arrive after it has already stopped over one
+    let pointer: { x: number; y: number } | null = null
+    const probe = new Vector3()
+    const search = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (!alive || !index || !pointer) return
+        const canvas = context.getRenderer().domElement as HTMLCanvasElement
+        const rect = canvas.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        const camera = context.getCamera()
+        camera.updateMatrixWorld()
+        sheet.updateMatrixWorld(true)
+
+        // PDF units to the scene: the plane is centred, the page's lower-left corner is its own
+        const toWorld = (x: number, y: number) => probe.set(x - width / 2, y - height / 2, 0).applyMatrix4(sheet.matrixWorld)
+        const viewKey = [camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, sheet.matrixWorld.elements, [rect.left, rect.top, rect.width, rect.height]].flat().join(',')
+        index.prepare((x, y) => {
+          toWorld(x, y).project(camera)
+          if (probe.z > 1) return null
+          return { x: rect.left + (probe.x * 0.5 + 0.5) * rect.width, y: rect.top + (-probe.y * 0.5 + 0.5) * rect.height }
+        }, viewKey)
+
+        const found = index.find(pointer)
+        if (!found) {
+          snapPoint.current = null
+          setSnap(null)
+        } else {
+          snapPoint.current = toWorld(found.x, found.y).clone()
+          setSnap({ x: found.screen.x - box.left, y: found.screen.y - box.top, kind: found.kind })
+        }
+      })
+    }
+    const onMove = (event: MouseEvent) => {
+      pointer = { x: event.clientX, y: event.clientY }
+      search()
+    }
+    getPdfSnapGeometry(plan.file, plan.page)
+      .then(result => {
+        if (!alive) return
+        if (result.status === 'ready') {
+          index = new SnapIndex(result.segments, result.vertices)
+          search()
+        } else setSnapNote(result.status)
+      })
+      .catch(error => console.error('Could not read the lines of the PDF:', error))
+    const clear = () => {
+      cancelAnimationFrame(frame)
+      pointer = null
+      snapPoint.current = null
+      setSnap(null)
+    }
+
+    element.addEventListener('mousemove', onMove)
+    element.addEventListener('wheel', clear, { passive: true })
+    element.addEventListener('mouseleave', clear)
+    return () => {
+      alive = false
+      cancelAnimationFrame(frame)
+      element.removeEventListener('mousemove', onMove)
+      element.removeEventListener('wheel', clear)
+      element.removeEventListener('mouseleave', clear)
+      snapPoint.current = null
+      setSnap(null)
+      setSnapNote(null)
+    }
+  }, [viewerReady, planView, shownPdf, allPlans])
+
   // The two points, and the line between them, drawn over the plan
   useEffect(() => {
     const scene = (viewerReady as any)?.context?.getScene()
@@ -1601,7 +1697,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
               {planProblem}
             </p>
           )}
-          {snap && <div className="viewer-snap" data-testid="snap-marker" style={{ left: snap.x, top: snap.y }} />}
+          {snap && <div className="viewer-snap" data-testid="snap-marker" data-kind={snap.kind} style={{ left: snap.x, top: snap.y }} />}
+          {snapNote && shownPdf?.points && (
+            <p className="viewer-snap-note" role="status" data-testid="snap-note">
+              {t(snapNote === 'none' ? 'plans.pdf.noSnap' : 'plans.pdf.snapTooBig')}
+            </p>
+          )}
           {planView?.kind === 'plan' && (
             <button className="viewer-zoom-all" data-testid="zoom-all" title={t('viewer.zoomAll')} onClick={() => zoomAll.current()}>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -1432,6 +1432,24 @@ button.ps-icon:hover {
   pointer-events: none;
 }
 
+/* Said once, quietly, when a PDF has no lines to snap to: the points are marked by hand */
+.viewer-snap-note {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 6;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 .viewer-plan-problem {
   position: absolute;
   top: 56px;

@@ -99,6 +99,53 @@ export function samplePdf(pages = 3) {
   return out
 }
 
+// A vector PDF for the snap of the scale tool (3 pages, all drawn with PDF operators, nothing embedded):
+//  1  an L (100,100 > 500,100 > 500,300) and, around it, things that must NOT give a snap: a filled square with no
+//     stroke, a clip, text and a line on a layer that is switched off; plus lines that DO: one inside a cm block
+//     (50,50 > 90,50) and one inside a form (300,200 > 350,200)
+//  2  the same size with a CropBox [100 50 500 350] and /Rotate 90, one line 150,100 > 450,100
+//  3  one line 10,10 > 300,10 (to tell pages apart)
+export function vectorPdf() {
+  const stream = (dict, text) => `<< ${dict} /Length ${text.length} >>\nstream\n${text}\nendstream`
+  const page = (extra, contents, resources = '<< >>') => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] ${extra} /Contents ${contents} 0 R /Resources ${resources} >>`
+  const first = [
+    '1 w 0 0 0 RG',
+    '100 100 m 500 100 l 500 300 l S',
+    '0 0 1 rg 200 200 50 50 re f',
+    'q 2 0 0 2 10 10 cm 20 20 m 40 20 l S Q',
+    'q 300 50 100 40 re W n Q',
+    'BT /F1 12 Tf 50 350 Td (hola) Tj ET',
+    '/Fm1 Do',
+    '/OC /MC0 BDC 50 380 m 150 380 l S EMC',
+  ].join('\n')
+
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [11 0 R] /D << /Order [11 0 R] /OFF [11 0 R] >> >> >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>',
+    page('', 6, '<< /Font << /F1 9 0 R >> /XObject << /Fm1 10 0 R >> /Properties << /MC0 11 0 R >> >>'),
+    page('/CropBox [100 50 500 350] /Rotate 90', 7),
+    page('', 8),
+    stream('', first),
+    stream('', '150 100 m 450 100 l S'),
+    stream('', '10 10 m 300 10 l S'),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    stream('/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Matrix [1 0 0 1 300 200]', '0 0 m 50 0 l S'),
+    '<< /Type /OCG /Name (Oculta) >>',
+  ]
+
+  let out = '%PDF-1.5\n'
+  const offsets = []
+  objects.forEach((body, i) => {
+    offsets.push(out.length)
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) out += `${String(offset).padStart(10, '0')} 00000 n \n`
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return out
+}
+
 // A DXF with a 10 x 6 rectangle drawn in millimetres
 export function sampleDxf() {
   const line = (x1, y1, x2, y2) => `0\nLINE\n8\n0\n10\n${x1}\n20\n${y1}\n30\n0\n11\n${x2}\n21\n${y2}\n31\n0\n`
@@ -160,6 +207,7 @@ export async function makeAll(dir, { big = false, bigMegabytes = 300 } = {}) {
     ifc5: join(dir, 'levels-m.ifc'),
     ifc5mm: join(dir, 'levels-mm.ifc'),
     pdf: join(dir, 'plan-3-pages.pdf'),
+    vectorPdf: join(dir, 'plan-vector.pdf'),
     dxf: join(dir, 'plan.dxf'),
     dwg: join(dir, 'plan.dwg'),
     broken: join(dir, 'broken.ifc'),
@@ -168,6 +216,7 @@ export async function makeAll(dir, { big = false, bigMegabytes = 300 } = {}) {
   await writeFile(files.ifc5, smallIfc({ unit: 'm', levels: 5 }))
   await writeFile(files.ifc5mm, smallIfc({ unit: 'mm', levels: 5 }))
   await writeFile(files.pdf, samplePdf(3))
+  await writeFile(files.vectorPdf, vectorPdf())
   await writeFile(files.dxf, sampleDxf())
   await writeFile(files.dwg, fakeDwg())
   await writeFile(files.broken, brokenFile())
