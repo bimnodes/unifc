@@ -113,7 +113,7 @@ test('multiply applies the first matrix and then the second', () => {
   assert.deepEqual(multiply([1, 0, 0, 1, 10, 0], [2, 0, 0, 2, 0, 0]), [2, 0, 0, 2, 20, 0])
 })
 
-test('a page of 49 000 lines is read without freezing the screen, and 51 000 are refused', async () => {
+test('a page of 110 000 lines (a real CAD sheet) is read in slices, and one over the limit is refused', async () => {
   const make = (lines: number): PageLike => {
     const fnArray: number[] = []
     const argsArray: unknown[] = []
@@ -125,9 +125,10 @@ test('a page of 49 000 lines is read without freezing the screen, and 51 000 are
   }
 
   const started = performance.now()
-  const ok = await extractSnapGeometry(make(49_000), ops)
+  const ok = await extractSnapGeometry(make(110_000), ops)
   const ms = performance.now() - started
-  console.log(`  49 000 lines read in ${ms.toFixed(0)} ms`)
+  console.log(`  110 000 lines read in ${ms.toFixed(0)} ms`)
   assert.equal(ok.status, 'ready')
-  assert.equal((await extractSnapGeometry(make(51_000), ops)).status, 'tooComplex')
+  assert.equal((await extractSnapGeometry(make(2_000), ops, { maxSegments: 1_999 })).status, 'tooComplex')
+  assert.equal((await extractSnapGeometry(make(2_000), ops, { maxSegments: 2_000 })).status, 'ready')
 })

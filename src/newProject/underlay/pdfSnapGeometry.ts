@@ -18,8 +18,9 @@ export interface PdfSnapGeometry {
 
 export type PdfSnapResult = ({ status: 'ready' } & PdfSnapGeometry) | { status: 'none' } | { status: 'tooComplex' }
 
-// More lines than this in a page and the snap is dropped (the user marks the points by hand): a partial list would lie
-export const MAX_SNAP_SEGMENTS = 50_000
+// More lines than this in a page and the snap is dropped (the user marks the points by hand): a partial list would lie.
+// A real CAD sheet has about 100 000 (measured: 31 000 to 112 000, read in 0.3 s, indexed in under 40 ms)
+export const MAX_SNAP_SEGMENTS = 400_000
 
 const MAX_CACHED_PAGES = 6
 // Straight pieces a curve is cut in (its in-between points are not corners)

@@ -66,7 +66,7 @@ Crear `src/newProject/underlay/pdfSnapGeometry.ts` (o un nombre equivalente), co
 - Reconstruir subtrazados `moveTo`, `lineTo`, `closePath`, `rectangle` y curvas cúbicas si aparecen (aplanado con tolerancia definida). **Conservar únicamente contornos efectivamente trazados** por `stroke`, `closeStroke` o equivalentes fill+stroke. No producir snap desde un camino usado solo para clip, texto, imagen o un relleno sin trazo.
 - Componer la CTM de los operadores con la transformación del viewport `page.getViewport({ scale: 1 })` para respetar `CropBox`, rotación, desplazamientos, `userUnit` y páginas con origen distinto de cero. Convertir correctamente la coordenada Y invertida del viewport. **No** asumir que la página empieza en `(0,0)`.
 - Filtrar coordenadas no finitas, tramos degenerados, trazos fuera de la página visible y duplicados obvios. No prometer precisión con capas PDF invisibles si no se comprueba antes su estado: evitar falsos snaps en contenido marcado invisible, o documentar explícitamente la limitación y probarla.
-- Límite de complejidad y memoria, p. ej. **50 000 segmentos** por página (ajustable mediante medición real). Si se supera, degradar a medición manual con aviso discreto, **sin congelar** la interfaz ni devolver una lista parcialmente engañosa. Usar extracción asíncrona, rendimiento comprobado y, si hace falta, troceado/cancelación.
+- Límite de complejidad y memoria, p. ej. **400 000 segmentos** por página (la spec proponía 50 000; la medición real lo corrigió, ver Implementación). Si se supera, degradar a medición manual con aviso discreto, **sin congelar** la interfaz ni devolver una lista parcialmente engañosa. Usar extracción asíncrona, rendimiento comprobado y, si hace falta, troceado/cancelación.
 - El PDF original se sigue renderizando como imagen. Mantener separado este resultado de `PlanImage.segments` —ese campo controla cómo se dibujan DWG/DXF— y no añadir `unifc-plan-lines` visibles para PDF.
 
 ### B. Snap geométrico compartido
@@ -94,7 +94,7 @@ Extraer una utilidad pura y testeable para buscar: (1) el vértice más próximo
 - [x] PDF rotado 90°, con CropBox desplazada, PDF con CTM de bloque y documento multipágina: los marcadores coinciden con los trazos **visibles** (error objetivo ≤3 px CSS en los casos de prueba), sin referencias de la página anterior. _Verificado: tests unitarios + E2E diálogo: marcadores a ≤3 px del trazo dibujado en la página 2 (Rotate 90 + CropBox) y la página 3 sin trazos de la 1._
 - [x] PDF escaneado: ningún cuadradito incorrecto, sin errores; los dos clics manuales y el escalado actual siguen funcionando. PDF mixto: solo trazos vectoriales elegibles. _Verificado: E2E editor con PDF sin trazos: sin cuadradito, aviso, dos clics manuales y escala; el caso de PDF mixto no tiene fixture propio: por código solo se leen trazos y las imágenes se ignoran._
 - [x] No hay snaps procedentes exclusivamente de texto, imágenes, clips o caminos rellenados sin trazo; los casos de contenido/capa invisible deben verificarse o declararse como limitación. _Verificado: tests unitarios y E2E: relleno sin trazo, clip, texto y capa apagada (OCG) no generan snap._
-- [x] Abrir un PDF sin escalarlo no dispara extracción vectorial; una página compleja no bloquea la UI y el límite activa fallback seguro. Sin fugas de listeners/recursos al cancelar o cambiar de archivo. _Verificado: por código la extracción solo se lanza en el modo medida (editor) o al abrir el diálogo, pero **no hay un test E2E que lo demuestre** ni se ha medido la ausencia de fugas de listeners; 49 000 líneas se leen en ~170 ms y 51 000 degradan a manual._
+- [x] Abrir un PDF sin escalarlo no dispara extracción vectorial; una página compleja no bloquea la UI y el límite activa fallback seguro. Sin fugas de listeners/recursos al cancelar o cambiar de archivo. _Verificado: por código la extracción solo se lanza en el modo medida (editor) o al abrir el diálogo, pero **no hay un test E2E que lo demuestre** ni se ha medido la ausencia de fugas de listeners; 110 000 líneas se leen en ~0,4 s y por encima del límite degradan a manual._
 - [x] Los DXF/DWG conservan cuadraditos, escala y render vectorial existentes; la imagen de PDF no desaparece ni cambia su aspecto. _Verificado: E2E: DXF con cuadradito en su esquina; regresión completa del recorrido (fases 1–3) en verde._
 - [x] Pruebas unitarias: parser de operaciones (incluyendo matriz, save/restore, caminos pintados/no pintados), proyección segmento/vértice, cambio de página, límites. Prueba E2E con PDF vectorial real o fixture válido, incluyendo hover/click/medida. _Verificado: tests nuevos (parser con PDF.js real, proyección, límites, rendimiento) + E2E `scripts/e2e/pdf-snap.mjs`._
 - [x] `npm test`, `npm run build`, `npm run lint` y E2E de proyecto pasan sin errores nuevos; registrar evidencia y capturas en esta FTD. _Verificado: 293/293 tests, build OK, lint 13 avisos = los mismos que `main`, regresión E2E de fases 1–3 OK._
@@ -140,7 +140,13 @@ Rama `feat/snap-pdf-vectorial` (apilada sobre esta FTD). Archivos:
 - Un tramo recortado por un **clip** se considera entero (no se calcula la parte visible). Un trazo invisible por transparencia no se detecta.
 - Los rellenos finos usados como líneas (habitual en algunos CAD) no dan snap: la spec lo deja fuera.
 - Texto convertido a trazos (letras como curvas con stroke) sí daría snap.
-- Con más de 50 000 trazos únicos en una página se desactiva el snap con aviso (probado con 51 000).
+- Con más de 400 000 trazos únicos en una página se desactiva el snap con aviso (probado con el límite bajado a 1 999 sobre 2 000 líneas).
+
+### Corrección del límite (2026-11-18, con PDF reales)
+
+El primer límite era de 50 000 trazos y un PDF real del usuario mostró «demasiadas líneas». Medidos seis PDF reales de CAD/BIM (primera página): 2 360, 2 371, 31 416, 100 052, 111 721 y 111 741 trazos únicos. La lectura de los de ~100 000 trazos tarda ~0,3 s y el índice se construye en menos de 40 ms, así que el límite pasa a **400 000** (unas 3,5 veces la hoja más cargada medida). Mismo comportamiento por encima: sin lista parcial, aviso y clic manual.
+
+Dos observaciones de esa prueba: (1) los vértices de una hoja así son muy densos, y casi todos los cuadraditos salen como «extremo» (radio de 14 px); el ajuste «sobre el tramo» aparece al acercar el zoom; (2) el dibujo del plano es una textura de como máximo 1 600 px, así que en hojas enormes se ve borroso al acercar mucho, pero el cuadradito se calcula desde la geometría vectorial y queda donde está la línea real. No se ha tocado el render.
 
 ## Evidence (observada)
 
@@ -154,7 +160,8 @@ Ejecutado el 2026-11-18: Windows 11, Node 24, Chromium headless de Playwright 1.
 | `node scripts/e2e/new-project-journey.mjs --phase all` | OK (fases 1–3 y regresiones) |
 | `node scripts/e2e/pdf-snap.mjs --evidence` | editor, PDF escaneado y DXF: OK |
 | `node scripts/e2e/pdf-snap.mjs --dialog --evidence` (con el gancho temporal) | diálogo: OK |
-| Rendimiento | rejilla de 50 000 líneas en ~41 ms y ~0,02 ms por movimiento del puntero; lectura de 49 000 líneas en ~170 ms |
+| Rendimiento (sintético) | rejilla de 120 000 líneas en ~65 ms y ~0,014 ms por movimiento del puntero; lectura de 110 000 líneas en ~0,4 s |
+| PDF real de CAD (4800_ARC, 3496×7057 pt) | 111 721 trazos y 164 512 vértices leídos en 0,3 s; rejilla en 17–38 ms según el zoom, ~0,02 ms por movimiento; en el editor el snap funciona y el cuadradito queda sobre tinta dibujada en 30 de 30 muestras |
 
 Qué mide el E2E del editor (las posiciones se toman del **dibujo**, no del código bajo prueba): en el PDF de prueba, a 1,57 px por unidad, el cuadradito queda a ≤3 px del extremo o esquina en los tres vértices del L. Sobre el tramo medio aparece sobre la línea; a 12 px de una línea y a 60 px no aparece. Las líneas dentro de un bloque `cm` y de un formulario sí dan snap; el cuadrado relleno, la capa apagada y el texto no. Tras zoom con rueda el cuadradito se recalcula. Con los dos extremos elegidos (400 unidades) y 4 m reales, la escala guardada en el IFC descargado es **0,01** y el plano se redibuja al reabrir.
 
@@ -162,7 +169,7 @@ En el diálogo, el dato de snap coincide con la coordenada PDF exacta (100,100 /
 
 Capturas en `02-DOCS/wiki/sdd/evidence/pdf-snap/`: `editor-snap-vertex.png`, `editor-snap-segment.png`, `editor-snap-zoomed.png`, `editor-distance.png`, `editor-reopened.png`, `editor-scanned-note.png`, `editor-dxf-snap.png`, `dialog-snap-100.png`, `dialog-snap-400.png`, `dialog-scaled.png`, `dialog-page2-rotated.png`, `dialog-page3.png`.
 
-**No verificado:** un PDF vectorial real exportado de un CAD/BIM (no había ninguno disponible; los fixtures son PDF generados con operadores reales de PDF.js). Conviene probar uno antes de dar la funcionalidad por cerrada.
+**Verificado con un PDF real de CAD** solo de forma plausible (cuadradito sobre tinta dibujada, sin aviso), no con la exactitud de píxel de los fixtures: la textura de una hoja tan grande es muy tenue. La exactitud de rotación, CropBox y CTM está probada con los fixtures. Falta probar el reescalado completo con una cota conocida sobre un plano real.
 
 ## Evidencia de investigación (previa a la implementación)
 

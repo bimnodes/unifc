@@ -16,7 +16,7 @@ import { EVIDENCE_DIR, eventually, goToStep, message, openApp, startJourney } fr
 import { NAME } from './phase1.mjs'
 
 const args = process.argv.slice(2)
-const options = { url: args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:5173', lang: 'en', evidence: args.includes('--evidence'), dialog: args.includes('--dialog') }
+const options = { url: args.includes('--url') ? args[args.indexOf('--url') + 1] : 'http://localhost:5173', lang: 'en', evidence: args.includes('--evidence'), dialog: args.includes('--dialog'), real: args.includes('--real') ? args[args.indexOf('--real') + 1] : null }
 const OUT = join(EVIDENCE_DIR, '..', 'pdf-snap')
 
 const fail = text => {
@@ -472,9 +472,91 @@ export async function dialogChecks(browser) {
   return errors
 }
 
+// Captures of a real PDF are somebody's project: they go to REAL_SHOTS (a private folder), never to the evidence folder of the repo
+const realShot = (page, name) => (process.env.REAL_SHOTS ? page.screenshot({ path: join(process.env.REAL_SHOTS, name) }) : undefined)
+
+// A real PDF given by the user (--real <path>): the snap must appear (no "too many lines" note) and every square must sit on a
+// line that is drawn there. Samples dark pixels of the drawing, hovers a few pixels from each, and looks for a dark pixel under
+// the square.
+const darkPixels = (page, png, rect) =>
+  page.evaluate(
+    async ({ base64, wanted }) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      context.drawImage(bitmap, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+      const dark = (x, y) => {
+        const i = (y * width + x) * 4
+        return data[i] < 160 && data[i + 1] < 160 && data[i + 2] < 160
+      }
+      if (wanted === 'any') {
+        // Any ink at all (not paper white): a real sheet is a thin grey picture, with its lines faint at this size
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const i = (y * width + x) * 4; if (data[i] < 225 && data[i + 1] < 225 && data[i + 2] < 225) return true }
+        return false
+      }
+      const found = []
+      for (let y = 6; y < height - 6; y += 3) for (let x = 6; x < width - 6; x += 3) if (dark(x, y)) found.push([x, y])
+      return { found: found.filter((_, i) => i % Math.max(1, Math.floor(found.length / 40)) === 0), total: found.length }
+    },
+    { base64: png.toString('base64'), wanted: rect }
+  )
+
+export async function realChecks(browser, path) {
+  const { page, errors, context } = await openApp(browser, options, { acceptDownloads: true, noPickers: true })
+  const viewer = page.getByTestId('viewer-container')
+
+  await toEditorWithPlan(page, path)
+  await openFloorPlan(page)
+  await page.getByTestId('zoom-all').click()
+  await page.waitForTimeout(1500)
+  const box = await viewer.boundingBox()
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(centre.x, centre.y)
+  // (the plan's picture is at most 1600 px: zoomed in a lot it is a blur, so the lines are looked at as framed)
+  await realShot(page, 'real-zoomed.png')
+
+  const samples = await darkPixels(page, await page.screenshot({ clip: box }), 'samples')
+  if (samples.total < 50) fail(`Nothing is drawn on screen (${samples.total} dark samples)`)
+  // Click a dark pixel of the drawing to select the plan, then start the measure
+  const first = samples.found[0]
+  await page.mouse.click(box.x + first[0], box.y + first[1])
+  await page.getByTestId('pdf-scale-start').click()
+  await page.getByTestId('pdf-step').waitFor()
+  await page.waitForTimeout(1500)
+  if ((await page.getByTestId('snap-note').count()) !== 0) fail(`The snap is off: ${await page.getByTestId('snap-note').textContent()}`)
+
+  const marker = page.getByTestId('snap-marker')
+  let shown = 0
+  const kinds = { vertex: 0, segment: 0 }
+  const offTarget = []
+  const tried = samples.found.slice(0, 30)
+  for (const [x, y] of tried) {
+    await page.mouse.move(box.x + x + 40, box.y + y + 40)
+    await page.mouse.move(box.x + x + 3, box.y + y + 2, { steps: 3 })
+    await page.waitForTimeout(150)
+    if ((await marker.count()) === 0) continue
+    shown++
+    const b = await marker.boundingBox()
+    const at = { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }
+    kinds[await marker.getAttribute('data-kind')]++
+    // Is there something drawn under the square's middle (within 4 px)?
+    const png = await page.screenshot({ clip: { x: at.x - 4, y: at.y - 4, width: 9, height: 9 } })
+    if (!(await darkPixels(page, png, 'any'))) offTarget.push(at)
+  }
+  console.log(`  real PDF: ${samples.total} dark samples; square shown ${shown}/${tried.length} (${kinds.vertex} on ends, ${kinds.segment} on lines); off target ${offTarget.length}`)
+  if (shown < tried.length * 0.6) fail(`The square appeared only ${shown} of ${tried.length} times next to a drawn line`)
+  if (offTarget.length > 0) fail(`Squares with no drawn line within 4 px: ${JSON.stringify(offTarget)}`)
+  await realShot(page, 'real-snap.png')
+
+  await context.close()
+  console.log('pdf-snap real: ok')
+  return errors
+}
+
 const browser = await chromium.launch()
 try {
-  const errors = [...(await editorChecks(browser)), ...(await scannedChecks(browser)), ...(await dxfChecks(browser)), ...(options.dialog ? await dialogChecks(browser) : [])]
+  const errors = [...(await editorChecks(browser)), ...(await scannedChecks(browser)), ...(await dxfChecks(browser)), ...(options.dialog ? await dialogChecks(browser) : []), ...(options.real ? await realChecks(browser, options.real) : [])]
   // The dialog is checked from another file of this folder when the temporary hook exists
   if (errors.length > 0) fail(`Console errors:\n${errors.join('\n')}`)
 } finally {
