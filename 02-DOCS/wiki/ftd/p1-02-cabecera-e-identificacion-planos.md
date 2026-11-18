@@ -1,6 +1,6 @@
 ---
 title: "P1-02 — Cabecera FILE_NAME válida e Identification estable en planos"
-status: in-review
+status: shipped
 created: 2026-11-18
 author: bimnodes
 branch: feat/p1-02-cabecera-e-identificacion-planos
@@ -31,10 +31,13 @@ Corregir el writer del catálogo (P1-05), usar `identification` para localizar p
 - [x] `tsc -b`, lint (0 errores, avisos que ya existían), `npm test` (312: 309 OK, 3 todo, 0 fallos), build
 - [x] E2E del recorrido de proyecto nuevo (`--phase all`, Chromium): OK, `exit=0`
 - [x] Validación independiente con IfcOpenShell: el IFC nuevo tiene 0 errores de esquema; el antiguo, 1 (la cabecera)
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge por la persona responsable
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-02-cabecera-identificacion/`: `tsc`, `lint`, `test`, `build` (todos `exit=0`), `ifcopenshell.txt` y los dos IFC validados (`nuevo_p1-02.ifc`, `antiguo_pre-p1-02.ifc`). `e2e-journey.txt` (recorrido completo, `exit=0`).
 
 ## Next step
 P1-03 según el plan del informe P0 v0.2. Cuando P1-05 corrija el writer, borrar las pruebas «DEFECTO CONOCIDO» y quitar el `todo` de las de «OBJETIVO».
+
+## Resultado
+Fusionado en `main` (PR #78); rama borrada.

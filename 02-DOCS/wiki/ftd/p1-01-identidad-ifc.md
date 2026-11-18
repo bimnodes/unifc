@@ -1,6 +1,6 @@
 ---
 title: "P1-01 — Pruebas de regresión y diagnóstico de la identidad IFC"
-status: in-review
+status: shipped
 created: 2026-11-18
 author: bimnodes
 branch: test/p1-01-identidad-ifc
@@ -26,7 +26,7 @@ Corregir el writer, el id de plano o la cabecera (P1-02 y P1-05); Hub, carpetas,
 - [x] Fixture y tests
 - [x] `tsc -b`, lint (0 errores, 13 avisos que ya existían), `npm test` (309: 306 OK, 3 todo, 0 fallos, sin `failing tests`), build. E2E recorrido (25 OK) y `pdf-snap` de la primera pasada; no se repiten tras la revisión porque solo cambian ficheros de test, no código de la app
 - [x] Evidencias en `02-DOCS/wiki/sdd/evidence/p1-01-identidad-ifc/`
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge por la persona responsable
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-01-identidad-ifc/` (tsc, lint, test, build, e2e-journey, e2e-pdfsnap; todos con `exit=0`).
@@ -35,3 +35,6 @@ Corregir el writer, el id de plano o la cabecera (P1-02 y P1-05); Hub, carpetas,
 P1-02: cabecera `FILE_NAME` válida (D4) e `Identification` estable en planos nuevos (D5). Cuando P1-05 corrija el writer, borrar las pruebas «DEFECTO CONOCIDO» y quitar el `todo` de las de «OBJETIVO».
 
 Revisión del PR: `withSeededRandom` sustituye a `seedRandom` y restaura el descriptor original de `globalThis.crypto` en un `finally`, así no queda ningún efecto global tras generar el fixture.
+
+## Resultado
+Fusionado en `main` (PR #77); rama borrada.
