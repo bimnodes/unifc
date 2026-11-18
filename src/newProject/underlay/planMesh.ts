@@ -17,6 +17,14 @@ export interface ResolvedPlan {
   elevation: number
 }
 
+// The picture of a plan as a texture. Seen at a slant (a perspective view) a flat texture is smeared; anisotropic filtering keeps
+// its lines readable (three never asks the card for more than it can do)
+function sharpTexture(canvas: HTMLCanvasElement): CanvasTexture {
+  const texture = new CanvasTexture(canvas)
+  texture.anisotropy = 8
+  return texture
+}
+
 // The picture itself, at the size of the drawing (one unit = one metre until placePlanMesh scales it)
 export async function buildPlanMesh(plan: ResolvedPlan): Promise<Mesh> {
   const image = await renderPlan(plan.file, plan.page)
@@ -27,7 +35,7 @@ export async function buildPlanMesh(plan: ResolvedPlan): Promise<Mesh> {
     new PlaneGeometry(image.width, image.height),
     vector
       ? new MeshBasicMaterial({ transparent: true, opacity: 0, side: DoubleSide, depthWrite: false })
-      : new MeshBasicMaterial({ map: new CanvasTexture(image.canvas), transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false })
+      : new MeshBasicMaterial({ map: sharpTexture(image.canvas), transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false })
   )
 
   if (vector && image.segments) {
