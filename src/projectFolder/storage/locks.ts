@@ -1,6 +1,7 @@
 // P1-04a — Locks: the only source of exclusion the storage layer can offer, and its limit.
 //
-//  - `memoryLocks`: one JavaScript context (a tab). A chain of promises per key.
+//  - `memoryLocks`: one JavaScript context (a tab). A chain of promises per key. A new provider has its own chains; the
+//    context-wide one is `sharedMemoryLocks()`, which `bestLocks()` falls back to.
 //  - `webLocks`: the Web Locks API (`navigator.locks`): every tab and worker of the same browser profile and origin.
 //  - Neither reaches another browser, another computer, a sync client or another person. For those, writers can only
 //    be detected afterwards (forks), never kept apart. That is why the adapter itself declares `exclusiveCreate: 'none'`.
@@ -41,8 +42,15 @@ export function webLocks(): LockProvider | null {
   return { kind: 'web-locks', run: <T>(key: string, work: () => Promise<T>) => manager.request(`unifc:${key}`, work) }
 }
 
-// Web Locks where the browser has them, otherwise this context only
-export const bestLocks = (): LockProvider => webLocks() ?? memoryLocks()
+// The one fallback of this JavaScript context. Every consumer that gets its locks from bestLocks() shares it, so two
+// independent callers asking for the same key exclude each other. A provider made with memoryLocks() is independent on
+// purpose (tests); never use it where two consumers must exclude one another.
+let sharedFallback: LockProvider | null = null
+export const sharedMemoryLocks = (): LockProvider => (sharedFallback ??= memoryLocks())
+
+// Web Locks where the browser has them (exclusion across the tabs of the profile); otherwise the shared in-memory
+// fallback (this tab only). Calling it twice never gives two independent fallbacks.
+export const bestLocks = (): LockProvider => webLocks() ?? sharedMemoryLocks()
 
 // create-if-absent inside the lock: exclusive among the holders of the same lock, and nowhere else
 export const createIfAbsentLocked = (adapter: StorageAdapter, locks: LockProvider, key: string, path: string, bytes: Uint8Array) =>

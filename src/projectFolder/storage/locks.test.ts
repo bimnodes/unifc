@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bestLocks, createIfAbsentLocked, memoryLocks, webLocks } from './locks.ts'
+import { bestLocks, createIfAbsentLocked, memoryLocks, sharedMemoryLocks, webLocks } from './locks.ts'
 import { SimFs } from './simFs.ts'
 
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 1))
@@ -109,4 +109,80 @@ test('createIfAbsentLocked: dos escritores bajo el mismo cerrojo y con el hueco 
     { ok: true, value: { created: false } },
   ])
   assert.equal(fs.text('f.txt'), 'A')
+})
+
+// Runs `work` with navigator.locks absent (Firefox without it, an old browser, Node)
+async function withoutWebLocks<T>(work: () => Promise<T>): Promise<T> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
+  try {
+    return await work()
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+    else delete (globalThis as { navigator?: unknown }).navigator
+  }
+}
+
+test('bestLocks sin navigator.locks: todas las llamadas devuelven el MISMO respaldo compartido', async () => {
+  await withoutWebLocks(async () => {
+    const first = bestLocks()
+    const second = bestLocks()
+    assert.equal(first, second)
+    assert.equal(first, sharedMemoryLocks())
+    assert.equal(first.kind, 'memory')
+  })
+})
+
+test('bestLocks sin navigator.locks: dos consumidores independientes se excluyen entre sí con la misma clave', async () => {
+  await withoutWebLocks(async () => {
+    // Dos «módulos» que piden su cerrojo por separado, sin conocerse
+    const consumerA = bestLocks()
+    const consumerB = bestLocks()
+    const log: string[] = []
+    const work = (name: string) => async () => {
+      log.push(`${name}:start`)
+      for (let i = 0; i < 3; i++) await tick()
+      log.push(`${name}:end`)
+    }
+
+    await Promise.all([consumerA.run('proyecto-1', work('A')), consumerB.run('proyecto-1', work('B'))])
+
+    assert.deepEqual(log, ['A:start', 'A:end', 'B:start', 'B:end'], 'sin solapamiento')
+  })
+})
+
+test('bestLocks sin navigator.locks: claves distintas siguen sin bloquearse entre consumidores', async () => {
+  await withoutWebLocks(async () => {
+    let release!: () => void
+    const gate = new Promise<void>(resolve => (release = resolve))
+    const slow = bestLocks().run('uno', () => gate)
+    assert.equal(await bestLocks().run('dos', async () => 'libre'), 'libre')
+    release()
+    await slow
+  })
+})
+
+test('memoryLocks() sigue creando proveedores independientes a propósito (no sirve para excluir entre consumidores)', async () => {
+  const one = memoryLocks()
+  const other = memoryLocks()
+  assert.notEqual(one, other)
+  const log: string[] = []
+  const work = (name: string) => async () => {
+    log.push(`${name}:start`)
+    await tick()
+    log.push(`${name}:end`)
+  }
+  await Promise.all([one.run('k', work('A')), other.run('k', work('B'))])
+  assert.deepEqual(log, ['A:start', 'B:start', 'A:end', 'B:end'], 'se solapan: por eso los consumidores deben usar bestLocks()')
+})
+
+test('bestLocks con navigator.locks usa Web Locks y no el respaldo', async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async <T>(_name: string, callback: () => Promise<T>) => callback() } } })
+  try {
+    assert.equal(bestLocks().kind, 'web-locks')
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+    else delete (globalThis as { navigator?: unknown }).navigator
+  }
 })

@@ -6,7 +6,7 @@
 // simulator's job: simFs.test.ts). A case throws to fail; `runConformance` turns each outcome into a record.
 
 import { HONEST_CAPABILITIES, STORAGE_CONTRACT_VERSION, bytesEqual, isValidPath, toHex, type StorageAdapter, type StorageResult } from './contract.ts'
-import { memoryLocks, type LockProvider } from './locks.ts'
+import { bestLocks, type LockProvider } from './locks.ts'
 import { sha256 } from './sha256.ts'
 
 export interface ConformanceContext {
@@ -235,7 +235,7 @@ export async function runConformance(fresh: () => Promise<StorageAdapter>, optio
   for (const testCase of CONFORMANCE) {
     if (options.only && !options.only.includes(testCase.id)) continue
     try {
-      await testCase.run({ adapter: await fresh(), locks: options.locks ?? memoryLocks() })
+      await testCase.run({ adapter: await fresh(), locks: options.locks ?? bestLocks() })
       results.push({ id: testCase.id, title: testCase.title, status: 'pass' })
     } catch (error) {
       results.push({ id: testCase.id, title: testCase.title, status: 'fail', detail: error instanceof Error ? error.message : String(error) })

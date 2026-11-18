@@ -16,7 +16,7 @@ Todo en `src/projectFolder/storage/`. **Nada se usa todavía desde la aplicació
 - `contract.ts` — contrato v1: `read`, `exists`, `list`, `writeAtomic`, `createIfAbsent`; **sin borrar, mover ni renombrar**. Capacidades declaradas: escritura atómica **por archivo**, creación exclusiva **ninguna**, durabilidad **ninguna**, `list` no es instantánea, sin atomicidad entre archivos. Validación de rutas (sin `..`, separadores, caracteres de Windows, control, finales en punto o espacio, no NFC).
 - `canonicalJson.ts` — JSON canónico (subconjunto estricto de RFC 8785): claves por unidades UTF-16, sin espacios, solo datos planos; rechaza `undefined`, `NaN`, `Infinity`, `bigint`, funciones, símbolos, `Date`, `Map`, instancias de clase, ciclos, arrays dispersos y sustitutos sueltos.
 - `sha256.ts` — SHA-256 con Web Crypto, validado con los vectores oficiales (incluido el millón de «a») y contra `node:crypto` en los límites de bloque.
-- `locks.ts` — `memoryLocks` (una pestaña) y `webLocks` (`navigator.locks`, mismo perfil y origen) y su límite: no llegan a otro navegador, equipo, sincronizador ni persona.
+- `locks.ts` — `memoryLocks` (proveedor propio, **independiente** a propósito), `sharedMemoryLocks` (el respaldo único del contexto) y `webLocks` (`navigator.locks`, mismo perfil y origen). `bestLocks()` devuelve Web Locks y, si no existen, **siempre el mismo respaldo compartido**: dos consumidores independientes se excluyen entre sí (corregido en la revisión del PR #81; antes cada llamada creaba un cerrojo nuevo). Límite: no llegan a otro navegador, equipo, sincronizador ni persona.
 - `fsaAdapter.ts` — el contrato sobre un manejador de carpeta (carpeta elegida u OPFS).
 - `simFs.ts` — sistema de archivos simulado **determinista**: cada paso de una escritura es una **frontera numerada** (`check`, `mkdir`, `open`, `write`, `close`, `ack`) donde se puede inyectar un fallo (`crash`, `denied`, `io`), simular un corte (`forEachCrashPoint` lo repite en **cada** frontera), dejar entrar a un segundo escritor (`hook`) o simular que el sistema operativo pierde lo no sincronizado (`powerLoss`). `ack` está después de publicar: el caso del **resultado desconocido**.
 - `conformance.ts` — 16 casos de conformidad, sin dependencias de Node.
@@ -35,6 +35,7 @@ Blobs persistentes, commits, HEAD, recuperación, migración del manifiesto, int
 - [x] Simulador determinista con fronteras, fallos, cortes, carreras y pérdida de energía
 - [x] Batería de conformidad y script `scripts/e2e/storage-conformance.mjs` (3 motores)
 - [x] `tsc -b`, lint (0 errores, 13 avisos que ya existían), `npm test`, build, E2E del recorrido y de carpeta
+- [x] Corrección de la revisión: `bestLocks()` con respaldo compartido y pruebas de exclusión entre consumidores independientes
 - [ ] Revisión y merge por la persona responsable
 
 ## Evidence
