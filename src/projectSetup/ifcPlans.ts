@@ -12,6 +12,8 @@ export const PLAN_MARK = 'unifc:attachment plan'
 export interface PlanRef {
   // Id of the document reference in the file (tells two plans with the same file name apart)
   id: string
+  // Permanent Identification of the reference, written for plans created since P1-02; '' in older files
+  identification: string
   // File name of the plan
   name: string
   levelName: string
@@ -68,7 +70,7 @@ export function readPlanRefsFromText(text: string): PlanRef[] {
     const placement = parse(str(args[3]))
     const floor = storeys.get(floorOf.get(id) ?? '')
     const name = str(args[2]) || str(args[0])
-    if (placement && floor && name) plans.push({ id, name, levelName: floor.name, elevation: floor.elevation, ...placement })
+    if (placement && floor && name) plans.push({ id, identification: str(args[1]), name, levelName: floor.name, elevation: floor.elevation, ...placement })
   }
 
   return plans

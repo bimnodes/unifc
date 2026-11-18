@@ -1,0 +1,5 @@
+nuevo_p1-02.ifc - errores de esquema: 0
+antiguo_pre-p1-02.ifc - errores de esquema: 1
+   For instance:
+    FILE_NAME('Proyecto Sint\X2\00E9\X0\tico P0.ifc','2026-11-18T21:47:17',('UniFC'),('UniFC'),'UniFC','UniFC',$)
+                                

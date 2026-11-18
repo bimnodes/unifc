@@ -118,7 +118,9 @@ export function generateProjectIfc({ name, language, levels, references, team = 
         `IFCDOCUMENTINFORMATION(${text(reference.name)},${text(reference.name)},${text(mark)},${text(reference.name)},$,$,$,$,$,$,$,$,$,$,$,$,$)`
       )
       const description = reference.plan ? planDescription(reference.plan) : mark
-      const file = add(`IFCDOCUMENTREFERENCE(${text(reference.name)},$,${text(reference.name)},${text(description)},#${info})`)
+      // A plan gets a permanent Identification: a document reference has no GlobalId, and its #number changes if another tool renumbers the file
+      const identification = reference.plan ? text(newGuid()) : '$'
+      const file = add(`IFCDOCUMENTREFERENCE(${text(reference.name)},${identification},${text(reference.name)},${text(description)},#${info})`)
       add(`IFCRELASSOCIATESDOCUMENT('${newGuid()}',$,$,$,(#${floor}),#${file})`)
       continue
     }
@@ -167,7 +169,7 @@ export function generateProjectIfc({ name, language, levels, references, team = 
   return `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('UniFC Open BIM Project'),'2;1');
-FILE_NAME('${encodeStepString(safeFileName(name))}.ifc','${date}',('UniFC'),('UniFC'),'UniFC','UniFC',$);
+FILE_NAME('${encodeStepString(safeFileName(name))}.ifc','${date}',('UniFC'),('UniFC'),'UniFC','UniFC','');
 FILE_SCHEMA(('IFC4'));
 ENDSEC;
 DATA;
