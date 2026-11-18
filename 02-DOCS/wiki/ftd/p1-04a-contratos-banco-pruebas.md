@@ -1,6 +1,6 @@
 ---
 title: "P1-04a — Contratos del almacenamiento y banco de pruebas con inyección de fallos"
-status: in-review
+status: shipped
 created: 2026-11-18
 author: bimnodes
 branch: feat/p1-04a-contratos-banco-pruebas
@@ -36,10 +36,13 @@ Blobs persistentes, commits, HEAD, recuperación, migración del manifiesto, int
 - [x] Batería de conformidad y script `scripts/e2e/storage-conformance.mjs` (3 motores)
 - [x] `tsc -b`, lint (0 errores, 13 avisos que ya existían), `npm test`, build, E2E del recorrido y de carpeta
 - [x] Corrección de la revisión: `bestLocks()` con respaldo compartido y pruebas de exclusión entre consumidores independientes
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge por la persona responsable
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04a-contratos-banco-pruebas/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder` (todos `exit=0`), `conformance.json` y `conformance.md`. Reproducir: `node scripts/e2e/storage-conformance.mjs --url http://localhost:5173` con `npm run dev` en marcha, y `npm test`.
 
 ## Next step
 P1-04b (almacén de blobs): condiciones en el informe de entrega de este PR.
+
+## Resultado
+Fusionado en `main` (PR #81, merge `6613508`); rama borrada. Siguiente entrega: P1-04b (`p1-04b-almacen-blobs.md`).
