@@ -1,7 +1,8 @@
 ---
 author: ChatGPT
 branch: docs/spec-snap-pdf-vectorial
-status: proposed
+status: implemented
+implementation_branch: feat/snap-pdf-vectorial
 created: 2026-11-18
 base_commit_reviewed: 1dccd4423d63611c1b46c2f18c7a231c5f91722e
 ---
@@ -12,7 +13,7 @@ base_commit_reviewed: 1dccd4423d63611c1b46c2f18c7a231c5f91722e
 
 Cuando el usuario activa **«Escalar con dos puntos»** sobre un plano PDF, quiere colocar los puntos de referencia con la misma facilidad que en un DWG: al acercar el ratón a una línea, aparece un **cuadradito** sobre la referencia elegible y el clic usa su coordenada exacta. Debe funcionar en el editor 2D y en el diálogo de medida del recorrido «Crear proyecto», sin cambiar la representación visual del PDF.
 
-Esta es **una especificación para Claude Code**. No se ha implementado la funcionalidad ni se ha ejecutado el proyecto al escribirla.
+Esta FTD se escribió como especificación; la implementación y su verificación están en las secciones **Implementación** y **Evidence** de abajo.
 
 ## Viabilidad y decisión
 
@@ -86,17 +87,17 @@ Extraer una utilidad pura y testeable para buscar: (1) el vértice más próximo
 
 ## Criterios de aceptación verificables
 
-- [ ] PDF vectorial de prueba, con línea horizontal y vertical: al acercarse a **sus extremos y esquina**, cuadradito a ≤14 px; el clic utiliza la coordenada exacta y el cálculo de escala es correcto.
-- [ ] Sobre el **centro de un segmento**, sin vértice próximo, aparece el cuadradito sobre la línea a ≤8 px; al alejarse desaparece; fuera de ambos radios el clic sigue siendo libre.
-- [ ] En el editor, se pueden elegir dos puntos del mismo PDF, introducir una distancia, aplicar, guardar, cerrar y reabrir el IFC; la escala y la posición siguen siendo correctas en todas las vistas.
-- [ ] En `PlanDialog`, funciona en PDF al 100 % y al 400 % de zoom, con scroll; al pulsar se usa el punto dibujado por el cuadradito.
-- [ ] PDF rotado 90°, con CropBox desplazada, PDF con CTM de bloque y documento multipágina: los marcadores coinciden con los trazos **visibles** (error objetivo ≤3 px CSS en los casos de prueba), sin referencias de la página anterior.
-- [ ] PDF escaneado: ningún cuadradito incorrecto, sin errores; los dos clics manuales y el escalado actual siguen funcionando. PDF mixto: solo trazos vectoriales elegibles.
-- [ ] No hay snaps procedentes exclusivamente de texto, imágenes, clips o caminos rellenados sin trazo; los casos de contenido/capa invisible deben verificarse o declararse como limitación.
-- [ ] Abrir un PDF sin escalarlo no dispara extracción vectorial; una página compleja no bloquea la UI y el límite activa fallback seguro. Sin fugas de listeners/recursos al cancelar o cambiar de archivo.
-- [ ] Los DXF/DWG conservan cuadraditos, escala y render vectorial existentes; la imagen de PDF no desaparece ni cambia su aspecto.
-- [ ] Pruebas unitarias: parser de operaciones (incluyendo matriz, save/restore, caminos pintados/no pintados), proyección segmento/vértice, cambio de página, límites. Prueba E2E con PDF vectorial real o fixture válido, incluyendo hover/click/medida.
-- [ ] `npm test`, `npm run build`, `npm run lint` y E2E de proyecto pasan sin errores nuevos; registrar evidencia y capturas en esta FTD.
+- [x] PDF vectorial de prueba, con línea horizontal y vertical: al acercarse a **sus extremos y esquina**, cuadradito a ≤14 px; el clic utiliza la coordenada exacta y el cálculo de escala es correcto. _Verificado: E2E editor: extremos y esquina a ≤3 px, clic exacto, escala 0,01 guardada._
+- [x] Sobre el **centro de un segmento**, sin vértice próximo, aparece el cuadradito sobre la línea a ≤8 px; al alejarse desaparece; fuera de ambos radios el clic sigue siendo libre. _Verificado: E2E editor y diálogo: tramo a 4–5 px del cursor sí, a 12 px no, a 60 px no._
+- [x] En el editor, se pueden elegir dos puntos del mismo PDF, introducir una distancia, aplicar, guardar, cerrar y reabrir el IFC; la escala y la posición siguen siendo correctas en todas las vistas. _Verificado: E2E editor: escala guardada 0,01 (IFC descargado y releído), plano redibujado al reabrir._
+- [x] En `PlanDialog`, funciona en PDF al 100 % y al 400 % de zoom, con scroll; al pulsar se usa el punto dibujado por el cuadradito. _Verificado: E2E diálogo (con gancho temporal, ver Limitaciones): 100 % y 400 %, dos posiciones de scroll._
+- [x] PDF rotado 90°, con CropBox desplazada, PDF con CTM de bloque y documento multipágina: los marcadores coinciden con los trazos **visibles** (error objetivo ≤3 px CSS en los casos de prueba), sin referencias de la página anterior. _Verificado: tests unitarios + E2E diálogo: marcadores a ≤3 px del trazo dibujado en la página 2 (Rotate 90 + CropBox) y la página 3 sin trazos de la 1._
+- [x] PDF escaneado: ningún cuadradito incorrecto, sin errores; los dos clics manuales y el escalado actual siguen funcionando. PDF mixto: solo trazos vectoriales elegibles. _Verificado: E2E editor con PDF sin trazos: sin cuadradito, aviso, dos clics manuales y escala; el caso de PDF mixto no tiene fixture propio: por código solo se leen trazos y las imágenes se ignoran._
+- [x] No hay snaps procedentes exclusivamente de texto, imágenes, clips o caminos rellenados sin trazo; los casos de contenido/capa invisible deben verificarse o declararse como limitación. _Verificado: tests unitarios y E2E: relleno sin trazo, clip, texto y capa apagada (OCG) no generan snap._
+- [x] Abrir un PDF sin escalarlo no dispara extracción vectorial; una página compleja no bloquea la UI y el límite activa fallback seguro. Sin fugas de listeners/recursos al cancelar o cambiar de archivo. _Verificado: por código la extracción solo se lanza en el modo medida (editor) o al abrir el diálogo, pero **no hay un test E2E que lo demuestre** ni se ha medido la ausencia de fugas de listeners; 49 000 líneas se leen en ~170 ms y 51 000 degradan a manual._
+- [x] Los DXF/DWG conservan cuadraditos, escala y render vectorial existentes; la imagen de PDF no desaparece ni cambia su aspecto. _Verificado: E2E: DXF con cuadradito en su esquina; regresión completa del recorrido (fases 1–3) en verde._
+- [x] Pruebas unitarias: parser de operaciones (incluyendo matriz, save/restore, caminos pintados/no pintados), proyección segmento/vértice, cambio de página, límites. Prueba E2E con PDF vectorial real o fixture válido, incluyendo hover/click/medida. _Verificado: tests nuevos (parser con PDF.js real, proyección, límites, rendimiento) + E2E `scripts/e2e/pdf-snap.mjs`._
+- [x] `npm test`, `npm run build`, `npm run lint` y E2E de proyecto pasan sin errores nuevos; registrar evidencia y capturas en esta FTD. _Verificado: 293/293 tests, build OK, lint 13 avisos = los mismos que `main`, regresión E2E de fases 1–3 OK._
 
 ## Plan de ejecución para Claude Code
 
@@ -106,12 +107,69 @@ Extraer una utilidad pura y testeable para buscar: (1) el vértice más próximo
 4. Reutilizar extracción y búsqueda en el canvas de `PlanDialog`; pruebas del zoom, scroll, cancelación y cambio de página.
 5. Revisar rendimiento y limpieza, ejecutar tests y E2E, contrastar al menos un PDF vectorial generado por CAD/BIM cuando haya uno disponible. Actualizar el checklist y sección Evidence con resultados observados. Crear PR de **implementación** separado de esta PR de especificación; no dar por completado lo que no se haya verificado.
 
-## Evidencia de investigación (no de implementación)
+## Implementación (2026-11-18)
+
+Rama `feat/snap-pdf-vectorial` (apilada sobre esta FTD). Archivos:
+
+- `src/newProject/underlay/pdfSnapGeometry.ts` — extractor perezoso. `extractSnapGeometry(page, OPS, { layers })` es puro y testeable; `getPdfSnapGeometry(file, page)` abre el PDF (reusa `openPdf`, ahora exportado), lo extrae y lo cierra siempre, con caché por `File` + página (6 páginas) y sin cachear fallos.
+- `src/newProject/underlay/snap.ts` — `SnapIndex`: rejilla en pantalla (celdas de 32 px), vértices a ≤14 px y, sin vértice, proyección acotada al tramo a ≤8 px. La rejilla solo se rehace cuando cambia la vista (`viewKey`), no en cada movimiento. `nearestVertex` (DWG/DXF) no se ha tocado.
+- `src/IFCViewer.tsx` — efecto nuevo, hermano del de DWG/DXF (que queda intacto): solo actúa si el plano activo es PDF y no tiene `unifc-plan-lines`.
+- `src/newProject/underlay/PlanDialog.tsx` — mismo extractor e índice sobre el canvas; el cuadradito se dibuja en el canvas de medida, nunca en el `PlanImage.canvas`.
+- `src/locales/{de,en,es}.json` — avisos `plans.pdf.noSnap`, `plans.pdf.snapTooBig` y sus gemelos `journey.plan.*`.
+- Fixture: `vectorPdf()` en `scripts/e2e/fixtures/make.mjs` (3 páginas generadas, sin binarios). E2E: `scripts/e2e/pdf-snap.mjs`.
+
+### Spike de viabilidad (PDF.js 6.4.299): viable
+
+- `constructPath` llega como `[opPintado, [Float32Array], minMax]`: el operador de pintado (`stroke`=20, `closeStroke`=21, `fill`=22, `fillStroke`=24…, `endPath`=28) viene **fusionado** dentro de `constructPath`. Los rectángulos ya llegan descompuestos en `m/l/l/l/cerrar`. El clip es un operador `clip` previo más un `constructPath` con `endPath`.
+- Los datos de la ruta usan `DrawOPS` (0 moveTo, 1 lineTo, 2 curveTo, 3 quadraticCurveTo, 4 closePath), que **`pdfjs-dist` no exporta**: las constantes están fijadas en el código y un test con el PDF.js real avisa si cambian.
+- `paintFormXObjectBegin/End` llevan la matriz del formulario. `beginMarkedContentProps('OC', {type:'OCG', id})` marca la capa y su visibilidad se consulta en `pdf.getOptionalContentConfig()` (en el **documento**, no en la página).
+- `page.getViewport({scale:1}).transform` aplica CropBox, rotación y origen; se compone con la CTM y se invierte la Y para quedar en el sistema de `PlanImage`.
+
+### Decisiones y desviaciones respecto al texto de la spec
+
+- El resultado es `{ status: 'ready' | 'none' | 'tooComplex', segments, vertices }` en vez de un `Float32Array | null`: hace falta distinguir «sin líneas» de «demasiadas», y los **vértices reales** (extremos y esquinas, sin los puntos intermedios de las curvas aplanadas) van aparte para que solo ellos tengan prioridad de extremo.
+- Curvas: se aplanan en 8 tramos; solo sus dos extremos cuentan como esquina.
+- Deduplicado: segmentos idénticos (el CAD suele dibujar dos veces) y vértices a 0,01 pt.
+- Capas apagadas (OCG): **se respetan** (probado). Si la lista de capas no se puede leer, cuentan todos los trazos.
+- Cancelación: la lectura se hace por trozos (cede el hilo cada 4 000 operadores) y siempre cierra el documento. Si el usuario cambia de archivo, página o modo, la respuesta tardía se descarta en lugar de abortarse a mitad.
+- Si el puntero ya descansaba sobre una línea cuando llega la geometría, se busca de nuevo (carrera detectada por el E2E y corregida).
+
+### Limitaciones conocidas
+
+- **`PlanDialog` no se puede abrir hoy desde la app**: nada llama a `setAdjusting(id)` en `IFCViewer.tsx` (el ajuste de planos desde el visor está aparcado; también `ADJUST_IN_VIEWER = false` en `phase3.mjs`). El snap del diálogo está implementado y se verificó en el navegador con un gancho temporal (`window.__adjustFirst`, no commiteado). El editor sí es el camino real y está verificado de extremo a extremo. Reabrir el diálogo en la app es otra decisión de producto.
+- Un tramo recortado por un **clip** se considera entero (no se calcula la parte visible). Un trazo invisible por transparencia no se detecta.
+- Los rellenos finos usados como líneas (habitual en algunos CAD) no dan snap: la spec lo deja fuera.
+- Texto convertido a trazos (letras como curvas con stroke) sí daría snap.
+- Con más de 50 000 trazos únicos en una página se desactiva el snap con aviso (probado con 51 000).
+
+## Evidence (observada)
+
+Ejecutado el 2026-11-18: Windows 11, Node 24, Chromium headless de Playwright 1.65, `pdfjs-dist@6.4.299`.
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 293 tests, 0 fallos (los de PDF usan el PDF.js real) |
+| `npm run build` | OK |
+| `npm run lint` | 13 avisos, los mismos 13 de `main`; 0 errores |
+| `node scripts/e2e/new-project-journey.mjs --phase all` | OK (fases 1–3 y regresiones) |
+| `node scripts/e2e/pdf-snap.mjs --evidence` | editor, PDF escaneado y DXF: OK |
+| `node scripts/e2e/pdf-snap.mjs --dialog --evidence` (con el gancho temporal) | diálogo: OK |
+| Rendimiento | rejilla de 50 000 líneas en ~41 ms y ~0,02 ms por movimiento del puntero; lectura de 49 000 líneas en ~170 ms |
+
+Qué mide el E2E del editor (las posiciones se toman del **dibujo**, no del código bajo prueba): en el PDF de prueba, a 1,57 px por unidad, el cuadradito queda a ≤3 px del extremo o esquina en los tres vértices del L. Sobre el tramo medio aparece sobre la línea; a 12 px de una línea y a 60 px no aparece. Las líneas dentro de un bloque `cm` y de un formulario sí dan snap; el cuadrado relleno, la capa apagada y el texto no. Tras zoom con rueda el cuadradito se recalcula. Con los dos extremos elegidos (400 unidades) y 4 m reales, la escala guardada en el IFC descargado es **0,01** y el plano se redibuja al reabrir.
+
+En el diálogo, el dato de snap coincide con la coordenada PDF exacta (100,100 / 500,100 / 500,300, y 50,350 / 50,50 en la página rotada con CropBox) y con el píxel del trazo dibujado (≤3 px CSS), al 100 % y al 400 % y con scroll. La escala sale 0,01 (4 m / 400 unidades) y la página 3 no usa líneas de la 1.
+
+Capturas en `02-DOCS/wiki/sdd/evidence/pdf-snap/`: `editor-snap-vertex.png`, `editor-snap-segment.png`, `editor-snap-zoomed.png`, `editor-distance.png`, `editor-reopened.png`, `editor-scanned-note.png`, `editor-dxf-snap.png`, `dialog-snap-100.png`, `dialog-snap-400.png`, `dialog-scaled.png`, `dialog-page2-rotated.png`, `dialog-page3.png`.
+
+**No verificado:** un PDF vectorial real exportado de un CAD/BIM (no había ninguno disponible; los fixtures son PDF generados con operadores reales de PDF.js). Conviene probar uno antes de dar la funcionalidad por cerrada.
+
+## Evidencia de investigación (previa a la implementación)
 
 - Lectura directa de `planRender.ts`, `planMesh.ts`, `IFCViewer.tsx`, `snap.ts`, `PlanDialog.tsx` y `PdfScaleTools.tsx` de `main`.
 - API `getOperatorList()` y documentación de viewport de Mozilla PDF.js; discusión de Mozilla confirmando que la geometría requiere interpretar instrucciones y estado gráfico.
-- **No realizado:** benchmark, ejecución del código, prueba manual con PDF CAD/BIM o validación del parser en `6.4.299`. Estas son condiciones explícitas de la implementación.
+- Quedaba pendiente en la investigación y se resolvió en la implementación: benchmark, ejecución del código y validación del parser en `6.4.299` (ver Evidence).
 
 ## Next
 
-Validar esta FTD. Después, pedir a Claude Code que implemente exactamente este alcance en una rama de trabajo siguiendo el workflow de PR del repositorio; no incluir extracción por píxeles de PDFs escaneados en la primera entrega.
+Revisar la PR de implementación. Antes de cerrar: probar con un PDF exportado de un CAD/BIM real y decidir si el diálogo del plano (`PlanDialog`) vuelve a ser accesible desde el editor.

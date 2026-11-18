@@ -87,3 +87,31 @@ test('a very long line is still found (it is not lost in the cells)', () => {
   const hit = index.find({ x: 2500, y: 400 - 1500 + 3 })
   assert.equal(hit?.kind, 'segment')
 })
+
+test('50 000 lines: the grid is built once and every pointer move after it is cheap', () => {
+  // A hatch of 50 000 short lines over a 2000 x 1500 px area
+  const count = 50_000
+  const segments = new Float32Array(count * 4)
+  const vertices = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) {
+    const x = (i % 250) * 8
+    const y = Math.floor(i / 250) * 7
+    segments.set([x, y, x + 6, y + 5], i * 4)
+    vertices.set([x, y, x + 6, y + 5], i * 4)
+  }
+  const index = new SnapIndex(segments, vertices)
+  const built = performance.now()
+  index.prepare((x, y) => ({ x, y }), 'big')
+  const buildMs = performance.now() - built
+
+  const searched = performance.now()
+  let hits = 0
+  for (let i = 0; i < 2000; i++) if (index.find({ x: (i * 37) % 2000, y: (i * 53) % 1400 })) hits++
+  const perMoveMs = (performance.now() - searched) / 2000
+
+  console.log(`  50 000 lines: grid ${buildMs.toFixed(0)} ms, ${perMoveMs.toFixed(3)} ms per pointer move (${hits} hits)`)
+  assert.ok(hits > 0)
+  // Generous limits (a slow machine, a busy CI): the point is that a move is nowhere near a frame
+  assert.ok(perMoveMs < 2, `a pointer move took ${perMoveMs} ms`)
+  assert.ok(buildMs < 3000, `the grid took ${buildMs} ms`)
+})

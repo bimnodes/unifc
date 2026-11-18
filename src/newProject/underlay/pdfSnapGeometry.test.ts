@@ -112,3 +112,22 @@ test('multiply applies the first matrix and then the second', () => {
   assert.deepEqual(multiply([2, 0, 0, 2, 0, 0], [1, 0, 0, 1, 10, 0]), [2, 0, 0, 2, 10, 0])
   assert.deepEqual(multiply([1, 0, 0, 1, 10, 0], [2, 0, 0, 2, 0, 0]), [2, 0, 0, 2, 20, 0])
 })
+
+test('a page of 49 000 lines is read without freezing the screen, and 51 000 are refused', async () => {
+  const make = (lines: number): PageLike => {
+    const fnArray: number[] = []
+    const argsArray: unknown[] = []
+    for (let i = 0; i < lines; i++) {
+      fnArray.push(ops.constructPath)
+      argsArray.push([ops.stroke, [new Float32Array([0, (i % 500) * 1.1, Math.floor(i / 500) * 1.3, 1, (i % 500) * 1.1 + 0.5, Math.floor(i / 500) * 1.3 + 0.4])], []])
+    }
+    return { getViewport: () => ({ transform: [1, 0, 0, -1, 0, 900], width: 900, height: 900 }), getOperatorList: async () => ({ fnArray, argsArray }) }
+  }
+
+  const started = performance.now()
+  const ok = await extractSnapGeometry(make(49_000), ops)
+  const ms = performance.now() - started
+  console.log(`  49 000 lines read in ${ms.toFixed(0)} ms`)
+  assert.equal(ok.status, 'ready')
+  assert.equal((await extractSnapGeometry(make(51_000), ops)).status, 'tooComplex')
+})

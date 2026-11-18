@@ -31,43 +31,52 @@ const shot = async (page, name) => {
   await page.screenshot({ path: join(OUT, name) })
 }
 
-// The longest horizontal and vertical run of dark pixels of a PNG (the long straight lines of the drawing), in the PNG's own pixels
-async function longestRuns(page, png) {
-  return page.evaluate(async base64 => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const context = canvas.getContext('2d')
-    context.drawImage(bitmap, 0, 0)
-    const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
-    const dark = (x, y) => {
-      const i = (y * width + x) * 4
-      return data[i] + data[i + 1] + data[i + 2] < 3 * 200
-    }
-    let horizontal = { length: 0 }
-    for (let y = 0; y < height; y++) {
-      let start = -1
-      for (let x = 0; x <= width; x++) {
-        if (x < width && dark(x, y)) start = start < 0 ? x : start
-        else if (start >= 0) {
-          if (x - start > horizontal.length) horizontal = { length: x - start, y, x0: start, x1: x - 1 }
-          start = -1
-        }
+// The longest horizontal and vertical run of dark pixels (the long straight lines of a drawing), in pixels of the image it is given.
+// Written as one function with no outside names, so the browser can run it.
+const FIND_RUNS = (data, width, height) => {
+  const dark = (x, y) => {
+    const i = (y * width + x) * 4
+    // Dark, and not the red or orange of the marks the app draws over a plan (points, square)
+    return data[i + 3] > 0 && data[i] < 200 && data[i] + data[i + 1] + data[i + 2] < 3 * 200
+  }
+  let horizontal = { length: 0 }
+  for (let y = 0; y < height; y++) {
+    let start = -1
+    for (let x = 0; x <= width; x++) {
+      if (x < width && dark(x, y)) start = start < 0 ? x : start
+      else if (start >= 0) {
+        if (x - start > horizontal.length) horizontal = { length: x - start, y, x0: start, x1: x - 1 }
+        start = -1
       }
     }
-    let vertical = { length: 0 }
-    for (let x = 0; x < width; x++) {
-      let start = -1
-      for (let y = 0; y <= height; y++) {
-        if (y < height && dark(x, y)) start = start < 0 ? y : start
-        else if (start >= 0) {
-          if (y - start > vertical.length) vertical = { length: y - start, x, y0: start, y1: y - 1 }
-          start = -1
-        }
+  }
+  let vertical = { length: 0 }
+  for (let x = 0; x < width; x++) {
+    let start = -1
+    for (let y = 0; y <= height; y++) {
+      if (y < height && dark(x, y)) start = start < 0 ? y : start
+      else if (start >= 0) {
+        if (y - start > vertical.length) vertical = { length: y - start, x, y0: start, y1: y - 1 }
+        start = -1
       }
     }
-    return { horizontal, vertical }
-  }, png.toString('base64'))
+  }
+  return { horizontal, vertical }
 }
+
+// ... of a PNG (a screenshot)
+const longestRuns = (page, png) =>
+  page.evaluate(
+    async ({ base64, source }) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      context.drawImage(bitmap, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+      return new Function(`return ${source}`)()(data, width, height)
+    },
+    { base64: png.toString('base64'), source: FIND_RUNS.toString() }
+  )
 
 const waitStep = (page, id) => page.locator(`[data-step="${id}"]`).waitFor()
 const editorButton = page => page.getByRole('button', { name: message(options.lang, 'downloadIfc') })
@@ -315,9 +324,157 @@ export async function dxfChecks(browser) {
   return errors
 }
 
+// PlanDialog (the measuring picture of the plan screen). Nothing in the app opens it today, so this needs the temporary hook
+// window.__adjustFirst in IFCViewer.tsx; without it the check is skipped.
+const SIZES = { 1: { w: 600, h: 400 }, 2: { w: 300, h: 400 }, 3: { w: 600, h: 400 } }
+
+const canvasRuns = page =>
+  page.getByTestId('plan-measure').evaluate((canvas, source) => {
+    const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    const runs = new Function(`return ${source}`)()(data, width, height)
+    return { ...runs, cw: canvas.width, ch: canvas.height }
+  }, FIND_RUNS.toString())
+
+// Scrolls the measuring picture so that canvas pixel (px, py) is in the middle, and returns where it is on screen (CSS pixels)
+async function showPixel(page, px, py) {
+  return page.getByTestId('plan-measure').evaluate((canvas, [x, y]) => {
+    const scroller = canvas.parentElement
+    const ratio = canvas.getBoundingClientRect().width / canvas.width
+    scroller.scrollLeft = x * ratio - scroller.clientWidth / 2
+    scroller.scrollTop = y * ratio - scroller.clientHeight / 2
+    scroller.scrollIntoView({ block: 'center' })
+    const rect = canvas.getBoundingClientRect()
+    return { x: rect.left + x * ratio, y: rect.top + y * ratio, ratio }
+  }, [px, py])
+}
+
+const snapAttribute = page => page.getByTestId('plan-measure').getAttribute('data-snap')
+
+// Hovers near a point of the picture (canvas pixels) and checks the square is on the expected PDF coordinate AND on the pixel of the line
+async function expectSnap(page, run, pixel, offset, expected, kind, what, size) {
+  const spot = await showPixel(page, pixel.x, pixel.y)
+  await page.mouse.move(spot.x + offset[0] + 40, spot.y + offset[1] + 40)
+  await page.mouse.move(spot.x + offset[0], spot.y + offset[1], { steps: 4 })
+  let value = ''
+  await eventually(async () => (value = await snapAttribute(page)) !== '', `${what}: the square appears`, 4000)
+  const [x, y, found] = value.split(',')
+  if (found !== kind) fail(`${what}: expected ${kind}, got ${found}`)
+  near(Number(y), expected[1], 0.06, `${what}: PDF y`)
+  if (expected[0] !== null) near(Number(x), expected[0], 0.06, `${what}: PDF x`)
+  // and the square is where the line is drawn: the PDF coordinate back to canvas pixels, against the pixel found in the picture
+  const px = (Number(x) / size.w) * run.cw
+  const py = (1 - Number(y) / size.h) * run.ch
+  if (kind === 'vertex') near(Math.abs(px - pixel.x) * spot.ratio, 0, 3, `${what}: square against the drawn line (x, CSS px)`)
+  near(Math.abs(py - pixel.y) * spot.ratio, 0, 3, `${what}: square against the drawn line (y, CSS px)`)
+  return { spot, x: Number(x), y: Number(y) }
+}
+
+export async function dialogChecks(browser) {
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-pdfsnap-')))
+  const { page, errors, context } = await openApp(browser, options, { acceptDownloads: true, noPickers: true })
+
+  await toEditorWithPlan(page, files.vectorPdf)
+  if (!(await page.evaluate(() => typeof window.__adjustFirst === 'function'))) {
+    console.log('pdf-snap dialog: skipped (no window.__adjustFirst hook)')
+    await context.close()
+    return errors
+  }
+  await page.evaluate(() => window.__adjustFirst())
+  const dialog = page.getByTestId('plan-dialog')
+  await dialog.waitFor()
+  const measure = page.getByTestId('plan-measure')
+  await eventually(async () => (await measure.evaluate(canvas => canvas.height)) > 1, 'page 1 is drawn')
+  await page.waitForTimeout(800)
+  await shot(page, 'dialog-open.png')
+
+  // Page 1 at 100 %: the three ends of the L, the middle of a line, then away from everything
+  let runs = await canvasRuns(page)
+  const size = SIZES[1]
+  const corner = { x: runs.horizontal.x0, y: runs.horizontal.y }
+  const right = { x: runs.horizontal.x1, y: runs.horizontal.y }
+  const top = { x: runs.vertical.x, y: runs.vertical.y0 }
+  await expectSnap(page, runs, corner, [7, -6], [100, 100], 'vertex', '100 %: corner', size)
+  await expectSnap(page, runs, right, [-6, 7], [500, 100], 'vertex', '100 %: right end', size)
+  await expectSnap(page, runs, top, [5, 6], [500, 300], 'vertex', '100 %: top end', size)
+  await shot(page, 'dialog-snap-100.png')
+  // The square is drawn on the measuring picture (a copy of the plan's own picture, which stays untouched)
+  const orange = await measure.evaluate((canvas, [x, y]) => {
+    const { data } = canvas.getContext('2d').getImageData(x - 10, y - 10, 20, 20)
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] > 60 && data[i + 1] < 120 && data[i + 2] < 60) return true
+    return false
+  }, [Math.round(top.x), Math.round(top.y)])
+  if (!orange) fail('The square is not drawn on the measuring picture')
+
+  // The middle of a line: on the line (y 100), at the cursor's own x
+  const mid = { x: Math.round((corner.x + right.x) / 2), y: corner.y }
+  const onLine = await expectSnap(page, runs, mid, [4, 5], [null, 100], 'segment', '100 %: middle of a line', size)
+  // The square is the projection of the cursor on the line: 4 CSS px to the right of the middle, as the cursor was
+  near(((onLine.x - (mid.x / runs.cw) * size.w) * runs.cw * onLine.spot.ratio) / size.w, 4, 1, 'middle of a line: the square is under the cursor along the line')
+  const away = await showPixel(page, mid.x, mid.y)
+  await page.mouse.move(away.x, away.y - 40, { steps: 3 })
+  await eventually(async () => (await snapAttribute(page)) === '', 'no square 40 px from the lines')
+
+  // The click takes the point the square shows: 400 units between the two ends
+  await expectSnap(page, runs, corner, [7, -6], [100, 100], 'vertex', 'click: corner', size)
+  let at = await showPixel(page, corner.x, corner.y)
+  await page.mouse.click(at.x + 7, at.y - 6)
+  await expectSnap(page, runs, right, [-6, 7], [500, 100], 'vertex', 'click: right end', size)
+  at = await showPixel(page, right.x, right.y)
+  await page.mouse.click(at.x - 6, at.y + 7)
+  await eventually(async () => (await measure.getAttribute('data-points')) === '2', 'two points marked')
+  await page.getByText(/:\s*400\.00$/).waitFor({ timeout: 3000 })
+  await page.getByTestId('plan-metres').fill('4')
+  await page.getByTestId('plan-apply').click()
+  near(Number(await page.getByTestId('plan-scale').getAttribute('data-scale')), 0.01, 1e-9, 'the scale (4 m / 400 units)')
+  await shot(page, 'dialog-scaled.png')
+
+  // 400 %, and scrolled to two different places
+  for (let i = 0; i < 4; i++) await page.getByTestId('plan-zoom-in').click()
+  await eventually(async () => (await page.getByTestId('plan-zoom').getAttribute('data-zoom')) === '4', 'zoom 400 %')
+  await page.waitForTimeout(400)
+  // The picture is the same one drawn four times bigger (the two marked points are painted over its lines now): from the clean 100 % reading
+  const big = { cw: runs.cw * 4, ch: runs.ch * 4 }
+  const corner4 = { x: corner.x * 4, y: corner.y * 4 }
+  const top4 = { x: top.x * 4, y: top.y * 4 }
+  await expectSnap(page, big, corner4, [9, -8], [100, 100], 'vertex', '400 %: corner', size)
+  await shot(page, 'dialog-snap-400.png')
+  await expectSnap(page, big, top4, [-8, 9], [500, 300], 'vertex', '400 % scrolled: top end', size)
+
+  // Page 2: CropBox [100 50 500 350] turned 90 degrees: the page is 300 x 400, its line runs from 50,350 to 50,50
+  for (let i = 0; i < 4; i++) await page.getByTestId('plan-zoom-out').click()
+  await page.getByTestId('plan-page').selectOption('2')
+  await eventually(async () => (await measure.evaluate(canvas => canvas.height)) === Math.round((520 * 400) / 300), 'page 2 is drawn (portrait)')
+  await page.waitForTimeout(800)
+  runs = await canvasRuns(page)
+  const upper = { x: runs.vertical.x, y: runs.vertical.y0 }
+  const lower = { x: runs.vertical.x, y: runs.vertical.y1 }
+  await expectSnap(page, runs, upper, [6, 7], [50, 350], 'vertex', 'page 2 (rotated, CropBox): upper end', SIZES[2])
+  await expectSnap(page, runs, lower, [-7, -6], [50, 50], 'vertex', 'page 2 (rotated, CropBox): lower end', SIZES[2])
+  await shot(page, 'dialog-page2-rotated.png')
+
+  // Page 3: only its own line; where the L of page 1 was there is nothing
+  await page.getByTestId('plan-page').selectOption('3')
+  await eventually(async () => (await measure.evaluate(canvas => canvas.height)) === Math.round((520 * 400) / 600), 'page 3 is drawn')
+  await page.waitForTimeout(800)
+  runs = await canvasRuns(page)
+  await expectSnap(page, runs, { x: runs.horizontal.x0, y: runs.horizontal.y }, [6, -5], [10, 10], 'vertex', 'page 3: left end', SIZES[3])
+  const ghost = await showPixel(page, (100 / 600) * runs.cw, (1 - 100 / 400) * runs.ch)
+  await page.mouse.move(ghost.x - 30, ghost.y)
+  await page.mouse.move(ghost.x, ghost.y, { steps: 4 })
+  await page.waitForTimeout(250)
+  if ((await snapAttribute(page)) !== '') fail('Page 3 must not snap to the lines of page 1')
+  await shot(page, 'dialog-page3.png')
+
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await context.close()
+  console.log('pdf-snap dialog: ok')
+  return errors
+}
+
 const browser = await chromium.launch()
 try {
-  const errors = [...(await editorChecks(browser)), ...(await scannedChecks(browser)), ...(await dxfChecks(browser))]
+  const errors = [...(await editorChecks(browser)), ...(await scannedChecks(browser)), ...(await dxfChecks(browser)), ...(options.dialog ? await dialogChecks(browser) : [])]
   // The dialog is checked from another file of this folder when the temporary hook exists
   if (errors.length > 0) fail(`Console errors:\n${errors.join('\n')}`)
 } finally {
