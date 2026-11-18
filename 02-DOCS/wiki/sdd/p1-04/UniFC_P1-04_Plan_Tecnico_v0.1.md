@@ -45,13 +45,13 @@ Referencias: informe P0 v0.2 (§4 navegadores, ADR-01, ADR-02, §8 plan P1, §9 
 <carpeta elegida>/unifc/
   unifc.json                  manifiesto de carpeta, formato 2 (vínculo): app, format, projectId, instanceId, createdAt
   unifc.json.v1               copia verificada del manifiesto anterior (solo tras migrar)
-  blobs/<aa>/<sha256>.bin     contenido direccionado por hash (nunca se modifica)
+  blobs/<aa>/<sha256>/<intento>.bin   contenido direccionado por hash, un archivo por intento (nunca se modifica; ver P1-04b)
   commits/<generación>-<hash>.json   objeto commit (nunca se modifica)
   HEAD.a.json  HEAD.b.json    puntero transaccional con dos huecos alternos
   lost+found/                 reservado; la recuperación solo lo lee
 ```
 
-**Blob.** Bytes + SHA-256 (`crypto.subtle`). Se escribe si no existe; si existe se **verifica** su hash y se reutiliza; si no coincide, se rechaza y se informa. Tras escribir se relee y se verifica.
+**Blob.** Bytes + SHA-256 (`crypto.subtle`). **Ajuste de P1-04b (conflicto de rutas resuelto):** con `blobs/<aa>/<sha256>.bin` un corte dejaba un archivo vacío en la ruta final y reintentar obligaba a pisarlo. Ahora cada intento escribe un archivo **nuevo** (`<intento>` = 16 hex aleatorios) bajo la carpeta del hash; el blob existe cuando algún intento **verifica** (longitud y SHA-256). Los intentos vacíos, corruptos o ajenos se ignoran y se informan, **nunca se pisan, borran ni reparan**. Tras escribir se relee y se verifica. Detalle y límites en el FTD de P1-04b.
 
 **Commit.** JSON canónico (claves ordenadas, sin espacios variables): `format`, `projectId`, `instanceId`, `clientId`, `generation`, `parent` (hash del commit anterior o `null`), `ifc: { blob, size }`, `appVersion`. Su hash forma una cadena. El orden lo da la `generation`, no el reloj del equipo.
 

@@ -99,6 +99,31 @@ export class SimFs {
     return bytes ? new TextDecoder().decode(bytes) : null
   }
 
+  // Bytes of a file, or null
+  bytes(path: string): Uint8Array | null {
+    const found = this.files.get(path)
+    return found ? copy(found) : null
+  }
+
+  // Damages a file the way the outside world can: flips one bit, cuts it to `keep` bytes, or empties it. For tests of
+  // corruption; the adapter has no way to do any of this.
+  corrupt(path: string, how: { flip: number } | { truncate: number } | 'empty'): void {
+    const current = this.files.get(path)
+    if (!current) throw new Error(`no file ${path}`)
+    if (how === 'empty') this.files.set(path, EMPTY)
+    else if ('truncate' in how) this.files.set(path, current.slice(0, how.truncate))
+    else {
+      const damaged = copy(current)
+      damaged[how.flip] ^= 1
+      this.files.set(path, damaged)
+    }
+  }
+
+  // Every file and its content as hex, to prove that nothing existing changed
+  digest(): Record<string, string> {
+    return Object.fromEntries([...this.files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, bytes]) => [path, [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')]))
+  }
+
   // Path → content as text (folders as null), sorted: a state a test can compare in one line
   state(): Record<string, string | null> {
     const out: Record<string, string | null> = {}
