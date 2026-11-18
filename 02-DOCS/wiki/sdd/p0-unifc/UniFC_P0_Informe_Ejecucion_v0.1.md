@@ -5,7 +5,7 @@
 **Autorización:** el usuario aprobó ejecutar P0 con pruebas aisladas, datos sintéticos y sin afectar producción.  
 **Arquitectura de referencia:** `UniFC_Spec_Maestra_v0.1_APROBADA.md`  
 **Plan de fase:** `UniFC_P0_Plan_Tecnico_v0.1.md`  
-**Código de pruebas:** carpeta `unifc_p0_lab/` del paquete adjunto.
+**Código de pruebas:** carpeta `laboratorio/` incorporada en la rama `docs/p0-cierre-integracion`.
 
 > Este informe distingue **lectura de código real**, **prueba reproducida de algoritmo**, **prototipos sintéticos** y **pruebas todavía no ejecutadas**. No atribuye al repositorio resultados obtenidos únicamente en un prototipo independiente.
 

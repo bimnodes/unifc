@@ -1,0 +1,10 @@
+{
+  "originalGuid": "g000000000000000000000",
+  "firstGuid": "g000000000000000000001",
+  "secondGuid": "g000000000000000000002",
+  "groupIdChangedDespiteSameSelection": true,
+  "originalAssociationCount": 1,
+  "firstAssociationCount": 0,
+  "duplicateGroupCount": 1,
+  "note": "Demostracion textual del algoritmo heredado con generador sintetico, no validacion IFC."
+}
