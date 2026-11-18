@@ -1,0 +1,9 @@
+Simulated file system (Node): 30/30 pass (contract 18, blob store 12)
+FSA adapter on fake handles (Node): 30/30 pass (contract 18, blob store 12)
+OPFS in Chromium (158.0.8127.18): 30/30 pass (contract 18, blob store 12), cross-tab lock overlap=false
+  vectors: {"empty":true,"abc":true,"millionA":true,"canonical":true}
+OPFS in Firefox (159.0): 30/30 pass (contract 18, blob store 12), cross-tab lock overlap=false
+  vectors: {"empty":true,"abc":true,"millionA":true,"canonical":true}
+OPFS in WebKit (27.2): UNAVAILABLE (Error: page.evaluate: UnknownError: The operation failed for an unknown transient reason (e.g. out of memory).)
+OK
+exit=0

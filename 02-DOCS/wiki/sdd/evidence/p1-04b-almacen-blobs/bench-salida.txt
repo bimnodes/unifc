@@ -1,0 +1,18 @@
+free RAM 15955 MiB, total 32549 MiB, 28 CPUs, win32
+Node (simulated file system: software cost only, no disk) 1 MiB: {"hashMs":1,"writeMs":0,"readBackMs":0,"verifyMs":1,"putNewMs":2,"putExistsMs":2,"getMs":1} maxRSS 141 MiB (process so far), arrayBuffers now 21 MiB
+Node (simulated file system: software cost only, no disk) 10 MiB: {"hashMs":6,"writeMs":1,"readBackMs":1,"verifyMs":7,"putNewMs":16,"putExistsMs":15,"getMs":8} maxRSS 268 MiB (process so far), arrayBuffers now 100 MiB
+Node (simulated file system: software cost only, no disk) 50 MiB: {"hashMs":31,"writeMs":7,"readBackMs":8,"verifyMs":31,"putNewMs":78,"putExistsMs":70,"getMs":40} maxRSS 515 MiB (process so far), arrayBuffers now 200 MiB
+Node (simulated file system: software cost only, no disk) 100 MiB: {"hashMs":62,"writeMs":14,"readBackMs":14,"verifyMs":64,"putNewMs":156,"putExistsMs":141,"getMs":76} maxRSS 813 MiB (process so far), arrayBuffers now 400 MiB
+Node (simulated file system: software cost only, no disk) 250 MiB: {"hashMs":169,"writeMs":34,"readBackMs":38,"verifyMs":173,"putNewMs":426,"putExistsMs":398,"getMs":197} maxRSS 1863 MiB (process so far), arrayBuffers now 1000 MiB
+OPFS in chromium 1 MiB: {"hashMs":1,"writeMs":3,"readBackMs":1,"verifyMs":1,"putNewMs":6,"putExistsMs":3,"getMs":3} peak working set grew 27 MiB (whole browser)
+OPFS in chromium 10 MiB: {"hashMs":6,"writeMs":16,"readBackMs":5,"verifyMs":6,"putNewMs":34,"putExistsMs":18,"getMs":12} peak working set grew 185 MiB (whole browser)
+OPFS in chromium 50 MiB: {"hashMs":30,"writeMs":66,"readBackMs":21,"verifyMs":30,"putNewMs":148,"putExistsMs":82,"getMs":57} peak working set grew 374 MiB (whole browser)
+OPFS in chromium 100 MiB: {"hashMs":61,"writeMs":130,"readBackMs":39,"verifyMs":60,"putNewMs":290,"putExistsMs":166,"getMs":99} peak working set grew 738 MiB (whole browser)
+OPFS in chromium 250 MiB: {"hashMs":150,"writeMs":309,"readBackMs":96,"verifyMs":149,"putNewMs":722,"putExistsMs":445,"getMs":271} peak working set grew 1766 MiB (whole browser)
+OPFS in firefox 1 MiB: {"hashMs":1,"writeMs":17,"readBackMs":5,"verifyMs":1,"putNewMs":28,"putExistsMs":5,"getMs":4} peak working set grew 22 MiB (whole browser)
+OPFS in firefox 10 MiB: {"hashMs":6,"writeMs":23,"readBackMs":32,"verifyMs":6,"putNewMs":71,"putExistsMs":25,"getMs":20} peak working set grew 132 MiB (whole browser)
+OPFS in firefox 50 MiB: {"hashMs":29,"writeMs":45,"readBackMs":143,"verifyMs":29,"putNewMs":251,"putExistsMs":116,"getMs":88} peak working set grew 268 MiB (whole browser)
+OPFS in firefox 100 MiB: {"hashMs":57,"writeMs":68,"readBackMs":285,"verifyMs":58,"putNewMs":470,"putExistsMs":228,"getMs":171} peak working set grew 616 MiB (whole browser)
+OPFS in firefox 250 MiB: {"hashMs":144,"writeMs":140,"readBackMs":273,"verifyMs":142,"putNewMs":706,"putExistsMs":599,"getMs":465} peak working set grew 1276 MiB (whole browser)
+DONE
+exit=0

@@ -48,7 +48,7 @@ function code<T>(result: StorageResult<T>, expected: string, what: string): void
 export const CONFORMANCE: ConformanceCase[] = [
   {
     id: 'C01',
-    title: 'declares the capabilities of contract v1 and claims nothing more than the honest ones',
+    title: 'declares the capabilities of contract v2 and claims nothing more than the honest ones',
     async run({ adapter }) {
       expect(adapter.capabilities.contractVersion === STORAGE_CONTRACT_VERSION, 'contract version')
       expect(JSON.stringify(adapter.capabilities) === JSON.stringify(HONEST_CAPABILITIES), 'capabilities differ from the honest ones')
@@ -59,7 +59,7 @@ export const CONFORMANCE: ConformanceCase[] = [
     title: 'has no operation that deletes, moves or renames',
     async run({ adapter }) {
       const names = Object.keys(adapter).sort()
-      expect(JSON.stringify(names) === JSON.stringify(['capabilities', 'createIfAbsent', 'exists', 'list', 'read', 'writeAtomic']), `unexpected members: ${names.join(',')}`)
+      expect(JSON.stringify(names) === JSON.stringify(['capabilities', 'createIfAbsent', 'exists', 'list', 'read', 'size', 'writeAtomic']), `unexpected members: ${names.join(',')}`)
     },
   },
   {
@@ -219,6 +219,35 @@ export const CONFORMANCE: ConformanceCase[] = [
       expect(results.filter(result => value(result, 'create').created).length === 1, 'one creator')
       expect(bytesEqual(value(await adapter.read(name), 'read'), content), 'content')
       expect(value(await adapter.list('blobs'), 'list').length === 1, 'one file')
+    },
+  },
+  {
+    id: 'C17',
+    title: 'read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it',
+    async run({ adapter }) {
+      value(await adapter.writeAtomic('big/sixteen.bin', new Uint8Array(16).fill(7)), 'write')
+      value(await adapter.writeAtomic('big/empty.bin', new Uint8Array()), 'write empty')
+      code(await adapter.read('big/sixteen.bin', { maxBytes: 15 }), 'too-large', 'one byte over')
+      expect(value(await adapter.read('big/sixteen.bin', { maxBytes: 16 }), 'exactly at the limit').length === 16, 'at the limit')
+      expect(value(await adapter.read('big/sixteen.bin', { maxBytes: 1000 }), 'under').length === 16, 'under the limit')
+      expect(value(await adapter.read('big/empty.bin', { maxBytes: 0 }), 'empty at limit 0').length === 0, 'empty file, limit 0')
+      code(await adapter.read('big/sixteen.bin', { maxBytes: 0 }), 'too-large', 'limit 0')
+      expect(value(await adapter.read('big/sixteen.bin'), 'no limit').length === 16, 'without a limit it reads as before')
+      code(await adapter.read('big/missing.bin', { maxBytes: 5 }), 'not-found', 'missing with a limit')
+    },
+  },
+  {
+    id: 'C18',
+    title: 'size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does',
+    async run({ adapter }) {
+      value(await adapter.writeAtomic('s/a.bin', new Uint8Array(1234)), 'write')
+      value(await adapter.writeAtomic('s/empty.bin', new Uint8Array()), 'write empty')
+      expect(value(await adapter.size('s/a.bin'), 'size') === 1234, 'size 1234')
+      expect(value(await adapter.size('s/empty.bin'), 'size empty') === 0, 'size 0')
+      code(await adapter.size('s/missing.bin'), 'not-found', 'missing')
+      code(await adapter.size('s'), 'type-mismatch', 'a folder')
+      code(await adapter.size('s/a.bin/inner'), 'type-mismatch', 'a folder inside a file')
+      code(await adapter.size('../x'), 'invalid-path', 'invalid')
     },
   },
 ]

@@ -78,12 +78,24 @@ export function createFsaAdapter(root: DirHandle): StorageAdapter {
   return {
     capabilities: HONEST_CAPABILITIES,
 
-    async read(path) {
+    async read(path, options) {
       const segments = splitPath(path)
       if (!segments) return fail('invalid-path', path)
       try {
         const file = await (await fileHandle(segments)).getFile()
+        // getFile() only describes the file: the size is known before a single byte is loaded
+        if (options?.maxBytes !== undefined && file.size > options.maxBytes) return fail('too-large', `${file.size} bytes is over the limit of ${options.maxBytes}`)
         return ok(new Uint8Array(await file.arrayBuffer()))
+      } catch (error) {
+        return failure(error)
+      }
+    },
+
+    async size(path) {
+      const segments = splitPath(path)
+      if (!segments) return fail('invalid-path', path)
+      try {
+        return ok((await (await fileHandle(segments)).getFile()).size)
       } catch (error) {
         return failure(error)
       }

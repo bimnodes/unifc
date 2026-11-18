@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HONEST_CAPABILITIES, STORAGE_CONTRACT_VERSION, bytesEqual, isValidPath, splitPath, toHex } from './contract.ts'
 
-test('contrato v1: las capacidades honestas no prometen exclusividad, durabilidad ni atomicidad entre archivos', () => {
-  assert.equal(STORAGE_CONTRACT_VERSION, 1)
+test('contrato v2: las capacidades honestas no prometen exclusividad, durabilidad ni atomicidad entre archivos', () => {
+  assert.equal(STORAGE_CONTRACT_VERSION, 2)
   assert.deepEqual(HONEST_CAPABILITIES, {
-    contractVersion: 1,
+    contractVersion: 2,
     atomicWrite: 'per-file',
     exclusiveCreate: 'none',
     durability: 'none',
     listIsSnapshot: false,
     crossFileAtomicity: false,
     hasDelete: false,
+    boundedRead: true,
   })
 })
 

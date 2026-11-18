@@ -39,4 +39,5 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.
 | [P1-04 Almacenamiento inmutable, manifiesto transaccional y vínculo persistente](p1-04-almacenamiento-inmutable.md) | 2026-11-18 | 🚧 In progress (plan aprobado; P1-04a) |
-| [P1-04a Contratos del almacenamiento y banco de pruebas](p1-04a-contratos-banco-pruebas.md) | 2026-11-18 | 🔎 In review |
+| [P1-04a Contratos del almacenamiento y banco de pruebas](p1-04a-contratos-banco-pruebas.md) | 2026-11-18 | ✅ Shipped (PR #81) |
+| [P1-04b Almacén de blobs inmutables](p1-04b-almacen-blobs.md) | 2026-11-18 | 🔎 In review |

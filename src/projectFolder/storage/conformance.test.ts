@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DirHandle } from '../folderAccess.ts'
 import { FakeDir } from '../folderFakeFs.ts'
+import { BLOB_CONFORMANCE, runBlobConformance } from './blobConformance.ts'
 import { CONFORMANCE, runConformance } from './conformance.ts'
 import type { StorageAdapter } from './contract.ts'
 import { createFsaAdapter } from './fsaAdapter.ts'
-import { memoryLocks } from './locks.ts'
+import { memoryLocks, sharedMemoryLocks } from './locks.ts'
 import { SimFs } from './simFs.ts'
 
 // The same battery over two adapters in Node. The third target, OPFS, runs in real browsers: scripts/e2e/storage-conformance.mjs
@@ -22,6 +23,23 @@ for (const [target, fresh] of TARGETS) {
     })
   }
 }
+
+for (const [target, fresh] of TARGETS) {
+  for (const testCase of BLOB_CONFORMANCE) {
+    test(`conformidad del almacén de blobs [${target}] ${testCase.id}: ${testCase.title}`, async () => {
+      const [result] = await runBlobConformance(fresh, { only: [testCase.id], locks: sharedMemoryLocks() })
+      assert.equal(result.status, 'pass', result.detail)
+    })
+  }
+}
+
+test('conformidad del almacén: una prueba que falla se informa como fallo del caso; los ids son únicos y ordenados', async () => {
+  const broken = async (): Promise<StorageAdapter> => ({ ...new SimFs().adapter(), list: async () => ({ ok: true, value: [] }) })
+  const [result] = await runBlobConformance(broken, { only: ['B02'] })
+  assert.equal(result.status, 'fail')
+  const ids = BLOB_CONFORMANCE.map(testCase => testCase.id)
+  assert.deepEqual(ids, [...new Set(ids)].sort())
+})
 
 test('conformidad: una prueba que falla se informa como fallo del caso, no rompe la ejecución', async () => {
   const broken = async (): Promise<StorageAdapter> => ({ ...new SimFs().adapter(), read: async () => ({ ok: true, value: new Uint8Array([9]) }) })

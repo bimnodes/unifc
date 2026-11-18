@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "node --test \"src/**/*.test.ts\"",
+    "bench:blobs": "node scripts/perf/blobstore-bench.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

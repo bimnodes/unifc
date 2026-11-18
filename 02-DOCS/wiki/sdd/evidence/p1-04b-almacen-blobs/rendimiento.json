@@ -1,0 +1,283 @@
+{
+  "when": "2026-11-18T22:48:39.192Z",
+  "machine": {
+    "platform": "win32",
+    "cpus": 28,
+    "cpuModel": "Intel(R) Core(TM) i7-14700",
+    "totalRamMiB": 32549,
+    "freeRamMiBAtStart": 15956,
+    "node": "v24.18.0"
+  },
+  "results": [
+    {
+      "target": "Node (simulated file system: software cost only, no disk)",
+      "megabytes": 1,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 0,
+      "timesMs": {
+        "hashMs": 1,
+        "writeMs": 0,
+        "readBackMs": 0,
+        "verifyMs": 1,
+        "putNewMs": 2,
+        "putExistsMs": 2,
+        "getMs": 1
+      },
+      "memory": "maxRSS 141 MiB (process so far), arrayBuffers now 21 MiB",
+      "maxRssMiB": 141
+    },
+    {
+      "target": "Node (simulated file system: software cost only, no disk)",
+      "megabytes": 10,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 0,
+      "timesMs": {
+        "hashMs": 6,
+        "writeMs": 1,
+        "readBackMs": 1,
+        "verifyMs": 7,
+        "putNewMs": 16,
+        "putExistsMs": 15,
+        "getMs": 8
+      },
+      "memory": "maxRSS 268 MiB (process so far), arrayBuffers now 100 MiB",
+      "maxRssMiB": 268
+    },
+    {
+      "target": "Node (simulated file system: software cost only, no disk)",
+      "megabytes": 50,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 0,
+      "timesMs": {
+        "hashMs": 31,
+        "writeMs": 7,
+        "readBackMs": 8,
+        "verifyMs": 31,
+        "putNewMs": 78,
+        "putExistsMs": 70,
+        "getMs": 40
+      },
+      "memory": "maxRSS 515 MiB (process so far), arrayBuffers now 200 MiB",
+      "maxRssMiB": 515
+    },
+    {
+      "target": "Node (simulated file system: software cost only, no disk)",
+      "megabytes": 100,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 1,
+      "timesMs": {
+        "hashMs": 62,
+        "writeMs": 14,
+        "readBackMs": 14,
+        "verifyMs": 64,
+        "putNewMs": 156,
+        "putExistsMs": 141,
+        "getMs": 76
+      },
+      "memory": "maxRSS 813 MiB (process so far), arrayBuffers now 400 MiB",
+      "maxRssMiB": 813
+    },
+    {
+      "target": "Node (simulated file system: software cost only, no disk)",
+      "megabytes": 250,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 2,
+      "timesMs": {
+        "hashMs": 169,
+        "writeMs": 34,
+        "readBackMs": 38,
+        "verifyMs": 173,
+        "putNewMs": 426,
+        "putExistsMs": 398,
+        "getMs": 197
+      },
+      "memory": "maxRSS 1863 MiB (process so far), arrayBuffers now 1000 MiB",
+      "maxRssMiB": 1863
+    },
+    {
+      "target": "OPFS in chromium",
+      "megabytes": 1,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 1,
+      "timesMs": {
+        "hashMs": 1,
+        "writeMs": 3,
+        "readBackMs": 1,
+        "verifyMs": 1,
+        "putNewMs": 6,
+        "putExistsMs": 3,
+        "getMs": 3
+      },
+      "memory": "peak working set grew 27 MiB (whole browser)",
+      "peakGrowthMiB": 27
+    },
+    {
+      "target": "OPFS in chromium",
+      "megabytes": 10,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 1,
+      "timesMs": {
+        "hashMs": 6,
+        "writeMs": 16,
+        "readBackMs": 5,
+        "verifyMs": 6,
+        "putNewMs": 34,
+        "putExistsMs": 18,
+        "getMs": 12
+      },
+      "memory": "peak working set grew 185 MiB (whole browser)",
+      "peakGrowthMiB": 185
+    },
+    {
+      "target": "OPFS in chromium",
+      "megabytes": 50,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 1,
+      "timesMs": {
+        "hashMs": 30,
+        "writeMs": 66,
+        "readBackMs": 21,
+        "verifyMs": 30,
+        "putNewMs": 148,
+        "putExistsMs": 82,
+        "getMs": 57
+      },
+      "memory": "peak working set grew 374 MiB (whole browser)",
+      "peakGrowthMiB": 374
+    },
+    {
+      "target": "OPFS in chromium",
+      "megabytes": 100,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 2,
+      "timesMs": {
+        "hashMs": 61,
+        "writeMs": 130,
+        "readBackMs": 39,
+        "verifyMs": 60,
+        "putNewMs": 290,
+        "putExistsMs": 166,
+        "getMs": 99
+      },
+      "memory": "peak working set grew 738 MiB (whole browser)",
+      "peakGrowthMiB": 738
+    },
+    {
+      "target": "OPFS in chromium",
+      "megabytes": 250,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 3,
+      "timesMs": {
+        "hashMs": 150,
+        "writeMs": 309,
+        "readBackMs": 96,
+        "verifyMs": 149,
+        "putNewMs": 722,
+        "putExistsMs": 445,
+        "getMs": 271
+      },
+      "memory": "peak working set grew 1766 MiB (whole browser)",
+      "peakGrowthMiB": 1766
+    },
+    {
+      "target": "OPFS in firefox",
+      "megabytes": 1,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 4,
+      "timesMs": {
+        "hashMs": 1,
+        "writeMs": 17,
+        "readBackMs": 5,
+        "verifyMs": 1,
+        "putNewMs": 28,
+        "putExistsMs": 5,
+        "getMs": 4
+      },
+      "memory": "peak working set grew 22 MiB (whole browser)",
+      "peakGrowthMiB": 22
+    },
+    {
+      "target": "OPFS in firefox",
+      "megabytes": 10,
+      "status": "ok",
+      "repetitions": 3,
+      "seconds": 5,
+      "timesMs": {
+        "hashMs": 6,
+        "writeMs": 23,
+        "readBackMs": 32,
+        "verifyMs": 6,
+        "putNewMs": 71,
+        "putExistsMs": 25,
+        "getMs": 20
+      },
+      "memory": "peak working set grew 132 MiB (whole browser)",
+      "peakGrowthMiB": 132
+    },
+    {
+      "target": "OPFS in firefox",
+      "megabytes": 50,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 5,
+      "timesMs": {
+        "hashMs": 29,
+        "writeMs": 45,
+        "readBackMs": 143,
+        "verifyMs": 29,
+        "putNewMs": 251,
+        "putExistsMs": 116,
+        "getMs": 88
+      },
+      "memory": "peak working set grew 268 MiB (whole browser)",
+      "peakGrowthMiB": 268
+    },
+    {
+      "target": "OPFS in firefox",
+      "megabytes": 100,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 5,
+      "timesMs": {
+        "hashMs": 57,
+        "writeMs": 68,
+        "readBackMs": 285,
+        "verifyMs": 58,
+        "putNewMs": 470,
+        "putExistsMs": 228,
+        "getMs": 171
+      },
+      "memory": "peak working set grew 616 MiB (whole browser)",
+      "peakGrowthMiB": 616
+    },
+    {
+      "target": "OPFS in firefox",
+      "megabytes": 250,
+      "status": "ok",
+      "repetitions": 1,
+      "seconds": 7,
+      "timesMs": {
+        "hashMs": 144,
+        "writeMs": 140,
+        "readBackMs": 273,
+        "verifyMs": 142,
+        "putNewMs": 706,
+        "putExistsMs": 599,
+        "getMs": 465
+      },
+      "memory": "peak working set grew 1276 MiB (whole browser)",
+      "peakGrowthMiB": 1276
+    }
+  ]
+}
