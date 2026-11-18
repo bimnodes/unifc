@@ -2,6 +2,7 @@
 // Both libraries load only when a plan is actually opened, so the rest of the app does not carry them.
 
 import { guessMetresPerUnit, readDxfShapes, type DxfShapes } from './dxfShapes.ts'
+import { pdfRenderScale } from './pdfResolution.ts'
 
 export interface PlanImage {
   canvas: HTMLCanvasElement
@@ -15,9 +16,12 @@ export interface PlanImage {
   unit?: number
 }
 
+// A DXF or DWG is drawn as its lines in the 3D views; this is the size of the picture the alignment screen uses for it
 const MAX_PIXELS = 1600
 // A DXF is read as text in memory: refuse the absurd ones instead of freezing the tab
 const MAX_CACHED_PAGES = 6
+// The pictures kept at once for one file, in pixels (a sharp CAD sheet is about 12 million: a few of them, not six)
+const MAX_CACHED_PIXELS = 40_000_000
 const MAX_DXF_BYTES = 30 * 1024 * 1024
 // A DWG is read in memory by a WebAssembly library: the same kind of limit, a little higher (it is packed tighter)
 const MAX_DWG_BYTES = 60 * 1024 * 1024
@@ -54,7 +58,8 @@ async function renderPdf(file: File, page: number): Promise<PlanImage> {
   try {
     const sheet = await pdf.getPage(Math.min(Math.max(1, Math.floor(page)), pdf.numPages))
     const base = sheet.getViewport({ scale: 1 })
-    const scale = MAX_PIXELS / Math.max(base.width, base.height)
+    // As sharp as the sheet allows (see pdfResolution): a big CAD sheet needs far more than the old 1600 px to stay readable zoomed in
+    const scale = pdfRenderScale(base.width, base.height)
     const viewport = sheet.getViewport({ scale })
 
     const canvas = document.createElement('canvas')
@@ -133,6 +138,19 @@ function drawShapes({ paths, box, unit }: DxfShapes): PlanImage {
 
 // Each file and page is drawn once: moving a plan redraws the views, not the picture
 const drawn = new WeakMap<File, Map<number, Promise<PlanImage>>>()
+// How many pixels each drawn picture has, once it is known
+const pixelsOf = new WeakMap<Promise<PlanImage>, number>()
+
+// Browsing a long PDF keeps only the last pages, and fewer of them when they are big; the newest is always kept
+function trim(pages: Map<number, Promise<PlanImage>>) {
+  let total = 0
+  for (const result of pages.values()) total += pixelsOf.get(result) ?? 0
+  for (const [key, result] of pages) {
+    if (total <= MAX_CACHED_PIXELS || pages.size <= 1) break
+    pages.delete(key)
+    total -= pixelsOf.get(result) ?? 0
+  }
+}
 
 // page is for a PDF (1 is the first); a DXF or DWG has none
 export function renderPlan(file: File, page: number | null): Promise<PlanImage> {
@@ -150,6 +168,11 @@ export function renderPlan(file: File, page: number | null): Promise<PlanImage> 
     // A failure is not kept: the next try draws again
     result.catch(() => pages.delete(key))
     pages.set(key, result)
+    const drawing = result
+    result.then(image => {
+      pixelsOf.set(drawing, image.canvas.width * image.canvas.height)
+      trim(pages)
+    }, () => {})
   }
   return result
 }
