@@ -188,3 +188,11 @@ export function groupStep(bytes: Uint8Array, nodeId: string): string {
   if (!found) throw new Error(`No hay grupo ${nodeId}`)
   return found.id
 }
+
+// El mismo proyecto como lo escribía UniFC antes de P1-02: cabecera con `authorization` = $ y referencias sin Identification
+export function preP102(bytes: Uint8Array): Uint8Array {
+  const text = decodeBytes(bytes)
+    .replace(/(FILE_NAME\([^;]*,)''\);/, '$1$);')
+    .replace(/(IFCDOCUMENTREFERENCE\('(?:[^']|'')*',)'[^']*'/g, '$1$')
+  return encodeText(text)
+}

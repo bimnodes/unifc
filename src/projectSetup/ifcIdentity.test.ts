@@ -17,7 +17,7 @@ import { writeCatalog } from './ifcCatalogWrite.ts'
 import { readPlanRefs, readProjectId, writePlanPlacements } from './ifcPlans.ts'
 import { decodeBytes } from './ifcSetup.ts'
 import { readDocuments } from './ifcStructure.ts'
-import { CATALOG_SELECTION, append, compare, groupStep, inventory, legacyProject } from './ifcIdentityFixture.ts'
+import { CATALOG_SELECTION, append, compare, groupStep, inventory, legacyProject, preP102 } from './ifcIdentityFixture.ts'
 
 const isCatalog = (key: string) => key.startsWith('IFCGROUP:unifc:hlsk')
 const isCatalogRelation = (key: string) => key.startsWith('GRP ')
@@ -79,17 +79,60 @@ test('CONSERVA: escala, página y offset de los planos sobreviven a 5 ciclos de 
   assert.equal(readProjectId(bytes), id)
 })
 
-test('DIAGNÓSTICO: el id de un plano es un número STEP; IfcDocumentReference no tiene GlobalId y su Identification está vacío', () => {
-  const bytes = legacyProject()
-  const text = decodeBytes(bytes)
-
-  for (const plan of readPlanRefs(bytes)) assert.match(plan.id, /^\d+$/)
-  assert.match(text, /#\d+=IFCDOCUMENTREFERENCE\('EG_Grundriss\.pdf',\$,/)
+test('el id de un plano sigue siendo el número STEP de su referencia (los archivos y la interfaz lo usan)', () => {
+  for (const plan of readPlanRefs(legacyProject())) assert.match(plan.id, /^\d+$/)
 })
 
-test('DIAGNÓSTICO: la cabecera FILE_NAME deja `authorization` sin valor (el esquema IFC4 lo exige)', () => {
+test('P1-02: los planos nuevos llevan un Identification estable, único y con forma de GlobalId; los adjuntos sin plano no', () => {
+  const bytes = legacyProject()
+  const text = decodeBytes(bytes)
+  const plans = readPlanRefs(bytes)
+
+  assert.equal(plans.length, 2)
+  for (const plan of plans) assert.match(plan.identification, /^[0-3][0-9A-Za-z_$]{21}$/)
+  assert.notEqual(plans[0].identification, plans[1].identification)
+  assert.match(text, /#\d+=IFCDOCUMENTREFERENCE\('EG_Grundriss\.pdf','[^']{22}','EG_Grundriss\.pdf',/)
+  assert.match(text, /#\d+=IFCDOCUMENTREFERENCE\('Gutachten d''Arc\.docx',\$,/, 'adjunto sin plano: sin Identification')
+})
+
+test('P1-02: el Identification de los planos sobrevive al writer del catálogo y a guardar posiciones', () => {
+  const before = legacyProject()
+  const ids = readPlanRefs(before).map(plan => plan.identification)
+
+  let after = writeCatalog(before, ['410.0.1'])
+  const [first] = readPlanRefs(after)
+  after = writePlanPlacements(after, { [first.id]: { page: 1, scale: 0.5, offset: { x: 1, y: 2 } } })
+
+  assert.deepEqual(
+    readPlanRefs(after).map(plan => plan.identification),
+    ids
+  )
+})
+
+test('P1-02: la cabecera FILE_NAME cumple IFC4: `authorization` es un texto, no $', () => {
   const header = /FILE_NAME\([^;]*\);/.exec(decodeBytes(legacyProject()))?.[0] ?? ''
-  assert.match(header, /,\$\);$/, 'último atributo (authorization) = $')
+  assert.match(header, /,'UniFC',''\);$/)
+  assert.doesNotMatch(header, /\$/)
+})
+
+test('COMPATIBILIDAD: un archivo anterior a P1-02 (cabecera con $, planos sin Identification) se sigue leyendo igual', () => {
+  const current = legacyProject()
+  const old = preP102(current)
+  const text = decodeBytes(old)
+
+  assert.match(text, /FILE_NAME\([^;]*,\$\);/)
+  assert.match(text, /#\d+=IFCDOCUMENTREFERENCE\('EG_Grundriss\.pdf',\$,/)
+  assert.deepEqual(
+    readPlanRefs(old).map(plan => ({ ...plan, identification: '' })),
+    readPlanRefs(current).map(plan => ({ ...plan, identification: '' }))
+  )
+  assert.ok(readPlanRefs(old).every(plan => plan.identification === ''))
+  assert.equal(readDocuments(old).length, 4)
+  assert.equal(readProjectId(old), readProjectId(current))
+
+  const saved = writePlanPlacements(old, { [readPlanRefs(old)[0].id]: { page: 4, scale: 0.01, offset: { x: 0, y: 0 } } })
+  assert.equal(readPlanRefs(saved)[0].page, 4)
+  assert.equal(readPlanRefs(saved)[0].identification, '')
 })
 
 // ---- Comportamiento objetivo (P1-05) como funciones: hoy FALLAN, y cada prueba «DEFECTO CONOCIDO» lo comprueba ------
