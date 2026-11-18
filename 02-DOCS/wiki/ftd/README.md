@@ -29,9 +29,9 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [Kostengruppen completas, planos que vuelven solos, guardado en el sitio](catalog-tree-and-plan-reopen.md) | 2026-11-16 | ✅ Shipped |
 | [Ajustes de vista, unidades del proyecto, valores por Kostengruppe y escala de PDF](view-settings-units-pdf-scale.md) | 2026-11-17 | ✅ Shipped (PR #69) |
 | [Struktur con vistas 3D por nivel y habitación, slider vertical y view cube](struktur-vistas-3d-slider-viewcube.md) | 2026-11-17 | ✅ Shipped (PR #70) |
-| [PDFs más nítidos: resolución adaptativa](pdf-resolucion-adaptativa.md) | 2026-11-18 | 🟡 En PR, pendiente de prueba del usuario |
+| [PDFs más nítidos: resolución adaptativa](pdf-resolucion-adaptativa.md) | 2026-11-18 | ✅ Shipped (PR #75) |
 
-| [Snap en líneas vectoriales de PDF al reescalar](pdf-snap-reescalado.md) | 2026-11-18 | 📝 Spec propuesta (sin implementar) |
+| [Snap en líneas vectoriales de PDF al reescalar](pdf-snap-reescalado.md) | 2026-11-18 | ✅ Shipped (PR #73 spec, #74) |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.

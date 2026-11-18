@@ -1,7 +1,9 @@
 ---
 author: ChatGPT
 branch: docs/spec-snap-pdf-vectorial
-status: implemented
+status: done
+merged: 2026-11-18
+pr: "#73 (spec), #74 (implementación)"
 implementation_branch: feat/snap-pdf-vectorial
 created: 2026-11-18
 base_commit_reviewed: 1dccd4423d63611c1b46c2f18c7a231c5f91722e
@@ -179,4 +181,4 @@ Capturas en `02-DOCS/wiki/sdd/evidence/pdf-snap/`: `editor-snap-vertex.png`, `ed
 
 ## Next
 
-Revisar la PR de implementación. Antes de cerrar: probar con un PDF exportado de un CAD/BIM real y decidir si el diálogo del plano (`PlanDialog`) vuelve a ser accesible desde el editor.
+Cerrada el 2026-11-18 (PR #74): el usuario la probó con sus PDF reales y confirmó que funciona. Queda abierta una decisión de producto: `PlanDialog` sigue sin poder abrirse desde la app (ver Limitaciones). La nitidez de la imagen del plano se trató aparte en `pdf-resolucion-adaptativa.md`.
