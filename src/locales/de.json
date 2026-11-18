@@ -676,5 +676,20 @@
   "structure.removeConfirm": "Geschoss „{name}“ mit {rooms} Räumen und {elements} Elementen löschen? Rückgängig durch Schließen ohne Speichern.",
   "structure.newLevelName": "Geschoss {n}",
   "viewer.zoomAll": "Zoom Alles",
-  "viewer.planFailed": "„{name}“ konnte nicht gezeichnet werden: {reason}"
+  "viewer.planFailed": "„{name}“ konnte nicht gezeichnet werden: {reason}",
+  "folder.title": "Projektordner",
+  "folder.hint": "Wählen Sie den Ordner auf Ihrem Rechner, in dem das Projekt liegen soll. UniFC legt dort nur einen Unterordner „unifc“ an; vorhandene Dateien bleiben unverändert.",
+  "folder.choose": "Ordner wählen",
+  "folder.change": "Anderen Ordner wählen",
+  "folder.working": "Ordner wird vorbereitet …",
+  "folder.unsupported": "Dieser Browser kann keine Ordner öffnen (Firefox, Safari). Alles funktioniert weiter wie bisher: IFC-Dateien öffnen und als Download speichern. Für den Projektordner nutzen Sie Chrome oder Edge.",
+  "folder.note": "UniFC löscht nie Dateien in diesem Ordner und überschreibt nichts ohne Ihre Bestätigung. Das Speichern von IFC-Dateien bleibt unverändert.",
+  "folder.ready.created": "Ordner „{name}“ ist bereit: Unterordner „unifc“ wurde angelegt.",
+  "folder.ready.existing": "Ordner „{name}“ ist bereit: „unifc“ war bereits vorhanden und wird weiterverwendet.",
+  "folder.ready.kept": "{count} vorhandene Einträge blieben unverändert.",
+  "folder.error.denied": "Der Zugriff auf den Ordner wurde nicht erlaubt. Wählen Sie ihn erneut und erlauben Sie das Bearbeiten, oder arbeiten Sie weiter ohne Projektordner.",
+  "folder.error.name-taken": "In diesem Ordner existiert eine Datei namens „unifc“. Sie wurde nicht verändert. Benennen Sie sie um oder wählen Sie einen anderen Ordner.",
+  "folder.error.foreign-manifest": "Der Ordner „unifc“ enthält eine Datei „unifc.json“, die nicht von dieser UniFC-Version stammt. Sie wurde nicht verändert. Wählen Sie einen anderen Ordner.",
+  "folder.error.write-failed": "Im Ordner konnte nicht geschrieben werden (Platte voll, schreibgeschützt oder Ordner nicht mehr erreichbar). Es wurde nichts gelöscht. Prüfen Sie den Ordner und versuchen Sie es erneut.",
+  "folder.error.no-project": "Für dieses Projekt kann kein Ordner verknüpft werden, weil es keine stabile Projektkennung hat (zum Beispiel eine sehr große Datei). Es wurde nichts geschrieben."
 }

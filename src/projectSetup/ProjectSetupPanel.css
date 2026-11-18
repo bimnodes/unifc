@@ -620,6 +620,63 @@ button.ps-icon:hover {
   color: var(--text-secondary);
 }
 
+/* Project folder card (Export tab): same card look, one calm message and one button */
+.ps-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ps-folder h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.ps-folder p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ps-folder .ps-folder-msg.error {
+  color: #dc2626;
+}
+
+.ps-folder .ps-folder-note {
+  font-size: 12px;
+}
+
+.ps-folder-btn {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px solid var(--ps-border);
+  border-radius: 10px;
+  background: var(--ps-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ps-folder-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ps-folder-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ps-folder-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* Export view: badge-style with prominent arrow indicator */
 .ps-export {
   display: flex;
