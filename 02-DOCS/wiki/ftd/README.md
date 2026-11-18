@@ -32,6 +32,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [PDFs más nítidos: resolución adaptativa](pdf-resolucion-adaptativa.md) | 2026-11-18 | ✅ Shipped (PR #75) |
 
 | [Snap en líneas vectoriales de PDF al reescalar](pdf-snap-reescalado.md) | 2026-11-18 | ✅ Shipped (PR #73 spec, #74) |
+| [P1-01 Pruebas de regresión y diagnóstico de la identidad IFC](p1-01-identidad-ifc.md) | 2026-11-18 | 🔎 In review |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.
