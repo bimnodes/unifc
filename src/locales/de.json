@@ -690,5 +690,6 @@
   "folder.error.denied": "Der Zugriff auf den Ordner wurde nicht erlaubt. Wählen Sie ihn erneut und erlauben Sie das Bearbeiten, oder arbeiten Sie weiter ohne Projektordner.",
   "folder.error.name-taken": "In diesem Ordner existiert eine Datei namens „unifc“. Sie wurde nicht verändert. Benennen Sie sie um oder wählen Sie einen anderen Ordner.",
   "folder.error.foreign-manifest": "Der Ordner „unifc“ enthält eine Datei „unifc.json“, die nicht von dieser UniFC-Version stammt. Sie wurde nicht verändert. Wählen Sie einen anderen Ordner.",
-  "folder.error.write-failed": "Im Ordner konnte nicht geschrieben werden (Platte voll, schreibgeschützt oder Ordner nicht mehr erreichbar). Es wurde nichts gelöscht. Prüfen Sie den Ordner und versuchen Sie es erneut."
+  "folder.error.write-failed": "Im Ordner konnte nicht geschrieben werden (Platte voll, schreibgeschützt oder Ordner nicht mehr erreichbar). Es wurde nichts gelöscht. Prüfen Sie den Ordner und versuchen Sie es erneut.",
+  "folder.error.no-project": "Für dieses Projekt kann kein Ordner verknüpft werden, weil es keine stabile Projektkennung hat (zum Beispiel eine sehr große Datei). Es wurde nichts geschrieben."
 }

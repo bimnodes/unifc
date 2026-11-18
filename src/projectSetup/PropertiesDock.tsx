@@ -226,7 +226,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('export.title'),
       icon: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5M12 15V3'],
       accent: ['#06b6d4', '#0891b2'],
-      content: <ExportView />,
+      content: <ExportView ifcBytes={ifcBytes} />,
     },
     {
       id: 'connect',

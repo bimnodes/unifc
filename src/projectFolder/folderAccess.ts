@@ -4,14 +4,14 @@
 //  - The folder is chosen by the person in the browser's own dialog; nothing is written before that, and the
 //    permission is asked for read AND write.
 //  - UniFC only adds a `unifc/` folder inside it (plus a tiny `unifc.json`). Whatever was there stays untouched.
-//  - Nothing is ever deleted: this module never calls removeEntry.
+//  - Nothing is ever deleted: this module never calls removeEntry. The manifest unifc.json cannot be overwritten by a save.
 //  - An existing file is replaced only when the caller says so after the person confirmed it, and a failed write
 //    leaves the old content in place (the browser publishes the new content only on close()).
 //  - Every failure comes back as a code, never as an exception: the screen has a message for each one.
 // Firefox and Safari have no folder picker: `pickProjectFolder` answers `unsupported` and the app keeps working with
 // the ordinary open / download of IFC files.
 
-export type FolderErrorCode = 'unsupported' | 'cancelled' | 'denied' | 'name-taken' | 'foreign-manifest' | 'invalid-name' | 'exists' | 'declined' | 'write-failed'
+export type FolderErrorCode = 'unsupported' | 'cancelled' | 'denied' | 'name-taken' | 'foreign-manifest' | 'invalid-name' | 'protected' | 'exists' | 'declined' | 'write-failed' | 'no-project'
 
 export interface FileHandle {
   kind: 'file'
@@ -81,7 +81,7 @@ export interface PrepareReady {
   existingProjectEntries: number
 }
 
-export type PrepareResult = PrepareReady | { ok: false; code: Exclude<FolderErrorCode, 'unsupported' | 'cancelled' | 'exists' | 'declined' | 'invalid-name'> }
+export type PrepareResult = PrepareReady | { ok: false; code: Exclude<FolderErrorCode, 'unsupported' | 'cancelled' | 'exists' | 'declined' | 'invalid-name' | 'protected' | 'no-project'> }
 
 async function countEntries(folder: DirHandle): Promise<number> {
   let count = 0
@@ -94,7 +94,8 @@ const manifestText = () => `${JSON.stringify({ app: 'UniFC', format: MANIFEST_FO
 function isOurManifest(text: string): boolean {
   try {
     const value = JSON.parse(text) as { app?: unknown; format?: unknown }
-    return value.app === 'UniFC' && typeof value.format === 'number' && value.format <= MANIFEST_FORMAT
+    // The version must be a whole number this UniFC knows: 1.5, 0, -1, "1" or a newer one are not ours to touch
+    return value.app === 'UniFC' && typeof value.format === 'number' && Number.isInteger(value.format) && value.format >= 1 && value.format <= MANIFEST_FORMAT
   } catch {
     return false
   }
@@ -165,7 +166,7 @@ async function writeWhole(handle: FileHandle, data: Uint8Array): Promise<boolean
 
 export type SavePolicy = 'create-only' | 'replace'
 
-export type SaveResult = { ok: true; replaced: boolean } | { ok: false; code: 'invalid-name' | 'exists' | 'declined' | 'denied' | 'write-failed' }
+export type SaveResult = { ok: true; replaced: boolean } | { ok: false; code: 'invalid-name' | 'protected' | 'exists' | 'declined' | 'denied' | 'write-failed' }
 
 // A plain file name: no folders, no `..`, nothing the file system could read as a path
 export const isPlainFileName = (name: string): boolean =>
@@ -182,6 +183,9 @@ export async function saveInProjectFolder(
   confirmReplace?: (name: string) => Promise<boolean> | boolean
 ): Promise<SaveResult> {
   if (!isPlainFileName(name)) return { ok: false, code: 'invalid-name' }
+  // The manifest is written only by prepareProjectFolder: never through the generic save, whatever the policy.
+  // Compared without case: Windows and macOS folders treat UNIFC.JSON and unifc.json as the same file.
+  if (name.toLowerCase() === MANIFEST_FILE) return { ok: false, code: 'protected' }
 
   try {
     let existing: FileHandle | null = null

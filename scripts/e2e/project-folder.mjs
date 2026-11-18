@@ -172,6 +172,13 @@ async function chromiumCases(browser, lang) {
   const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
   if (!download.suggestedFilename().endsWith('.ifc')) fail(`unexpected download ${download.suggestedFilename()}`)
 
+  // 8. Another project in the same tab does not inherit the folder: it starts without one, and the button asks again
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  const second = await toExportTab(page, lang)
+  same(await phase(second.card), 'idle', 'a new project starts without the folder of the previous one')
+  same(await second.card.getByRole('button').textContent(), say('folder.choose'), 'button asks for a folder again')
+  if (((await second.card.textContent()) ?? '').includes('with-data')) fail('the new project shows the folder of the previous one')
+
   await context.close()
   return errors
 }

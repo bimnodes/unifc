@@ -690,5 +690,6 @@
   "folder.error.denied": "Access to the folder was not allowed. Choose it again and allow editing, or keep working without a project folder.",
   "folder.error.name-taken": "This folder contains a file called “unifc”. It was not changed. Rename it or choose another folder.",
   "folder.error.foreign-manifest": "The “unifc” folder has a “unifc.json” file that does not come from this UniFC version. It was not changed. Choose another folder.",
-  "folder.error.write-failed": "Could not write in the folder (disk full, read-only or folder no longer reachable). Nothing was deleted. Check the folder and try again."
+  "folder.error.write-failed": "Could not write in the folder (disk full, read-only or folder no longer reachable). Nothing was deleted. Check the folder and try again.",
+  "folder.error.no-project": "A folder cannot be linked to this project because it has no stable project identifier (for example a very large file). Nothing was written."
 }

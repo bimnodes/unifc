@@ -34,7 +34,7 @@ test('every message the journey state can show exists in all three languages', (
 // Every state the project folder card can show (src/projectFolder): the codes of a failed folder, and the messages around them
 test('every message of the project folder card exists in all three languages', () => {
   const keys = ['folder.title', 'folder.hint', 'folder.choose', 'folder.change', 'folder.working', 'folder.unsupported', 'folder.note', 'folder.ready.created', 'folder.ready.existing', 'folder.ready.kept']
-  const failed = ['denied', 'name-taken', 'foreign-manifest', 'write-failed'].map(code => `folder.error.${code}`)
+  const failed = ['denied', 'name-taken', 'foreign-manifest', 'write-failed', 'no-project'].map(code => `folder.error.${code}`)
 
   for (const [language, messages] of Object.entries({ de, en, es })) {
     assert.deepEqual([...keys, ...failed].filter(key => !(key in messages)), [], `${language} lacks a message`)

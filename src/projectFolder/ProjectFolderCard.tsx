@@ -1,11 +1,13 @@
-import type { JSX } from 'react'
+import { useEffect, type JSX } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
-import { chooseProjectFolder, folderSupported, useFolderState } from './projectFolderStore.ts'
+import { chooseProjectFolder, dropForeignFolder, folderSupported, useFolderState } from './projectFolderStore.ts'
 
 // Export tab: where the person chooses the folder of the project on their own disk
-export function ProjectFolderCard(): JSX.Element {
+// `projectId`: GlobalId of the open project. A folder chosen for another project is dropped when this one shows.
+export function ProjectFolderCard({ projectId }: { projectId: string }): JSX.Element {
   const { t } = useLanguage()
-  const state = useFolderState()
+  const state = useFolderState(projectId)
+  useEffect(() => void dropForeignFolder(projectId), [projectId])
   const supported = folderSupported()
 
   const message = (): string => {
@@ -29,7 +31,7 @@ export function ProjectFolderCard(): JSX.Element {
         {message()}
       </p>
       {supported && (
-        <button className="ps-folder-btn" disabled={state.phase === 'working'} onClick={() => void chooseProjectFolder()}>
+        <button className="ps-folder-btn" disabled={state.phase === 'working'} onClick={() => void chooseProjectFolder(projectId)}>
           {t(state.phase === 'ready' ? 'folder.change' : 'folder.choose')}
         </button>
       )}
