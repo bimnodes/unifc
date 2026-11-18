@@ -68,7 +68,7 @@ La File System Access API **no ofrece creación exclusiva** (`getFileHandle({cre
 | `read`, `list`, `exists` | Lectura | Una lista no es una instantánea: puede cambiar mientras se recorre |
 | *(no existe `delete`)* | — | — |
 
-El adaptador **declara sus capacidades** (`exclusiveCreate: 'process-local'`, `atomicWrite: 'per-file'`, `durability: 'none'`) y el resto del sistema las consulta en vez de suponerlas. Consecuencias: (a) los blobs son direccionados por contenido, así que una colisión de nombre con el mismo hash es **benigna** y con distinto hash es **detectable** al verificar; (b) los commits llevan generación y hash en el nombre y las bifurcaciones se **detectan** a posteriori, no se evitan; (c) quien necesite exclusión real entre procesos (colaboración) tendrá que usar un servicio, no el sistema de archivos.
+El adaptador **declara sus capacidades** (`exclusiveCreate: 'none'`, `atomicWrite: 'per-file'`, `durability: 'none'`; refinado en P1-04a: el adaptador por sí solo **nunca** promete exclusividad, y la exclusión dentro de una pestaña o de un perfil de navegador viene del cerrojo —`memoryLocks` / `navigator.locks`—, no del adaptador) y el resto del sistema las consulta en vez de suponerlas. Consecuencias: (a) los blobs son direccionados por contenido, así que una colisión de nombre con el mismo hash es **benigna** y con distinto hash es **detectable** al verificar; (b) los commits llevan generación y hash en el nombre y las bifurcaciones se **detectan** a posteriori, no se evitan; (c) quien necesite exclusión real entre procesos (colaboración) tendrá que usar un servicio, no el sistema de archivos.
 
 ### 4.2 Confirmación lógica frente a durabilidad física (condición 3)
 

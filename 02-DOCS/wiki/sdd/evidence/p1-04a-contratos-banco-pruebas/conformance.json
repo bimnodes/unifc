@@ -1,0 +1,403 @@
+[
+  {
+    "target": "Simulated file system (Node)",
+    "available": true,
+    "locks": "memory",
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      }
+    ]
+  },
+  {
+    "target": "FSA adapter on fake handles (Node)",
+    "available": true,
+    "locks": "memory",
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      }
+    ]
+  },
+  {
+    "target": "OPFS in Chromium (158.0.8127.18)",
+    "available": true,
+    "locks": "web-locks",
+    "vectors": {
+      "empty": true,
+      "abc": true,
+      "millionA": true,
+      "canonical": true
+    },
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      }
+    ],
+    "crossTabLock": {
+      "kind": "web-locks",
+      "overlap": false,
+      "intervals": [
+        {
+          "name": "tab-1",
+          "start": 1795041048532.1,
+          "end": 1795041048832.6,
+          "kind": "web-locks"
+        },
+        {
+          "name": "tab-2",
+          "start": 1795041048833.5999,
+          "end": 1795041049143.5,
+          "kind": "web-locks"
+        }
+      ]
+    }
+  },
+  {
+    "target": "OPFS in Firefox (159.0)",
+    "available": true,
+    "locks": "web-locks",
+    "vectors": {
+      "empty": true,
+      "abc": true,
+      "millionA": true,
+      "canonical": true
+    },
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      }
+    ],
+    "crossTabLock": {
+      "kind": "web-locks",
+      "overlap": false,
+      "intervals": [
+        {
+          "name": "tab-1",
+          "start": 1795041052850,
+          "end": 1795041053151,
+          "kind": "web-locks"
+        },
+        {
+          "name": "tab-2",
+          "start": 1795041053151,
+          "end": 1795041053451,
+          "kind": "web-locks"
+        }
+      ]
+    }
+  },
+  {
+    "target": "OPFS in WebKit (27.2)",
+    "available": false,
+    "reason": "Error: page.evaluate: UnknownError: The operation failed for an unknown transient reason (e.g. out of memory)."
+  }
+]
