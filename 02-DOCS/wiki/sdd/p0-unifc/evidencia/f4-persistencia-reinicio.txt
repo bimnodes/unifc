@@ -1,0 +1,17 @@
+﻿== arranque 1
+== escritura antes del corte
+
+      "pass": true,
+        "status": "accepted",
+        "seq": 1,
+== kill -9 de workerd y wrangler
+== arranque 2 (mismo directorio de persistencia)
+== lectura tras reinicio
+      "pass": true,
+        "events": 1
+      "pass": true,
+        "status": "conflict",
+        "currentVersion": 1
+== hub parado
+
+

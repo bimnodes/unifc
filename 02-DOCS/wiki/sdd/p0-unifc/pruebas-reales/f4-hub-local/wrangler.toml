@@ -1,0 +1,16 @@
+# SOLO ENSAYO LOCAL (`wrangler dev --local`). Sin account_id, sin rutas, sin despliegue.
+name = "unifc-p0-hub-local"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "ProjectHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProjectHub"]
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "p0-local-only"

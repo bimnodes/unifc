@@ -31,11 +31,14 @@ def durable_atomic_write(path: Path, data: bytes):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
-    fd = os.open(str(path.parent), os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    # P0 (Windows): a directory cannot be opened with os.open() on Windows (PermissionError), so the
+    # directory fsync is POSIX-only. On NTFS durability of the rename rests on the filesystem journal.
+    if os.name != 'nt':
+        fd = os.open(str(path.parent), os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
 
 def blob_write(root: Path, content: bytes):

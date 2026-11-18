@@ -1,0 +1,7 @@
+{
+  "name": "unifc-p0-f4-hub-local",
+  "private": true,
+  "type": "module",
+  "description": "P0-F4: ensayo LOCAL (miniflare) de un Hub con Durable Object SQLite + R2. No crea recursos Cloudflare.",
+  "devDependencies": { "wrangler": "^4.0.0" }
+}
