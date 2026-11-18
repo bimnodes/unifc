@@ -12,8 +12,9 @@ import { entities, ref, refs } from './ifcStructure.ts'
 // Líneas de servicio válidas del catálogo, repartidas en varios grupos y subgrupos
 export const CATALOG_SELECTION = ['410.0.1', '410.0.2', '410.1.0', '420.0.0', '430.4.3', '490.6.1', '490.6.0']
 
-// Sustituye crypto.getRandomValues por un PRNG con semilla (mulberry32) para que newGuid() sea reproducible
-export function seedRandom(seed: number): void {
+// Ejecuta `run` con crypto.getRandomValues sustituido por un PRNG con semilla (mulberry32) para que newGuid() sea
+// reproducible. Restaura el descriptor original de globalThis.crypto al terminar, incluso si `run` lanza.
+export function withSeededRandom<T>(seed: number, run: () => T): T {
   let a = seed >>> 0
   const next = () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -22,33 +23,70 @@ export function seedRandom(seed: number): void {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
-    value: { getRandomValues: (array: Uint8Array) => (array.forEach((_value, i) => (array[i] = Math.floor(next() * 256))), array) },
+    value: {
+      getRandomValues: (array: Uint8Array) => (array.forEach((_value, i) => (array[i] = Math.floor(next() * 256))), array)
+    }
   })
+  try {
+    return run()
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'crypto', original)
+    else delete (globalThis as { crypto?: unknown }).crypto
+  }
 }
 
 // Proyecto ficticio: 1 sótano + 2 plantas, 2 planos con escala/página/offset, un adjunto, un modelo vinculado,
 // 2 actores y el catálogo elegido. Se genera con generateProjectIfc, o sea, con el formato real de UniFC.
 export function legacyProject(catalog: string[] = CATALOG_SELECTION): Uint8Array {
-  seedRandom(20261118)
-  return encodeText(
-    generateProjectIfc({
-      name: 'Proyecto Sintético P0',
-      language: 'de',
-      levels: build(1, 2, 'de'),
-      references: [
-        { name: 'EG_Grundriss.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 2, scale: 0.0125, offset: { x: 2.5, y: -1.25 } } },
-        { name: 'OG1_Grundriss.dxf', kind: 'attachment', levelName: '1. Obergeschoss', plan: { page: null, scale: 0.002, offset: { x: 0, y: 4 } } },
-        { name: "Gutachten d'Arc.docx", kind: 'attachment', levelName: 'Erdgeschoss' },
-        { name: 'Modelo_Arquitectura.ifc', kind: 'linked-model' },
-      ],
-      team: [
-        { ...EMPTY_CONTACT, role: 'client', roleLabel: 'Bauherr', name: 'Muster GmbH', city: 'Heidelberg', email: 'info@example.invalid' },
-        { ...EMPTY_CONTACT, role: 'architect', roleLabel: 'Architekt', name: 'Büro Beispiel', phone: '+49 000 000' },
-      ],
-      catalog,
-    })
+  return withSeededRandom(20261118, () =>
+    encodeText(
+      generateProjectIfc({
+        name: 'Proyecto Sintético P0',
+        language: 'de',
+        levels: build(1, 2, 'de'),
+        references: [
+          {
+            name: 'EG_Grundriss.pdf',
+            kind: 'attachment',
+            levelName: 'Erdgeschoss',
+            plan: { page: 2, scale: 0.0125, offset: { x: 2.5, y: -1.25 } }
+          },
+          {
+            name: 'OG1_Grundriss.dxf',
+            kind: 'attachment',
+            levelName: '1. Obergeschoss',
+            plan: { page: null, scale: 0.002, offset: { x: 0, y: 4 } }
+          },
+          {
+            name: "Gutachten d'Arc.docx",
+            kind: 'attachment',
+            levelName: 'Erdgeschoss'
+          },
+          { name: 'Modelo_Arquitectura.ifc', kind: 'linked-model' }
+        ],
+        team: [
+          {
+            ...EMPTY_CONTACT,
+            role: 'client',
+            roleLabel: 'Bauherr',
+            name: 'Muster GmbH',
+            city: 'Heidelberg',
+            email: 'info@example.invalid'
+          },
+          {
+            ...EMPTY_CONTACT,
+            role: 'architect',
+            roleLabel: 'Architekt',
+            name: 'Büro Beispiel',
+            phone: '+49 000 000'
+          }
+        ],
+        catalog
+      })
+    )
   )
 }
 
@@ -96,7 +134,12 @@ export function inventory(bytes: Uint8Array): Inventory {
     }
   }
 
-  return { guids, relations, dangling: [...dangling], statements: defined.size }
+  return {
+    guids,
+    relations,
+    dangling: [...dangling],
+    statements: defined.size
+  }
 }
 
 export interface Comparison {
@@ -109,7 +152,14 @@ export interface Comparison {
 }
 
 export function compare(before: Inventory, after: Inventory): Comparison {
-  const out: Comparison = { keptGuids: [], changedGuids: [], lostObjects: [], keptRelations: [], changedRelations: [], lostRelations: [] }
+  const out: Comparison = {
+    keptGuids: [],
+    changedGuids: [],
+    lostObjects: [],
+    keptRelations: [],
+    changedRelations: [],
+    lostRelations: []
+  }
   for (const [key, guid] of before.guids) {
     const now = after.guids.get(key)
     if (now === undefined) out.lostObjects.push(key)
