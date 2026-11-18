@@ -1,0 +1,152 @@
+// Runs the storage-contract conformance suite (src/projectFolder/storage/conformance.ts) over every target and writes the evidence:
+//
+//   simulated file system ......... Node
+//   FSA adapter on fake handles ... Node
+//   FSA adapter over OPFS ......... Chromium, Firefox, WebKit (real browsers, real Web Locks)
+//
+// Needs the dev server (`npm run dev`) because the browsers load the TypeScript modules from it.
+//
+//   node scripts/e2e/storage-conformance.mjs [--url http://localhost:5173] [--out <folder>]
+//
+// Writes conformance.json and conformance.md into --out (default: the P1-04a evidence folder). Exits 1 if any case fails on a target
+// that could run; a browser whose OPFS is unusable (WebKit under Playwright on Windows, as in P0) is recorded as UNAVAILABLE.
+
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium, firefox, webkit } from 'playwright'
+import { FakeDir } from '../../src/projectFolder/folderFakeFs.ts'
+import { CONFORMANCE, runConformance } from '../../src/projectFolder/storage/conformance.ts'
+import { createFsaAdapter } from '../../src/projectFolder/storage/fsaAdapter.ts'
+import { memoryLocks } from '../../src/projectFolder/storage/locks.ts'
+import { SimFs } from '../../src/projectFolder/storage/simFs.ts'
+
+const args = process.argv.slice(2)
+const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
+const url = option('--url', 'http://localhost:5173')
+const out = option('--out', '02-DOCS/wiki/sdd/evidence/p1-04a-contratos-banco-pruebas')
+
+// What runs inside the page: no outside names, because Playwright serializes it
+async function inBrowser() {
+  const { runConformance } = await import('/src/projectFolder/storage/conformance.ts')
+  const { createFsaAdapter } = await import('/src/projectFolder/storage/fsaAdapter.ts')
+  const { bestLocks } = await import('/src/projectFolder/storage/locks.ts')
+
+  const root = await navigator.storage.getDirectory()
+  const base = await root.getDirectoryHandle(`unifc-conformance-${crypto.randomUUID()}`, { create: true })
+  let n = 0
+  const fresh = async () => createFsaAdapter(await base.getDirectoryHandle(`case-${++n}`, { create: true }))
+  const locks = bestLocks()
+  const cases = await runConformance(fresh, { locks })
+
+  // The official SHA-256 vectors and the canonical JSON, in the browser's own Web Crypto and JS engine
+  const { sha256, sha256Text } = await import('/src/projectFolder/storage/sha256.ts')
+  const { canonicalize } = await import('/src/projectFolder/storage/canonicalJson.ts')
+  const vectors = {
+    empty: (await sha256Text('')) === 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    abc: (await sha256Text('abc')) === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    millionA: (await sha256(new Uint8Array(1_000_000).fill(97))) === 'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0',
+    canonical: canonicalize({ b: 1, a: [true, null, 'é'] }) === '{"a":[true,null,"é"],"b":1}',
+  }
+  // The test cleans its own mess with the browser's API; the product contract has no delete on purpose
+  await root.removeEntry(base.name, { recursive: true }).catch(() => {})
+  return { cases, locks: locks.kind, vectors }
+}
+
+// Two tabs of the same browser take the same lock at the same time: the work must not overlap
+async function crossTabLock(context, page) {
+  const second = await context.newPage()
+  await second.goto(url)
+  const work = target =>
+    target.evaluate(async name => {
+      const { bestLocks } = await import('/src/projectFolder/storage/locks.ts')
+      const locks = bestLocks()
+      const interval = { name }
+      await locks.run('conformance-cross-tab', async () => {
+        interval.start = performance.timeOrigin + performance.now()
+        await new Promise(resolve => setTimeout(resolve, 300))
+        interval.end = performance.timeOrigin + performance.now()
+      })
+      return { ...interval, kind: locks.kind }
+    }, target === page ? 'tab-1' : 'tab-2')
+  const [a, b] = await Promise.all([work(page), work(second)])
+  await second.close()
+  const [first, last] = [a, b].sort((x, y) => x.start - y.start)
+  return { kind: a.kind, overlap: last.start < first.end - 1, intervals: [a, b] }
+}
+
+const results = []
+
+const node = async (target, fresh) => {
+  const cases = await runConformance(fresh, { locks: memoryLocks() })
+  results.push({ target, available: true, locks: 'memory', cases })
+}
+await node('Simulated file system (Node)', async () => new SimFs().adapter())
+await node('FSA adapter on fake handles (Node)', async () => createFsaAdapter(new FakeDir('root')))
+
+for (const [name, type] of [['Chromium', chromium], ['Firefox', firefox], ['WebKit', webkit]]) {
+  let browser
+  try {
+    browser = await type.launch()
+  } catch (error) {
+    results.push({ target: `OPFS in ${name}`, available: false, reason: `browser not installed: ${String(error).split('\n')[0]}` })
+    continue
+  }
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  try {
+    await page.goto(url)
+    const { cases, locks, vectors } = await page.evaluate(inBrowser)
+    const entry = { target: `OPFS in ${name} (${browser.version()})`, available: true, locks, vectors, cases }
+    if (locks === 'web-locks') entry.crossTabLock = await crossTabLock(context, page)
+    results.push(entry)
+  } catch (error) {
+    results.push({ target: `OPFS in ${name} (${browser.version()})`, available: false, reason: String(error).split('\n')[0].slice(0, 300) })
+  }
+  await browser.close()
+}
+
+// ---- Evidence ---------------------------------------------------------------------------------------------------------------
+await mkdir(out, { recursive: true })
+await writeFile(join(out, 'conformance.json'), `${JSON.stringify(results, null, 2)}\n`)
+
+const mark = (entry, id) => {
+  if (!entry.available) return 'N/A'
+  const found = entry.cases.find(item => item.id === id)
+  return found?.status === 'pass' ? 'PASS' : 'FAIL'
+}
+const lines = [
+  '# Storage contract v1 — conformance results',
+  '',
+  `Generated by \`scripts/e2e/storage-conformance.mjs\` against ${url}. Same battery (${CONFORMANCE.length} cases) over every target.`,
+  '',
+  `| Case | ${results.map(entry => entry.target).join(' | ')} |`,
+  `|---|${results.map(() => '---').join('|')}|`,
+  ...CONFORMANCE.map(testCase => `| ${testCase.id} ${testCase.title} | ${results.map(entry => mark(entry, testCase.id)).join(' | ')} |`),
+  '',
+  '## Targets that could not run',
+  ...results.filter(entry => !entry.available).map(entry => `- **${entry.target}**: UNAVAILABLE — ${entry.reason}`),
+  ...(results.some(entry => !entry.available) ? [] : ['- none']),
+  '',
+  '## Locks and the limit of exclusion',
+  ...results.filter(entry => entry.available).map(entry => `- ${entry.target}: lock provider \`${entry.locks}\`${entry.crossTabLock ? `; two tabs on the same lock overlapped: **${entry.crossTabLock.overlap}**` : ''}`),
+  ...results.filter(entry => entry.vectors).map(entry => `- ${entry.target}: SHA-256 vectors and canonical JSON in the browser: ${Object.entries(entry.vectors).map(([k, good]) => `${k}=${good ? 'ok' : 'FAIL'}`).join(', ')}`),
+  '',
+  'Not covered by this suite, and not claimed: fault injection, crashes and power loss (only the simulator can do them: `simFs.test.ts`),',
+  'writers in other browsers or computers, durability (no fsync), and real user-chosen folders (needs a human click: plan D6).',
+]
+await writeFile(join(out, 'conformance.md'), `${lines.join('\n')}\n`)
+
+let failed = false
+for (const entry of results) {
+  if (!entry.available) {
+    console.log(`${entry.target}: UNAVAILABLE (${entry.reason})`)
+    continue
+  }
+  const bad = entry.cases.filter(item => item.status !== 'pass')
+  console.log(`${entry.target}: ${entry.cases.length - bad.length}/${entry.cases.length} pass${entry.crossTabLock ? `, cross-tab lock overlap=${entry.crossTabLock.overlap}` : ''}`)
+  for (const item of bad) console.log(`  FAIL ${item.id}: ${item.detail}`)
+  if (entry.vectors) console.log(`  vectors: ${JSON.stringify(entry.vectors)}`)
+  if (bad.length > 0 || entry.crossTabLock?.overlap || (entry.vectors && Object.values(entry.vectors).some(good => !good))) failed = true
+}
+console.log(failed ? 'FAILED' : 'OK')
+process.exit(failed ? 1 : 0)
