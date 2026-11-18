@@ -676,5 +676,19 @@
   "structure.removeConfirm": "¿Eliminar el nivel «{name}» con sus {rooms} habitaciones y {elements} elementos? Se puede deshacer cerrando sin guardar.",
   "structure.newLevelName": "Nivel {n}",
   "viewer.zoomAll": "Zoom a todo",
-  "viewer.planFailed": "No se pudo dibujar «{name}»: {reason}"
+  "viewer.planFailed": "No se pudo dibujar «{name}»: {reason}",
+  "folder.title": "Carpeta del proyecto",
+  "folder.hint": "Elija la carpeta de su equipo donde debe vivir el proyecto. UniFC solo añade allí una subcarpeta «unifc»; los archivos existentes no se tocan.",
+  "folder.choose": "Elegir carpeta",
+  "folder.change": "Elegir otra carpeta",
+  "folder.working": "Preparando la carpeta…",
+  "folder.unsupported": "Este navegador no puede abrir carpetas (Firefox, Safari). Todo sigue funcionando como hasta ahora: abrir archivos IFC y guardarlos como descarga. Para usar una carpeta de proyecto, use Chrome o Edge.",
+  "folder.note": "UniFC nunca borra archivos de esta carpeta ni sobrescribe nada sin su confirmación. Guardar archivos IFC funciona como antes.",
+  "folder.ready.created": "La carpeta «{name}» está lista: se creó la subcarpeta «unifc».",
+  "folder.ready.existing": "La carpeta «{name}» está lista: «unifc» ya existía y se reutiliza.",
+  "folder.ready.kept": "{count} elementos existentes se dejaron sin tocar.",
+  "folder.error.denied": "No se permitió el acceso a la carpeta. Elíjala de nuevo y permita la edición, o siga trabajando sin carpeta de proyecto.",
+  "folder.error.name-taken": "Esta carpeta contiene un archivo llamado «unifc». No se modificó. Renómbrelo o elija otra carpeta.",
+  "folder.error.foreign-manifest": "La carpeta «unifc» tiene un archivo «unifc.json» que no procede de esta versión de UniFC. No se modificó. Elija otra carpeta.",
+  "folder.error.write-failed": "No se pudo escribir en la carpeta (disco lleno, solo lectura o carpeta inaccesible). No se borró nada. Compruebe la carpeta e inténtelo de nuevo."
 }

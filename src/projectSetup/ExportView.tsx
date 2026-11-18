@@ -1,5 +1,6 @@
 import { useLanguage } from '../hooks/useLanguage'
 import type { JSX } from 'react'
+import { ProjectFolderCard } from '../projectFolder/ProjectFolderCard'
 
 export function ExportView(): JSX.Element {
   const { t } = useLanguage()
@@ -18,22 +19,25 @@ export function ExportView(): JSX.Element {
   }
 
   return (
-    <div className="ps-card ps-export">
-      <div className="ps-export-grid">
-        {formats.map(format => (
-          <button
-            key={format.id}
-            className="ps-export-btn"
-            onClick={() => handleExport(format.id)}
-            title={t(`export.format.${format.id}.desc`)}
-          >
-            <div className="ps-export-badge">{renderFormatIcon(format.id)}</div>
-            <span className="ps-export-label">{format.label}</span>
-            <span className="ps-export-arrow">⟶</span>
-          </button>
-        ))}
+    <>
+      <ProjectFolderCard />
+      <div className="ps-card ps-export">
+        <div className="ps-export-grid">
+          {formats.map(format => (
+            <button
+              key={format.id}
+              className="ps-export-btn"
+              onClick={() => handleExport(format.id)}
+              title={t(`export.format.${format.id}.desc`)}
+            >
+              <div className="ps-export-badge">{renderFormatIcon(format.id)}</div>
+              <span className="ps-export-label">{format.label}</span>
+              <span className="ps-export-arrow">⟶</span>
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 

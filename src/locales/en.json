@@ -676,5 +676,19 @@
   "structure.removeConfirm": "Remove level “{name}” with its {rooms} rooms and {elements} elements? You can undo it by closing without saving.",
   "structure.newLevelName": "Level {n}",
   "viewer.zoomAll": "Zoom all",
-  "viewer.planFailed": "Could not draw “{name}”: {reason}"
+  "viewer.planFailed": "Could not draw “{name}”: {reason}",
+  "folder.title": "Project folder",
+  "folder.hint": "Choose the folder on your computer where the project should live. UniFC only adds a “unifc” subfolder there; existing files stay untouched.",
+  "folder.choose": "Choose folder",
+  "folder.change": "Choose another folder",
+  "folder.working": "Preparing the folder…",
+  "folder.unsupported": "This browser cannot open folders (Firefox, Safari). Everything keeps working as before: open IFC files and save them as a download. To use a project folder, use Chrome or Edge.",
+  "folder.note": "UniFC never deletes files in this folder and never overwrites anything without your confirmation. Saving IFC files works as before.",
+  "folder.ready.created": "Folder “{name}” is ready: the “unifc” subfolder was created.",
+  "folder.ready.existing": "Folder “{name}” is ready: “unifc” already existed and is reused.",
+  "folder.ready.kept": "{count} existing entries were left untouched.",
+  "folder.error.denied": "Access to the folder was not allowed. Choose it again and allow editing, or keep working without a project folder.",
+  "folder.error.name-taken": "This folder contains a file called “unifc”. It was not changed. Rename it or choose another folder.",
+  "folder.error.foreign-manifest": "The “unifc” folder has a “unifc.json” file that does not come from this UniFC version. It was not changed. Choose another folder.",
+  "folder.error.write-failed": "Could not write in the folder (disk full, read-only or folder no longer reachable). Nothing was deleted. Check the folder and try again."
 }
