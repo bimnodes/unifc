@@ -1,0 +1,862 @@
+[
+  {
+    "target": "Simulated file system (Node)",
+    "available": true,
+    "locks": "memory",
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
+      }
+    ],
+    "blobCases": [
+      {
+        "id": "B01",
+        "title": "put then get returns the same bytes, verified: all 256 values, empty, and 1 MiB",
+        "status": "pass"
+      },
+      {
+        "id": "B02",
+        "title": "putting the same content again is idempotent: it finds the verified blob and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B03",
+        "title": "a blob that was never stored is not-found, and has() says false",
+        "status": "pass"
+      },
+      {
+        "id": "B04",
+        "title": "a corrupt blob is rejected as corrupt and left exactly as found; storing again writes another attempt and get returns the good one",
+        "status": "pass"
+      },
+      {
+        "id": "B05",
+        "title": "an empty file left by an interrupted attempt is ignored, never overwritten; the retry writes another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B06",
+        "title": "unexpected entries next to the attempts (a stray file, a folder) are ignored and reported, never touched",
+        "status": "pass"
+      },
+      {
+        "id": "B07",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
+        "status": "pass"
+      },
+      {
+        "id": "B08",
+        "title": "under a lock, several writers of the same content: one stores it, the rest find it verified; one attempt file",
+        "status": "pass"
+      },
+      {
+        "id": "B09",
+        "title": "writers of different content at the same time do not disturb each other",
+        "status": "pass"
+      },
+      {
+        "id": "B10",
+        "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
+      }
+    ],
+    "versionCases": [
+      {
+        "id": "V01",
+        "title": "an empty folder has no official version; the first save is generation 1, saved and verified; HEAD reads it back",
+        "status": "pass"
+      },
+      {
+        "id": "V02",
+        "title": "saves alternate the two HEAD slots, generations go up one by one, and the same bytes are unchanged",
+        "status": "pass"
+      },
+      {
+        "id": "V03",
+        "title": "an empty slot (what a cut leaves) does not hide the other: the older version stays official and the newer commit is pending",
+        "status": "pass"
+      },
+      {
+        "id": "V04",
+        "title": "a slot with content that is not a slot (damage) is never skipped: damaged-slot, and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V05",
+        "title": "a commit whose blob is corrupt is not accepted: newest-unverifiable, with the older version as data, not chosen",
+        "status": "pass"
+      },
+      {
+        "id": "V06",
+        "title": "a rival commit with the same generation is a fork: nothing is chosen and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V07",
+        "title": "under the shared lock, several saves at the same time are serialized: generations 1, 2, 3, no fork",
+        "status": "pass"
+      },
+      {
+        "id": "V08",
+        "title": "a content over the limit and an invalid input are refused before anything is written",
+        "status": "pass"
+      }
+    ]
+  },
+  {
+    "target": "FSA adapter on fake handles (Node)",
+    "available": true,
+    "locks": "memory",
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
+      }
+    ],
+    "blobCases": [
+      {
+        "id": "B01",
+        "title": "put then get returns the same bytes, verified: all 256 values, empty, and 1 MiB",
+        "status": "pass"
+      },
+      {
+        "id": "B02",
+        "title": "putting the same content again is idempotent: it finds the verified blob and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B03",
+        "title": "a blob that was never stored is not-found, and has() says false",
+        "status": "pass"
+      },
+      {
+        "id": "B04",
+        "title": "a corrupt blob is rejected as corrupt and left exactly as found; storing again writes another attempt and get returns the good one",
+        "status": "pass"
+      },
+      {
+        "id": "B05",
+        "title": "an empty file left by an interrupted attempt is ignored, never overwritten; the retry writes another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B06",
+        "title": "unexpected entries next to the attempts (a stray file, a folder) are ignored and reported, never touched",
+        "status": "pass"
+      },
+      {
+        "id": "B07",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
+        "status": "pass"
+      },
+      {
+        "id": "B08",
+        "title": "under a lock, several writers of the same content: one stores it, the rest find it verified; one attempt file",
+        "status": "pass"
+      },
+      {
+        "id": "B09",
+        "title": "writers of different content at the same time do not disturb each other",
+        "status": "pass"
+      },
+      {
+        "id": "B10",
+        "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
+      }
+    ],
+    "versionCases": [
+      {
+        "id": "V01",
+        "title": "an empty folder has no official version; the first save is generation 1, saved and verified; HEAD reads it back",
+        "status": "pass"
+      },
+      {
+        "id": "V02",
+        "title": "saves alternate the two HEAD slots, generations go up one by one, and the same bytes are unchanged",
+        "status": "pass"
+      },
+      {
+        "id": "V03",
+        "title": "an empty slot (what a cut leaves) does not hide the other: the older version stays official and the newer commit is pending",
+        "status": "pass"
+      },
+      {
+        "id": "V04",
+        "title": "a slot with content that is not a slot (damage) is never skipped: damaged-slot, and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V05",
+        "title": "a commit whose blob is corrupt is not accepted: newest-unverifiable, with the older version as data, not chosen",
+        "status": "pass"
+      },
+      {
+        "id": "V06",
+        "title": "a rival commit with the same generation is a fork: nothing is chosen and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V07",
+        "title": "under the shared lock, several saves at the same time are serialized: generations 1, 2, 3, no fork",
+        "status": "pass"
+      },
+      {
+        "id": "V08",
+        "title": "a content over the limit and an invalid input are refused before anything is written",
+        "status": "pass"
+      }
+    ]
+  },
+  {
+    "target": "OPFS in Chromium (158.0.8127.18)",
+    "available": true,
+    "locks": "web-locks",
+    "vectors": {
+      "empty": true,
+      "abc": true,
+      "millionA": true,
+      "canonical": true
+    },
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
+      }
+    ],
+    "blobCases": [
+      {
+        "id": "B01",
+        "title": "put then get returns the same bytes, verified: all 256 values, empty, and 1 MiB",
+        "status": "pass"
+      },
+      {
+        "id": "B02",
+        "title": "putting the same content again is idempotent: it finds the verified blob and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B03",
+        "title": "a blob that was never stored is not-found, and has() says false",
+        "status": "pass"
+      },
+      {
+        "id": "B04",
+        "title": "a corrupt blob is rejected as corrupt and left exactly as found; storing again writes another attempt and get returns the good one",
+        "status": "pass"
+      },
+      {
+        "id": "B05",
+        "title": "an empty file left by an interrupted attempt is ignored, never overwritten; the retry writes another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B06",
+        "title": "unexpected entries next to the attempts (a stray file, a folder) are ignored and reported, never touched",
+        "status": "pass"
+      },
+      {
+        "id": "B07",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
+        "status": "pass"
+      },
+      {
+        "id": "B08",
+        "title": "under a lock, several writers of the same content: one stores it, the rest find it verified; one attempt file",
+        "status": "pass"
+      },
+      {
+        "id": "B09",
+        "title": "writers of different content at the same time do not disturb each other",
+        "status": "pass"
+      },
+      {
+        "id": "B10",
+        "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
+      }
+    ],
+    "versionCases": [
+      {
+        "id": "V01",
+        "title": "an empty folder has no official version; the first save is generation 1, saved and verified; HEAD reads it back",
+        "status": "pass"
+      },
+      {
+        "id": "V02",
+        "title": "saves alternate the two HEAD slots, generations go up one by one, and the same bytes are unchanged",
+        "status": "pass"
+      },
+      {
+        "id": "V03",
+        "title": "an empty slot (what a cut leaves) does not hide the other: the older version stays official and the newer commit is pending",
+        "status": "pass"
+      },
+      {
+        "id": "V04",
+        "title": "a slot with content that is not a slot (damage) is never skipped: damaged-slot, and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V05",
+        "title": "a commit whose blob is corrupt is not accepted: newest-unverifiable, with the older version as data, not chosen",
+        "status": "pass"
+      },
+      {
+        "id": "V06",
+        "title": "a rival commit with the same generation is a fork: nothing is chosen and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V07",
+        "title": "under the shared lock, several saves at the same time are serialized: generations 1, 2, 3, no fork",
+        "status": "pass"
+      },
+      {
+        "id": "V08",
+        "title": "a content over the limit and an invalid input are refused before anything is written",
+        "status": "pass"
+      }
+    ],
+    "crossTabLock": {
+      "kind": "web-locks",
+      "overlap": false,
+      "overlapMs": -1,
+      "intervals": [
+        {
+          "name": "tab-1",
+          "start": 1795043853246.4,
+          "end": 1795043853551,
+          "kind": "web-locks"
+        },
+        {
+          "name": "tab-2",
+          "start": 1795043853551.7,
+          "end": 1795043853862.2998,
+          "kind": "web-locks"
+        }
+      ]
+    }
+  },
+  {
+    "target": "OPFS in Firefox (159.0)",
+    "available": true,
+    "locks": "web-locks",
+    "vectors": {
+      "empty": true,
+      "abc": true,
+      "millionA": true,
+      "canonical": true
+    },
+    "cases": [
+      {
+        "id": "C01",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
+        "status": "pass"
+      },
+      {
+        "id": "C02",
+        "title": "has no operation that deletes, moves or renames",
+        "status": "pass"
+      },
+      {
+        "id": "C03",
+        "title": "writeAtomic creates the folders in between and read returns the same bytes",
+        "status": "pass"
+      },
+      {
+        "id": "C04",
+        "title": "bytes come back identical: all 256 values, empty, and 200 KB, with the same SHA-256",
+        "status": "pass"
+      },
+      {
+        "id": "C05",
+        "title": "writeAtomic replaces an existing file whole; writing the same bytes twice is the same as once",
+        "status": "pass"
+      },
+      {
+        "id": "C06",
+        "title": "createIfAbsent creates a missing file",
+        "status": "pass"
+      },
+      {
+        "id": "C07",
+        "title": "createIfAbsent on an existing file writes nothing and says so",
+        "status": "pass"
+      },
+      {
+        "id": "C08",
+        "title": "createIfAbsent is idempotent: repeating it with the same bytes always ends in the same state",
+        "status": "pass"
+      },
+      {
+        "id": "C09",
+        "title": "reading or listing what is not there answers not-found",
+        "status": "pass"
+      },
+      {
+        "id": "C10",
+        "title": "exists tells file, directory and none; list gives direct children sorted, with their kind",
+        "status": "pass"
+      },
+      {
+        "id": "C11",
+        "title": "invalid paths are refused before anything is touched",
+        "status": "pass"
+      },
+      {
+        "id": "C12",
+        "title": "a file where a folder is expected, or a folder where a file is expected, answers type-mismatch",
+        "status": "pass"
+      },
+      {
+        "id": "C13",
+        "title": "the last writeAtomic wins when writes of the same file are sequential",
+        "status": "pass"
+      },
+      {
+        "id": "C14",
+        "title": "writes to different files at the same time all land",
+        "status": "pass"
+      },
+      {
+        "id": "C15",
+        "title": "under a lock, several createIfAbsent of the same file at the same time: exactly one creates it",
+        "status": "pass"
+      },
+      {
+        "id": "C16",
+        "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
+        "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
+      }
+    ],
+    "blobCases": [
+      {
+        "id": "B01",
+        "title": "put then get returns the same bytes, verified: all 256 values, empty, and 1 MiB",
+        "status": "pass"
+      },
+      {
+        "id": "B02",
+        "title": "putting the same content again is idempotent: it finds the verified blob and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B03",
+        "title": "a blob that was never stored is not-found, and has() says false",
+        "status": "pass"
+      },
+      {
+        "id": "B04",
+        "title": "a corrupt blob is rejected as corrupt and left exactly as found; storing again writes another attempt and get returns the good one",
+        "status": "pass"
+      },
+      {
+        "id": "B05",
+        "title": "an empty file left by an interrupted attempt is ignored, never overwritten; the retry writes another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B06",
+        "title": "unexpected entries next to the attempts (a stray file, a folder) are ignored and reported, never touched",
+        "status": "pass"
+      },
+      {
+        "id": "B07",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
+        "status": "pass"
+      },
+      {
+        "id": "B08",
+        "title": "under a lock, several writers of the same content: one stores it, the rest find it verified; one attempt file",
+        "status": "pass"
+      },
+      {
+        "id": "B09",
+        "title": "writers of different content at the same time do not disturb each other",
+        "status": "pass"
+      },
+      {
+        "id": "B10",
+        "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
+      }
+    ],
+    "versionCases": [
+      {
+        "id": "V01",
+        "title": "an empty folder has no official version; the first save is generation 1, saved and verified; HEAD reads it back",
+        "status": "pass"
+      },
+      {
+        "id": "V02",
+        "title": "saves alternate the two HEAD slots, generations go up one by one, and the same bytes are unchanged",
+        "status": "pass"
+      },
+      {
+        "id": "V03",
+        "title": "an empty slot (what a cut leaves) does not hide the other: the older version stays official and the newer commit is pending",
+        "status": "pass"
+      },
+      {
+        "id": "V04",
+        "title": "a slot with content that is not a slot (damage) is never skipped: damaged-slot, and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V05",
+        "title": "a commit whose blob is corrupt is not accepted: newest-unverifiable, with the older version as data, not chosen",
+        "status": "pass"
+      },
+      {
+        "id": "V06",
+        "title": "a rival commit with the same generation is a fork: nothing is chosen and saving is refused",
+        "status": "pass"
+      },
+      {
+        "id": "V07",
+        "title": "under the shared lock, several saves at the same time are serialized: generations 1, 2, 3, no fork",
+        "status": "pass"
+      },
+      {
+        "id": "V08",
+        "title": "a content over the limit and an invalid input are refused before anything is written",
+        "status": "pass"
+      }
+    ],
+    "crossTabLock": {
+      "kind": "web-locks",
+      "overlap": false,
+      "overlapMs": -2,
+      "intervals": [
+        {
+          "name": "tab-1",
+          "start": 1795043861665,
+          "end": 1795043861966,
+          "kind": "web-locks"
+        },
+        {
+          "name": "tab-2",
+          "start": 1795043861968,
+          "end": 1795043862269,
+          "kind": "web-locks"
+        }
+      ]
+    }
+  },
+  {
+    "target": "OPFS in WebKit (27.2)",
+    "available": false,
+    "optional": true,
+    "reason": "Error: page.evaluate: UnknownError: The operation failed for an unknown transient reason (e.g. out of memory)."
+  }
+]
