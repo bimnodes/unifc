@@ -1,6 +1,6 @@
 ---
 title: "P1-04b — Almacén de blobs inmutables"
-status: in-review
+status: shipped
 created: 2026-11-18
 author: bimnodes
 branch: feat/p1-04b-almacen-blobs
@@ -82,10 +82,13 @@ Commits, `HEAD`, recuperación operativa, migración del manifiesto, interfaz y 
 - [x] Revisión del PR #82: lectura acotada (contrato v2 aditivo) e identificadores de 128 bits
 - [x] Mediciones opcionales (1, 10, 50, 100, 250 MiB) y límite provisional
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta, conformidad en navegadores
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge por la persona responsable
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04b-almacen-blobs/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`), `conformance.json`/`.md`, `rendimiento.json`/`.md` y `bench-salida.txt`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …` y `npm run bench:blobs -- --url …`.
 
 ## Next step
 P1-04c (commit y puntero `HEAD`): condiciones en el informe de entrega de este PR.
+
+## Resultado
+Fusionado en `main` (PR #82, merge `b7997ce`); rama borrada. Siguiente entrega: P1-04c (`p1-04c-commits-head.md`).
