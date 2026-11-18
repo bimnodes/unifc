@@ -32,7 +32,7 @@ async function pdfjs() {
   return lib
 }
 
-async function openPdf(file: File) {
+export async function openPdf(file: File) {
   const lib = await pdfjs()
   // No scripts and no dynamic code: the file is only drawn
   const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableScripting: false } as any)
