@@ -1,7 +1,9 @@
 ---
 author: Claude
 branch: feat/pdf-resolucion-adaptativa
-status: implemented
+status: done
+merged: 2026-11-18
+pr: "#75"
 created: 2026-11-18
 ---
 
@@ -31,7 +33,7 @@ Objetivo: que la imagen siga el tamaño de la hoja, sin disparar la memoria ni e
 - [x] Límites de lado, área y memoria respetados para hojas pequeñas, grandes, muy anchas y cuadradas. _Verificado: `pdfResolution.test.ts` (5 tests)._
 - [x] El tiempo de dibujado no empeora de forma apreciable. _Verificado en navegador con `renderPlan`: 514 vs 497 ms, 446 vs 470 ms y 307 vs 294 ms; un escaneado de 28 MB tarda ~8,6 s antes y después (lo domina decodificar la imagen)._
 - [x] No se rompe nada existente. _Verificado: 279 tests, build, lint (13 avisos, los mismos de `main`) y E2E de la fase 3 del recorrido (planes, escala, reapertura) en verde._
-- [ ] Probado a mano en el navegador por el usuario con sus PDF.
+- [x] Probado a mano en el navegador por el usuario con sus PDF. _Confirmado por el usuario antes del merge._
 
 ## Evidence
 
@@ -53,4 +55,4 @@ La memoria por página sube de 5–7 MB a 32–47 MB; por eso la caché pasa a p
 
 ## Next
 
-Probar con los PDF del usuario. Si el zoom profundo sigue siendo un problema, abrir una FTD de renderizado por zoom.
+Cerrada el 2026-11-18 (PR #75): el usuario la probó con sus PDF y funciona bien. Si el zoom profundo sigue siendo un problema, abrir una FTD de renderizado por zoom.
