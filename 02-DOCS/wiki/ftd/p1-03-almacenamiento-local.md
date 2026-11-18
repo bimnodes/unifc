@@ -1,6 +1,6 @@
 ---
 title: "P1-03 — Adaptador de almacenamiento local y carpeta de proyecto"
-status: in-review
+status: shipped
 created: 2026-11-18
 author: bimnodes
 branch: feat/p1-03-almacenamiento-local
@@ -59,10 +59,13 @@ Historial inmutable, snapshots, sincronización colaborativa, recordar la carpet
 - [x] E2E `scripts/e2e/project-folder.mjs`: Chromium en de/en/es, Chromium sin selector, Firefox y WebKit reales
 - [x] Ajustes de la revisión: estado/handle coherentes, manifiesto protegido y versión entera, vínculo con el proyecto (12 pruebas nuevas, más un caso E2E de segundo proyecto)
 - [x] `tsc -b`, lint (0 errores, 13 avisos que ya existían), `npm test` (349: 346 OK, 3 todo, 0 fallos), build, E2E del recorrido
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge por la persona responsable
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-03-almacenamiento-local/` (tsc, lint, test, build, e2e-journey, e2e-project-folder; todos con `exit=0`).
 
 ## Next step
 Guardar el IFC dentro de `unifc/` con `saveInProjectFolder` (confirmación visible antes de reemplazar), y recordar la carpeta entre visitas con su permiso. Después, el historial inmutable y los snapshots.
+
+## Resultado
+Fusionado en `main` (PR #79, merge `0193713`); rama borrada. El siguiente paso (vinculación persistente, almacenamiento inmutable) está planificado en `02-DOCS/wiki/sdd/p1-04/`.
