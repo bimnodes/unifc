@@ -6,7 +6,7 @@
     "cases": [
       {
         "id": "C01",
-        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
         "status": "pass"
       },
       {
@@ -83,6 +83,16 @@
         "id": "C16",
         "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
         "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
       }
     ],
     "blobCases": [
@@ -118,7 +128,7 @@
       },
       {
         "id": "B07",
-        "title": "a wrong size, a malformed reference and a content over the limit are refused; the limit itself is allowed",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
         "status": "pass"
       },
       {
@@ -134,6 +144,16 @@
       {
         "id": "B10",
         "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
         "status": "pass"
       }
     ]
@@ -145,7 +165,7 @@
     "cases": [
       {
         "id": "C01",
-        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
         "status": "pass"
       },
       {
@@ -222,6 +242,16 @@
         "id": "C16",
         "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
         "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
       }
     ],
     "blobCases": [
@@ -257,7 +287,7 @@
       },
       {
         "id": "B07",
-        "title": "a wrong size, a malformed reference and a content over the limit are refused; the limit itself is allowed",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
         "status": "pass"
       },
       {
@@ -273,6 +303,16 @@
       {
         "id": "B10",
         "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
+        "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
         "status": "pass"
       }
     ]
@@ -290,7 +330,7 @@
     "cases": [
       {
         "id": "C01",
-        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
         "status": "pass"
       },
       {
@@ -367,6 +407,16 @@
         "id": "C16",
         "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
         "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
       }
     ],
     "blobCases": [
@@ -402,7 +452,7 @@
       },
       {
         "id": "B07",
-        "title": "a wrong size, a malformed reference and a content over the limit are refused; the limit itself is allowed",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
         "status": "pass"
       },
       {
@@ -419,6 +469,16 @@
         "id": "B10",
         "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
         "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
       }
     ],
     "crossTabLock": {
@@ -427,14 +487,14 @@
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795042260051.8,
-          "end": 1795042260353.4001,
+          "start": 1795042957029.3,
+          "end": 1795042957341.1,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795042260353.8,
-          "end": 1795042260669.2,
+          "start": 1795042957341.2,
+          "end": 1795042957652.0999,
           "kind": "web-locks"
         }
       ]
@@ -453,7 +513,7 @@
     "cases": [
       {
         "id": "C01",
-        "title": "declares the capabilities of contract v1 and claims nothing more than the honest ones",
+        "title": "declares the capabilities of contract v2 and claims nothing more than the honest ones",
         "status": "pass"
       },
       {
@@ -530,6 +590,16 @@
         "id": "C16",
         "title": "under a lock, createIfAbsent with the same bytes from many callers is idempotent (content-addressed case)",
         "status": "pass"
+      },
+      {
+        "id": "C17",
+        "title": "read with maxBytes refuses a file over the limit (too-large) without loading it, and reads one at or under it",
+        "status": "pass"
+      },
+      {
+        "id": "C18",
+        "title": "size tells the physical size without reading; not-found, type-mismatch and invalid-path as read does",
+        "status": "pass"
       }
     ],
     "blobCases": [
@@ -565,7 +635,7 @@
       },
       {
         "id": "B07",
-        "title": "a wrong size, a malformed reference and a content over the limit are refused; the limit itself is allowed",
+        "title": "a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed",
         "status": "pass"
       },
       {
@@ -582,6 +652,16 @@
         "id": "B10",
         "title": "inspect reports every attempt (valid, empty, wrong size, stray) and writes nothing",
         "status": "pass"
+      },
+      {
+        "id": "B11",
+        "title": "an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt",
+        "status": "pass"
+      },
+      {
+        "id": "B12",
+        "title": "a corrupt attempt bigger than its small reference is rejected by its physical size alone",
+        "status": "pass"
       }
     ],
     "crossTabLock": {
@@ -590,14 +670,14 @@
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795042265153,
-          "end": 1795042265454,
+          "start": 1795042962468,
+          "end": 1795042962768,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795042265453,
-          "end": 1795042265754,
+          "start": 1795042962770,
+          "end": 1795042963071,
           "kind": "web-locks"
         }
       ]

@@ -51,7 +51,7 @@ Referencias: informe P0 v0.2 (§4 navegadores, ADR-01, ADR-02, §8 plan P1, §9 
   lost+found/                 reservado; la recuperación solo lo lee
 ```
 
-**Blob.** Bytes + SHA-256 (`crypto.subtle`). **Ajuste de P1-04b (conflicto de rutas resuelto):** con `blobs/<aa>/<sha256>.bin` un corte dejaba un archivo vacío en la ruta final y reintentar obligaba a pisarlo. Ahora cada intento escribe un archivo **nuevo** (`<intento>` = 16 hex aleatorios) bajo la carpeta del hash; el blob existe cuando algún intento **verifica** (longitud y SHA-256). Los intentos vacíos, corruptos o ajenos se ignoran y se informan, **nunca se pisan, borran ni reparan**. Tras escribir se relee y se verifica. Detalle y límites en el FTD de P1-04b.
+**Blob.** Bytes + SHA-256 (`crypto.subtle`). **Ajuste de P1-04b (conflicto de rutas resuelto):** con `blobs/<aa>/<sha256>.bin` un corte dejaba un archivo vacío en la ruta final y reintentar obligaba a pisarlo. Ahora cada intento escribe un archivo **nuevo** (`<intento>` = 32 hex aleatorios = 128 bits) bajo la carpeta del hash; el blob existe cuando algún intento **verifica** (longitud y SHA-256). Los intentos vacíos, corruptos o ajenos se ignoran y se informan, **nunca se pisan, borran ni reparan**. Tras escribir se relee y se verifica. Detalle y límites en el FTD de P1-04b.
 
 **Commit.** JSON canónico (claves ordenadas, sin espacios variables): `format`, `projectId`, `instanceId`, `clientId`, `generation`, `parent` (hash del commit anterior o `null`), `ifc: { blob, size }`, `appVersion`. Su hash forma una cadena. El orden lo da la `generation`, no el reloj del equipo.
 

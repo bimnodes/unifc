@@ -1,4 +1,5 @@
-// P1-04a — Storage adapter contract, version 1.
+// P1-04a — Storage adapter contract. Version 2 (P1-04b): ADDITIVE over v1. `read` takes an optional `maxBytes` and `size` is new;
+// nothing of what v1 promised changed, and an adapter that only knows v1 cannot be used by the blob store.
 //
 // What an adapter over a folder (File System Access API, OPFS, or the simulated file system of the tests) may promise,
 // written down as honestly as the browsers allow (plan P1-04, §4.1). Nothing here is used by the product yet: the blob
@@ -13,7 +14,7 @@
 //    (`locks.ts`), not from the adapter.
 //  - No operation is durable against a crash of the operating system (no fsync in browsers), and `list` is not a snapshot.
 
-export const STORAGE_CONTRACT_VERSION = 1
+export const STORAGE_CONTRACT_VERSION = 2
 
 export interface StorageCapabilities {
   contractVersion: typeof STORAGE_CONTRACT_VERSION
@@ -27,6 +28,8 @@ export interface StorageCapabilities {
   crossFileAtomicity: false
   // The contract has no operation that removes, moves or renames
   hasDelete: false
+  // The physical size of a file can be asked, and read() can refuse a file over a limit, before anything is loaded into memory
+  boundedRead: true
 }
 
 // The only capabilities any adapter of this version may declare. A test checks that none claims more.
@@ -38,6 +41,7 @@ export const HONEST_CAPABILITIES: StorageCapabilities = {
   listIsSnapshot: false,
   crossFileAtomicity: false,
   hasDelete: false,
+  boundedRead: true,
 }
 
 export type StorageErrorCode =
@@ -45,6 +49,7 @@ export type StorageErrorCode =
   | 'not-found'
   | 'type-mismatch' // a folder where a file was expected, or the other way round
   | 'denied' // permission missing or revoked
+  | 'too-large' // read() was given a limit and the file is bigger; nothing was loaded
   | 'io-error' // disk full, read-only, folder gone, anything else
 
 export type StorageResult<T> = { ok: true; value: T } | { ok: false; code: StorageErrorCode; message?: string }
@@ -58,10 +63,17 @@ export interface DirEntry {
   kind: EntryKind
 }
 
+export interface ReadOptions {
+  // Refuse (`too-large`) a file whose physical size is over this many bytes, BEFORE loading it
+  maxBytes?: number
+}
+
 export interface StorageAdapter {
   readonly capabilities: StorageCapabilities
-  // Whole content of a file
-  read: (path: string) => Promise<StorageResult<Uint8Array>>
+  // Whole content of a file; with `maxBytes`, never more than that is loaded
+  read: (path: string, options?: ReadOptions) => Promise<StorageResult<Uint8Array>>
+  // Physical size in bytes of a file, without reading its content
+  size: (path: string) => Promise<StorageResult<number>>
   // 'none' when nothing is there
   exists: (path: string) => Promise<StorageResult<EntryKind | 'none'>>
   // Direct children, sorted by name (code units). Not a snapshot.

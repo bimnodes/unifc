@@ -12,10 +12,10 @@ const ref = async (data: Uint8Array): Promise<BlobRef> => ({ hash: await sha256(
 // Attempt names from a counter, so a test knows which file is which. `counter.n` can be shared across "reboots".
 const counter = () => {
   const state = { n: 0 }
-  return { state, next: () => (++state.n).toString(16).padStart(16, '0') }
+  return { state, next: () => (++state.n).toString(16).padStart(32, '0') }
 }
 const storeOn = (adapter: StorageAdapter, extra: BlobStoreOptions = {}, ids = counter()) => ({ store: createBlobStore(adapter, { locks: sharedMemoryLocks(), newAttemptId: ids.next, ...extra }), ids })
-const attemptPath = async (data: Uint8Array, n: number) => `${blobDirectory((await ref(data)).hash)}/${n.toString(16).padStart(16, '0')}.bin`
+const attemptPath = async (data: Uint8Array, n: number) => `${blobDirectory((await ref(data)).hash)}/${n.toString(16).padStart(32, '0')}.bin`
 const writeBoundaries = new Set(['mkdir', 'open', 'write', 'close', 'ack'])
 
 // ---- Basics ----------------------------------------------------------------------------------------------------------------
@@ -30,7 +30,7 @@ test('put guarda un bloque en blobs/<aa>/<sha256>/<intento>.bin y get lo devuelv
   assert.ok(put.ok)
   assert.deepEqual([put.ref, put.status, put.recoveredAfterError], [expected, 'stored', false])
   assert.ok(isBlobHash(expected.hash))
-  assert.deepEqual(Object.keys(fs.state()).filter(key => !key.endsWith('/')), [`${BLOB_ROOT}/${expected.hash.slice(0, 2)}/${expected.hash}/0000000000000001.bin`])
+  assert.deepEqual(Object.keys(fs.state()).filter(key => !key.endsWith('/')), [`${BLOB_ROOT}/${expected.hash.slice(0, 2)}/${expected.hash}/00000000000000000000000000000001.bin`])
 
   const got = await store.get(expected)
   assert.ok(got.ok)
@@ -109,7 +109,7 @@ test('un bloque corrupto (un bit cambiado) se rechaza con «corrupt» y queda ex
   const damaged = fs.digest()
 
   const got = await store.get(put.ref)
-  assert.deepEqual([got.ok, !got.ok && got.code, got.ignored], [false, 'corrupt', [{ name: '0000000000000001.bin', reason: 'hash-mismatch' }]])
+  assert.deepEqual([got.ok, !got.ok && got.code, got.ignored], [false, 'corrupt', [{ name: '00000000000000000000000000000001.bin', reason: 'hash-mismatch' }]])
   assert.deepEqual(await store.has(put.ref), { ok: true, value: false })
   assert.deepEqual(fs.digest(), damaged, 'ni sobrescrito, ni borrado, ni reparado')
 })
@@ -151,12 +151,12 @@ test('guardar de nuevo junto a un bloque corrupto escribe OTRO intento y get dev
 
   const second = await store.put(data)
   assert.ok(second.ok && second.status === 'stored')
-  assert.deepEqual(second.ignored, [{ name: '0000000000000001.bin', reason: 'hash-mismatch' }])
+  assert.deepEqual(second.ignored, [{ name: '00000000000000000000000000000001.bin', reason: 'hash-mismatch' }])
   assert.equal(fs.digest()[corruptPath], corruptBytes, 'el corrupto no se tocó')
   const got = await store.get(second.ref)
   assert.ok(got.ok)
   assert.deepEqual(got.bytes, data)
-  assert.equal(got.attempt, '0000000000000002.bin')
+  assert.equal(got.attempt, '00000000000000000000000000000002.bin')
 })
 
 test('entradas inesperadas (una carpeta, un archivo con otro nombre, contenido ajeno) se ignoran, se informan y no se tocan', async () => {
@@ -167,12 +167,12 @@ test('entradas inesperadas (una carpeta, un archivo con otro nombre, contenido a
   const dir = blobDirectory(target.hash)
   fs.seed(`${dir}/notas.txt`, 'no soy un intento')
   fs.seed(`${dir}/sub/otro.bin`, 'carpeta intrusa')
-  fs.seed(`${dir}/ffffffffffffffff.bin`, 'contenido de otro bloque con nombre de intento')
+  fs.seed(`${dir}/ffffffffffffffffffffffffffffffff.bin`, 'contenido de otro bloque con nombre de intento')
   const before = fs.digest()
 
   const put = await store.put(data)
   assert.ok(put.ok && put.status === 'stored')
-  assert.deepEqual(put.ignored.map(item => `${item.name}:${item.reason}`).sort(), ['ffffffffffffffff.bin:size-mismatch', 'notas.txt:unexpected-entry', 'sub:unexpected-entry'])
+  assert.deepEqual(put.ignored.map(item => `${item.name}:${item.reason}`).sort(), ['ffffffffffffffffffffffffffffffff.bin:size-mismatch', 'notas.txt:unexpected-entry', 'sub:unexpected-entry'])
   for (const [path, hex] of Object.entries(before)) assert.equal(fs.digest()[path], hex, `${path} cambió`)
 })
 
@@ -182,7 +182,8 @@ test('lo que lee y escribe el almacén: solo createIfAbsent para escribir (jamá
   const inner = fs.adapter()
   const spy: StorageAdapter = {
     capabilities: inner.capabilities,
-    read: path => (calls.push('read'), inner.read(path)),
+    read: (path, options) => (calls.push('read'), inner.read(path, options)),
+    size: path => (calls.push('size'), inner.size(path)),
     exists: path => (calls.push('exists'), inner.exists(path)),
     list: path => (calls.push('list'), inner.list(path)),
     writeAtomic: (path, data) => (calls.push('writeAtomic'), inner.writeAtomic(path, data)),
@@ -219,7 +220,7 @@ test('corte en CADA frontera de put: el reintento termina, verifica, y no toca n
       assert.ok(retry.ok, `${crashedAt.boundary}: ${JSON.stringify(retry)}`)
       assert.deepEqual(await storeOn(fs.adapter()).store.has(target), { ok: true, value: true })
       for (const [path, hex] of Object.entries(afterCut)) assert.equal(fs.digest()[path], hex, `${crashedAt.boundary}: ${path} cambió`)
-      left[crashedAt.boundary] = `${Object.keys(afterCut).length} archivo(s) tras el corte → ${retry.status}${retry.attempt === '0000000000000001.bin' ? '' : ' (otro intento)'}`
+      left[crashedAt.boundary] = `${Object.keys(afterCut).length} archivo(s) tras el corte → ${retry.status}${retry.attempt === '00000000000000000000000000000001.bin' ? '' : ' (otro intento)'}`
     }
   )
 
@@ -234,7 +235,7 @@ test('corte en cada frontera cuando el bloque ya existe: solo hay lecturas, y na
   const target = await ref(data)
   const seeded = () => {
     const fs = new SimFs()
-    fs.seed(`${blobDirectory(target.hash)}/0000000000000001.bin`, data)
+    fs.seed(`${blobDirectory(target.hash)}/00000000000000000000000000000001.bin`, data)
     return fs
   }
   const expected = seeded().digest()
@@ -257,7 +258,7 @@ test('un archivo vacío dejado por un corte jamás se sobrescribe: el reintento 
   const { store } = storeOn(fs.adapter())
   const retry = await store.put(data)
   assert.ok(retry.ok && retry.status === 'stored')
-  assert.deepEqual(retry.ignored, [{ name: '0000000000000001.bin', reason: 'empty' }])
+  assert.deepEqual(retry.ignored, [{ name: '00000000000000000000000000000001.bin', reason: 'empty' }])
   assert.equal(fs.text(emptyPath), '', 'el vacío sigue igual')
   assert.equal(fs.text(await attemptPath(data, 2)), 'interrumpido')
 })
@@ -271,7 +272,7 @@ test('resultado desconocido (el dato se publicó y el llamador recibe un error):
   const put = await store.put(data)
 
   assert.ok(put.ok)
-  assert.deepEqual([put.status, put.recoveredAfterError, put.attempt], ['stored', true, '0000000000000001.bin'])
+  assert.deepEqual([put.status, put.recoveredAfterError, put.attempt], ['stored', true, '00000000000000000000000000000001.bin'])
   assert.deepEqual(Object.keys(fs.state()).filter(key => key.endsWith('.bin')).length, 1, 'no se escribió un segundo intento')
 })
 
@@ -449,8 +450,8 @@ test('inspect no escribe nunca y cuenta cada intento: válido, vacío, corrupto,
   const put = await store.put(data)
   assert.ok(put.ok)
   const dir = blobDirectory(put.ref.hash)
-  fs.seed(`${dir}/0000000000000000.bin`, '')
-  fs.seed(`${dir}/00000000000000aa.bin`, 'otra cosa')
+  fs.seed(`${dir}/00000000000000000000000000000000.bin`, '')
+  fs.seed(`${dir}/000000000000000000000000000000aa.bin`, 'otra cosa')
   fs.seed(`${dir}/extra.txt`, 'x')
   fs.trace.length = 0
   const before = fs.digest()
@@ -459,9 +460,9 @@ test('inspect no escribe nunca y cuenta cada intento: válido, vacío, corrupto,
 
   assert.ok(report.ok)
   assert.deepEqual(report.attempts.map(attempt => `${attempt.name}:${attempt.status}`), [
-    '0000000000000000.bin:empty',
-    '0000000000000001.bin:valid',
-    '00000000000000aa.bin:size-mismatch',
+    '00000000000000000000000000000000.bin:empty',
+    '00000000000000000000000000000001.bin:valid',
+    '000000000000000000000000000000aa.bin:size-mismatch',
     'extra.txt:unexpected-entry',
   ])
   assert.equal(fs.trace.filter(event => writeBoundaries.has(event.boundary)).length, 0)
@@ -497,4 +498,192 @@ test('la estructura de rutas permite recuperar un intento interrumpido sin repar
 test('límite provisional de un bloque: 50 MiB (fijado con las mediciones del banco; subirlo exige medir de nuevo)', () => {
   assert.equal(DEFAULT_MAX_BLOB_BYTES, 50 * 1024 * 1024)
   assert.equal(createBlobStore(new SimFs().adapter()).maxBytes, DEFAULT_MAX_BLOB_BYTES)
+})
+
+// ---- Memory: every read is bounded by the limit, and no attempt is loaded unless its physical size is the referenced one -------
+
+interface Call {
+  op: 'read' | 'size' | 'list' | 'createIfAbsent' | 'writeAtomic' | 'exists'
+  path: string
+  maxBytes?: number
+}
+
+// An adapter that records every call, to prove what was (and was not) loaded
+function spied(fs: SimFs) {
+  const inner = fs.adapter()
+  const calls: Call[] = []
+  const adapter: StorageAdapter = {
+    capabilities: inner.capabilities,
+    read: (path, options) => (calls.push({ op: 'read', path, maxBytes: options?.maxBytes }), inner.read(path, options)),
+    size: path => (calls.push({ op: 'size', path }), inner.size(path)),
+    list: path => (calls.push({ op: 'list', path }), inner.list(path)),
+    exists: path => (calls.push({ op: 'exists', path }), inner.exists(path)),
+    writeAtomic: (path, data) => (calls.push({ op: 'writeAtomic', path }), inner.writeAtomic(path, data)),
+    createIfAbsent: (path, data) => (calls.push({ op: 'createIfAbsent', path }), inner.createIfAbsent(path, data)),
+  }
+  return { adapter, calls }
+}
+
+const name32 = (char: string) => `${char.repeat(32)}.bin`
+
+test('una REFERENCIA mayor que el límite es too-large en get, has e inspect, sin tocar el adaptador', async () => {
+  const fs = new SimFs()
+  const { adapter, calls } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 100 })
+  const bigRef: BlobRef = { hash: 'a'.repeat(64), size: 101 }
+
+  const got = await store.get(bigRef)
+  assert.deepEqual([got.ok, !got.ok && got.code], [false, 'too-large'])
+  assert.deepEqual(await store.has(bigRef), { ok: false, code: 'too-large' })
+  assert.deepEqual(await store.inspect(bigRef), { ok: false, code: 'too-large' })
+  assert.equal(calls.length, 0, 'ni siquiera se listó el directorio')
+  assert.equal((await store.get({ hash: 'a'.repeat(64), size: 100 })).ok === false, true, 'justo en el límite sí se mira (y no existe)')
+})
+
+test('un intento FÍSICAMENTE mayor que el límite, con una referencia pequeña, es «oversized» y no se carga jamás', async () => {
+  const fs = new SimFs()
+  const { adapter, calls } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 16 })
+  const data = bytes('pequeño')
+  const target = await ref(data)
+  const hugePath = `${blobDirectory(target.hash)}/${name32('e')}`
+  fs.seed(hugePath, new Uint8Array(1000).fill(5))
+  const before = fs.digest()
+
+  const got = await store.get(target)
+  assert.deepEqual([got.ok, !got.ok && got.code, got.ignored], [false, 'corrupt', [{ name: name32('e'), reason: 'oversized' }]])
+  assert.deepEqual(await store.has(target), { ok: true, value: false })
+  const report = await store.inspect(target)
+  assert.ok(report.ok)
+  assert.deepEqual(report.attempts, [{ name: name32('e'), status: 'oversized', size: 1000 }])
+
+  assert.equal(calls.filter(call => call.op === 'read').length, 0, 'ninguna lectura del contenido')
+  assert.ok(calls.some(call => call.op === 'size' && call.path === hugePath), 'solo se preguntó su tamaño físico')
+  assert.deepEqual(fs.digest(), before, 'ni escrito, ni borrado, ni reparado')
+})
+
+test('un archivo corrupto cuyo tamaño físico excede la referencia (pero cabe en el límite) se rechaza por el tamaño, SIN leerlo', async () => {
+  const fs = new SimFs()
+  const { adapter, calls } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 1_000_000 })
+  const data = bytes('tiny')
+  const target = await ref(data)
+  fs.seed(`${blobDirectory(target.hash)}/${name32('d')}`, new Uint8Array(4096).fill(1))
+
+  const got = await store.get(target)
+  assert.deepEqual([got.ok, got.ignored[0]?.reason], [false, 'size-mismatch'])
+  assert.equal(calls.filter(call => call.op === 'read').length, 0)
+})
+
+test('solo se lee un archivo cuyo tamaño físico es exactamente el de la referencia, y toda lectura lleva el límite', async () => {
+  const fs = new SimFs()
+  const { adapter, calls } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 4096 })
+  const data = bytes('contenido exacto')
+  const target = await ref(data)
+  const dir = blobDirectory(target.hash)
+  fs.seed(`${dir}/${name32('0')}`, '')
+  fs.seed(`${dir}/${name32('1')}`, 'otro tamaño por completo, más largo')
+  fs.seed(`${dir}/${name32('2')}`, 'EXACTO!EXACTO!EX')
+  assert.equal('EXACTO!EXACTO!EX'.length, data.length)
+
+  const put = await store.put(data)
+  assert.ok(put.ok && put.status === 'stored')
+  const reads = calls.filter(call => call.op === 'read')
+  assert.ok(reads.every(call => call.maxBytes === 4096), 'cada lectura lleva el límite')
+  assert.ok(reads.some(call => call.path.endsWith(name32('2'))), 'se leyó el del tamaño exacto (y era corrupto)')
+  assert.ok(!reads.some(call => call.path.endsWith(name32('0')) || call.path.endsWith(name32('1'))), 'el vacío y el de otro tamaño no se leyeron')
+  assert.deepEqual(put.ignored.map(item => `${item.name.slice(0, 2)}:${item.reason}`).sort(), ['00:empty', '11:size-mismatch', '22:hash-mismatch'])
+})
+
+test('el archivo crece entre la consulta del tamaño y la lectura: la lectura acotada lo rechaza como oversized', async () => {
+  const fs = new SimFs()
+  const { adapter } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 16 })
+  const data = bytes('1234567890abcdef')
+  const target = await ref(data)
+  const path = `${blobDirectory(target.hash)}/${name32('c')}`
+  fs.seed(path, data)
+  fs.hook = event => {
+    // Justo antes de leer, el archivo pasa a ser enorme
+    if (event.boundary === 'read' && event.path === path) fs.seed(path, new Uint8Array(500).fill(2))
+  }
+
+  const got = await store.get(target)
+  assert.deepEqual([got.ok, got.ignored[0]?.reason], [false, 'oversized'])
+  assert.equal(fs.bytes(path)?.length, 500, 'tampoco se tocó')
+})
+
+test('la verificación tras escribir también es una lectura acotada', async () => {
+  const fs = new SimFs()
+  const { adapter, calls } = spied(fs)
+  const { store } = storeOn(adapter, { maxBytes: 64 })
+  const put = await store.put(bytes('verificación acotada'))
+  assert.ok(put.ok)
+  const reads = calls.filter(call => call.op === 'read')
+  assert.ok(reads.length >= 1 && reads.every(call => call.maxBytes === 64))
+})
+
+test('si ni siquiera se puede preguntar el tamaño (permiso, E/S), el intento es «unreadable» y el error no se confunde con corrupción', async () => {
+  const fs = new SimFs()
+  const { store } = storeOn(fs.adapter())
+  const put = await store.put(bytes('tamaño ilegible'))
+  assert.ok(put.ok)
+
+  fs.rules.push({ op: 'size', action: 'denied', repeat: true })
+  const got = await store.get(put.ref)
+  assert.deepEqual([got.ok, !got.ok && got.code, got.ignored[0]?.reason], [false, 'denied', 'unreadable'])
+  fs.rules.length = 0
+  assert.equal((await store.get(put.ref)).ok, true)
+})
+
+// ---- Attempt identifiers: 128 random bits ---------------------------------------------------------------------------------
+
+test('los intentos nuevos usan 128 bits aleatorios (32 hexadecimales), distintos entre sí', async () => {
+  const fs = new SimFs()
+  const store = createBlobStore(fs.adapter(), { locks: sharedMemoryLocks() })
+  const names = new Set<string>()
+  for (let i = 0; i < 40; i++) {
+    const put = await store.put(bytes(`bloque ${i}`))
+    assert.ok(put.ok)
+    assert.match(put.attempt, /^[0-9a-f]{32}\.bin$/)
+    names.add(put.attempt)
+  }
+  assert.equal(names.size, 40)
+  // 128 bits: la parte hexadecimal tiene 32 caracteres = 16 bytes. No hay ceros fijos que reduzcan la entropía.
+  assert.ok([...names].some(attempt => !attempt.startsWith('0000')))
+})
+
+test('un identificador antiguo de 16 hexadecimales ya no es un intento: se ignora como entrada inesperada, sin tocarlo', async () => {
+  const fs = new SimFs()
+  const { store } = storeOn(fs.adapter())
+  const data = bytes('formato anterior')
+  const target = await ref(data)
+  const legacy = `${blobDirectory(target.hash)}/0123456789abcdef.bin`
+  fs.seed(legacy, data)
+
+  const got = await store.get(target)
+  assert.deepEqual([got.ok, got.ignored], [false, [{ name: '0123456789abcdef.bin', reason: 'unexpected-entry' }]])
+  assert.equal(fs.text(legacy), 'formato anterior')
+})
+
+test('colisión de nombre de intento: createIfAbsent dice «exists», el almacén toma otro nombre y no pisa el archivo que ya estaba', async () => {
+  const fs = new SimFs()
+  const data = bytes('colisión de nombres')
+  const target = await ref(data)
+  const taken = `${blobDirectory(target.hash)}/${name32('0').slice(0, 31)}1.bin`
+  fs.seed(taken, 'ocupado por otro escritor')
+  const ids = ['0'.repeat(31) + '1', '0'.repeat(31) + '1', '0'.repeat(31) + '2']
+  const store = createBlobStore(fs.adapter(), { locks: sharedMemoryLocks(), newAttemptId: () => ids.shift() as string })
+
+  const put = await store.put(data)
+  assert.ok(put.ok && put.status === 'stored')
+  assert.equal(put.attempt, `${'0'.repeat(31)}2.bin`)
+  assert.equal(fs.text(taken), 'ocupado por otro escritor')
+})
+
+test('el almacén exige el contrato v2 (lecturas acotadas): con un adaptador v1 falla al crearse, no al perder memoria', () => {
+  const adapter = new SimFs().adapter()
+  const v1 = { ...adapter, capabilities: { ...adapter.capabilities, contractVersion: 1 } } as unknown as StorageAdapter
+  assert.throws(() => createBlobStore(v1), /contract v2/)
 })

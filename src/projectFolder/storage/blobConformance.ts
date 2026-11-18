@@ -111,7 +111,7 @@ export const BLOB_CONFORMANCE: BlobConformanceCase[] = [
       const blobs = store()
       const data = text('interrupted before close')
       const ref = await refOf(data)
-      const emptyPath = `${blobDirectory(ref.hash)}/0000000000000000.bin`
+      const emptyPath = `${blobDirectory(ref.hash)}/00000000000000000000000000000000.bin`
       expect((await adapter.createIfAbsent(emptyPath, new Uint8Array())).ok, 'the test leaves an empty attempt')
 
       const before = await blobs.get(ref)
@@ -142,18 +142,24 @@ export const BLOB_CONFORMANCE: BlobConformanceCase[] = [
   },
   {
     id: 'B07',
-    title: 'a wrong size, a malformed reference and a content over the limit are refused; the limit itself is allowed',
+    title: 'a wrong size, a malformed reference and a content over the limit are refused; a reference over the limit is too-large; the limit itself is allowed',
     async run({ store, adapter }) {
-      const blobs = store(8)
-      const put = await blobs.put(text('12345678'))
+      const blobs = store(16)
+      const put = await blobs.put(text('1234567890abcdef'))
       expect(put.ok, 'exactly at the limit')
-      const wrongSize = await blobs.get({ hash: put.ref.hash, size: put.ref.size + 1 })
-      expect(!wrongSize.ok && wrongSize.code === 'corrupt', 'size must match too')
+      const wrongSize = await blobs.get({ hash: put.ref.hash, size: put.ref.size - 1 })
+      expect(!wrongSize.ok && wrongSize.code === 'corrupt', 'the size must match too (judged by the physical size, without reading)')
       const malformed = await blobs.get({ hash: 'nope', size: 1 })
       expect(!malformed.ok && malformed.code === 'invalid-input', 'malformed ref')
-      const tooBig = await blobs.put(text('123456789'))
-      expect(!tooBig.ok && tooBig.code === 'too-large' && tooBig.outcome === 'not-stored', 'too large')
-      expect((await attemptsOf(adapter, await refOf(text('123456789')))).length === 0, 'nothing written for it')
+      const tooBig = await blobs.put(text('1234567890abcdefX'))
+      expect(!tooBig.ok && tooBig.code === 'too-large' && tooBig.outcome === 'not-stored', 'content too large')
+      expect((await attemptsOf(adapter, await refOf(text('1234567890abcdefX')))).length === 0, 'nothing written for it')
+      const bigRef = { hash: put.ref.hash, size: 17 }
+      const gotBig = await blobs.get(bigRef)
+      expect(!gotBig.ok && gotBig.code === 'too-large', 'a reference over the limit is too-large, not corrupt')
+      const hasBig = await blobs.has(bigRef)
+      const inspectBig = await blobs.inspect(bigRef)
+      expect(!hasBig.ok && hasBig.code === 'too-large' && !inspectBig.ok && inspectBig.code === 'too-large', 'has and inspect too')
     },
   },
   {
@@ -192,17 +198,56 @@ export const BLOB_CONFORMANCE: BlobConformanceCase[] = [
       const put = await blobs.put(data)
       expect(put.ok, 'put')
       const dir = blobDirectory(put.ref.hash)
-      await adapter.createIfAbsent(`${dir}/0000000000000000.bin`, new Uint8Array())
-      await adapter.createIfAbsent(`${dir}/00000000000000aa.bin`, text('something else entirely'))
+      await adapter.createIfAbsent(`${dir}/00000000000000000000000000000000.bin`, new Uint8Array())
+      await adapter.createIfAbsent(`${dir}/000000000000000000000000000000aa.bin`, text('something else entirely'))
       await adapter.createIfAbsent(`${dir}/extra.txt`, text('x'))
       const before = (await attemptsOf(adapter, put.ref)).join(',')
 
       const report = await blobs.inspect(put.ref)
       expect(report.ok, 'inspect ok')
       const statuses = Object.fromEntries(report.attempts.map(attempt => [attempt.name, attempt.status]))
-      expect(statuses['0000000000000000.bin'] === 'empty' && statuses['00000000000000aa.bin'] === 'size-mismatch' && statuses['extra.txt'] === 'unexpected-entry', JSON.stringify(statuses))
+      expect(statuses['00000000000000000000000000000000.bin'] === 'empty' && statuses['000000000000000000000000000000aa.bin'] === 'size-mismatch' && statuses['extra.txt'] === 'unexpected-entry', JSON.stringify(statuses))
       expect(Object.values(statuses).filter(status => status === 'valid').length === 1, 'one valid')
       expect((await attemptsOf(adapter, put.ref)).join(',') === before, 'nothing was written')
+    },
+  },
+  {
+    id: 'B11',
+    title: 'an attempt file that is physically over the limit is reported as oversized, never loaded as a blob, and left untouched; the content is stored in another attempt',
+    async run({ store, adapter }) {
+      const blobs = store(16)
+      const data = text('small content')
+      const ref = await refOf(data)
+      const dir = blobDirectory(ref.hash)
+      const huge = new Uint8Array(64).fill(9)
+      const hugeName = `${'e'.repeat(32)}.bin`
+      expect((await adapter.createIfAbsent(`${dir}/${hugeName}`, huge)).ok, 'the test plants an oversized attempt')
+
+      const before = await blobs.get(ref)
+      expect(!before.ok && before.code === 'corrupt' && before.ignored[0]?.reason === 'oversized', `oversized, not too-large: ${JSON.stringify(before)}`)
+      const report = await blobs.inspect(ref)
+      expect(report.ok && report.attempts[0].status === 'oversized' && report.attempts[0].size === 64, 'inspect reports it with its physical size')
+
+      const put = await blobs.put(data)
+      expect(put.ok && put.status === 'stored' && put.ignored.some(item => item.name === hugeName && item.reason === 'oversized'), 'stored elsewhere')
+      const untouched = await adapter.read(`${dir}/${hugeName}`)
+      expect(untouched.ok && sameBytes(untouched.value, huge), 'the oversized file is untouched')
+      expect((await blobs.get(ref)).ok, 'the blob reads back')
+    },
+  },
+  {
+    id: 'B12',
+    title: 'a corrupt attempt bigger than its small reference is rejected by its physical size alone',
+    async run({ store, adapter }) {
+      const blobs = store()
+      const data = text('tiny')
+      const ref = await refOf(data)
+      const bigName = `${'d'.repeat(32)}.bin`
+      expect((await adapter.createIfAbsent(`${blobDirectory(ref.hash)}/${bigName}`, new Uint8Array(4096).fill(1))).ok, 'plant a bigger file')
+      const got = await blobs.get(ref)
+      expect(!got.ok && got.code === 'corrupt' && got.ignored[0]?.reason === 'size-mismatch', JSON.stringify(got))
+      const put = await blobs.put(data)
+      expect(put.ok && put.status === 'stored', 'stored in another attempt')
     },
   },
 ]

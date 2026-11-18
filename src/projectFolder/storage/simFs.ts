@@ -5,7 +5,7 @@
 //
 //   createIfAbsent:  check → (mkdir…) → open → write → close → ack
 //   writeAtomic:               (mkdir…) → open → write → close → ack
-//   read / list / exists: one boundary each (`read`, `list`, `exists`)
+//   read / size / list / exists: one boundary each (`read`, `size`, `list`, `exists`)
 //
 // An event happens BEFORE its effect: a crash "at open" means everything before open was done and open was not.
 //   mkdir  creates the missing folder          open  makes a NEW file exist, empty (an existing file is untouched)
@@ -21,13 +21,14 @@ import {
   splitPath,
   type DirEntry,
   type EntryKind,
+  type ReadOptions,
   type StorageAdapter,
   type StorageErrorCode,
   type StorageResult,
 } from './contract.ts'
 
-export type Boundary = 'check' | 'mkdir' | 'open' | 'write' | 'close' | 'ack' | 'read' | 'list' | 'exists'
-export type Operation = 'writeAtomic' | 'createIfAbsent' | 'read' | 'list' | 'exists'
+export type Boundary = 'check' | 'mkdir' | 'open' | 'write' | 'close' | 'ack' | 'read' | 'size' | 'list' | 'exists'
+export type Operation = 'writeAtomic' | 'createIfAbsent' | 'read' | 'size' | 'list' | 'exists'
 
 export interface BoundaryEvent {
   // 1-based position in the whole run, across processes
@@ -151,7 +152,8 @@ export class SimFs {
   adapter(process = 'p1'): StorageAdapter {
     return {
       capabilities: HONEST_CAPABILITIES,
-      read: path => this.read(process, path),
+      read: (path, options) => this.read(process, path, options),
+      size: path => this.size(process, path),
       exists: path => this.exists(process, path),
       list: path => this.list(process, path),
       writeAtomic: (path, bytes) => this.write(process, 'writeAtomic', path, bytes) as Promise<StorageResult<void>>,
@@ -189,13 +191,25 @@ export class SimFs {
     return this.dirs.has(path) ? 'directory' : 'none'
   }
 
-  private async read(process: string, path: string): Promise<StorageResult<Uint8Array>> {
+  private async read(process: string, path: string, options?: ReadOptions): Promise<StorageResult<Uint8Array>> {
     const segments = splitPath(path)
     if (!segments) return fail('invalid-path', path)
     const error = await this.at(process, 'read', path, 'read')
     if (error) return fail(error)
     const bytes = this.files.get(path)
+    // Refused before anything is "loaded" (copied)
+    if (bytes && options?.maxBytes !== undefined && bytes.length > options.maxBytes) return fail('too-large', `${bytes.length} bytes is over the limit of ${options.maxBytes}`)
     if (bytes) return ok(copy(bytes))
+    return fail(this.dirs.has(path) || this.blockedByFile(segments) ? 'type-mismatch' : 'not-found', path)
+  }
+
+  private async size(process: string, path: string): Promise<StorageResult<number>> {
+    const segments = splitPath(path)
+    if (!segments) return fail('invalid-path', path)
+    const error = await this.at(process, 'size', path, 'size')
+    if (error) return fail(error)
+    const bytes = this.files.get(path)
+    if (bytes) return ok(bytes.length)
     return fail(this.dirs.has(path) || this.blockedByFile(segments) ? 'type-mismatch' : 'not-found', path)
   }
 
