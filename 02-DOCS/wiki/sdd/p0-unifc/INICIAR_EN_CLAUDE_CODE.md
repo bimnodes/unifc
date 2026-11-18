@@ -18,7 +18,7 @@
 
 - [Arquitectura aprobada](UniFC_Spec_Maestra_v0.1_APROBADA.md)
 - [Plan técnico P0](UniFC_P0_Plan_Tecnico_v0.1.md)
-- [Informe P0 parcial](UniFC_P0_Informe_Ejecucion_v0.1.md)
+- [Informe P0 parcial](UniFC_P0_Informe_Ejecucion_v0.2.md)
 - [Encargo detallado](UniFC_ClaudeCode_Cierre_P0.md)
 - [Laboratorio sintético](laboratorio/README.md)
 

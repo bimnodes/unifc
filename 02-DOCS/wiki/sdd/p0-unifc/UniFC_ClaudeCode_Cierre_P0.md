@@ -10,7 +10,7 @@ Todos los documentos están ya en el repositorio, en `02-DOCS/wiki/sdd/p0-unifc/
 
 1. `UniFC_Spec_Maestra_v0.1_APROBADA.md`
 2. `UniFC_P0_Plan_Tecnico_v0.1.md`
-3. `UniFC_P0_Informe_Ejecucion_v0.1.md`
+3. `UniFC_P0_Informe_Ejecucion_v0.2.md`
 4. `laboratorio/` con pruebas sintéticas (22 tests) y código fuente auditable.
 5. Este encargo `UniFC_ClaudeCode_Cierre_P0.md` y `INICIAR_EN_CLAUDE_CODE.md`.
 

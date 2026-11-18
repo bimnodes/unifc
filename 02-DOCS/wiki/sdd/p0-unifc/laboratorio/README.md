@@ -1,6 +1,6 @@
 # UniFC — P0 laboratorio aislado
 
-Este directorio **NO contiene código de producción ni una copia de `bimnodes/unifc`**. Los PoC utilizan datos ficticios y no se conectan con la cuenta Cloudflare, K: ni GitHub. Se prepararon para el informe `UniFC_P0_Informe_Ejecucion_v0.1.md`.
+Este directorio **NO contiene código de producción ni una copia de `bimnodes/unifc`**. Los PoC utilizan datos ficticios y no se conectan con la cuenta Cloudflare, K: ni GitHub. Se prepararon para el informe `UniFC_P0_Informe_Ejecucion_v0.2.md`.
 
 ## Ejecutar
 
