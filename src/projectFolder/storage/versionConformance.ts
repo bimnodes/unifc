@@ -9,6 +9,7 @@ import type { StorageAdapter } from './contract.ts'
 import { bestLocks, type LockProvider } from './locks.ts'
 import { READ_ONLY_MEMBERS, readOnly } from './readOnly.ts'
 import { recover } from './recover.ts'
+import { planRepair, repair } from './repair.ts'
 import { createVersionStore, type VersionStore } from './versionStore.ts'
 
 export interface VersionConformanceContext {
@@ -254,6 +255,83 @@ export const VERSION_CONFORMANCE: VersionConformanceCase[] = [
       expect(Object.isFrozen(view) && !('writeAtomic' in view) && !('createIfAbsent' in view), 'frozen, no write')
       const result = await recover(view)
       expect(result.ok && result.report.head.state === 'none' && result.report.complete, 'an empty folder reads as none')
+    },
+  },
+  {
+    id: 'V14',
+    title: 'repair R1: a damaged HEAD slot is backed up, rewritten to the only recoverable version and verified; the same plan is then already applied',
+    async run({ versions, adapter, locks }) {
+      const store = versions()
+      await save(store, 'one')
+      await save(store, 'two')
+      const damaged = text('this is not a slot')
+      expect((await adapter.writeAtomic(SLOT_FILES.b, damaged)).ok, 'the test damages the slot')
+      const report = await recover(readOnly(adapter), { mode: 'chain' })
+      expect(report.ok && report.report.candidate !== null, 'one recoverable version')
+      const planned = await planRepair(report.report, { commitId: report.report.candidate.commitId })
+      expect(planned.ok && planned.plan.action === 'R1' && planned.plan.target === 'b', 'an R1 plan for slot b')
+      const plan = planned.plan
+      expect((await repair(adapter, plan, { locks })).ok === false, 'without the confirmation nothing is done')
+      const done = await repair(adapter, plan, { confirmed: plan.planId, locks })
+      expect(done.ok && done.status === 'repaired' && done.generation === 2, JSON.stringify(done))
+      const backup = await adapter.read(done.backup as string)
+      expect(backup.ok && new TextDecoder().decode(backup.value) === 'this is not a slot', 'the backup holds the original bytes')
+      const head = await store.readHead({ projectId: PROJECT })
+      expect(head.state === 'official' && head.generation === 2, 'HEAD is official at generation 2')
+      const again = await repair(adapter, plan, { confirmed: plan.planId, locks })
+      expect(again.ok && again.status === 'already-applied', 'already applied, nothing written')
+    },
+  },
+  {
+    id: 'V15',
+    title: 'repair R2: a commit never published is published in the inactive slot after backing up the slot it replaces',
+    async run({ versions, adapter, locks }) {
+      const store = versions()
+      for (const content of ['one', 'two', 'three']) await save(store, content)
+      // Generation 4 written but never published: its commit exists, HEAD still says 3 (the test writes the commit like a cut save leaves it)
+      const head = await store.readHead({ projectId: PROJECT })
+      expect(head.state === 'official' && head.generation === 3, 'official 3')
+      const pending = await encodeCommit({ format: 1, projectId: PROJECT, generation: 4, parent: head.commitId, ifc: head.ref, appVersion: 'conformance', instanceId: null, clientId: null })
+      expect((await adapter.createIfAbsent(`${commitDirectory(4, pending.id)}/${'2'.repeat(32)}.json`, pending.bytes)).ok, 'the test writes the commit')
+      const before = await adapter.read(SLOT_FILES.b)
+      expect(before.ok, 'slot b holds the previous HEAD (generation 2)')
+      const report = await recover(readOnly(adapter), { mode: 'chain' })
+      expect(report.ok && report.report.head.pending.length === 1, 'one pending commit')
+      const planned = await planRepair(report.report, { commitId: pending.id })
+      expect(planned.ok && planned.plan.action === 'R2' && planned.plan.backup.kind === 'bytes', 'R2 with a backup of the slot it replaces')
+      const done = await repair(adapter, planned.plan, { confirmed: planned.plan.planId, locks })
+      expect(done.ok && done.status === 'repaired' && done.generation === 4, JSON.stringify(done))
+      const backup = await adapter.read(done.backup as string)
+      expect(backup.ok && before.ok && new TextDecoder().decode(backup.value) === new TextDecoder().decode(before.value), 'the replaced HEAD was kept byte for byte')
+      const after = await store.readHead({ projectId: PROJECT })
+      expect(after.state === 'official' && after.generation === 4, 'official 4')
+    },
+  },
+  {
+    id: 'V16',
+    title: 'repair refuses to plan from a fork or from a head-mode observation, and never executes a plan that is not intact',
+    async run({ versions, adapter, locks }) {
+      const store = versions()
+      const one = await save(store, 'one')
+      const two = await save(store, 'two')
+      expect(one.ok && two.ok, 'saves')
+      expect((await adapter.writeAtomic(SLOT_FILES.b, text('damaged'))).ok, 'the test damages the slot')
+      // 'head' mode observes; it never enables a repair
+      const head = await recover(readOnly(adapter), { mode: 'head' })
+      expect(head.ok, 'head mode ran')
+      const headPlan = await planRepair(head.report, { commitId: two.commitId })
+      expect(!headPlan.ok && headPlan.refusals.some(refusal => refusal.code === 'not-chain-verified'), 'head mode cannot be repaired from')
+      // A fork blocks everything
+      const rival = await encodeCommit({ format: 1, projectId: PROJECT, generation: 2, parent: one.commitId, ifc: two.ref, appVersion: 'rival', instanceId: null, clientId: null })
+      expect((await adapter.createIfAbsent(`${commitDirectory(2, rival.id)}/${'1'.repeat(32)}.json`, rival.bytes)).ok, 'the test writes the rival')
+      const forked = await recover(readOnly(adapter), { mode: 'chain' })
+      expect(forked.ok, 'chain mode ran')
+      const refused = await planRepair(forked.report, { commitId: two.commitId })
+      expect(!refused.ok && refused.refusals.some(refusal => refusal.code === 'fork'), 'a fork is never repaired')
+      expect(forked.report.repairBlockers.includes('fork') && forked.report.candidate === null, 'blocked, no candidate')
+      // No plan, no confirmation: nothing runs
+      const fake = await repair(adapter, { planId: 'f'.repeat(64) } as never, { confirmed: 'f'.repeat(64), locks })
+      expect(!fake.ok && fake.status === 'invalid-plan', 'a made-up plan is not a plan')
     },
   },
 ]

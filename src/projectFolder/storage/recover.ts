@@ -22,6 +22,9 @@ import { sha256 } from './sha256.ts'
 
 export const RECOVER_REPORT_FORMAT = 1
 
+// An oversized slot file up to this size is read once to digest it (never more); bigger ones are only sized
+export const SLOT_DIGEST_MAX_BYTES = 64 * 1024
+
 export type RecoverMode = 'head' | 'chain'
 
 export interface RecoverOptions {
@@ -586,7 +589,13 @@ async function readSlot(fs: Fs, name: SlotName): Promise<SlotDiagnosis> {
   const sized = await fs.size(path)
   if (!sized.ok) return sized.code === 'not-found' ? make('absent') : make('unreadable', { code: sized.code })
   if (sized.value === 0) return make('empty', { size: 0 })
-  if (sized.value > SLOT_MAX_BYTES) return make('oversized', { size: sized.value })
+  if (sized.value > SLOT_MAX_BYTES) {
+    // Not a slot, but a plausible size: its bytes are digested so that a repair can tell exactly what it would replace and back up
+    if (sized.value > SLOT_DIGEST_MAX_BYTES) return make('oversized', { size: sized.value })
+    const big = await fs.read(path, { maxBytes: SLOT_DIGEST_MAX_BYTES })
+    if (!big.ok) return big.code === 'too-large' ? make('oversized', { size: sized.value }) : make('unreadable', { size: sized.value, code: big.code })
+    return make('oversized', { size: sized.value, digest: await sha256(big.value) })
+  }
   const read = await fs.read(path, { maxBytes: SLOT_MAX_BYTES })
   if (!read.ok) return read.code === 'too-large' ? make('oversized', { size: sized.value }) : make('unreadable', { size: sized.value, code: read.code })
   const digest = await sha256(read.value)
