@@ -1,0 +1,40 @@
+# Ejecución ROJA contra main @ 5a7d137 (sin la corrección): código sin cambios en src/
+# git status de src/: 0 archivos modificados
+FAIL  S01
+      - save 2: length unit is mm, the editor has cm
+FAIL  S02-units-catalog
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+FAIL  S02-units-views
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+FAIL  S02-catalog-units
+      - save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+FAIL  S02-catalog-views
+      - save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+FAIL  S02-views-units
+      - save 2: view settings are missing in the file
+FAIL  S02-views-catalog
+      - save 2: view settings are missing in the file
+FAIL  S03
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+      - save 3: length unit is mm, the editor has cm
+      - save 3: area unit is m2, the editor has ft2
+      - save 3: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 4: length unit is mm, the editor has cm
+      - save 4: area unit is m2, the editor has ft2
+      - save 4: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 5: length unit is mm, the editor has cm
+      - save 5: area unit is m2, the editor has ft2
+      - save 5: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 5: view settings are missing in the file
+FAIL  S05
+      - save 2 (another group): length unit is mm, the editor has cm
+FAIL  S08
+      - download 2 (a level added): 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)
+      - download 3: 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)
+FAIL  S10
+      - retry: length unit is mm, the editor has cm
+successive-saves: 0/11 passed
+exit=1

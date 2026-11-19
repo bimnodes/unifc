@@ -1,0 +1,117 @@
+{
+  "url": "http://localhost:5173",
+  "lang": "en",
+  "report": [
+    {
+      "case": "S01",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm"
+      ],
+      "files": {
+        "S01-1.ifc": {
+          "size": 3214,
+          "sha256": "e7b0e836484eafb3c4e7d1b2a54b45eef7817babd72be3a4a3d48f30cbcdd102"
+        },
+        "S01-2.ifc": {
+          "size": 8093,
+          "sha256": "e93131644492c104129340e94e9188d4afd9bf22d6eb0e3c51c1df64e4b2db14"
+        }
+      }
+    },
+    {
+      "case": "S02-units-catalog",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-units-views",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-units",
+      "pass": false,
+      "problems": [
+        "save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-views",
+      "pass": false,
+      "problems": [
+        "save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-views-units",
+      "pass": false,
+      "problems": [
+        "save 2: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-views-catalog",
+      "pass": false,
+      "problems": [
+        "save 2: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S03",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2",
+        "save 3: length unit is mm, the editor has cm",
+        "save 3: area unit is m2, the editor has ft2",
+        "save 3: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 4: length unit is mm, the editor has cm",
+        "save 4: area unit is m2, the editor has ft2",
+        "save 4: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 5: length unit is mm, the editor has cm",
+        "save 5: area unit is m2, the editor has ft2",
+        "save 5: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 5: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S05",
+      "pass": false,
+      "problems": [
+        "save 2 (another group): length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S08",
+      "pass": false,
+      "problems": [
+        "download 2 (a level added): 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)",
+        "download 3: 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S10",
+      "pass": false,
+      "problems": [
+        "retry: length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    }
+  ]
+}
