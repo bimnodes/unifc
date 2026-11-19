@@ -286,7 +286,7 @@ test('E05 · otra instancia del mismo proyecto ya activa: «replaces-active»; a
   const first = folder('primera') as unknown as HandleLike
   await store.put(recordFor(first, INSTANCE_2, { lastSeen: { generation: 4, commitId: 'e'.repeat(64), clientId: null } }))
   const chosen = folder('segunda') as unknown as HandleLike
-  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: (await store.listByProject(PROJECT)).ok ? [recordFor(first, INSTANCE_2)] : [], selected: chosen })
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: ((await store.listByProject(PROJECT)) as { ok: true; value: BindingRecord[] }).value, selected: chosen })
   assert.equal(decision.kind, 'replaces-active')
   assert.equal(decision.kind === 'replaces-active' && decision.active.instanceId, INSTANCE_2)
 
@@ -304,7 +304,7 @@ test('E05 · la MISMA carpeta elegida otra vez: «already-bound», sin confirmar
   const chosen = folder('misma') as unknown as HandleLike
   const seen = { generation: 2, commitId: 'd'.repeat(64), clientId: INSTANCE_2 }
   await store.put(recordFor(chosen, INSTANCE, { lastSeen: seen }))
-  const registered = (await store.listByProject(PROJECT)).ok ? [recordFor(chosen, INSTANCE, { lastSeen: seen })] : []
+  const registered = await listed(store)
   const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered, selected: chosen })
   assert.equal(decision.kind, 'already-bound')
   const adopted = await adoptBinding(store, decision, { confirmed: false })
@@ -865,4 +865,171 @@ test('E04 · close() cierra la conexión, nunca falla (ni sin haberse abierto, n
   await resilient.close()
   await createResilientBindingStore({ factory: null }).close()
   await createIndexedDbBindingStore({ factory: createFakeIndexedDb({ failOpen: true }) }).close?.()
+})
+
+// ---- Second audit of PR #88: nested mutation and lastSeen --------------------------------------------------------------------------------
+
+test('E05 · mutar DESPUÉS de decidir los objetos del llamador (manifiesto, proyecto, identidad, registros) no cambia lo que se adopta: se registra lo que se evaluó', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  const manifest = classifyManifest(v2())
+  assert.equal(manifest.kind, 'v2')
+  const registered: BindingRecord[] = []
+  const decision = await decideBinding({ projectId: PROJECT, manifest, registered, selected: folderA })
+  assert.equal(decision.kind, 'unknown-instance')
+
+  // The caller's own objects are neither frozen nor otherwise touched by deciding
+  assert.equal(Object.isFrozen(manifest), false)
+  assert.equal(manifest.kind === 'v2' && Object.isFrozen(manifest.manifest), false)
+
+  // Then the caller changes them: the instance, the project, the whole classification
+  if (manifest.kind !== 'v2') throw new Error('unexpected')
+  manifest.manifest.instanceId = INSTANCE_2
+  manifest.manifest.projectId = OTHER
+  ;(manifest as { kind: string }).kind = 'foreign'
+  registered.push(recordFor(folder('intruso') as unknown as HandleLike, 'c'.repeat(32)))
+
+  const adopted = await adoptBinding(store, decision, { confirmed: true })
+  assert.ok(adopted.ok && adopted.written)
+  assert.equal(adopted.ok && adopted.record.instanceId, INSTANCE, 'the instance that was evaluated, not the one it was changed to')
+  assert.equal(adopted.ok && adopted.record.projectId, PROJECT)
+  assert.equal(adopted.ok && adopted.record.handle, folderA)
+  assert.deepEqual((await listed(store)).map(record => [record.projectId, record.instanceId]), [[PROJECT, INSTANCE]])
+  assert.deepEqual(await listed(store, OTHER), [], 'nothing was registered for the changed project')
+  const changed = await store.get(PROJECT, INSTANCE_2)
+  assert.ok(changed.ok && changed.value === null, 'nor for the changed instance')
+})
+
+test('E05 · mutar los registros del llamador tras decidir (activo, lastSeen, identidad) tampoco cambia la decisión ni lo que se conserva', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  await store.put(recordFor(folderB, INSTANCE_2))
+  const registered = await listed(store)
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered, selected: folderA })
+  assert.equal(decision.kind, 'reactivates')
+  // The caller's copies are changed afterwards
+  for (const record of registered) {
+    record.active = !record.active
+    if (record.lastSeen) record.lastSeen.generation = 99
+    record.instanceId = 'd'.repeat(32)
+  }
+  const adopted = await adoptBinding(store, decision, { confirmed: true })
+  assert.ok(adopted.ok)
+  assert.equal(adopted.ok && adopted.record.instanceId, INSTANCE)
+  assert.deepEqual(adopted.ok && adopted.record.lastSeen, SEEN_A, 'what is kept is what the store holds, not what the caller edited')
+})
+
+test('E05 · la vista de la decisión es inmutable en todos sus niveles: manifiesto, identidad, registros y lastSeen; las carpetas no se congelan', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  await store.put(recordFor(folderB, INSTANCE_2, { lastSeen: SEEN_A }))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+  if (decision.kind !== 'reactivates') throw new Error('unexpected')
+  const attempts: [string, () => void][] = [
+    ['manifest.instanceId', () => void ((decision.manifest as { instanceId: string }).instanceId = INSTANCE_2)],
+    ['manifest.projectId', () => void ((decision.manifest as { projectId: string }).projectId = OTHER)],
+    ['input.projectId', () => void ((decision.input as { projectId: string }).projectId = OTHER)],
+    ['input.manifest', () => void ((decision.input.manifest as { kind: string }).kind = 'foreign')],
+    ['input.manifest.manifest.instanceId', () => void ((decision.input.manifest as unknown as { manifest: { instanceId: string } }).manifest.instanceId = INSTANCE_2)],
+    ['record.instanceId', () => void ((decision.record as { instanceId: string }).instanceId = INSTANCE_2)],
+    ['record.lastSeen.generation', () => void ((decision.record.lastSeen as { generation: number }).generation = 99)],
+    ['active.active', () => void ((decision.active as { active: boolean }).active = false)],
+  ]
+  for (const [name, attempt] of attempts) assert.throws(attempt, TypeError, name)
+  assert.equal(Object.isFrozen(folderA), false)
+  assert.equal(Object.isFrozen(folderB), false)
+  assert.ok((await adoptBinding(store, decision, { confirmed: true })).ok)
+})
+
+test('E05 · lastSeen no retrocede al reactivar: si cambia en el almacén tras decidir (otra generación, el mismo número con otro commit o escritor, vuelve a nada), la decisión es obsoleta', async () => {
+  const changes: [string, BindingRecord['lastSeen']][] = [
+    ['generación 5', { generation: 5, commitId: 'b'.repeat(64), clientId: INSTANCE_2 }],
+    ['la misma generación con otro commit', { generation: 4, commitId: 'c'.repeat(64), clientId: INSTANCE_2 }],
+    ['la misma generación y commit con otro escritor', { generation: 4, commitId: SEEN_A.commitId, clientId: 'f'.repeat(32) }],
+    ['el escritor deja de constar', { generation: 4, commitId: SEEN_A.commitId, clientId: null }],
+    ['vuelve a nada', null],
+  ]
+  for (const [name, newer] of changes) {
+    const store = createMemoryBindingStore()
+    const folderA = folder('A') as unknown as HandleLike
+    const folderB = folder('B') as unknown as HandleLike
+    await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+    assert.equal(decision.kind, 'reactivates', name)
+
+    // A verified operation updates what was seen in A (same record otherwise)
+    await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: newer }))
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' }, name)
+    assert.deepEqual(await listed(store), before, `${name}: nothing was written`)
+    assert.deepEqual(byInstance(await listed(store), INSTANCE)?.lastSeen, newer, `${name}: what the store holds is not overwritten`)
+    assert.equal(byInstance(await listed(store), INSTANCE_2)?.active, true, `${name}: B is still the active one`)
+  }
+})
+
+test('E05 · lastSeen de A pasa de «nada» a algo, o cambia el del vínculo activo B, tras decidir: obsoleta', async () => {
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  const edits: [string, (store: BindingStore) => Promise<unknown>][] = [
+    ['A: de nada a algo', store => store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))],
+    ['B: avanza', store => store.put(recordFor(folderB, INSTANCE_2, { lastSeen: { generation: 12, commitId: 'e'.repeat(64), clientId: null } }))],
+  ]
+  for (const [name, edit] of edits) {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderA, INSTANCE, { active: false }))
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+    await edit(store)
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' }, name)
+    assert.deepEqual(await listed(store), before, name)
+  }
+})
+
+test('E05 · sin cambios, la reactivación conserva exactamente el lastSeen vigente', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  await store.put(recordFor(folder('B') as unknown as HandleLike, INSTANCE_2))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+  const adopted = await adoptBinding(store, decision, { confirmed: true })
+  assert.ok(adopted.ok)
+  assert.deepEqual(adopted.ok && adopted.record.lastSeen, SEEN_A)
+  assert.deepEqual(byInstance(await listed(store), INSTANCE)?.lastSeen, SEEN_A)
+})
+
+test('E05 · already-bound devuelve el registro VIGENTE leído al revalidar (no la copia de la decisión), y si lastSeen cambió la decisión es obsoleta', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { lastSeen: SEEN_A }))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+  if (decision.kind !== 'already-bound') throw new Error('unexpected')
+
+  const adopted = await adoptBinding(store, decision, { confirmed: false })
+  assert.ok(adopted.ok && adopted.written === false)
+  assert.notEqual(adopted.ok && adopted.record, decision.record, "a record read now, not the decision's own copy")
+  assert.deepEqual(adopted.ok && adopted.record, (await listed(store))[0])
+
+  // What was seen moves on: the decision shown to the person no longer says what is true
+  const newer = { generation: 5, commitId: 'b'.repeat(64), clientId: INSTANCE_2 }
+  await store.put(recordFor(folderA, INSTANCE, { lastSeen: newer }))
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'stale-decision' })
+  assert.deepEqual(byInstance(await listed(store), INSTANCE)?.lastSeen, newer)
+})
+
+test('E05 · una copia (duplicate-instance) sigue sin conservar lastSeen; si el del original cambia tras decidir, es obsoleta', async () => {
+  const store = createMemoryBindingStore()
+  const original = folder('original') as unknown as HandleLike
+  const copy = folder('copia') as unknown as HandleLike
+  await store.put(recordFor(original, INSTANCE, { lastSeen: SEEN_A }))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: copy })
+  assert.equal(decision.kind, 'duplicate-instance')
+  await store.put(recordFor(original, INSTANCE, { lastSeen: { generation: 6, commitId: 'b'.repeat(64), clientId: null } }))
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+  assert.equal(byInstance(await listed(store), INSTANCE)?.handle, original, 'the registered folder is still the original')
 })
