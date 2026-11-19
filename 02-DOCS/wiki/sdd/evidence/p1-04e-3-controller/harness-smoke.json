@@ -1,0 +1,87 @@
+[
+  {
+    "name": "Chromium: the harness page loads with its controls",
+    "ok": true,
+    "detail": "18 buttons"
+  },
+  {
+    "name": "Chromium: the controller answers (registry on IndexedDB, nothing bound yet)",
+    "ok": true,
+    "detail": "\"phase\": \"idle\""
+  },
+  {
+    "name": "Chromium: a clientId of 128 bits is created in IndexedDB",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chromium: the registry is the real IndexedDB (durable)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chromium: the picker is available and the state says so",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chromium: a project without GlobalId is \"no-project\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Chromium: no console or page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: the harness page loads with its controls",
+    "ok": true,
+    "detail": "18 buttons"
+  },
+  {
+    "name": "Firefox: the controller answers (registry on IndexedDB, nothing bound yet)",
+    "ok": true,
+    "detail": "\"phase\": \"unsupported\""
+  },
+  {
+    "name": "Firefox: a clientId of 128 bits is created in IndexedDB",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: the registry is the real IndexedDB (durable)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: the picker is absent and the state says so",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: choosing without a picker is refused (\"unsupported\")",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: a project without GlobalId is \"no-project\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Firefox: no console or page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "production build: the harness page is not served (the index.html fallback has no harness)",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "name": "production build: the harness script is not served",
+    "ok": true,
+    "detail": ""
+  }
+]

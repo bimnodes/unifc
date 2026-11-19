@@ -17,6 +17,9 @@ export interface Faults {
   denyAccess?: boolean
 }
 
+// What the test says about a user gesture: `requestPermission` of a handle that needs one is refused unless it is called while this is active
+export const userActivation = { active: false }
+
 export class FakeFile {
   content: Uint8Array<ArrayBufferLike>
   constructor(content: Uint8Array<ArrayBufferLike> = new Uint8Array()) {
@@ -31,7 +34,13 @@ export class FakeDir {
   readonly name: string
   private readonly faults: Faults
   private permission: PermissionState
-  private readonly onRequest: PermissionState
+  private onRequest: PermissionState
+  // Calls to the permission API, in order: 'query', 'request', 'request-without-gesture'
+  readonly permissionCalls: string[] = []
+  // A request is only honoured during a user gesture (the browser's rule); the test marks it with `userActivation`
+  requiresGesture = false
+  // The folder was moved, renamed or deleted: every access fails with NotFoundError
+  gone = false
 
   constructor(name: string, faults: Faults = {}, permission: PermissionState = 'granted', onRequest: PermissionState = 'granted') {
     this.name = name
@@ -41,7 +50,13 @@ export class FakeDir {
   }
 
   private guard() {
+    if (this.gone) throw new DomError('NotFoundError')
     if (this.faults.denyAccess) throw new DomError('NotAllowedError')
+  }
+
+  setPermission(state: PermissionState, onRequest: PermissionState = this.onRequest) {
+    this.permission = state
+    this.onRequest = onRequest
   }
 
   async getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirHandle> {
@@ -99,10 +114,16 @@ export class FakeDir {
   }
 
   async queryPermission(): Promise<PermissionState> {
+    this.permissionCalls.push('query')
     return this.permission
   }
 
   async requestPermission(): Promise<PermissionState> {
+    if (this.requiresGesture && !userActivation.active) {
+      this.permissionCalls.push('request-without-gesture')
+      return this.permission
+    }
+    this.permissionCalls.push('request')
     this.permission = this.onRequest
     return this.permission
   }

@@ -567,10 +567,12 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
 
     // ---- The two backups, each written and read back BEFORE the manifest is touched
     const journalBytes = canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: plan.migrationId, plan })
+    if (options.signal?.aborted) return failure('aborted', 'cancelled before anything was written: the manifest was not touched')
     const pair = await createPair(journalBytes, original)
     if (!pair.ok) return failure('backup-failed', pair.step === 'journal' ? 'the journal could not be written and verified: the manifest was not touched' : 'the backup could not be written and verified: the manifest was not touched', { code: pair.code })
     const journal = { path: pair.journal }
     const immutable = { path: pair.backup }
+    if (options.signal?.aborted) return failure('aborted', 'cancelled after the backups: the manifest was not touched (the backups stay)')
     if (!copyExists || copyEmpty) {
       // Absent: created. Empty (a cut): filled, which replaces nothing but an empty file.
       if (copyEmpty) await adapter.writeAtomic(READABLE_COPY_PATH, original)
@@ -586,7 +588,8 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
     if (!last.ok) return failure('unknown', 'the manifest could not be read before replacing it: it was not touched', { code: last.code })
     if (last.bytes === null || (await sha256(last.bytes)) !== plan.current.digest) return failure('stale-plan', 'the manifest changed after the check: it was not touched')
 
-    // ---- The one write
+    // ---- The one write: the point of no return. After a cancellation no new write starts; the backups already made stay.
+    if (options.signal?.aborted) return failure('aborted', 'cancelled before the manifest was replaced: it was not touched')
     const wrote = await adapter.writeAtomic(MANIFEST_PATH, expectedBytes)
 
     // ---- Read everything again. Only a manifest with exactly the planned bytes, both backups, and a folder that is still safe is "migrated".

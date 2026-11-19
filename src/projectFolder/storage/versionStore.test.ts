@@ -725,3 +725,61 @@ test('entradas inválidas: projectId y appVersion se validan con las reglas del 
   assert.equal(fs.trace.filter(event => writeBoundaries.includes(event.boundary)).length, 0)
   assert.deepEqual(fs.digest(), {})
 })
+
+// ---- P1-04e-3: expectedHead (compare-and-swap under the lock) and signal (no new step after a cancellation) ----------------------------------------
+
+test('expectedHead: el guardado solo sigue al commit que debía seguir; si HEAD es otro, «head-moved» sin escribir nada; null espera «ninguna versión»', async () => {
+  const fs = new SimFs()
+  const s = setup(fs, { ids: counter() })
+  // Nothing official yet: null is what is expected
+  const first = await s.version.save({ projectId: PROJECT, bytes: bytes('IFC uno'), expectedHead: null })
+  assert.equal(first.ok, true)
+  const one = saved(first)
+  // HEAD is now `one`: expecting "nothing" is stale
+  const before = fs.digest()
+  const mark = fs.trace.length
+  const stale = refused(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC dos'), expectedHead: null }))
+  assert.deepEqual([stale.code, stale.outcome, stale.step], ['head-moved', 'not-saved', 0])
+  assert.deepEqual(fs.digest(), before)
+  assert.equal(fs.trace.slice(mark).filter(event => writeBoundaries.includes(event.boundary)).length, 0)
+  // Another commit than the official one
+  const wrong = refused(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC dos'), expectedHead: 'a'.repeat(64) }))
+  assert.equal(wrong.code, 'head-moved')
+  // The right one, and omitted (as before)
+  const second = saved(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC dos'), expectedHead: one.commitId }))
+  assert.equal(second.generation, 2)
+  assert.equal(saved(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC tres') })).generation, 3)
+})
+
+test('signal: cancelado antes de empezar, o entre los pasos que escriben, no empieza ningún paso nuevo; HEAD oficial nunca cambia; lo ya escrito queda', async () => {
+  // Before the first write
+  {
+    const fs = new SimFs()
+    const s = setup(fs, { ids: counter() })
+    const controller = new AbortController()
+    controller.abort()
+    const mark = fs.trace.length
+    const result = refused(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC uno'), signal: controller.signal }))
+    assert.deepEqual([result.code, result.outcome, result.step], ['aborted', 'not-saved', 1])
+    assert.equal(fs.trace.slice(mark).filter(event => writeBoundaries.includes(event.boundary)).length, 0)
+  }
+  // After the blob, before the commit; after the commit, before HEAD
+  for (const [name, step, trigger] of [
+    ['tras el blob', 3, (event: { op: string; path: string; boundary: string }) => event.op === 'createIfAbsent' && event.path.startsWith('blobs/') && event.boundary === 'ack'],
+    ['tras el commit', 5, (event: { op: string; path: string; boundary: string }) => event.op === 'createIfAbsent' && event.path.startsWith('commits/') && event.boundary === 'ack'],
+  ] as const) {
+    const fs = new SimFs()
+    const s = setup(fs, { ids: counter() })
+    saved(await save(s, 'IFC uno'))
+    const controller = new AbortController()
+    fs.hook = event => {
+      if (trigger(event)) controller.abort()
+    }
+    const result = refused(await s.version.save({ projectId: PROJECT, bytes: bytes('IFC dos'), signal: controller.signal }))
+    fs.hook = undefined
+    assert.deepEqual([result.code, result.outcome, result.step], ['aborted', 'not-saved', step], name)
+    // The official version did not change, and what was written stays
+    const head = official(await s.version.readHead())
+    assert.equal(head.generation, 1, name)
+  }
+})
