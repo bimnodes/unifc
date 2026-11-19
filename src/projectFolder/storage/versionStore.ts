@@ -121,6 +121,9 @@ export interface VersionStoreOptions {
   // Prefix of the lock keys; use one per project
   lockKey?: string
   appVersion?: string
+  // Who writes (P1-04e): the folder's `instanceId` and this browser's `clientId`, written in every new commit. Each is null or 32 hexadecimal
+  // characters; omitted means null, as in every commit made before P1-04e (those stay valid, and their chains keep verifying).
+  identity?: { instanceId?: string | null; clientId?: string | null }
   // Injectable for deterministic tests
   newAttemptId?: () => string
 }
@@ -138,6 +141,8 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
   const locks = options.locks ?? bestLocks()
   const lockKey = options.lockKey ?? 'versionstore'
   const defaultAppVersion = options.appVersion ?? 'unifc-dev'
+  const identity = { instanceId: options.identity?.instanceId ?? null, clientId: options.identity?.clientId ?? null }
+  for (const [name, value] of Object.entries(identity)) if (value !== null && !/^[0-9a-f]{32}$/.test(value)) throw new Error(`invalid identity: ${name} must be null or 32 hexadecimal characters`)
 
   // ---- Reading ------------------------------------------------------------------------------------------------------------
 
@@ -272,7 +277,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
       // Nothing to do: the official version already holds exactly these bytes
       if (head.state === 'official' && head.ref.hash === planned.hash) return { ok: true, status: 'unchanged', generation: head.generation, commitId: head.commitId, ref: planned, recoveredAfterError: false }
 
-      const draft: CommitV1 = { format: 1, projectId: input.projectId, generation, parent, ifc: planned, appVersion: input.appVersion ?? defaultAppVersion, instanceId: null, clientId: null }
+      const draft: CommitV1 = { format: 1, projectId: input.projectId, generation, parent, ifc: planned, appVersion: input.appVersion ?? defaultAppVersion, instanceId: identity.instanceId, clientId: identity.clientId }
       const plannedId = (await encodeCommit(draft)).id
 
       // An interrupted first save (commits but no valid HEAD) is finished only with the SAME commit; a different one would be a second branch
