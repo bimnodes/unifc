@@ -12,7 +12,7 @@ branch: feat/p1-04e-3-controller
 Tercera y última entrega de P1-04e (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04e_Plan_Vinculo_Migracion_v0.1.md` v0.2, §6, §7, §9, §10 y §11; D11-D18): el controlador que une las piezas ya entregadas (adaptador, `recover`, almacén de versiones, registro y política de vínculos, migración) en el flujo de reapertura, permisos, concurrencia y `advanced-by-other`; el arnés de desarrollo para la sesión manual; y el procedimiento y las plantillas de evidencia de esa sesión.
 
 ## Estado honesto: este PR NO se puede fusionar todavía
-**La sesión manual M1-M11 se ha ejecutado el 2026-11-19 en Chrome y en Edge; los hallazgos H1, H2 y H3 están por clasificar por la auditoría y las plantillas no están firmadas por la persona responsable.** M12 (apagado brusco) queda excluida. Chrome: la persona hizo los pasos con el selector real y su perfil habitual. Edge: **modo híbrido** (perfil de pruebas separado, botones pulsados por control remoto por Claude Code, diálogos nativos atendidos por la persona): no equivale a que una persona haga cada clic y su aceptación es decisión de quien audita. Cada plantilla dice quién hizo cada cosa. **El PR se fusiona solo con la aprobación de la auditoría de aceptación y sin hallazgos bloqueantes abiertos.** No se ha cambiado ningún código en esta sesión.
+**La sesión manual M1-M11 se ha ejecutado el 2026-11-19 en Chrome y en Edge; los hallazgos H1, H2 y H3 están clasificados por la auditoría de aceptación (H2: bloqueante de aceptación documental hasta que verifique el plan v0.3) y las plantillas no están firmadas por la persona responsable.** M12 (apagado brusco) queda excluida. Chrome: la persona hizo los pasos con el selector real y su perfil habitual. Edge: **modo híbrido** (perfil de pruebas separado, botones pulsados por control remoto por Claude Code, diálogos nativos atendidos por la persona): no equivale a que una persona haga cada clic y su aceptación es decisión de quien audita. Cada plantilla dice quién hizo cada cosa. **El PR se fusiona solo con la aprobación de la auditoría de aceptación y sin hallazgos bloqueantes abiertos.** No se ha cambiado ningún código en esta sesión.
 
 ## Primera auditoría independiente (PR #90, SHA `29c7a048833b34998e576f647478f641312fac4b`): CORRECCIONES NECESARIAS
 Dictamen: **no fusionar**; cuatro defectos en los límites de seguridad del controlador. Se corrigen aquí sin ampliar el alcance (sin P1-04f, sin tocar la interfaz ni el guardado IFC de producción). **Segunda auditoría pendiente.** La sesión manual M1-M11 sigue **PENDIENTE**.
@@ -132,7 +132,9 @@ P1-04f (interfaz, botones, textos, indicador de compilación), conexión con el 
 - [x] Correcciones de la segunda auditoría independiente (adopción automática de `evaluate`) con R1-R5
 - [ ] Tercera auditoría independiente del código
 - [x] Sesión manual M1-M11 en Chrome (persona) y en Edge (modo híbrido), con evidencia real en `02-DOCS/wiki/sdd/evidence/p1-04e/manual/`; **plantillas sin firmar**
-- [ ] Hallazgos H1, H2 y H3 clasificados por la auditoría; los bloqueantes, resueltos
+- [x] Hallazgos H1, H2 y H3 clasificados por la auditoría de aceptación; plan P1-04e v0.3 preparado (H2, bloqueante documental, pendiente de verificación por la auditoría)
+- [ ] Firma y persona responsable de las plantillas (la completa quien ejecutó la sesión)
+- [ ] Decisión sobre la anonimización (ver propuesta; necesita aceptación expresa)
 - [ ] Revisión y merge por la persona responsable
 
 ## Evidence
@@ -140,8 +142,10 @@ P1-04f (interfaz, botones, textos, indicador de compilación), conexión con el 
 
 ## Resultados de la sesión manual (resumen; detalle en las plantillas)
 - **Confirmado en navegador real:** tras reiniciar, el permiso vuelve a `prompt` (Chrome y Edge); `Open` nunca abre un diálogo; sin confirmar un avance de otro escritor no se escribe; las migraciones interrumpidas (temprana y tardía) dejan el manifiesto original y se pueden repetir, y el diario huérfano no bloquea; renombrar o borrar la carpeta da `unavailable` sin escribir; manifiesto de otro proyecto → `foreign-project`; otra instancia → `needs-adoption`; copia física → `duplicate-instance`; Chrome y Edge sobre la misma carpeta no produjeron bifurcación; OneDrive: sin archivos vacíos ni conflictos.
-- **Hallazgos por clasificar:** H1 (`prompt` en lugar de `denied` tras «Nicht zulassen»), H2 (en Chrome, Save guardó con el permiso revocado y la pestaña sin recargar; no concluyente en Edge), H3 (expectativa de M6 sin el vínculo previo).
-- **Límites:** M7 sin archivo vacío de escritura cortada; M10 sin solapamiento real ni `head-moved`; M11 sin otro dispositivo; faltan capturas M1/M2 de Chrome; el panel Registry no muestra la ruta del handle.
+- **Hallazgos, clasificados por la auditoría de aceptación del 2026-11-19 (PR #90, SHA `65d40fd`):** **H1** (tras «Nicht zulassen» el navegador devuelve `prompt`, no `denied`): no bloqueante de código; expectativa de M4 corregida. **H2** (Chrome: Save guardó con la revocación aún sin aplicar a la pestaña y avisó de recargar; tras recargar bloqueó; Edge M5b bloqueó de inmediato; Edge intento 1 no concluyente): limitación del navegador, sin defecto de código demostrado, **bloqueante de aceptación documental** hasta que la auditoría verifique el plan v0.3 (§6.1.1, §10.1, riesgos 9-11), donde se separa permiso concedido por la API de cambio pendiente de aplicar. **H3** (la expectativa de M6 no contaba con el vínculo previo): no bloqueante; expectativa corregida.
+- **Límites (no se presentan como superados):** Edge en modo híbrido; M7 sin archivo vacío de escritura cortada; M10 **sin escrituras realmente simultáneas** (no se ejercitó la comparación de HEAD bajo el cerrojo entre navegadores); M11 sin otro dispositivo; en Chrome falta solo la captura de pantalla de M11 (`M1.png` y `M2.png` sí existen, las guardó la persona responsable); el panel Registry no muestra la ruta del handle.
+- **Plan:** `UniFC_P1-04e_Plan_Vinculo_Migracion_v0.1.md` actualizado a **v0.3** (documental; no cambia D11-D18 ni el texto de v0.2; ver su §14).
+- **Privacidad:** propuesta de anonimización de rutas y referencias corporativas en [propuesta-anonimizacion.md](../sdd/evidence/p1-04e/propuesta-anonimizacion.md); **nada aplicado**, sin reescribir el historial.
 
 ## Next step
 Auditoría de aceptación de la evidencia de la sesión manual y clasificación de H1, H2 y H3; solo con su aprobación y sin hallazgos bloqueantes, fusión. Después, P1-04f (interfaz mínima), solo con autorización expresa.
