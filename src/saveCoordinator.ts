@@ -48,6 +48,8 @@ export interface Operation {
   readonly saveId: number
   readonly sessionId: number
   readonly projectId: string
+  // The editor's edition counter when the click was made (it goes up with every edit): kept for the versioned save of P1-04f-3; the protections of f-1b use values and identities
+  readonly edition: number
   cancelled: boolean
   phase: OperationPhase
 }
@@ -66,7 +68,7 @@ export type WriteResult = WriteBody & { current: boolean }
 export interface SaveCoordinator {
   activate: (sessionId: number, projectId: string) => void
   deactivate: (sessionId: number) => void
-  begin: () => Operation | null
+  begin: (edition?: number) => Operation | null
   isCurrent: (op: Operation) => boolean
   cancel: (op: Operation) => void
   end: (op: Operation) => void
@@ -274,11 +276,11 @@ export function createSaveCoordinator(options: CoordinatorOptions = {}): SaveCoo
       }
       changed()
     },
-    begin() {
+    begin(edition = 0) {
       if (activeSession === null) return null
       const running = operations.get(activeSession)
       if (running && running.phase !== 'done' && !running.cancelled) return null
-      const op: Operation = { saveId: nextSaveId++, sessionId: activeSession, projectId: activeProject, cancelled: false, phase: 'selector' }
+      const op: Operation = { saveId: nextSaveId++, sessionId: activeSession, projectId: activeProject, edition, cancelled: false, phase: 'selector' }
       operations.set(activeSession, op)
       changed()
       return op

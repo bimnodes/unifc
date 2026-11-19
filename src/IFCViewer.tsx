@@ -375,6 +375,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const opRef = useRef<Operation | null>(null)
   const [blockedHandle, setBlockedHandle] = useState<IfcFileHandle | null>(null)
   const [saving, setSaving] = useState(false)
+  // Goes up with every edit of what a save composes (panel values, catalog, units, views, plan placements, the bytes): the witness of «edited since the snapshot»
+  const edition = useRef(0)
+  useEffect(() => {
+    edition.current += 1
+  }, [setup, catalog, units, viewConfig, planChanges, src.bytes])
   const [waitingBarrier, setWaitingBarrier] = useState(false)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
 
@@ -389,12 +394,15 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   // destination's barrier) is followed by a check that this operation is still the current one; the physical write and what comes after it are told apart.
   async function saveIfc(mode: 'overwrite' | 'saveAs' | 'download') {
     // One save in flight per session, counted from the click: with the selector open, a second click is ignored (P2)
-    const op = saveCoordinator.begin()
+    const op = saveCoordinator.begin(edition.current)
     if (!op) return
     opRef.current = op
-    setBlockedHandle(null)
     setSaving(true)
-    setSaveNotice(null)
+    // A copy downloaded from a blocked save does not clear that block: the file is still not writable from here (the reopen action stays)
+    if (mode !== 'download') {
+      setBlockedHandle(null)
+      setSaveNotice(null)
+    }
     // P1: everything this save composes from, read once, now
     const snap = {
       src,
