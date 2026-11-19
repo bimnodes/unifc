@@ -1,0 +1,108 @@
+{
+  "label": "fixed",
+  "url": "http://localhost:5174",
+  "browser": "Chromium 158.0.8127.18",
+  "headless": true,
+  "requestedMiB": 100,
+  "openedMiB": 100.8,
+  "openMs": 5521,
+  "baseline": {
+    "rssMiB": 765,
+    "jsHeapMiB": 38
+  },
+  "rendererPid": 35140,
+  "samplerSamples": 983,
+  "errors": [],
+  "saves": [
+    {
+      "save": 1,
+      "msClickToCommit": 2803,
+      "samplesInWindow": 73,
+      "rssStartMiB": 789,
+      "peakRssMiB": 1420,
+      "peakExtraOverStartMiB": 631,
+      "peakExtraInFileSizes": 6.26,
+      "jsHeapStartMiB": 38,
+      "jsHeapAtEndMiB": 39,
+      "writtenMiB": 100.8,
+      "retainedAfterGc": {
+        "rssMiB": 1008,
+        "rssExtraOverBaselineMiB": 243,
+        "jsHeapMiB": 38,
+        "jsHeapExtraMiB": 0
+      }
+    },
+    {
+      "save": 2,
+      "msClickToCommit": 3547,
+      "samplesInWindow": 103,
+      "rssStartMiB": 1003,
+      "peakRssMiB": 1809,
+      "peakExtraOverStartMiB": 806,
+      "peakExtraInFileSizes": 8,
+      "jsHeapStartMiB": 39,
+      "jsHeapAtEndMiB": 341,
+      "writtenMiB": 100.8,
+      "retainedAfterGc": {
+        "rssMiB": 1200,
+        "rssExtraOverBaselineMiB": 435,
+        "jsHeapMiB": 39,
+        "jsHeapExtraMiB": 1
+      }
+    },
+    {
+      "save": 3,
+      "msClickToCommit": 3086,
+      "samplesInWindow": 105,
+      "rssStartMiB": 1011,
+      "peakRssMiB": 1818,
+      "peakExtraOverStartMiB": 807,
+      "peakExtraInFileSizes": 8.01,
+      "jsHeapStartMiB": 39,
+      "jsHeapAtEndMiB": 341,
+      "writtenMiB": 100.8,
+      "retainedAfterGc": {
+        "rssMiB": 1201,
+        "rssExtraOverBaselineMiB": 436,
+        "jsHeapMiB": 39,
+        "jsHeapExtraMiB": 1
+      }
+    },
+    {
+      "save": 4,
+      "msClickToCommit": 3864,
+      "samplesInWindow": 116,
+      "rssStartMiB": 1009,
+      "peakRssMiB": 2824,
+      "peakExtraOverStartMiB": 1815,
+      "peakExtraInFileSizes": 18.01,
+      "jsHeapStartMiB": 39,
+      "jsHeapAtEndMiB": 1249,
+      "writtenMiB": 100.8,
+      "retainedAfterGc": {
+        "rssMiB": 1201,
+        "rssExtraOverBaselineMiB": 436,
+        "jsHeapMiB": 39,
+        "jsHeapExtraMiB": 1
+      }
+    },
+    {
+      "save": 5,
+      "msClickToCommit": 3576,
+      "samplesInWindow": 109,
+      "rssStartMiB": 1008,
+      "peakRssMiB": 2217,
+      "peakExtraOverStartMiB": 1210,
+      "peakExtraInFileSizes": 12.01,
+      "jsHeapStartMiB": 39,
+      "jsHeapAtEndMiB": 544,
+      "writtenMiB": 100.8,
+      "retainedAfterGc": {
+        "rssMiB": 1205,
+        "rssExtraOverBaselineMiB": 440,
+        "jsHeapMiB": 39,
+        "jsHeapExtraMiB": 1
+      }
+    }
+  ]
+}
