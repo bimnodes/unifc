@@ -846,18 +846,18 @@
     "crossTabLock": {
       "kind": "web-locks",
       "overlap": false,
-      "overlapMs": -1,
+      "overlapMs": 0,
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795084729526.9001,
-          "end": 1795084729830.4001,
+          "start": 1795086016835.8,
+          "end": 1795086017138.7002,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795084729831.5,
-          "end": 1795084730144.4,
+          "start": 1795086017139.2,
+          "end": 1795086017450.4,
           "kind": "web-locks"
         }
       ]
@@ -1154,18 +1154,18 @@
     "crossTabLock": {
       "kind": "web-locks",
       "overlap": false,
-      "overlapMs": -1,
+      "overlapMs": 0,
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795084745663,
-          "end": 1795084745964,
+          "start": 1795086034213,
+          "end": 1795086034514,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795084745965,
-          "end": 1795084746265,
+          "start": 1795086034514,
+          "end": 1795086034815,
           "kind": "web-locks"
         }
       ]

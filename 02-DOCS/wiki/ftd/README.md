@@ -48,4 +48,4 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04e Plan de vínculo, migración y concurrencia](p1-04e-plan-vinculo.md) | 2026-11-19 | ✅ Shipped (PR #87) |
 | [P1-04e-1 Identidad, manifiesto 2 y registro de vínculos](p1-04e-1-identity.md) | 2026-11-19 | ✅ Shipped (PR #88) |
 | [P1-04e-2 Migración del manifiesto formato 1 → 2](p1-04e-2-migration.md) | 2026-11-19 | ✅ Shipped (PR #89) |
-| [P1-04e-3 Controlador FolderBinding, arnés y sesión manual](p1-04e-3-controller.md) | 2026-11-19 | 🔎 In review (1.ª auditoría corregida; 2.ª auditoría y sesión manual pendientes) |
+| [P1-04e-3 Controlador FolderBinding, arnés y sesión manual](p1-04e-3-controller.md) | 2026-11-19 | 🔎 In review (1.ª y 2.ª auditorías corregidas; 3.ª auditoría y sesión manual pendientes) |

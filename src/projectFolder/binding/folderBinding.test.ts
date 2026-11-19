@@ -1592,7 +1592,8 @@ async function refusedAsUsed(w: Browser, entries: string[] | null = null) {
   assert.deepEqual([state.phase, state.reason, state.blockers], ['blocked', 'existing-storage', ['existing-storage']])
   const listed = await w.store.listByProject(PROJECT)
   assert.ok(listed.ok && listed.value.length === 0, 'nothing is bound')
-  if (entries) for (const name of entries) assert.ok((result.data?.entries as string[]).includes(name), `${name} is reported`)
+  const reported = (result.data?.entries ?? []) as string[]
+  for (const name of entries ?? []) assert.ok(reported.includes(name), `${name} is reported`)
 }
 
 test('C1 · manifiesto AUSENTE con commits y HEAD anteriores: no se crea ninguna identidad; estado estructurado y carpeta sin cambios', async () => {
@@ -1695,4 +1696,172 @@ test('D2 · sin cancelación, la misma migración sí crea el diario Y el respal
   const all = snapshot(unifc(w.root)).join('\n')
   assert.match(all, /plan\.[0-9a-f]+\.json=/)
   assert.match(all, /\.bak=/)
+})
+
+// ======================================================================================================================================
+// Segunda auditoría independiente del PR #90 (SHA 053d59f): la adopción AUTOMÁTICA de `evaluate()` (una identidad que esta misma operación generó o planificó)
+// ======================================================================================================================================
+
+const noBindings = async (store: BindingStore) => {
+  const listed = await store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  return listed.value.length === 0
+}
+
+// Runs `damage` once, on the first call to the folder AFTER `after` matched a call (the hook runs before the call it is given)
+function afterCall(b: Browser, after: (op: Op) => boolean, damage: () => Promise<void> | void) {
+  let seen = false
+  let done = false
+  b.controls.hook = async op => {
+    if (done) return
+    if (seen) {
+      done = true
+      await damage()
+      return
+    }
+    if (after(op)) seen = true
+  }
+  return () => done
+}
+
+test('R1 · durante la preparación de una carpeta nueva aparece un HEAD dañado o un commit ajeno ANTES de la adopción automática: el registro no se toca y no se anuncia una conexión', async () => {
+  const foreign = await encodeCommit({ format: 1, projectId: PROJECT, generation: 1, parent: null, ifc: { hash: 'd'.repeat(64), size: 3 }, appVersion: 'otro', instanceId: 'f'.repeat(32), clientId: '9'.repeat(32) })
+  const variants: [string, (root: FakeDir) => Promise<void>, string][] = [
+    ['HEAD dañado', async root => void unifc(root).put('HEAD.b.json', 'esto no es un hueco'), 'head-damaged-slot'],
+    [
+      'commit de otro escritor sin HEAD',
+      async root => {
+        const adapter = createFsaAdapter(asDir(unifc(root)))
+        assert.ok((await adapter.createIfAbsent(`${commitDirectory(1, foreign.id)}/${'4'.repeat(32)}.json`, foreign.bytes)).ok)
+      },
+      'incomplete',
+    ],
+  ]
+  for (const [name, damage, blocker] of variants) {
+    const w = world()
+    const happened = afterCall(w, op => op.name === 'createIfAbsent' && op.path === 'unifc.json', () => damage(w.root))
+    const result = await w.binding.choose(PROJECT)
+    assert.ok(happened(), `${name}: the damage was injected`)
+    const state = w.binding.getState(PROJECT)
+    assert.equal(state.phase, 'blocked', `${name}: ${JSON.stringify(state)}`)
+    assert.ok(state.blockers.length > 0 && (state.blockers.includes(blocker) || state.blockers.some(item => item.startsWith('head-'))), `${name}: ${state.blockers.join()}`)
+    assert.notEqual(state.phase, 'connected')
+    assert.equal(state.chainVerified, false)
+    assert.equal(await noBindings(w.store), true, `${name}: the registry is intact`)
+    assert.equal(w.binding.inspect(PROJECT).record, null)
+    assert.equal(result.stale, false)
+    // The only write this operation made is its own manifest; and nothing can be saved
+    assert.deepEqual(writes(w.controls).map(op => op.path), ['unifc.json'], name)
+    const mark = w.controls.log.length
+    assert.equal((await w.binding.save(PROJECT, IFC('x'))).status, 'not-ready')
+    assert.equal(writes(w.controls, mark).length, 0)
+  }
+})
+
+test('R2 · la adopción automática espera el cerrojo del registro y el usuario cambia de proyecto antes de que se libere: no se registra la carpeta y el resultado es obsoleto', async () => {
+  const locks = sharedMemoryLocks()
+  const w = world({ locks })
+  let release!: () => void
+  const gate = new Promise<void>(resolve => (release = resolve))
+  // Another tab of the profile holds the registry lock
+  const held = locks.run(`unifc:project:${PROJECT}:binding`, () => gate)
+  const pending = w.binding.choose(PROJECT)
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.equal(phaseOf(w), 'working', 'it is waiting for the lock, after every check of the folder')
+  assert.ok(w.controls.log.some(op => op.name === 'read' && op.path.startsWith('commits')) || w.controls.log.length > 8, 'the checks of the folder were made')
+  w.binding.switchProject(OTHER)
+  release()
+  await held
+  const result = await pending
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(await noBindings(w.store), true, 'the folder was not registered')
+  assert.equal(w.binding.inspect(PROJECT).record, null)
+  assert.notEqual(phaseOf(w), 'connected')
+  assert.notEqual(phaseOf(w), 'working')
+})
+
+test('R3 · esta operación crea unifc/ pero OTRO escritor crea unifc.json formato 2 antes de la lectura: no se adopta una identidad que esta operación no generó; pide confirmación explícita', async () => {
+  const w = world()
+  const theirs = 'f'.repeat(32)
+  // The first call to the folder is the first reading of the manifest: `unifc/` already exists (this operation created it) and somebody else wrote its manifest
+  let injected = false
+  w.controls.hook = op => {
+    if (!injected && op.name === 'list') {
+      injected = true
+      unifc(w.root).put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: theirs, projectId: PROJECT })) as string)
+    }
+  }
+  const mark = w.controls.log.length
+  const result = await w.binding.choose(PROJECT)
+  w.controls.hook = undefined
+  assert.ok(injected)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(result.data?.createdFolder, true, 'this operation did create the directory')
+  assert.equal(result.data?.createdNow, false, 'and did NOT create the manifest')
+  assert.equal(phaseOf(w), 'needs-adoption')
+  assert.equal(w.binding.getState(PROJECT).reason, 'unknown-instance')
+  assert.equal(await noBindings(w.store), true, 'nothing was adopted')
+  assert.equal(writes(w.controls, mark).length, 0, 'this operation wrote nothing')
+  assert.equal(classifyManifest(bytes(unifc(w.root).text(MANIFEST_FILE))).kind === 'v2' && (classifyManifest(bytes(unifc(w.root).text(MANIFEST_FILE))) as { manifest: { instanceId: string } }).manifest.instanceId, theirs, 'their manifest is untouched')
+  // With the explicit confirmation it is adopted as any other unknown instance
+  assert.equal((await w.binding.confirmAdoption(PROJECT, { confirmed: false })).status, 'not-confirmed')
+  assert.equal(await noBindings(w.store), true)
+  ok(await w.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  assert.equal((await recordOf(w.store)).instanceId, theirs)
+  assert.equal(phaseOf(w), 'connected')
+})
+
+test('R4 · una carpeta realmente nueva y sana: preparación, adopción automática, guardado y reconexión siguen funcionando', async () => {
+  const w = world()
+  const result = await w.binding.choose(PROJECT)
+  assert.equal(result.ok, true)
+  assert.equal(result.data?.createdNow, true)
+  assert.equal(phaseOf(w), 'connected')
+  assert.equal(w.binding.getState(PROJECT).chainVerified, true)
+  const record = await recordOf(w.store)
+  assert.equal(record.active, true)
+  assert.equal(record.instanceId.startsWith('a'), true, 'the identity this operation generated')
+  assert.equal(ok(await w.binding.save(PROJECT, IFC('uno'))).status, 'saved')
+  const again = reloaded(w)
+  ok(await again.binding.open(PROJECT))
+  assert.equal(phaseOf(again), 'connected')
+  assert.equal(again.picks(), 0)
+  assert.equal(ok(await again.binding.save(PROJECT, IFC('dos'))).data?.generation, 2)
+  // Choosing the same, already bound folder again binds nothing new
+  const rechoose = reloaded(w)
+  ok(await rechoose.binding.choose(PROJECT))
+  assert.equal(phaseOf(rechoose), 'connected')
+  const listed = await w.store.listByProject(PROJECT)
+  assert.ok(listed.ok && listed.value.length === 1)
+})
+
+test('R5 · migración formato 1 válida: se vincula SOLO si la carpeta sigue verificada; si se vuelve insegura justo antes de vincular, el registro no se modifica', async () => {
+  // Valid: migrated, bound with the migration's own confirmation, verified
+  {
+    const w = await legacyFolder(['IFC uno'])
+    ok(await w.binding.choose(PROJECT))
+    const preview = await w.binding.previewMigration(PROJECT)
+    const migrated = ok(await w.binding.confirmMigration(PROJECT, { confirmed: preview.plan?.migrationId as string }))
+    assert.equal(migrated.status, 'migrated')
+    assert.equal((await recordOf(w.store)).instanceId, preview.plan?.instanceId)
+    assert.ok(['connected', 'advanced-by-other'].includes(phaseOf(w)), phaseOf(w))
+    assert.equal(w.binding.getState(PROJECT).chainVerified, true)
+  }
+  // The folder becomes unsafe AFTER the migration finished and BEFORE it is bound: the migration is reported as it was, and the registry is not touched
+  {
+    const w = await legacyFolder(['IFC uno'])
+    ok(await w.binding.choose(PROJECT))
+    const preview = await w.binding.previewMigration(PROJECT)
+    const happened = afterCall(w, op => op.name === 'createIfAbsent' && /\/result\.[^/]+\.json$/.test(op.path), () => void unifc(w.root).put('HEAD.b.json', 'esto no es un hueco'))
+    const migrated = await w.binding.confirmMigration(PROJECT, { confirmed: preview.plan?.migrationId as string })
+    assert.ok(happened(), 'the damage was injected right after the migration')
+    assert.equal(migrated.status, 'migrated', 'the migration itself is reported truthfully')
+    assert.equal(phaseOf(w), 'blocked')
+    assert.ok(w.binding.getState(PROJECT).blockers.includes('head-damaged-slot'))
+    assert.equal(await noBindings(w.store), true, 'nothing was bound silently')
+    assert.equal(w.binding.inspect(PROJECT).record, null)
+    const mark = w.controls.log.length
+    assert.equal((await w.binding.save(PROJECT, IFC('x'))).status, 'not-ready')
+    assert.equal(writes(w.controls, mark).length, 0)
+  }
 })

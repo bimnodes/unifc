@@ -405,8 +405,43 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     return out({ phase: 'connected', head: headOf(report), chainVerified: true }, report)
   }
 
+  // What must hold BEFORE a folder becomes the binding of the project, whoever asks (the person's confirmation, or the automatic adoption of an identity this very
+  // operation generated), in this order: the manifest on disk is exactly what the decision was made from (same project, same instance); the permission; the whole
+  // chain, complete and verified, with no repair blockers, no HEAD that is not official and no pending commit of another writer; the witness; the manifest once more.
+  // It writes nothing. It says WHY it refuses, and whether the decision is now void.
+  type Candidate = { ok: true } | { ok: false; status: string; code: string; message: string; phase?: Phase; blockers: string[]; stale: boolean; voidDecision: boolean }
+  async function checkCandidate(token: Token, decision: BindingDecision, candidate: DirHandle, clientId: string | null): Promise<Candidate> {
+    const adapter = createAdapter(candidate)
+    const expected = JSON.stringify(decision.input.manifest)
+    const sameManifest = async (): Promise<'same' | 'changed' | 'unreadable'> => {
+      const read = await readManifest(adapter)
+      if (!read.ok) return 'unreadable'
+      return JSON.stringify(read.kind) === expected ? 'same' : 'changed'
+    }
+    const stale = (message = 'the project changed: nothing was adopted'): Candidate => ({ ok: false, status: 'stale', code: 'stale', message, blockers: [], stale: true, voidDecision: false })
+    const first = await sameManifest()
+    if (!alive(token)) return stale()
+    if (first !== 'same') {
+      const changed = first === 'changed'
+      return { ok: false, status: changed ? 'stale-decision' : 'unavailable', code: changed ? 'manifest-changed' : 'manifest-unreadable', message: changed ? 'the manifest changed since it was chosen: nothing was adopted' : 'the manifest could not be read: nothing was adopted', phase: changed ? 'failed' : 'unavailable', blockers: [], stale: false, voidDecision: changed }
+    }
+    const permission = await queryWrite(candidate)
+    if (!alive(token)) return stale()
+    if (permission !== 'granted') return { ok: false, status: permission === 'denied' ? 'denied' : 'needs-permission', code: permission, message: 'the permission is not granted: nothing was adopted', phase: permissionPhase(permission), blockers: [], stale: false, voidDecision: false }
+    const chain = await recover(readOnly(adapter), { projectId: token.projectId, mode: 'chain', signal: token.controller.signal })
+    if (!alive(token)) return stale('the project changed during the diagnosis: nothing was adopted')
+    if (!chain.ok) return { ok: false, status: 'blocked', code: chain.code, message: 'the folder could not be diagnosed: nothing was adopted', phase: 'blocked', blockers: [chain.code], stale: false, voidDecision: false }
+    const blockers = chainBlockers(chain.report, clientId)
+    if (blockers.length > 0) return { ok: false, status: 'blocked', code: blockers[0], message: `the folder cannot be adopted (${blockers.join(', ')}): nothing was adopted`, phase: 'blocked', blockers, stale: false, voidDecision: true }
+    if ((await sameManifest()) !== 'same') return { ok: false, status: 'stale-decision', code: 'manifest-changed', message: 'the manifest changed during the checks: nothing was adopted', phase: 'failed', blockers: [], stale: false, voidDecision: true }
+    if (!alive(token)) return stale()
+    return { ok: true }
+  }
+
   // Looks at a folder in hand (just chosen, just migrated, or registered) and decides what it is: a binding, an adoption, a migration, a refusal
-  async function evaluate(token: Token, entry: Entry, dir: DirHandle, createdNow: boolean, clientId: string | null): Promise<void> {
+  // `created`: the instance id of the manifest THIS operation wrote (a fresh identity of `choose`, or the one a migration planned); null when the manifest was not written
+  // by this operation. Having created the `unifc/` DIRECTORY proves nothing about the manifest and is never passed here.
+  async function evaluate(token: Token, entry: Entry, dir: DirHandle, created: string | null, clientId: string | null): Promise<void> {
     const projectId = token.projectId
     const adapter = createAdapter(dir)
     const read = await readManifest(adapter)
@@ -434,9 +469,18 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       show(token, entry, verified.state)
       return
     }
-    // A folder this very call created with a fresh identity, and no other binding to replace: the person's choice of the folder is the confirmation
-    if (createdNow && decision.kind === 'unknown-instance') {
-      const adopted = await locks.run(bindingLockKey(projectId), () => adoptBinding(store, decision, { confirmed: true, now }))
+    // A manifest this very operation wrote (with an identity it generated or planned itself), and no other binding to replace: the person's choice of the folder is
+    // the confirmation. Even so, nothing is bound before the folder is verified exactly as for any adoption, and the witness is checked again INSIDE the registry lock.
+    if (created !== null && decision.kind === 'unknown-instance' && decision.manifest.instanceId === created) {
+      const candidate = await checkCandidate(token, decision, dir, clientId)
+      if (!candidate.ok) {
+        if (candidate.stale || !alive(token)) return
+        entry.decision = null
+        show(token, entry, { phase: candidate.phase ?? 'failed', reason: candidate.code, blockers: candidate.blockers, folderName, message: candidate.message })
+        return
+      }
+      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now }) : Promise.resolve(null)))
+      if (adopted === null) return
       if (!adopted.ok) {
         show(token, entry, { phase: 'failed', folderName, reason: adopted.code })
         return
@@ -575,7 +619,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       // A manifest-less (or empty, with no backups anywhere) `unifc/` is NOT proof of a new folder: HEAD, commits, blobs or backups beside it say it was used
       // (a lost or emptied manifest, an interrupted creation, a copy that lost it). A new identity is written ONLY over a folder with no sign of earlier use;
       // otherwise nothing is written, and the person is told why.
-      let createdNow = false
+      let createdIdentity: string | null = null
       if (read.kind.kind === 'absent' || read.kind.kind === 'empty') {
         const backups = read.kind.kind === 'empty' ? await scanManifestBackups(readOnly(adapter)) : null
         const restorable = backups !== null && (backups.candidates.length > 0 || backups.verdict !== 'none')
@@ -588,7 +632,8 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
             return settle(token, no('blocked', { code: reason, message: 'the folder has signs of earlier use and no verifiable manifest: nothing was written', data: { entries: used.ok ? used.names : [] } }))
           }
           if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before the manifest was written' }))
-          const bytes = encodeManifestV2({ createdAt: now(), instanceId: newInstanceId(), projectId })
+          const generated = newInstanceId()
+          const bytes = encodeManifestV2({ createdAt: now(), instanceId: generated, projectId })
           const written = read.kind.kind === 'absent' ? await adapter.createIfAbsent(MANIFEST_PATH, bytes) : await adapter.writeAtomic(MANIFEST_PATH, bytes)
           // Whatever the write reported, the read decides
           const back = await adapter.read(MANIFEST_PATH, { maxBytes: MANIFEST_MAX_BYTES })
@@ -596,12 +641,12 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
             show(token, entry, { phase: 'failed', reason: 'manifest-unverified', folderName: dir.name })
             return settle(token, no(written.ok ? 'not-created' : 'unknown', { code: written.ok ? null : written.code, message: 'the manifest could not be verified after writing it' }))
           }
-          createdNow = true
+          createdIdentity = generated
         }
       }
 
-      await evaluate(token, entry, dir, createdNow || createdFolder, clientId)
-      return settle(token, ok(entry.state.phase, { data: { phase: entry.state.phase, createdNow } }))
+      await evaluate(token, entry, dir, createdIdentity, clientId)
+      return settle(token, ok(entry.state.phase, { data: { phase: entry.state.phase, createdNow: createdIdentity !== null, createdFolder } }))
     } finally {
       end(token)
     }
@@ -639,7 +684,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         if (!record) {
           // A folder just chosen (not registered yet): evaluate it again with the permission it has now
           show(token, entry, { phase: 'working', operation: 'reconnect' })
-          await evaluate(token, entry, dir, false, await clientIdOf())
+          await evaluate(token, entry, dir, null, await clientIdOf())
           return settle(token, ok(entry.state.phase))
         }
         show(token, entry, { phase: 'working', operation: 'reconnect', folderName: record.folderName, instanceId: record.instanceId })
@@ -677,40 +722,16 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         }
         return settle(token, no(status, { code, message }))
       }
-      const expected = decision.input.manifest
-      // 1. The manifest on disk, read again: it must be exactly what the person decided on (same classification, so same project and same instance)
-      const adapter = createAdapter(candidate)
-      const sameManifest = async (): Promise<'same' | 'changed' | 'unreadable'> => {
-        const read = await readManifest(adapter)
-        if (!read.ok) return 'unreadable'
-        return JSON.stringify(read.kind) === JSON.stringify(expected) ? 'same' : 'changed'
-      }
-      const first = await sameManifest()
-      if (!alive(token)) return settle(token, no('stale'))
-      if (first !== 'same') {
-        entry.decision = null
-        return refuse(first === 'changed' ? 'stale-decision' : 'unavailable', first === 'changed' ? 'manifest-changed' : 'manifest-unreadable', first === 'changed' ? 'the manifest changed since it was chosen: nothing was adopted' : 'the manifest could not be read: nothing was adopted', first === 'changed' ? 'failed' : 'unavailable')
-      }
-      // 2. Permission and availability of the candidate
-      const permission = await queryWrite(candidate)
-      if (!alive(token)) return settle(token, no('stale'))
-      if (permission !== 'granted') return refuse(permission === 'denied' ? 'denied' : 'needs-permission', permission, 'the permission is not granted: nothing was adopted (the confirmation can be repeated once it is)')
-      // 3. The whole chain of the candidate: complete, verified, no blockers (a fork, a damaged HEAD, an incomplete diagnosis, a pending commit of another writer)
       const clientId = await clientIdOf()
-      const chain = await recover(readOnly(adapter), { projectId, mode: 'chain', signal: token.controller.signal })
-      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed during the diagnosis: nothing was adopted' }))
-      if (!chain.ok) return refuse('blocked', chain.code, 'the folder could not be diagnosed: nothing was adopted', 'blocked', [chain.code])
-      const blockers = chainBlockers(chain.report, clientId)
-      if (blockers.length > 0) {
-        entry.decision = null
-        return refuse('blocked', blockers[0], `the folder cannot be adopted (${blockers.join(', ')}): the previous binding stays`, 'blocked', blockers)
+      // 1-4. The same checks as the automatic adoption, in the same order (`checkCandidate`): manifest, permission, whole chain, witness, manifest again
+      const checked = await checkCandidate(token, decision, candidate, clientId)
+      if (!checked.ok) {
+        if (checked.stale) return settle(token, no('stale', { message: checked.message }))
+        if (checked.voidDecision) entry.decision = null
+        // A refused permission leaves the confirmation open (it can be repeated once the permission is there)
+        const reshow = checked.code === 'prompt' || checked.code === 'denied' || checked.code === 'error' ? undefined : checked.phase
+        return refuse(checked.status, checked.code, checked.message, reshow, checked.blockers)
       }
-      // 4. The witness, and the manifest once more right before the registry changes
-      if ((await sameManifest()) !== 'same') {
-        entry.decision = null
-        return refuse('stale-decision', 'manifest-changed', 'the manifest changed during the checks: nothing was adopted', 'failed')
-      }
-      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
       // 5. Only now the binding changes, under the registry lock, if the decision still holds against the registry as it is NOW
       const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now }) : Promise.resolve(null)))
       if (adopted === null) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
@@ -794,7 +815,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       if (result.ok) {
         entry.plan = null
         // The migrated folder: bound with the migration's own confirmation if no other binding is in the way, otherwise it asks
-        await evaluate(token, entry, dir, true, clientId)
+        await evaluate(token, entry, dir, result.instanceId, clientId)
         return settle(token, ok(result.status, { data: { migrationId: result.migrationId, instanceId: result.instanceId, phase: entry.state.phase } }))
       }
       // A write may have begun in `unknown`, `conflict`, `not-migrated`: say what is known and look at the folder again instead of guessing
@@ -803,7 +824,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       if (alive(token)) {
         const permissionNow = await queryWrite(dir)
         if (permissionNow !== 'granted') show(token, entry, { phase: permissionPhase(permissionNow), reason: permissionNow, folderName: before.folderName })
-        else await evaluate(token, entry, dir, false, clientId)
+        else await evaluate(token, entry, dir, null, clientId)
       }
       return settle(token, no(result.status, { code: result.code, message: result.message, data: { refusals: result.refusals, resultJournal: result.resultJournal } }))
     } finally {
