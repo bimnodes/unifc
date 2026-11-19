@@ -11,6 +11,8 @@ branch: feat/p1-04f-1b-successive-saves
 ## Intent
 Corregir un defecto **de producción** descubierto en P1-04f-1: el segundo guardado IFC de una misma sesión perdía el catálogo, las unidades, las vistas o la colocación de planos ya guardados si no se volvían a tocar, porque el editor componía cada archivo desde los bytes de origen más los grupos cambiados desde el último guardado, y tras guardar reiniciaba esa referencia sin actualizar el origen. Debe estar implementado y validado **antes** de que P1-04f-3 guarde versiones IFC reales.
 
+PR de la implementación: **#94** (`feat/p1-04f-1b-successive-saves`).
+
 ## Plan y autorización
 Plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` (contenido v0.5), aprobado y fusionado en el PR #93 (merge `5a7d137`). Implementación autorizada por separado; **fusión no autorizada** hasta la auditoría independiente. El presupuesto absoluto de rendimiento (D37) **no está aprobado**.
 
