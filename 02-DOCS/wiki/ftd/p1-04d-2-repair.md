@@ -1,6 +1,6 @@
 ---
 title: "P1-04d-2 — planRepair() y repair(): reparaciones R1-R3 controladas"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04d-2-repair
@@ -89,10 +89,11 @@ Resolver bifurcaciones, commit v2, migración del manifiesto, limpieza, deshacer
 - [x] Pruebas de cortes, permisos, respaldos, idempotencia, dos escritores y pérdida de energía
 - [x] Conformidad V14-V16 en simulado, FSA y OPFS
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión del PR #86: hueco exacto del plan y bloqueos nuevos (`repairBlockers`) en `already-applied` y `repaired`
+- [x] Revisión y merge por la persona responsable (PR #86, merge `b292ba2`)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04d-2-repair/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`) y `conformance.json`/`.md`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …`.
 
 ## Next step
-P1-04e (vínculo persistente carpeta-proyecto y migración del manifiesto), solo con autorización expresa.
+P1-04e: plan en `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04e_Plan_Vinculo_Migracion_v0.1.md`; solo con autorización expresa.
