@@ -15,7 +15,7 @@ Dejar por escrito, antes de tocar código, el diagnóstico, las invariantes, la 
 Solo documentación: `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` y la evidencia del diagnóstico `02-DOCS/wiki/sdd/evidence/p1-04f-1b/diagnostico.md`. Sin cambios en `IFCViewer.tsx`, `composeIfc.ts`, pruebas existentes, Cloudflare ni el plan P1-04f v0.3 aprobado.
 
 ## Qué contiene el plan
-Diagnóstico (causa en `IFCViewer.tsx`, datos y modos afectados, reproducido frente a deducido); invariantes I1-I9 (incluida la coherencia con ediciones concurrentes); comparación de A (rebasar tras guardar), B (componer desde el origen con diferencias) y C (reescribir siempre), con mediciones; recomendación **A con condiciones** (puertas G1-G5; B como reserva); integración con `composeIfcBytes()` y `VersionSource`; política de coherencia del guardado (P1-P10, obligaciones de prueba), escrituras físicas entre sesiones de la misma pestaña (puerta de sesión + cola global), etapas del resultado físico y excepciones posteriores, estados derivados tras el rebase, presupuesto de rendimiento y de `#id`; matriz de pruebas S01-S37 (la primera, roja con el código actual); entrega independiente; riesgos y decisiones D36-D46.
+Diagnóstico (causa en `IFCViewer.tsx`, datos y modos afectados, reproducido frente a deducido); invariantes I1-I9 (incluida la coherencia con ediciones concurrentes); comparación de A (rebasar tras guardar), B (componer desde el origen con diferencias) y C (reescribir siempre), con mediciones; recomendación **A con condiciones** (puertas G1-G5; B como reserva); integración con `composeIfcBytes()` y `VersionSource`; política de coherencia del guardado (P1-P10, obligaciones de prueba), escrituras físicas entre sesiones de la misma pestaña (barrera por destino + revalidación de la base, sin depender del orden de `close()`), ciclo completo del guardado desde la pulsación (selector pendiente), lista mínima de módulos autorizables, etapas del resultado físico y excepciones posteriores, estados derivados tras el rebase, presupuesto de rendimiento y de `#id`; matriz de pruebas S01-S39 (la primera, roja con el código actual); entrega independiente; riesgos y decisiones D36-D48.
 
 Hallazgo que condiciona la elección: B regenera los GlobalId de todos los grupos y conjuntos de propiedades en cada guardado (medido); A los conserva.
 
@@ -27,10 +27,11 @@ Implementar la corrección; cambiar el plan P1-04f v0.3 (solo se propone la depe
 - [x] Plan P1-04f-1b v0.1 (invariantes, alternativas, pruebas, entrega, riesgos)
 - [x] Primera auditoría independiente (PR #93, SHA `82e7f4d`): diagnóstico y alternativa A aceptados como dirección técnica; precisiones A-D aplicadas en v0.2
 - [x] Segunda auditoría independiente (SHA `63d8036`): correcciones A-D verificadas; alternativa A y arquitectura P1-P9 aceptadas, condicionadas a las pruebas; dos precisiones de seguridad aplicadas en v0.3
-- [ ] Auditoría final del plan v0.3
-- [ ] Decisión de la persona responsable sobre D36-D46 (el presupuesto absoluto de rendimiento, D37, requiere aprobación expresa y mediciones reproducibles; no se fijan cifras)
+- [x] Tercera auditoría independiente (SHA `b62846b`): fases E1-E5, errores posteriores a `close()` y D37 provisional aceptados; dos ajustes y un ajuste de alcance aplicados en v0.4
+- [ ] Comprobación final de la auditoría, limitada a esos puntos
+- [ ] Decisión de la persona responsable sobre D36-D48 (el presupuesto absoluto de rendimiento, D37, requiere aprobación expresa y mediciones reproducibles; no se fijan cifras)
 - [ ] Autorización separada para implementar
 - [ ] Merge del PR documental (solo con autorización expresa)
 
 ## Next step
-Auditoría final del plan v0.3. Solo después y con autorización separada, la implementación de P1-04f-1b (pruebas rojas primero).
+Comprobación final del plan v0.4 (limitada a los ajustes). Solo después y con autorización separada, la implementación de P1-04f-1b (pruebas rojas primero).
