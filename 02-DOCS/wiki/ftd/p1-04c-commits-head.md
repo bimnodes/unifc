@@ -1,6 +1,6 @@
 ---
 title: "P1-04c — Commits inmutables y puntero transaccional HEAD"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04c-commits-head
@@ -55,7 +55,8 @@ Recuperación operativa y `repair` (P1-04d), migración del manifiesto, identida
 - [x] Pruebas: corte en cada frontera (primer guardado y posteriores), dos escritores (con y sin cerrojo), HEAD corrupto, commit y blob ausentes o corruptos, resultado desconocido, pérdida de energía, formato futuro, otro proyecto, permisos y E/S
 - [x] Conformidad de versiones (V01-V08) en simulado, FSA/Node y navegadores
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión del PR #83: verificación final completa del blob, huecos de proyectos distintos (`mixed-projects`) y validación de `projectId`/`appVersion`
+- [x] Revisión y merge por la persona responsable (PR #83, merge `e8c2db1`)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04c-commits-head/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`) y `conformance.json`/`.md`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …`.
