@@ -1,6 +1,6 @@
 # Sesión manual de P1-04e — Edge en Windows
 
-> **ESTADO: M1-M11 EJECUTADOS EN EDGE EL 2026-11-19, EN MODO HÍBRIDO (ver «Modo de ejecución»). Hallazgos H1, H2 y H3 **cerrados** (clasificados por la auditoría de aceptación, SHA `65d40fd`, y cerrados por la cuarta auditoría, SHA `513cf34`); sin firma de la persona responsable.** Los resultados de cada paso son lo observado (por la persona, o por Claude Code cuando se indica); nada se rellena por analogía con Chrome. M12 (apagado brusco) queda excluida.
+> **ESTADO: M1-M11 EJECUTADOS EN EDGE EL 2026-11-19, EN MODO HÍBRIDO (ver «Modo de ejecución»). Hallazgos H1, H2 y H3 **cerrados** (clasificados por la auditoría de aceptación, SHA `65d40fd`, y cerrados por la cuarta auditoría, SHA `513cf34`); firmada documentalmente por la persona responsable (bimnodes, 2026-11-19; ver «Firma»).** Los resultados de cada paso son lo observado (por la persona, o por Claude Code cuando se indica); nada se rellena por analogía con Chrome. M12 (apagado brusco) queda excluida.
 >
 > **Registro derivado:** en esta plantilla el nombre de la organización del OneDrive corporativo aparece redactado como `{ORGANIZACION}` (anonimización hacia delante autorizada por la persona responsable; ver [propuesta-anonimizacion.md](propuesta-anonimizacion.md)). Resultados, hashes, fechas y demás datos técnicos son los originales.
 
@@ -9,9 +9,9 @@
 | Navegador y versión | Edge 157.0.4341.60 (versión devuelta por el propio navegador de pruebas; **perfil de pruebas separado**, no el perfil real) |
 | Windows | Windows 11 Pro 10.0.26300 (leído por Claude Code) |
 | Fecha | 2026-11-19 |
-| Persona responsable | _(sin rellenar: la completa la persona responsable)_ |
+| Persona responsable | bimnodes |
 | Rama y SHA probados | `feat/p1-04e-3-controller` @ `1ac5ed6416e2f821a4897fddb781468abbc30f64` |
-| Resultado global | **EJECUTADA (M1-M11); hallazgos H1, H2 y H3 cerrados por la cuarta auditoría; límites declarados; NO firmada.** |
+| Resultado global | **EJECUTADA (M1-M11); hallazgos H1, H2 y H3 cerrados por la cuarta auditoría; límites declarados; firmada documentalmente (sin firma digital ni certificado).** |
 
 Evidencia por paso: `02-DOCS/wiki/sdd/evidence/p1-04e/manual/edge/M<n>.png`, `M<n>.txt` y, si toca archivos, `M<n>-files.txt`.
 
@@ -59,4 +59,6 @@ _(ver la tabla siguiente)_
 | L1 | M10 | **Límite de la prueba:** no hubo solapamiento real entre Edge y Chrome (Chrome empezó 11 s tarde) y no apareció `head-moved` ni bifurcación; la comparación de HEAD bajo el cerrojo con dos escrituras simultáneas no se ejercitó. | [M10.txt](manual/edge/M10.txt), [M10-log-chrome.txt](manual/edge/M10-log-chrome.txt) | Límite declarado. | Sin cambios. |
 
 ## Firma
-Ejecutada por: _(sin rellenar: la completa la persona responsable; en modo híbrido, ver «Modo de ejecución»)_ · Fecha: 2026-11-19 · Hallazgos bloqueantes abiertos: _(sin rellenar: la completa la persona que ejecutó la sesión. Estado vigente: H1, H2 y H3 cerrados por la cuarta auditoría, SHA `513cf34`; ya no hay hallazgos bloqueantes abiertos)_
+**Declaración de conformidad (firma documental, sin firma digital ni certificado).** La persona responsable declara que la sesión M1-M11 en Edge se ejecutó en **modo híbrido**: Claude Code controló los botones del arnés y la persona responsable atendió los diálogos y permisos nativos del navegador. Ha revisado los resultados observados y los límites documentados: ejecución híbrida, M7, M10 y M11. Ha revisado visualmente las 51 capturas existentes (Chrome 26, Edge 25) y no encontró nada que corregir. Los hallazgos H1, H2 y H3 están cerrados por la cuarta auditoría (SHA `513cf34`).
+
+Ejecutada por: bimnodes, con asistencia de Claude Code (modo híbrido) · Fecha: 2026-11-19 · Hallazgos bloqueantes abiertos: Ninguno.

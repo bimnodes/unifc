@@ -1,6 +1,6 @@
 # P1-04e — Sesión manual real (D6): índice y estado
 
-> **ESTADO (2026-11-19, tras la cuarta auditoría): la sesión manual M1-M11 se ha EJECUTADO en Chrome y en Edge; H1, H2 y H3 están CERRADOS como hallazgos bloqueantes (el plan v0.3 está aprobado). Las plantillas NO están firmadas por la persona responsable, la revisión visual de las capturas sigue pendiente de su confirmación personal y la fusión NO está autorizada todavía.** La anonimización hacia delante de M11 está **aplicada** (ver «Registros derivados»). M12 queda excluida.
+> **ESTADO (2026-11-19, tras la cuarta auditoría): la sesión manual M1-M11 se ha EJECUTADO en Chrome y en Edge; H1, H2 y H3 están CERRADOS como hallazgos bloqueantes (el plan v0.3 está aprobado). Las plantillas están firmadas documentalmente por la persona responsable (bimnodes, sin firma digital ni certificado), que también confirmó la revisión visual de las 51 capturas; la fusión NO está autorizada todavía.** La anonimización hacia delante de M11 está **aplicada** (ver «Registros derivados»). M12 queda excluida.
 > Chrome: la persona responsable hizo los pasos con el selector real y su perfil habitual; Claude Code tomó capturas, listados de disco y hashes y, en algunos pasos, hizo las copias de carpetas y el cierre de procesos (cada plantilla dice quién hizo qué). Edge: **modo híbrido** (perfil de pruebas separado; Claude Code pulsó los botones del arnés por control remoto y la persona atendió los diálogos nativos): ver «Modo de ejecución» en [manual-session-edge.md](manual-session-edge.md). Nada se rellenó por analogía.
 
 | Documento | Para qué |
@@ -28,12 +28,12 @@ El texto sin redactar **solo existe en el historial de Git** (commits anteriores
 - **Edge en modo híbrido:** perfil de pruebas separado, botones pulsados por control remoto por Claude Code y diálogos nativos atendidos por la persona; no equivale a que una persona haga cada clic.
 - **M7:** sin interrupción con un archivo vacío de una escritura cortada. **M10:** la simultaneidad real entre navegadores **no se ejercitó** (ningún Save de Chrome llegó a escribir durante las rondas; en Edge, Chrome empezó 11 s tarde); no se probó la comparación de HEAD bajo el cerrojo entre navegadores. **M11:** sin otro dispositivo ni conflicto forzado.
 - **Capturas:** en Chrome falta únicamente la captura de pantalla de **M11** (las tomadas incluían ventanas ajenas y se descartaron). Las capturas `M1.png` y `M2.png` de Chrome **sí existen** (las guardó la persona responsable); una versión anterior de la plantilla las daba por pendientes por error.
-- **Privacidad:** las rutas con el usuario y el OneDrive corporativo de M11 están **redactadas** (`{USUARIO}`, `{ORGANIZACION}`); ver «Registros derivados». Los 11 `build.txt` históricos quedan fuera de este PR. Las capturas aún necesitan la revisión visual de la persona responsable.
+- **Privacidad:** las rutas con el usuario y el OneDrive corporativo de M11 están **redactadas** (`{USUARIO}`, `{ORGANIZACION}`); ver «Registros derivados». Los 11 `build.txt` históricos quedan fuera de este PR. Las 51 capturas fueron revisadas visualmente por la persona responsable (2026-11-19).
 
 ## Qué cuenta como «ejecutada»
 Un paso solo está ejecutado cuando una persona responsable lo ha hecho de verdad en el navegador y el equipo indicados **y** ha rellenado en su plantilla: navegador y versión, Windows, fecha, persona, resultado **observado** (no el esperado), evidencia adjunta (captura del estado del arnés y texto del registro) y los hallazgos. Un paso que no se pudo hacer se deja `PENDIENTE` o `NO EJECUTABLE` con el motivo; nunca se rellena por analogía con otro navegador ni con las pruebas automáticas.
 
-## Condición de fusión (plan P1-04e, §10 y D6) — NO AUTORIZADA TODAVÍA (faltan firma, privacidad y revisión visual)
+## Condición de fusión (plan P1-04e, §10 y D6) — NO AUTORIZADA TODAVÍA (firma, privacidad y revisión visual resueltas; la decisión de fusionar es de la persona responsable)
 El PR de P1-04e-3 **no se fusiona** sin: (1) los documentos de Chrome y Edge completados por una persona, con M1-M11 ejecutadas (M12 es opcional y queda excluida); (2) ningún hallazgo bloqueante abierto; (3) si un resultado inesperado cambia el diseño del §6 del plan (por ejemplo, que el permiso no vuelva tras reiniciar), el diseño y las pruebas se corrigen **antes** de fusionar.
 
 ## Qué ya está comprobado sin una persona (y qué no)

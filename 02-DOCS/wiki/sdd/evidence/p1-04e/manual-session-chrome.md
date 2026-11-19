@@ -1,6 +1,6 @@
 # Sesión manual de P1-04e — Chrome en Windows
 
-> **ESTADO: M1-M11 EJECUTADOS EN CHROME EL 2026-11-19 por la persona responsable (con ayuda de Claude Code para capturas, listados y hashes, y para algunas copias de carpetas y cierres de procesos: cada fila dice quién hizo qué). M4 se hizo dos veces; M7 y M7b cubren interrupción temprana y tardía; M11 es parcial (sin otro dispositivo). Hallazgos H1, H2 y H3 **cerrados** (clasificados por la auditoría de aceptación, SHA `65d40fd`, y cerrados por la cuarta auditoría, SHA `513cf34`); sin firma.** Los resultados de cada paso son lo observado, nunca lo esperado. M12 queda excluida.
+> **ESTADO: M1-M11 EJECUTADOS EN CHROME EL 2026-11-19 por la persona responsable (con ayuda de Claude Code para capturas, listados y hashes, y para algunas copias de carpetas y cierres de procesos: cada fila dice quién hizo qué). M4 se hizo dos veces; M7 y M7b cubren interrupción temprana y tardía; M11 es parcial (sin otro dispositivo). Hallazgos H1, H2 y H3 **cerrados** (clasificados por la auditoría de aceptación, SHA `65d40fd`, y cerrados por la cuarta auditoría, SHA `513cf34`); firmada documentalmente por la persona responsable (bimnodes, 2026-11-19; ver «Firma»).** Los resultados de cada paso son lo observado, nunca lo esperado. M12 queda excluida.
 >
 > **Registro derivado:** en esta plantilla el nombre de la organización del OneDrive corporativo aparece redactado como `{ORGANIZACION}` (anonimización hacia delante autorizada por la persona responsable; ver [propuesta-anonimizacion.md](propuesta-anonimizacion.md)). Resultados, hashes, fechas y demás datos técnicos son los originales.
 
@@ -9,9 +9,9 @@
 | Navegador y versión | Chrome 157.0.8103.79 (versión leída del registro de Windows por Claude Code; la persona debe confirmarla en `chrome://version`) |
 | Windows | Windows 11 Pro 10.0.26300 (leído por Claude Code; confirmar con `winver`) |
 | Fecha | 2026-11-19 (inicio de la sesión) |
-| Persona responsable | _(sin rellenar)_ |
+| Persona responsable | bimnodes |
 | Rama y SHA probados | `feat/p1-04e-3-controller` @ `1ac5ed6416e2f821a4897fddb781468abbc30f64` |
-| Resultado global | **EJECUTADA (M1-M11); hallazgos H1, H2 y H3 cerrados por la cuarta auditoría; límites declarados; NO firmada.** |
+| Resultado global | **EJECUTADA (M1-M11); hallazgos H1, H2 y H3 cerrados por la cuarta auditoría; límites declarados; firmada documentalmente (sin firma digital ni certificado).** |
 
 Evidencia por paso: `02-DOCS/wiki/sdd/evidence/p1-04e/manual/chrome/M<n>.png`, `M<n>.txt` y, si toca archivos, `M<n>-files.txt`.
 
@@ -48,4 +48,6 @@ _(ver la tabla siguiente; los textos «pendiente» o «por clasificar» que apar
 | H3 | M6 | Tras migrar `legacy`, el estado es `needs-adoption` (`replaces-active`) y no `connected`: el navegador ya tenía vinculada la carpeta A de M1-M5 como activa para el mismo proyecto, y adoptar otra carpeta sustituiría ese vínculo, lo que exige confirmación explícita (política de P1-04e-1). La plantilla de M6 dice «el estado final es `connected`» sin contar con ese vínculo previo. La migración en sí (hashes, copias, mismo `<intento>`, manifiesto formato 2) es correcta. | M6 (ver la fila M6) | **No bloqueante** (clasificación de la auditoría de aceptación del 2026-11-19 (PR #90, SHA `65d40fd`)): la migración fue correcta y, al existir otro vínculo activo, la adopción posterior debía exigir confirmación explícita. _(Antes de la auditoría: **POR CLASIFICAR.** Análisis de Claude Code: es coherente con el diseño (no se vincula en silencio, y el registro no cambió); lo que falla es la expectativa de la plantilla, que no tuvo en cuenta que A seguía vinculada. Probablemente no bloqueante; decide la auditoría.)_ | No se ha cambiado código ni plantilla. Hecho el paso M6b: tras confirmar la adopción el estado final es `connected` (ver la fila M6). **Expectativa de M6 corregida en esta plantilla y en el plan v0.3 (§10).** Los resultados observados no se tocan. **CERRADO por la cuarta auditoría (SHA `513cf34`).** |
 
 ## Firma
-Ejecutada por: _(sin rellenar: la completa la persona que ejecutó la sesión; Claude Code no firma en su nombre)_ · Fecha: _(sin rellenar)_ · Hallazgos bloqueantes abiertos: _(sin rellenar)_
+**Declaración de conformidad (firma documental, sin firma digital ni certificado).** La persona responsable declara que ejecutó la sesión manual M1-M11 en Chrome, con asistencia de Claude Code (preparación del arnés, registro de logs y capturas, redacción de la evidencia), y que ha revisado los resultados observados y los límites documentados: M7 (sin caso de archivo vacío), M10 (sin simultaneidad real entre navegadores) y M11 (sin segundo dispositivo). Ha revisado visualmente las 51 capturas existentes (Chrome 26, Edge 25) y no encontró nada que corregir. Los hallazgos H1, H2 y H3 están cerrados por la cuarta auditoría (SHA `513cf34`).
+
+Ejecutada por: bimnodes, con asistencia de Claude Code · Fecha: 2026-11-19 · Hallazgos bloqueantes abiertos: Ninguno.

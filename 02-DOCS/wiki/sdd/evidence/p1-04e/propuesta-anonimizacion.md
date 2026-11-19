@@ -9,7 +9,7 @@
 | **Dentro** | Las 5 evidencias de texto de **M11** (`manual/chrome/M11.txt`, `M11-files.txt`, `M11-files-final.txt`, `manual/edge/M11.txt`, `M11-files-final.txt`) y la mención del OneDrive corporativo en `manual-session-chrome.md` y `manual-session-edge.md` | **Aplicado:** 63 sustituciones en 7 archivos |
 | **Este documento** | Los identificadores reales que citaba la propuesta anterior | **Redactado** (§2 y §3 describen los datos sin reproducirlos) |
 | **Fuera** | Los **11 `build.txt` históricos** (`p1-01`, `p1-02`, `p1-03`, `p1-04a`, `p1-04b`, `p1-04c`, `p1-04d-1`, `p1-04d-2`, `p1-04e-1`, `p1-04e-2`, `p1-04e-3`): llevan la ruta del equipo desde antes de esta sesión | **Fuera de este PR**, para una limpieza documental posterior |
-| **Aparte** | Las 51 capturas (Chrome 26, Edge 25) | **Revisión visual pendiente de la confirmación personal de la persona responsable** ([revision-visual-capturas.md](revision-visual-capturas.md)); no se marca como completada |
+| **Aparte** | Las 51 capturas (Chrome 26, Edge 25) | **Revisión visual confirmada por la persona responsable** (2026-11-19; [revision-visual-capturas.md](revision-visual-capturas.md)); no se modificó ninguna captura |
 | **No se tocó** | Rutas sintéticas (`C:\unifc-manual\…`, `C:\unifc-manual-edge\…`), hashes, SHA, fechas, tamaños, resultados observados | — |
 
 ## 2. Reglas aplicadas (literales, en este orden)
@@ -58,4 +58,4 @@ Un procedimiento de una sola pasada, fuera del repositorio, que (i) construye la
 6. **No reescribir el historial ni hacer `force-push`.**
 7. Mantener fuera del PR los 11 `build.txt` históricos.
 8. No modificar código funcional, interfaz, guardado IFC ni Cloudflare; no desplegar ni fusionar.
-La **revisión visual de las 51 capturas** y las **firmas de Chrome y Edge** siguen **pendientes de la confirmación personal** de la persona responsable: no se marcan como completadas ni se firma en su nombre.
+La **revisión visual de las 51 capturas** y las **firmas de Chrome y Edge** estaban pendientes de la confirmación personal de la persona responsable; **ya las ha confirmado** (2026-11-19) en un commit documental posterior.

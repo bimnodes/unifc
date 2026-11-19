@@ -16,8 +16,8 @@ Tercera y última entrega de P1-04e (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04e_P
 - **Sesión manual M1-M11:** ejecutada en Chrome y en Edge (Edge en **modo híbrido**: perfil de pruebas separado, botones pulsados por control remoto, diálogos nativos atendidos por la persona; no equivale a que una persona haga cada clic). M12 excluida.
 - **Hallazgos H1, H2 y H3: CERRADOS** como hallazgos bloqueantes por la cuarta auditoría. H1 y H3 eran no bloqueantes; **H2** (limitación del navegador, sin defecto de código demostrado) quedó **bloqueante de aceptación documental hasta que el plan P1-04e v0.3 recogió la diferencia entre permiso concedido por la API y cambio pendiente de aplicar: esa verificación documental ya se ha superado** y el plan v0.3 está aprobado.
 - **Límites que se mantienen documentados** (no se amplía el alcance de las pruebas): Edge en modo híbrido; M7 sin archivo vacío de escritura cortada; M10 sin escrituras realmente simultáneas; M11 sin otro dispositivo; falta la captura de pantalla de M11 en Chrome.
-- **Pendiente antes de poder verificar la condición de fusión:** (1) **firma y persona responsable** de las plantillas de Chrome y Edge (las completa quien ejecutó la sesión; Claude Code no firma en su nombre); (2) **revisión visual de las capturas** por la persona responsable (pendiente de su confirmación personal). La **anonimización hacia delante de M11 está aplicada** con su autorización expresa (63 sustituciones, registros derivados identificados, sin reescribir el historial). Los 11 `build.txt` históricos quedan **fuera de este PR** (limpieza documental posterior).
-- **No se fusiona todavía.** Tras la firma y la privacidad se devuelve el SHA final y el diff documental de cierre para verificar la condición de fusión.
+- **Cierre documental completado por la persona responsable:** plantillas de Chrome y Edge **firmadas documentalmente** (`bimnodes`, 2026-11-19, sin firma digital ni certificado; Edge expresamente como sesión híbrida) y **revisión visual de las 51 capturas confirmada**. La **anonimización hacia delante de M11 está aplicada** (63 sustituciones, registros derivados identificados, sin reescribir el historial). Los 11 `build.txt` históricos quedan **fuera de este PR** (limpieza documental posterior).
+- **No se fusiona todavía:** la fusión NO está autorizada; se devuelve el SHA final y el diff documental de cierre para la auditoría final.
 
 ### Historial de auditorías de este PR (decisiones conservadas; el estado actual es el de arriba)
 | Auditoría | SHA | Resultado |
@@ -145,12 +145,12 @@ P1-04f (interfaz, botones, textos, indicador de compilación), conexión con el 
 - [x] Correcciones de la primera auditoría independiente (4 defectos) con pruebas de regresión
 - [x] Correcciones de la segunda auditoría independiente (adopción automática de `evaluate`) con R1-R5
 - [x] Tercera auditoría independiente del código: **aprobado** para iniciar la sesión manual (SHA `1ac5ed6`)
-- [x] Sesión manual M1-M11 en Chrome (persona) y en Edge (modo híbrido), con evidencia real en `02-DOCS/wiki/sdd/evidence/p1-04e/manual/`; **plantillas sin firmar**
+- [x] Sesión manual M1-M11 en Chrome (persona) y en Edge (modo híbrido), con evidencia real en `02-DOCS/wiki/sdd/evidence/p1-04e/manual/`; **plantillas firmadas documentalmente por la persona responsable después**
 - [x] Hallazgos H1, H2 y H3 clasificados por la auditoría de aceptación (SHA `65d40fd`) y **cerrados por la cuarta auditoría** (SHA `513cf34`); **plan P1-04e v0.3 aprobado**
-- [x] Cierre documental: estados y referencias obsoletas corregidos; límites de M7, M10, M11 y Edge híbrido mantenidos; anonimización de M11 **aplicada** (autorizada por la persona responsable; commit independiente; historial no reescrito); ayudas de revisión visual y de firma preparadas
-- [ ] Firma y persona responsable de las plantillas (la completa quien ejecutó la sesión)
+- [x] Cierre documental: estados y referencias obsoletas corregidos; límites de M7, M10, M11 y Edge híbrido mantenidos; anonimización de M11 **aplicada** (autorizada por la persona responsable; commit independiente; historial no reescrito); ayudas de revisión visual y de firma preparadas y usadas
+- [x] Firma documental y persona responsable de las plantillas (`bimnodes`, 2026-11-19; sin firma digital ni certificado)
 - [x] Anonimización hacia delante de M11 (`{USUARIO}`, `{ORGANIZACION}`): autorizada y aplicada; originales solo en el historial de Git (aceptado por la persona responsable)
-- [ ] Revisión visual de las 51 capturas por la persona responsable (pendiente de su confirmación personal)
+- [x] Revisión visual de las 51 capturas: confirmada por la persona responsable (2026-11-19); capturas sin modificar
 - [ ] Revisión y merge por la persona responsable
 
 ## Evidence
@@ -164,4 +164,4 @@ P1-04f (interfaz, botones, textos, indicador de compilación), conexión con el 
 - **Privacidad:** anonimización hacia delante **aplicada** (ver [propuesta-anonimizacion.md](../sdd/evidence/p1-04e/propuesta-anonimizacion.md)); sin reescribir el historial; los 11 `build.txt` históricos quedan fuera del PR.
 
 ## Next step
-Que la persona responsable (1) **firme** las plantillas de Chrome y Edge, (2) **revise visualmente las capturas** (ver [revision-visual-capturas.md](../sdd/evidence/p1-04e/revision-visual-capturas.md)). Con eso, se devuelve el SHA final y el diff documental de cierre para verificar la condición de fusión. Después, P1-04f (interfaz mínima), solo con autorización expresa.
+Auditoría final (ChatGPT) con el SHA y el diff documental de cierre. La fusión del PR #90 sigue sin autorizar. Después, P1-04f (interfaz mínima), solo con autorización expresa.
