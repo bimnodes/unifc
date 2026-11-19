@@ -1,6 +1,6 @@
 ---
 title: "P1-04f — Plan de la interfaz mínima del almacenamiento versionado (solo documentación)"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: docs/p1-04f-plan
@@ -27,9 +27,9 @@ Implementar nada; historial de versiones; P1-05, P1-06, P1-07; despliegue.
 - [x] Plan P1-04f v0.3 (tras las auditorías primera y segunda: línea base ligada al vínculo, protocolo de intentos para `unknown`, política de IndexedDB) con decisiones D19–D35, matriz F01–F23 y desglose en entregas
 - [x] Primera auditoría independiente (PR #91, SHA `f0f5319`): arquitectura aceptada, correcciones A–D aplicadas en v0.2
 - [x] Segunda auditoría independiente (SHA `2309faf`): correcciones A–D aprobadas, D19–D26 y D28–D35 aceptadas, D27 abierta; precisiones 1-4 aplicadas en v0.3
-- [ ] Auditoría final del plan v0.3 antes de fusionar el PR documental
-- [ ] Decisión de la persona responsable sobre D19–D35 y confirmación del comando de Cloudflare Pages (D27, solo lectura)
-- [ ] Merge del PR documental (solo con autorización expresa)
+- [x] Auditoría final del plan v0.3 (aprobado por la persona responsable)
+- [x] Decisión de la persona responsable: D19–D26 y D28–D35 aprobadas; **D27 sigue abierta** (comando de Cloudflare Pages por confirmar antes de P1-04f-2)
+- [x] Merge del PR documental (PR #91, merge `3f2d1a5`)
 
 ## Next step
-Auditoría del plan. Solo después, y con autorización, P1-04f-1 (composición compartida del IFC).
+P1-04f-1 (composición compartida del IFC): ver `p1-04f-1-compose-ifc.md`.
