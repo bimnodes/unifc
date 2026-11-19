@@ -1,6 +1,6 @@
 ---
 title: "P1-04e-3 — Controlador FolderBinding, arnés de desarrollo y sesión manual"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04e-3-controller
@@ -151,7 +151,7 @@ P1-04f (interfaz, botones, textos, indicador de compilación), conexión con el 
 - [x] Firma documental y persona responsable de las plantillas (`bimnodes`, 2026-11-19; sin firma digital ni certificado)
 - [x] Anonimización hacia delante de M11 (`{USUARIO}`, `{ORGANIZACION}`): autorizada y aplicada; originales solo en el historial de Git (aceptado por la persona responsable)
 - [x] Revisión visual de las 51 capturas: confirmada por la persona responsable (2026-11-19); capturas sin modificar
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión y merge (PR #90, merge `110d83e3f00ede332efeaf2e0d892e502c960beb`, HEAD aprobado `daf31c474a5d1d251cb557110b761ff99bde3e42`, 2026-11-19)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04e-3-controller/`: `tsc`, `lint`, `test`, `build`, `check-dist`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance`, `harness-smoke` (todos `exit=0`) y `conformance.json`/`.md`. Evidencias regeneradas tras la auditoría (el procedimiento de reproducción no cambia). Reproducir: `npm test`; `npm run build && npm run check:dist`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …` y `node scripts/e2e/harness-smoke.mjs --url … --out …`.

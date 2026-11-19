@@ -26,7 +26,8 @@ Historial de eventos, snapshots del dominio, colaboración, Cloudflare, writer d
 ## Tasks
 - [x] Plan técnico y desglose en entregas verificables
 - [x] Revisión del alcance y decisiones D1-D6 registradas
-- [ ] P1-04a · [ ] P1-04b · [ ] P1-04c · [ ] P1-04d · [ ] P1-04e (sesión manual D6 antes del merge) · [ ] P1-04f
+- [x] P1-04a (PR #81) · [x] P1-04b (PR #82) · [x] P1-04c (PR #83) · [x] P1-04d (PR #84-#86) · [x] P1-04e (PR #87-#90; sesión manual D6 ejecutada en Chrome y Edge, con límites declarados en la evidencia) · [ ] P1-04f (plan v0.2 en revisión, PR #91; sin implementar)
+  _(Casillas actualizadas el 2026-11-19 para reflejar las entregas ya fusionadas; el texto anterior era «[ ] P1-04a … [ ] P1-04f» con la sesión manual D6 pendiente del merge.)_
 
 ## Next step
-P1-04a (contratos y banco de pruebas con inyección de fallos), en su propia rama y PR.
+P1-04f (interfaz mínima): plan en `UniFC_P1-04f_Plan_Interfaz_v0.1.md` (PR #91), pendiente de auditoría y aprobación antes de escribir código. _(Antes: P1-04a, ya entregada.)_
