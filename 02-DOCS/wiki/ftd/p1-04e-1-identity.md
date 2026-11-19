@@ -1,6 +1,6 @@
 ---
 title: "P1-04e-1 — Identidad, manifiesto formato 2 y registro de vínculos"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04e-1-identity
@@ -105,10 +105,11 @@ Migración del manifiesto (P1-04e-2), controlador de conexión, testigos de oper
 - [x] Nombres reservados (E17)
 - [x] Pruebas E01-E05, E13, E17, E18 y conformidad K01-K05 en simulado, FSA y navegadores
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta
-- [ ] Revisión y merge por la persona responsable
+- [x] Auditorías independientes del PR #88 (tres): activación de instancias inactivas, relación IFC-HEAD conservadora, decisión ligada al handle, instantánea privada inmutable y `lastSeen` que no retrocede
+- [x] Revisión y merge por la persona responsable (PR #88, merge `73bfadb`)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04e-1-identity/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`) y `conformance.json`/`.md`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …`.
 
 ## Next step
-P1-04e-2 (migración del manifiesto 1→2), solo tras revisar y fusionar este PR y con autorización expresa.
+P1-04e-2 (migración del manifiesto 1→2): ver `p1-04e-2-migration.md`.
