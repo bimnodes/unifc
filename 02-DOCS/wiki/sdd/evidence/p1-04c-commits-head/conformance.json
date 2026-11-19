@@ -614,14 +614,14 @@
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795043853246.4,
-          "end": 1795043853551,
+          "start": 1795071514896.7998,
+          "end": 1795071515197.0999,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795043853551.7,
-          "end": 1795043853862.2998,
+          "start": 1795071515197.8,
+          "end": 1795071515509.8,
           "kind": "web-locks"
         }
       ]
@@ -836,18 +836,18 @@
     "crossTabLock": {
       "kind": "web-locks",
       "overlap": false,
-      "overlapMs": -2,
+      "overlapMs": -1,
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795043861665,
-          "end": 1795043861966,
+          "start": 1795071523861,
+          "end": 1795071524162,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795043861968,
-          "end": 1795043862269,
+          "start": 1795071524163,
+          "end": 1795071524464,
           "kind": "web-locks"
         }
       ]

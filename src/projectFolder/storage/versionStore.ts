@@ -20,7 +20,7 @@
 // Not here: recovery, clean-up, migration of the manifest, the identity of folder and browser (reserved in the commit), any UI.
 
 import { type BlobRef, type BlobStore } from './blobStore.ts'
-import { SLOT_FILES, SLOT_MAX_BYTES, encodeCommit, encodeSlot, parseSlot, type CommitV1, type SlotName } from './commitFormat.ts'
+import { SLOT_FILES, SLOT_MAX_BYTES, encodeCommit, encodeSlot, parseSlot, validateCommit, type CommitV1, type SlotName } from './commitFormat.ts'
 import { createCommitStore, type CommitKey } from './commitStore.ts'
 import type { StorageAdapter, StorageErrorCode } from './contract.ts'
 import { bestLocks, type LockProvider } from './locks.ts'
@@ -49,6 +49,7 @@ export type UnknownReason =
   | 'unrelated-newer-commit' // a newer commit that is not the child of the official one
   | 'foreign-commit' // a commit of another project in this folder
   | 'newest-unverifiable' // the newest commit's own commit file or blob is missing, corrupt or unreadable: it is NOT accepted
+  | 'mixed-projects' // the two HEAD slots are valid but belong to different projects: neither is overwritten
   | 'other-project' // the folder belongs to another project than the one asked for
   | 'future-format' // a slot written by a newer UniFC
 
@@ -190,6 +191,8 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
         if (x.commit !== y.commit) return unknown('slots-disagree', { candidates, message: `both slots are at generation ${x.generation} with different commits` })
       } else top = (x.generation as number) > (y.generation as number) ? 'a' : 'b'
     }
+    // Two valid slots of different projects: incoherent folder. Nothing is chosen and the older slot must never be overwritten.
+    if (valid.length === 2 && slots.a.projectId !== slots.b.projectId) return unknown('mixed-projects', { candidates, message: 'the two HEAD slots belong to different projects' })
     const slot = slots[top]
     const generation = slot.generation as number
     const commitId = slot.commit as string
@@ -247,7 +250,9 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
     const refuse = (code: SaveCode, step: number, message: string, outcome: SaveOutcome = 'not-saved', head?: HeadState): SaveResult => ({ ok: false, code, outcome, step, message, head })
 
     if (!(input.bytes instanceof Uint8Array)) return refuse('invalid-input', 0, 'bytes must be a Uint8Array')
-    if (typeof input.projectId !== 'string' || input.projectId === '') return refuse('invalid-input', 0, 'a project id is needed')
+    // projectId and appVersion are checked with the commit format's own rules before anything is written
+    const probe = validateCommit({ format: 1, projectId: input.projectId, generation: 1, parent: null, ifc: { hash: '0'.repeat(64), size: 0 }, appVersion: input.appVersion ?? defaultAppVersion, instanceId: null, clientId: null })
+    if (!probe.ok) return refuse('invalid-input', 0, probe.problem === 'project-id' ? 'invalid project id' : probe.problem === 'app-version' ? 'invalid app version' : `invalid input (${probe.problem})`)
     if (input.bytes.length > blobs.maxBytes) return refuse('too-large', 0, `${input.bytes.length} bytes is over the limit of ${blobs.maxBytes}`)
 
     return locks.run(`${lockKey}:head`, async (): Promise<SaveResult> => {
@@ -261,7 +266,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
         parent = head.commitId
       } else if (head.state === 'unknown' && head.reason !== 'no-valid-head') return refuse('head-blocked', 0, `HEAD is not official (${head.reason}): nothing was written`, 'not-saved', head)
 
-      // What this save WOULD be, worked out before anything is written: every refusal below happens with the disk untouched
+      // What this save WOULD be, worked out before anything is written: the refusals up to here (step 0) happen with the disk untouched; a failure from step 1 on may leave orphan blobs or commits, though never a changed official HEAD
       const planned: BlobRef = { hash: await sha256(input.bytes), size: input.bytes.length }
 
       // Nothing to do: the official version already holds exactly these bytes
@@ -296,7 +301,8 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
       const wrote = await adapter.writeAtomic(SLOT_FILES[target], slotBytes)
 
       // Step 6: read HEAD back. Only finding THIS commit official is "saved and verified".
-      const after = await readHead({ projectId: input.projectId, verifyBlob: false })
+      // Full verification: HEAD, commit AND blob (the blob could have changed since step 2). "saved" is logical confirmation (L1) only, not durability.
+      const after = await readHead({ projectId: input.projectId })
       if (after.state === 'official' && after.commitId === putCommit.key.id && after.generation === generation) {
         return { ok: true, status: 'saved', generation, commitId: after.commitId, ref, recoveredAfterError: !wrote.ok || putBlob.recoveredAfterError || putCommit.recoveredAfterError }
       }
@@ -305,7 +311,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
         if (previousStillOfficial) return { ok: false, code: wrote.ok ? 'verify-failed' : wrote.code, outcome: 'not-saved', step: wrote.ok ? 6 : 5, message: wrote.ok ? 'HEAD was written but reads back as the previous version' : wrote.message, head: after }
         return { ok: false, code: 'head-blocked', outcome: 'conflict', step: 6, message: `another commit is official now (${after.commitId}, generation ${after.generation})`, head: after }
       }
-      return { ok: false, code: wrote.ok ? 'verify-failed' : wrote.code, outcome: 'unknown', step: wrote.ok ? 6 : 5, message: 'HEAD could not be verified after writing it: it may or may not have been published', head: after }
+      return { ok: false, code: wrote.ok ? 'verify-failed' : wrote.code, outcome: 'unknown', step: wrote.ok ? 6 : 5, message: 'HEAD, commit and blob could not all be verified after writing: it may or may not have been published, and it is not confirmed', head: after }
     })
   }
 

@@ -31,5 +31,5 @@ dist/assets/IFCViewer-DsS2p3Sb.js                4,116.05 kB │ gzip:   717.63 
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 1.06s[39m
+[32m✓ built in 1.34s[39m
 exit=0

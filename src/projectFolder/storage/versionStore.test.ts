@@ -645,3 +645,83 @@ test('determinista: el mismo escenario deja el mismo estado y la misma traza', a
   const first = await run()
   assert.deepEqual(await run(), first)
 })
+
+// ---- Review of PR #83: final verification, both slots, full input validation -----------------------------------------------------
+
+test('el blob se corrompe DESPUÉS de verificarse y antes de la comprobación final: no se devuelve «saved» sino «unknown»', async () => {
+  const fs = new SimFs()
+  const s = setup(fs, { ids: counter() })
+  saved(await save(s, 'IFC uno'))
+  fs.hook = event => {
+    if (event.op === 'writeAtomic' && event.path === 'HEAD.b.json' && event.boundary === 'ack') {
+      fs.hook = undefined
+      fs.corrupt(blobFiles(fs, 'IFC dos')[0], { flip: 0 })
+    }
+  }
+  const result = refused(await save(s, 'IFC dos'))
+  assert.deepEqual([result.code, result.outcome, result.step], ['verify-failed', 'unknown', 6])
+  assert.equal(result.head?.state, 'unknown')
+  assert.equal(result.head?.state === 'unknown' && result.head.problem, 'blob-corrupt')
+})
+
+test('el blob desaparece o ya no se puede leer antes de la comprobación final: tampoco es «saved»', async () => {
+  for (const damage of ['empty', 'denied'] as const) {
+    const fs = new SimFs()
+    const s = setup(fs, { ids: counter() })
+    saved(await save(s, 'IFC uno'))
+    fs.hook = event => {
+      if (event.op === 'writeAtomic' && event.path === 'HEAD.b.json' && event.boundary === 'ack') {
+        fs.hook = undefined
+        if (damage === 'empty') fs.corrupt(blobFiles(fs, 'IFC dos')[0], 'empty')
+        else fs.rules.push({ op: 'read', action: 'denied', repeat: true })
+      }
+    }
+    const result = refused(await save(s, 'IFC dos'))
+    assert.equal(result.outcome, 'unknown', damage)
+    assert.notEqual(result.code, undefined)
+  }
+})
+
+test('dos huecos HEAD válidos de proyectos distintos: «mixed-projects», save se bloquea y no se modifica nada', async () => {
+  const fs = new SimFs()
+  const other = 'OtroProyecto000000000'
+  saved(await save(setup(fs, { ids: counter() }), 'IFC de otro', other))
+  // El hueco más reciente es del proyecto pedido; el más antiguo, del otro
+  const newest = await encodeSlot({ projectId: PROJECT, generation: 2, commit: 'a'.repeat(64) })
+  fs.seed(SLOT_FILES.b, newest.bytes)
+  const before = fs.digest()
+  const traceBefore = fs.trace.length
+  const s = setup(fs, { ids: counter(300) })
+
+  const head = await s.version.readHead({ projectId: PROJECT })
+  assert.ok(head.state === 'unknown')
+  assert.equal(head.reason, 'mixed-projects')
+  const result = refused(await save(s, 'IFC mío'))
+  assert.deepEqual([result.code, result.outcome, result.step], ['head-blocked', 'not-saved', 0])
+  assert.deepEqual(fs.digest(), before)
+  assert.equal(fs.trace.filter(event => ['open', 'write', 'close'].includes(event.boundary) && fs.trace.indexOf(event) >= traceBefore).length, 0, 'nada se escribió')
+})
+
+test('entradas inválidas: projectId y appVersion se validan con las reglas del commit, sin excepción y sin escribir', async () => {
+  const fs = new SimFs()
+  const s = setup(fs)
+  const cases: [string, { projectId: string; appVersion?: string }][] = [
+    ['projectId vacío', { projectId: '' }],
+    ['projectId demasiado largo', { projectId: 'x'.repeat(129) }],
+    ['projectId con espacios al borde', { projectId: ' proyecto ' }],
+    ['projectId con salto de línea', { projectId: 'a\nb' }],
+    ['projectId con carácter de control', { projectId: 'a\u0001b' }],
+    ['projectId con DEL', { projectId: 'a\u007fb' }],
+    ['projectId no es texto', { projectId: 7 as unknown as string }],
+    ['appVersion vacía', { projectId: PROJECT, appVersion: '' }],
+    ['appVersion demasiado larga', { projectId: PROJECT, appVersion: 'v'.repeat(65) }],
+    ['appVersion con control', { projectId: PROJECT, appVersion: 'v1\u0000' }],
+    ['appVersion no es texto', { projectId: PROJECT, appVersion: 3 as unknown as string }],
+  ]
+  for (const [name, input] of cases) {
+    const result = refused(await s.version.save({ ...input, bytes: bytes('x') }))
+    assert.deepEqual([result.code, result.outcome, result.step], ['invalid-input', 'not-saved', 0], name)
+  }
+  assert.equal(fs.trace.filter(event => writeBoundaries.includes(event.boundary)).length, 0)
+  assert.deepEqual(fs.digest(), {})
+})
