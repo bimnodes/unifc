@@ -1,0 +1,110 @@
+{
+  "seed": 20261119,
+  "lang": "en",
+  "url": "http://localhost:5173",
+  "steps": [
+    {
+      "step": "A0 new project, nothing edited",
+      "leavePrompt": true,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 0
+    },
+    {
+      "step": "A1 edited",
+      "leavePrompt": true,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 0
+    },
+    {
+      "step": "A2 after the download",
+      "leavePrompt": false,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 0,
+      "downloadName": "Straße Ärzte Ñandú.ifc"
+    },
+    {
+      "step": "A3 saving again without changes",
+      "leavePrompt": false,
+      "alerts": [],
+      "status": [
+        "No changes to save"
+      ],
+      "saveAsButton": 0
+    },
+    {
+      "step": "B0 edited",
+      "leavePrompt": true,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 0
+    },
+    {
+      "step": "B1 after the first save (dialog)",
+      "leavePrompt": false,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 1
+    },
+    {
+      "step": "B2 edited again",
+      "leavePrompt": true,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 1
+    },
+    {
+      "step": "B3 after a FAILED write",
+      "leavePrompt": true,
+      "alerts": [
+        "The IFC file could not be saved."
+      ],
+      "status": [],
+      "saveAsButton": 1
+    },
+    {
+      "step": "B4 after the overwrite",
+      "leavePrompt": false,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 1
+    },
+    {
+      "step": "B5 after save as with another name",
+      "leavePrompt": false,
+      "alerts": [],
+      "status": [],
+      "saveAsButton": 1
+    }
+  ],
+  "files": {
+    "A-download.ifc": {
+      "sha256": "97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442",
+      "size": 23319
+    },
+    "B-1-first-save.ifc": {
+      "sha256": "97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442",
+      "size": 23319
+    },
+    "B-2-overwrite.ifc": {
+      "sha256": "5a8acaad357847e065b203b02f0c1a5e6a5bef3144f498aa2c7deec6d5749ba1",
+      "size": 17152
+    },
+    "B-3-save-as-renamed.ifc": {
+      "sha256": "7cba4d5f34c7cfad7b3b47fc0ce53b7891756533bde929d9769260ce75d72f33",
+      "size": 15937
+    }
+  },
+  "errorsA": [],
+  "writeNames": [
+    "Straße Ärzte Ñandú.ifc",
+    "Straße Ärzte Ñandú.ifc",
+    "Renamed Project.ifc"
+  ],
+  "errorsB": [
+    "expected: Could not write IFC: QuotaExceededError: disk full"
+  ],
+  "drawsNote": "getRandomValues is replaced in the page; its draw count is not compared (other code may draw)"
+}

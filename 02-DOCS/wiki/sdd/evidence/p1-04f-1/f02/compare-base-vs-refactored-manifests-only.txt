@@ -1,0 +1,6 @@
+IDENTICAL  A-download.ifc  23319 / 23319 bytes  97ccf56779f7367f / 97ccf56779f7367f  (recorded SHA-256 and size; the file is not stored)
+IDENTICAL  B-1-first-save.ifc  23319 / 23319 bytes  97ccf56779f7367f / 97ccf56779f7367f  (recorded SHA-256 and size; the file is not stored)
+IDENTICAL  B-2-overwrite.ifc  17152 / 17152 bytes  5a8acaad357847e0 / 5a8acaad357847e0  (recorded SHA-256 and size; the file is not stored)
+IDENTICAL  B-3-save-as-renamed.ifc  15937 / 15937 bytes  7cba4d5f34c7cfad / 7cba4d5f34c7cfad  (recorded SHA-256 and size; the file is not stored)
+IDENTICAL  screen states (10 steps: unsaved-work prompt, alerts, status messages, save-as button)
+compare-save-bytes: identical (4 files, 10 screen states)
