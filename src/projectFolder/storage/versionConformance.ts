@@ -10,6 +10,8 @@ import { bestLocks, type LockProvider } from './locks.ts'
 import { READ_ONLY_MEMBERS, readOnly } from './readOnly.ts'
 import { recover } from './recover.ts'
 import { planRepair, repair } from './repair.ts'
+import { MANIFEST_PATH, MIGRATION_ROOT, READABLE_COPY_PATH, migrate, planMigration, scanManifestBackups } from '../binding/migration.ts'
+import { classifyManifest } from '../binding/manifest.ts'
 import { createVersionStore, type VersionStore } from './versionStore.ts'
 
 export interface VersionConformanceContext {
@@ -332,6 +334,75 @@ export const VERSION_CONFORMANCE: VersionConformanceCase[] = [
       // No plan, no confirmation: nothing runs
       const fake = await repair(adapter, { planId: 'f'.repeat(64) } as never, { confirmed: 'f'.repeat(64), locks })
       expect(!fake.ok && fake.status === 'invalid-plan', 'a made-up plan is not a plan')
+    },
+  },
+  {
+    id: 'V17',
+    title: 'migration 1 to 2: the format 1 manifest is backed up twice, verified, replaced by the canonical format 2 one, and the same plan is then already applied',
+    async run({ versions, adapter, locks }) {
+      const store = versions()
+      await save(store, 'one')
+      const original = JSON.stringify({ app: 'UniFC', format: 1, createdAt: '2026-11-18T09:30:00.000Z' }, null, 2) + '\n'
+      expect((await adapter.writeAtomic(MANIFEST_PATH, text(original))).ok, 'the test writes a format 1 manifest')
+      const recovered = await recover(readOnly(adapter), { projectId: PROJECT, mode: 'chain' })
+      expect(recovered.ok, 'recover ran')
+      const scan = await scanManifestBackups(readOnly(adapter))
+      const manifest = await adapter.read(MANIFEST_PATH)
+      expect(manifest.ok, 'the manifest reads')
+      const planned = await planMigration({ projectId: PROJECT, manifest: manifest.value, report: recovered.report, backups: scan })
+      expect(planned.ok, JSON.stringify(planned))
+      const plan = planned.plan
+      expect(!(await migrate(adapter, plan, { locks })).ok, 'without the confirmation nothing is done')
+      const done = await migrate(adapter, plan, { confirmed: plan.migrationId, locks })
+      expect(done.ok && done.status === 'migrated', JSON.stringify(done))
+      const written = await adapter.read(MANIFEST_PATH)
+      expect(written.ok, 'the manifest reads')
+      const kind = classifyManifest(written.value)
+      expect(kind.kind === 'v2' && kind.manifest.instanceId === plan.instanceId && kind.manifest.projectId === PROJECT, 'the manifest is the planned format 2 one')
+      const copy = await adapter.read(READABLE_COPY_PATH)
+      expect(copy.ok && new TextDecoder().decode(copy.value) === original, 'the readable copy holds the original byte for byte')
+      const backups = await scanManifestBackups(readOnly(adapter))
+      expect(backups.verdict === 'unique' && backups.candidates.length === 2, 'a verified backup under recovery/ as well')
+      const again = await migrate(adapter, plan, { confirmed: plan.migrationId, locks })
+      expect(again.ok && again.status === 'already-applied', 'already applied, nothing written')
+    },
+  },
+  {
+    id: 'V18',
+    title: 'migration: an empty manifest is restored only from backups that all agree; with a contradictory copy the answer is ambiguous-backups and nothing is chosen',
+    async run({ versions, adapter, locks }) {
+      const store = versions()
+      await save(store, 'one')
+      const original = JSON.stringify({ app: 'UniFC', format: 1, createdAt: '2026-11-18T09:30:00.000Z' }, null, 2) + '\n'
+      expect((await adapter.writeAtomic(MANIFEST_PATH, text(original))).ok, 'a format 1 manifest')
+      const first = await recover(readOnly(adapter), { projectId: PROJECT, mode: 'chain' })
+      expect(first.ok, 'recover ran')
+      const manifest = await adapter.read(MANIFEST_PATH)
+      expect(manifest.ok, 'the manifest reads')
+      const planned = await planMigration({ projectId: PROJECT, manifest: manifest.value, report: first.report, backups: await scanManifestBackups(readOnly(adapter)) })
+      expect(planned.ok, 'planned')
+      expect((await migrate(adapter, planned.plan, { confirmed: planned.plan.migrationId, locks })).ok, 'migrated')
+
+      // The manifest is lost (emptied): the backups agree, so a restoration can be planned
+      expect((await adapter.writeAtomic(MANIFEST_PATH, new Uint8Array())).ok, 'the test empties the manifest')
+      const agreeing = await scanManifestBackups(readOnly(adapter))
+      expect(agreeing.verdict === 'unique' && agreeing.source !== null, 'every copy agrees')
+      const recovered = await recover(readOnly(adapter), { projectId: PROJECT, mode: 'chain' })
+      expect(recovered.ok, 'recover ran again')
+      const restore = await planMigration({ projectId: PROJECT, manifest: new Uint8Array(), report: recovered.report, backups: agreeing })
+      expect(restore.ok && restore.plan.source.origin === 'backup', 'a restoration is planned from the backup')
+
+      // Another copy that says something else appears: nothing is chosen
+      const other = JSON.stringify({ app: 'UniFC', format: 1, createdAt: '2020-01-01T00:00:00.000Z' }, null, 2) + '\n'
+      expect((await adapter.createIfAbsent(`${MIGRATION_ROOT}/${'9'.repeat(64)}/manifest-v1.${'7'.repeat(32)}.bak`, text(other))).ok, 'the test adds a contradictory copy')
+      const ambiguous = await scanManifestBackups(readOnly(adapter))
+      expect(ambiguous.verdict === 'ambiguous' && ambiguous.source === null, 'ambiguous, no source')
+      const refused = await planMigration({ projectId: PROJECT, manifest: new Uint8Array(), report: recovered.report, backups: ambiguous })
+      expect(!refused.ok && refused.refusals.some(item => item.code === 'ambiguous-backups'), 'no plan: ambiguous-backups')
+      const stale = await migrate(adapter, restore.plan, { confirmed: restore.plan.migrationId, locks })
+      expect(!stale.ok && stale.status === 'ambiguous-backups', 'the old plan is not applied either')
+      const still = await adapter.read(MANIFEST_PATH)
+      expect(still.ok && still.value.length === 0, 'the manifest was not touched')
     },
   },
 ]
