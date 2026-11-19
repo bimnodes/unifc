@@ -24,9 +24,10 @@ Implementar nada; historial de versiones; P1-05, P1-06, P1-07; despliegue.
 
 ## Tasks
 - [x] Revisión del código real y de los contratos (IFCViewer, ExportView, P1-03, FolderBinding, almacén, E20, `check-dist`)
-- [x] Plan P1-04f v0.2 (tras la primera auditoría: línea base ligada al vínculo, protocolo de intentos para `unknown`, política de IndexedDB) con decisiones D19–D35, matriz F01–F23 y desglose en entregas
+- [x] Plan P1-04f v0.3 (tras las auditorías primera y segunda: línea base ligada al vínculo, protocolo de intentos para `unknown`, política de IndexedDB) con decisiones D19–D35, matriz F01–F23 y desglose en entregas
 - [x] Primera auditoría independiente (PR #91, SHA `f0f5319`): arquitectura aceptada, correcciones A–D aplicadas en v0.2
-- [ ] Nueva auditoría independiente del plan v0.2
+- [x] Segunda auditoría independiente (SHA `2309faf`): correcciones A–D aprobadas, D19–D26 y D28–D35 aceptadas, D27 abierta; precisiones 1-4 aplicadas en v0.3
+- [ ] Auditoría final del plan v0.3 antes de fusionar el PR documental
 - [ ] Decisión de la persona responsable sobre D19–D35 y confirmación del comando de Cloudflare Pages (D27, solo lectura)
 - [ ] Merge del PR documental (solo con autorización expresa)
 
