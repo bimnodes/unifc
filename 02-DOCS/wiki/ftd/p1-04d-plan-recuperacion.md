@@ -1,6 +1,6 @@
 ---
 title: "P1-04d — Plan de recuperación (solo documentación)"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: docs/p1-04d-plan
@@ -33,7 +33,7 @@ Implementar nada; Cloudflare; proyectos reales.
 - [x] FTD de P1-04c cerrado como entregado
 - [x] Plan técnico de P1-04d con matriz de pruebas D01-D27
 - [x] Decisión de la persona responsable sobre D7-D10
-- [ ] Revisión y merge
+- [x] Revisión y merge (PR #84, merge `838951e`)
 
 ## Next step
 P1-04d-1 (`recover`, solo lectura).
