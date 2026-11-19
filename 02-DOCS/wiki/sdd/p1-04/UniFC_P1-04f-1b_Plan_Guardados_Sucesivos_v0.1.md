@@ -1,6 +1,6 @@
-# UniFC P1-04f-1b — Plan de corrección de la pérdida de datos en guardados IFC sucesivos v0.1
+# UniFC P1-04f-1b — Plan de corrección de la pérdida de datos en guardados IFC sucesivos v0.2
 
-> **Estado: PROPUESTA para auditoría. Solo documentación: no se ha cambiado ningún código.** Base: `main` @ `ae443bc7bce41de2ed99bd07f2f821b5aa623f78` (tras el PR #92). La corrección funcional necesita autorización separada, tras la auditoría independiente de este plan.
+> **Estado: v0.2, PROPUESTA tras la primera auditoría independiente (PR #93, SHA `82e7f4d`: diagnóstico y alternativa A aceptados como dirección técnica; precisiones A–D aplicadas aquí). Solo documentación: no se ha cambiado ningún código.** Base: `main` @ `ae443bc7bce41de2ed99bd07f2f821b5aa623f78` (tras el PR #92). La corrección funcional necesita autorización separada, tras la auditoría independiente de este plan.
 > Origen: hallazgo de P1-04f-1 (FTD `p1-04f-1-compose-ifc.md`, evidencia `evidence/p1-04f-1/README.md`, hallazgo 3), confirmado y ampliado en este documento. Evidencia de este diagnóstico: `evidence/p1-04f-1b/diagnostico.md`.
 > Relación con el plan P1-04f v0.3 (aprobado): **no se modifica en nada sustantivo**; solo se propone la dependencia de §6 (decisión pendiente, D39).
 
@@ -20,10 +20,10 @@ Tres cosas distintas que el código trata por separado:
 | Concepto | Dónde | Qué es |
 |---|---|---|
 | `ifcBytes` | línea 146 (`useState(sourceBytes)`); cambia solo en 152 (efecto al cambiar la propiedad `sourceBytes`: reabrir), 439 y 448 (`addLevel`, `removeLevel`) | Los bytes del archivo tal como se abrió, más las ediciones de estructura. **No incorpora** el catálogo, las unidades, las vistas ni los planos editados |
-| Estado editable | `catalog` (321), `units` (326), `viewConfig` (198), `planChanges` (187), `setup` (303) | Lo que la persona ve y edita. Es lo que muestran los paneles |
-| Líneas base de guardado | `savedCatalog` (322), `savedUnits` (327), `savedViewsKey` (200), `planDirty` (188), `savedSetup` (318) | Qué se considera ya guardado. De ellas salen `catalogChanged`, `unitsChanged`, `viewsChanged`, `planDirty` y `hasUnsaved` (331-336) |
+| Estado editable | `catalog` (320), `units` (325), `viewConfig` (198), `planChanges` (187), `setup` (302) | Lo que la persona ve y edita. Es lo que muestran los paneles |
+| Líneas base de guardado | `savedCatalog` (321), `savedUnits` (326), `savedViewsKey` (199), `planDirty` (188), `savedSetup` (317) | Qué se considera ya guardado. De ellas salen `catalogChanged` (329), `unitsChanged` (327), `viewsChanged` (200), `planDirty` y `hasUnsaved` (330-335) |
 
-`saveIfc()` pasa a `composeIfcBytes` el grupo **solo si cambió respecto de la línea base** (`catalog: catalogChanged ? catalog : undefined`, etc., líneas 384-391; antes de P1-04f-1 era la misma lógica en línea). Tras escribir con éxito reinicia las líneas base (`setSavedCatalog(catalog)`, `setSavedUnits(units)`, `setSavedViewsKey(...)`, `setPlanDirty(false)`, líneas 418-424) y **deja intactos** `ifcBytes` y el estado editable. En el guardado N+1 el grupo guardado en N ya no figura como cambiado y `ifcBytes` no lo contiene: el archivo se escribe sin él.
+`saveIfc()` pasa a `composeIfcBytes` el grupo **solo si cambió respecto de la línea base** (`catalog: catalogChanged ? catalog : undefined`, etc., líneas 384-391; antes de P1-04f-1 era la misma lógica en línea). Tras escribir con éxito reinicia las líneas base (`setSavedCatalog(catalog)`, `setSavedUnits(units)`, `setSavedViewsKey(...)`, `setPlanDirty(false)`, líneas 416-423) y **deja intactos** `ifcBytes` y el estado editable. En el guardado N+1 el grupo guardado en N ya no figura como cambiado y `ifcBytes` no lo contiene: el archivo se escribe sin él.
 
 ### 1.2 Datos afectados
 | Dato | Se pierde en el guardado siguiente | Origen |
@@ -49,6 +49,17 @@ Tres cosas distintas que el código trata por separado:
 - **Deducido por lectura del código, no ejecutado:** la pérdida de planos **en la interfaz**, la persistencia de la pantalla tras el guardado (`planChanges` y demás estados se conservan; verificado por lectura) y el comportamiento con un IFC de otro programa (Revit, ArchiCAD…): **no se ha probado con un IFC real de producción**, solo con fixtures sintéticos y el proyecto generado por la propia aplicación.
 - **No reproducido:** guardado de un archivo muy grande (el guardia de `hugeFile` impide guardar).
 
+### 1.5 Carreras y ediciones durante el guardado (hallazgos adicionales; por lectura del código, **no reproducidos**)
+`saveIfc()` es asíncrono (el diálogo de «guardar como», `writeToHandle` y `saved.getFile()` esperan) y la persona puede seguir editando. Lo que el código hace **hoy** (`main` @ `ae443bc`):
+- **Bien:** las líneas base de catálogo, unidades y vistas se fijan con los valores **capturados** al guardar (`setSavedCatalog(catalog)` 418, `setSavedUnits(units)` 419, `setSavedViewsKey(configKey(viewConfig))` 420, todos de la invocación): una edición posterior queda como cambio pendiente por comparación de valores.
+- **Defecto de carrera (a):** `setPlanDirty(false)` (421) y `setStructureDirty(false)` (422) son **booleanos incondicionales** tras la escritura: un plano ajustado o un nivel añadido **mientras se escribía** deja de figurar como pendiente (y, con la pérdida de §1.1, se perdería en el guardado siguiente).
+- **Defecto de carrera (b):** `setSetup(values)` (416) vuelve a poner en el panel los valores **del instante del guardado**: un campo tecleado durante la escritura se **sobrescribe**.
+- **Sin exclusión (c):** no hay guardia de guardado en vuelo; dos pulsaciones lanzan dos `saveIfc` solapados que escriben al mismo archivo o descargan dos veces.
+- **Resultados tardíos (d):** tras `onBack`, reapertura o cambio de proyecto, el `saveIfc` en vuelo sigue y, al terminar, ejecuta `setTarget` (411) y `onReopen(await saved.getFile(), saved)` (426) con el valor `target` capturado; el estado de un componente desmontado se ignora, pero `onReopen` actúa sobre la aplicación.
+- **Descarga:** el «éxito» es haber ejecutado `link.click()` (402): el navegador puede cancelar o fallar después y la API no lo comunica; con `writeToHandle()` (410) el éxito sí se conoce porque el archivo se publica al cerrar el escritor.
+
+Estos cuatro puntos existen **antes** de cualquier corrección; la alternativa A los agravaría si adopta bytes sin la política de §4.1 (ver corrección A de la auditoría).
+
 ## 2. Invariantes de integridad
 Tras la corrección deben cumplirse **todas**:
 1. **I1.** Un segundo guardado nunca pierde información válida del primero si la persona no la eliminó.
@@ -59,6 +70,7 @@ Tras la corrección deben cumplirse **todas**:
 6. **I6.** El **primer** guardado conserva su comportamiento y sus bytes (F02 de f-1: mismos hashes), salvo que una corrección justificada y aprobada exija otra cosa.
 7. **I7.** El futuro guardado versionado recibe un IFC **completo y coherente**, nunca una reconstrucción que omita datos (§5).
 8. **I8.** La corrección no cambia el aviso de cambios sin guardar (`hasUnsaved`, `beforeunload`, `goBack`) más allá de lo que la propia corrección exija y documente.
+9. **I9 (coherencia con ediciones concurrentes).** Ninguna edición hecha después del snapshot se pierde, se sobrescribe ni se marca como guardada; ningún resultado de un guardado antiguo (obsoleto por edición, sesión, proyecto o reapertura) sustituye bytes más recientes del editor ni cambia el editor actual; no hay dos guardados de archivo solapados.
 
 ## 3. Comparación de alternativas (con mediciones)
 
@@ -96,6 +108,21 @@ Defectos conocidos del generador de GlobalId, **ajenos a esta corrección y rese
 | **Estados React** | `setIfcBytes` recalcula las lecturas derivadas (como `addLevel`); los estados editables no se reinician | Cambia el cálculo de las banderas, no el de los estados | — |
 | **Aviso de pendientes (I8)** | Intacto | Se separan dos conceptos (diferencia con el origen / aviso) | — |
 
+### 3.6 Estados derivados tras `setIfcBytes(data)` (corrección B de la auditoría)
+Qué recalcula React cuando `ifcBytes` cambia de identidad y qué se **mide** o **deduce** (mediciones E8-E9 en `evidence/p1-04f-1b/diagnostico.md`, fixture sintético con dos planos).
+
+| Derivado | Dónde se usa | Qué ocurre con el rebase | Base |
+|---|---|---|---|
+| `fileCatalog`, `fileUnits`, `fileViews` (319, 324, 197) | **Solo** siembran los `useState` iniciales (`catalog` 320-321, `units` 325-326, `viewConfig`/`savedViewsKey` 198-199); después no se vuelven a leer | Se recalculan pero nadie las lee: **no reinicializan** `catalog`, `units`, `viewConfig` ni las ediciones nuevas | Deducido por lectura; **S28** lo comprueba |
+| `projectId` (183) | `readProjectId`; tarjeta de carpeta y `rememberPlan` | Sin cambio: el GlobalId de `IfcProject` no cambia (E4) | **Medido** |
+| `planRefs` (184) | `allPlans` (233-247), recuperación de archivos de plano (253-258), listeners de medición (≈901), ajuste de plano (1103, 1615) | Nueva identidad del arreglo; **ids, nombres y niveles iguales** tras 4 guardados con 2 planos (E8). `triedPlans` evita volver a pedir archivos; `allPlans` y el efecto de listeners **sí se recalculan/reenganchan** | Ids: **medido**. Efectos: deducido; **S29** |
+| `levels` (209), `structureBytes` (165), Estructura | `levelsOf(readStructure(...))`, `StructureView` | La lectura de estructura (ids, nombres, elevaciones, jerarquía) es **igual** tras 1 guardado y tras 4 rebasados (E8, control) | **Medido**; selección y plegados: **S30** |
+| `linkedName` (260) | `readLinkedReference` | Sin cambio (deducido) | Deducido |
+| Vista 3D | Usa `viewBytes` (145-153), copia **independiente** que solo cambia al quitar geometría | El rebase **no** recarga el modelo 3D | Deducido; **S31** |
+| Reinicio por `sourceBytes` (150-154) | Compara la **propiedad** del padre | El rebase no toca la propiedad: no se dispara; si el padre pasa otra, todo se reinicia como hoy | Deducido |
+
+Riesgos que estas pruebas deben descartar: (1) que `allPlans`/listeners reconstruyan el plano o reinicien la herramienta de medida al guardar (si ocurre, el derivado debe **estabilizarse por contenido**, p. ej. por clave de plano, no por identidad); (2) que un nodo seleccionado o plegado de Estructura se pierda; (3) que se pidan de nuevo archivos de plano (diálogos) por el recálculo. **Medido además (E9):** con A, el `#id` máximo crece de forma lineal (≈25 por guardado en el fixture: 108, 128, 202, 316, 672, 1256 tras 1, 2, 5, 10, 25, 50 guardados alternando unidades y vistas) mientras el recuento de entidades se mantiene (117 tras 50 guardados): se estudia en §4.3.
+
 ## 4. Solución recomendada y justificación
 **Recomendación: A (rebasar tras un guardado verificado), con condiciones.** Justificación basada en la evidencia, no en el tamaño del cambio:
 1. **I5 es medible y decide:** B cambia los GlobalId de todo el catálogo y de los conjuntos de unidades y vistas en cada guardado; A no (E4 frente a E5). Conservar B exigiría el trabajo de P1-05.
@@ -103,17 +130,51 @@ Defectos conocidos del generador de GlobalId, **ajenos a esta corrección y rese
 3. Los riesgos de A son **medibles antes de aprobar** (memoria, acumulación de ediciones, idempotencia), y se convierten en puertas de aceptación.
 
 **Condiciones (puertas):**
-- **G1:** se adopta `data` como nuevo origen **solo tras un guardado correcto**, en el mismo paso que se reinician las líneas base (I4). En descarga se mantiene la semántica actual (el éxito no es verificable: se adopta cuando hoy se reinician las líneas base).
+- **G1:** la adopción de `data` como origen y el reinicio de líneas base siguen la **política de coherencia de §4.1** (snapshot atómico, un solo guardado en vuelo, adopción condicionada a éxito, sesión vigente e identidad de `ifcBytes`, dos líneas base, resultados tardíos sin efecto). Sin esa política demostrada por las pruebas S20-S27, A no se acepta (I4 e I9).
 - **G2:** prueba de idempotencia y de no crecimiento: N guardados sin cambios no aumentan el recuento de entidades ni cambian GlobalId de lo no tocado (extender E4/E6 a catálogo, unidades, vistas y planos, sobre archivos de más de un tamaño).
-- **G3:** medición de memoria y tiempo con el fixture grande de `scripts/e2e/fixtures` (varios tamaños, hasta 150 MiB como mínimo) antes y después; umbral a fijar por la persona responsable (D37). Si la retención no es aceptable, se evalúa liberar la propiedad `sourceBytes` del padre o recurrir a B con la limitación de GlobalId documentada.
+- **G3:** medición de memoria, tiempo y crecimiento de `#id` con el protocolo y el **umbral aprobado por la persona** de §4.3 (D37), antes y después, sobre el código base y sobre A. Si no se cumple, se evalúa B con la limitación de GlobalId documentada.
 - **G4:** primer guardado idéntico al código base (I6), comprobado con el mismo escenario de F02.
 - **G5:** matriz de §6 en verde, incluida la prueba roja inicial.
 
 **No aprobada por adelantado:** la decisión entre A y B (y una eventual variante) es de la persona responsable tras la auditoría (D36). B queda como plan de reserva si G3 falla.
 
+### 4.1 Política de coherencia del guardado (D36/G1; corrección A de la auditoría)
+**Esto es un conjunto de obligaciones de prueba, no una implementación.** No se propone una implementación concreta hasta demostrar, con S20-S27, que mantiene I1-I9. Vocabulario: **`edition`** (contador que sube con cualquier cambio de entrada de la composición: valores del panel, catálogo, unidades, vistas, planos y estructura); **identidad de `ifcBytes`**; **`sessionId`** (por montaje del editor); **`saveId`** (por operación de guardado).
+
+| # | Obligación | Protege |
+|---|---|---|
+| P1 | **Snapshot atómico:** (`ifcBytes`, `values`, `catalog`, `plans`, `units`, `views`, `edition`, `sessionId`) se leen **a la vez** y la composición se hace sobre esos mismos valores; las líneas base posteriores se calculan **desde el snapshot**, nunca desde el estado vivo | I3, I9 |
+| P2 | **Un solo guardado de archivo en vuelo por sesión** (D41): una pulsación durante el vuelo se ignora con aviso («guardando»); **no se encola**. Dos escrituras solapadas al mismo archivo, o dos descargas, pueden dejar en disco el orden contrario al de los snapshots | I1, I4, I9 |
+| P3 | **Tres hechos independientes:** **escrito** (el archivo se publicó), **adoptado** (el origen del editor es ahora `data`), **limpiado** (líneas base y avisos actualizados). El resultado físico de la escritura no decide por sí solo los otros dos (§4.2) | I4, I9 |
+| P4 | **Adopción condicionada:** `data` sustituye al origen **solo si** (a) la escritura tuvo éxito, (b) `sessionId` es el vigente y (c) `ifcBytes` es **la misma identidad** que la del snapshot (ninguna edición de estructura intermedia). Se aplica con una actualización funcional que compara identidad, no con un valor capturado. Si (c) falla, **no se adopta ni se reinicia la línea base de origen**: los grupos siguen «cambiados» respecto del origen y se recomponen en el siguiente guardado (degradación segura: ningún dato se pierde, a costa de reescribir esos grupos) | I1, I2, I9 |
+| P5 | **Dos líneas base (D42):** la de **origen** (qué grupos contiene ya `ifcBytes`; decide qué se compone) y la de **disco** (qué contiene el último archivo escrito; decide `hasUnsaved`). Hoy son una sola. En éxito la de disco se fija a los **valores del snapshot**; la de origen solo si hubo adopción (P4). Los booleanos `planDirty` y `structureDirty` (421-422) se sustituyen por **comparaciones con el snapshot** (colocaciones capturadas; identidad de `ifcBytes` capturada), de modo que una edición posterior sigue figurando como pendiente | I8, I9 |
+| P6 | `setSetup(values)` (416) solo sirve para aplicar el nombre de «guardar como»: pasa a una actualización funcional que cambia **únicamente `projectName`** y solo si el campo **no se editó** desde el snapshot; nunca devuelve al panel los valores del snapshot | I9 |
+| P7 | **Sesión y resultados tardíos:** al terminar, si `sessionId` ya no es el vigente (desmontaje, `onBack`, reapertura, cambio de proyecto), el resultado es solo «escrito»: **no** adopta, **no** limpia, **no** ejecuta `setTarget` ni `onReopen`. `onReopen(await saved.getFile(), saved)` solo con la sesión vigente | I9 |
+| P8 | **Fallo:** el `catch` no adopta, no limpia (como hoy) y libera el guardado en vuelo | I4 |
+| P9 | **Descarga:** el «éxito» es haber entregado el archivo al navegador; no se puede saber si llegó a disco. Se mantiene la semántica actual de limpieza (límite documentado en §4.2). La adopción de origen **no depende** de que la descarga llegue a disco (el origen es el modelo del editor, no el disco) pero se ata a las mismas condiciones (b) y (c) | I4 (límite), I9 |
+
+**Qué queda demostrado por razonamiento y qué por pruebas.** Razonado aquí: P1 y P5 hacen que toda edición posterior al snapshot siga siendo «cambio» respecto de ambas líneas base (I9); P4(c) impide reemplazar bytes más recientes del editor (I1, I2); P2 impide solapes (I9); P7 impide efectos tardíos (I9). **Por demostrar con las pruebas S20-S27**, con escrituras retrasadas artificialmente y ediciones durante la operación (en especial estructura y planos): que no hay otra carrera (por ejemplo, entre el cálculo de la clave `edition` y las actualizaciones de React por lotes), que la actualización funcional de P4 se comporta como se espera en el renderizado concurrente y que P5 no altera el aviso fuera de los casos documentados.
+
+### 4.2 Resultado físico de la escritura frente a estado de cambios pendientes
+| Hecho | Cómo se conoce | Con handle (`writeToHandle`, 410) | Con descarga (`link.click()`, 402) |
+|---|---|---|---|
+| **Escrito** | Éxito de la operación | **Verificado por la API**: el escritor publica el contenido al cerrar; si falla, el archivo anterior queda intacto (comentario de P1-03) | **No verificable**: solo se sabe que se entregó al navegador; cancelación, fallo de disco o archivo bloqueado no se comunican |
+| **Adoptado** (origen) | P4 | Tras éxito y condiciones (b), (c) | Tras la entrega y condiciones (b), (c): es una decisión sobre el **modelo del editor**, no sobre el disco |
+| **Limpiado** (línea base de disco, aviso) | P5 | Tras éxito, con los valores del snapshot | Como hoy: se limpia al entregar; **límite documentado**: si el navegador falla después, la persona cree haber guardado sin tener el archivo |
+
+Un fallo (`catch`) no cambia ninguno de los tres; un resultado de sesión obsoleta deja solo «escrito».
+
+### 4.3 Presupuesto de rendimiento y crecimiento de `#id` (D37/G3; corrección D de la auditoría)
+**Métricas.** M1 **pico** durante el guardado (máximo de memoria del proceso de la pestaña, muestreado cada 50 ms; en Chromium con el protocolo de depuración —`Performance.getMetrics`, `Runtime.getHeapUsage`, memoria del proceso— y, para la composición pura, `process.memoryUsage()` con `--expose-gc` sumando `arrayBuffers`, porque los buffers de bytes no cuentan en el montón de JavaScript); M2 **retenida tras guardar** (tras recolección forzada y 3 s de reposo); M3 retenida tras **5 guardados consecutivos** (comprueba que no se acumula); M4 **tiempo** de guardado (composición + escritura); M5 `#id` máximo, recuento de entidades y tamaño tras N guardados.
+**Tamaños.** 1, 10, 50 (límite del almacén versionado), 100 y 200 MiB (el límite de lectura completa es 256 MiB, `WHOLE_FILE_LIMIT`), con el generador `bigIfc` de `scripts/e2e/fixtures` y, si D40 lo autoriza, un IFC real.
+**Comparación.** Mismo escenario, equipo y navegador, tres repeticiones por tamaño (mediana y rango), sobre el código base `ae443bc` y sobre A (y sobre B si se evalúa como reserva). Se analiza que A retiene **un buffer más por sesión** (el origen rebasado además de la propiedad `sourceBytes` del padre; hoy ambos son el mismo): en estado estable **2×** el tamaño del archivo frente a 1×.
+**Umbral propuesto (lo aprueba la persona responsable por escrito antes de aceptar la implementación; sin aprobación no se acepta):** retenida tras guardar ≤ base + **1,1×** el tamaño del archivo; tras 5 guardados ≤ la de un guardado + 5 %; pico ≤ base + **1,5×** el tamaño; tiempo ≤ base + **15 %**; y un **tope absoluto de pico por tamaño** (campo en blanco: lo fija la persona). Si el umbral no se cumple se evalúa liberar la propiedad `sourceBytes` o recurrir a B.
+**Crecimiento de `#id` (no solo del recuento de entidades).** Curva del `#id` máximo, el recuento de entidades y el tamaño con 1, 2, 5, 10, 25, 50, 100, 250 y 500 guardados en cuatro escenarios (solo panel; unidades y vistas alternando; catálogo alternando; planos). **Medido ya** (E9, fixture, 50 guardados): `#id` máximo 108 → 1256 (≈25 por guardado, **lineal**), entidades constantes (117), sin entidades huérfanas. Criterios: entidades constantes y sin huérfanas; pendiente de `#id` acotada y documentada; extrapolación a 10 000 guardados muy por debajo de 2³¹ (límite práctico de enteros de los lectores; **deducido**); el archivo se reabre sin errores en los lectores de la aplicación. **Límite honesto:** no se pudo validar con un lector externo (IfcOpenShell no está instalado en este equipo); los huecos de `#id` son legales en STEP (deducido). Compactar la numeración queda **fuera de alcance**.
+
 ## 5. Integración con P1-04f
 - **`composeIfcBytes()`** (`src/projectSetup/composeIfc.ts`, fusionada en f-1): su contrato **no cambia** con A: sigue recibiendo `ifcBytes` y los grupos cambiados; lo que cambia es **qué `ifcBytes` entrega el editor** (el rebasado). Con B, el cambio estaría en cómo `IFCViewer` decide qué grupos pasa, no en la función.
 - **`VersionSource` (plan P1-04f v0.3 §5.1):** su `compose()` debe tomar **el mismo estado corregido**: origen vigente más los grupos pendientes **respecto del último guardado de archivo**. Como el guardado versionado **no** reinicia las líneas base de archivo (D22: «dos líneas base separadas»), un guardado versionado compone origen rebasado + grupos pendientes: **completo**, tanto si la persona guardó el archivo antes como si no (I7). El contador `edition` de `VersionSource` debe subir también cuando el origen se rebasa. Esto **no cambia ninguna decisión aprobada**; solo precisa qué entrega `compose()`.
+- **Alcance de S19 (aclaración de la auditoría):** en f-1b tiene un **criterio provisional verificable**, porque `VersionSource` aún no existe: con el mismo estado y el mismo `newGuid`, la entrada de composición de un guardado de archivo y la que usaría una versión producen **los mismos bytes** y el oráculo devuelve el estado del editor. **La prueba con la `VersionSource` real es obligatoria en f-3** (criterio de entrada de f-3) y no se da por cubierta por S19 provisional.
 - **Dependencia propuesta (D39): P1-04f-3 no puede guardar versiones IFC reales hasta que f-1b esté implementada y validada.** P1-04f-2 (puerta experimental y aislamiento, sin guardado real) **no** depende de f-1b y puede ir antes, después o en paralelo; el plan v0.3 no se modifica hasta la revisión independiente de esta dependencia.
 - **D27 permanece abierta e independiente** (comando de compilación de Cloudflare por confirmar antes de P1-04f-2).
 
@@ -135,15 +196,30 @@ Niveles: **U** unitaria (Node) · **I** integración · **E** E2E (Playwright, a
 | S10 | Guardado fallido seguido de reintento: tras la escritura fallida **no** se marcan cambios como guardados, **no** se rebasa, el aviso sigue y el reintento incluye todo (I4) | E + I |
 | S11 | Estructura y planos: añadir/quitar un nivel entre guardados no pierde grupos; la colocación de un plano guardada **sobrevive** a un guardado posterior que no la toca (con un plano de fondo real, como `editor-plan`) | E |
 | S12 | **Control de pendientes (I8):** tras cada paso de S02-S10, `hasUnsaved`, el aviso de salir y el mensaje «sin cambios» coinciden con la tabla del código base (se comparan con el escenario de F02: 10 estados de pantalla) | E |
-| S13 | **Primer guardado byte a byte frente al código base** (I6): mismo escenario y mismos hashes que `evidence/p1-04f-1/f02` (`A-download.ifc` y `B-1-first-save.ifc`, SHA-256 `97ccf56779f7367f…`; los archivos de los guardados posteriores `B-2` y `B-3` **cambian a propósito** y se documentan con su nuevo oráculo) | E |
+| S13 | **Primer guardado byte a byte frente al código base** (I6): mismo escenario que f-1. **F02 histórico conservado intacto:** los manifiestos y hashes de `evidence/p1-04f-1/f02` **no se modifican, no se regeneran ni se actualizan**; solo se exige que el **primer** guardado (`A-download.ifc` y `B-1-first-save.ifc`, SHA-256 `97ccf56779f7367f…`) siga siendo idéntico. Los archivos de guardados posteriores (`B-2`, `B-3`) **ya no se comparan con esos hashes** (ver S32) | E |
 | S14 | **GlobalId (I5):** el de `IfcProject` y los de elementos de un IFC abierto no cambian nunca; los de grupos y conjuntos **no tocados** entre dos guardados coinciden; el conjunto del panel de proyecto se declara regenerado (preexistente, P1-05) | U + E |
-| S15 | Idempotencia y crecimiento (G2): N guardados sin cambios; recuento de entidades y GlobalId estables; sin entidades huérfanas nuevas | U |
-| S16 | Memoria y tiempo (G3): fixtures grandes, antes/después, retención tras guardar | M |
+| S15 | Idempotencia y crecimiento (G2, §4.3): N guardados sin cambios no aumentan el recuento de entidades ni cambian GlobalId de lo no tocado; **curva del `#id` máximo** (1…500 guardados, cuatro escenarios) con pendiente lineal acotada y sin entidades huérfanas | U + M |
+| S16 | Memoria y tiempo (G3): métricas M1-M5 de §4.3, tamaños 1-200 MiB, base frente a A (y B si procede), contra el **umbral aprobado** (D37) | M |
 | S17 | Archivo enorme (`hugeFile`): el guardia sigue impidiendo guardar; los bytes condensados nunca se adoptan como origen | E + U |
-| S18 | Regresión: las suites existentes (recorrido en/de/es, carpeta de P1-03, almacenamiento de P1-04e) y F01/F02 de f-1 siguen en verde | E |
-| S19 | **Entrada de `VersionSource`:** el estado corregido que recibe `composeIfcBytes` para un guardado versionado equivale al de un guardado de archivo en el mismo momento (mismo oráculo) | U (se ejecuta cuando exista `VersionSource`; en f-1b, sobre la función que expone el estado) |
+| S18 | **Regresión del comportamiento no afectado:** F01 intacto (`composeIfcBytes` no cambia), E2E existentes (recorrido en/de/es, carpeta de P1-03, almacenamiento de P1-04e), primer guardado (S13) y guardados únicos idénticos al código base. **Excluye** `B-2` y `B-3` de F02, que cambian por diseño al corregir la pérdida: no se declara regresión ni se «actualizan» hashes históricos para ocultarla | E |
+| S19 | **Entrada de `VersionSource` (provisional en f-1b):** misma entrada de composición para guardado de archivo y para una versión con el mismo estado → mismos bytes y mismo oráculo. **La prueba con la `VersionSource` real queda obligatoria en f-3** | U |
+| **S20** | **Escritura retrasada y ediciones durante la operación:** el cierre del escritor simulado tarda 2 s; durante la espera se edita cada tipo (campo del panel, catálogo, unidades, vistas, **nivel nuevo**, **colocación de plano**). Al terminar: la edición posterior **sigue pendiente** (aviso activo), el archivo escrito **no** la contiene (snapshot) y el siguiente guardado la incluye junto a lo anterior | E |
+| **S21** | **Estructura durante la escritura:** añadir y quitar un nivel mientras se escribe → `data` no sustituye al origen más reciente (P4c); el nivel sobrevive; el siguiente guardado contiene los grupos y el nivel | E |
+| **S22** | **Planos durante la escritura:** ajustar la colocación de un plano mientras se escribe → sigue pendiente (no se limpia por booleano, P5); el siguiente guardado contiene las dos colocaciones | E |
+| **S23** | **Texto del panel tecleado durante la escritura** y renombrado de «guardar como»: no se sobrescribe con los valores del snapshot (P6); el nombre nuevo solo se aplica si el campo no se editó | E |
+| **S24** | **Un solo guardado en vuelo** (P2): doble clic o clic durante el vuelo → una escritura/descarga; el botón lo indica; tras terminar se puede guardar de nuevo | E |
+| **S25** | **Sesión y proyecto durante la escritura:** `onBack`, reabrir otro archivo o cambiar de proyecto mientras se escribe → el resultado tardío **no** adopta, **no** limpia, **no** ejecuta `onReopen`/`setTarget` y no hay errores en consola; el archivo físico queda escrito con el snapshot | E |
+| **S26** | **Fallo durante la escritura con ediciones concurrentes:** nada se limpia ni se adopta; el reintento incluye todo (también lo editado durante el fallo) | E |
+| **S27** | **Tabla de §4.2 completa:** para cada combinación (éxito/fallo × edición posterior × sesión vigente/obsoleta × handle/descarga) se cumplen los tres hechos (escrito/adoptado/limpiado) | U |
+| **S28** | **Estados derivados tras el rebase (§3.6):** `catalog`, `units`, `viewConfig` y `setup` y lo que muestran los paneles son los mismos antes y después (comparación de lo que muestra el DOM); las ediciones recientes **no se reinicializan** | E |
+| **S29** | **Planos tras el rebase:** no se piden de nuevo archivos de plano, no se redibuja el plano, la medida y la escala en curso se conservan; si el derivado no es estable por identidad se **estabiliza por contenido** | E |
+| **S30** | **Estructura tras el rebase:** lista de niveles, nodo seleccionado y nodos plegados iguales; los ids de `structure-node-*` estables | E |
+| **S31** | **Vista 3D:** el rebase **no** vuelve a cargar el modelo (contador de cargas), ni cambia la cámara ni los cortes | E |
+| **S32** | **F02 sucesivo (nuevo harness, manifiestos propios en `evidence/p1-04f-1b/`, no toca los de f-1):** el mismo escenario de f-1 con guardados sucesivos. (a) el **primer** guardado: hash igual al de f-1; (b) los **posteriores**: **no** se comparan con hashes antiguos; se exige el **oráculo** (cada dato del editor está en el archivo) más la **tabla de diferencias intencionadas** siguiente; (c) controles negativos como en f-1 (un byte alterado y una mutación inyectada deben detectarse) | E |
 
-**Criterios de aceptación de P1-04f-1b:** (1) S01 documentada en rojo antes de la corrección y en verde después; (2) S02-S15 y S17-S19 en verde; (3) S13: los hashes del primer guardado coinciden con los de f-1; (4) G1-G5; (5) batería completa (`tsc -b`, `lint` sin advertencias nuevas, `npm test`, `build`, `check:dist`, E2E existentes); (6) evidencias sin datos personales ni de organización (los `.ifc` solo con sumas); (7) ningún cambio fuera de `IFCViewer.tsx` y de, como mucho, un módulo puro nuevo de sesión de guardado (D38).
+**Diferencias de bytes que son correcciones intencionadas en S32** (predicción a confirmar al implementar; cualquier otra diferencia es regresión): en `B-2`, **reaparecen** las líneas de catálogo (`IFCGROUP`: de 83 a las 122 del primer guardado) y de vistas (de 0 a 5) escritas en el primer guardado, y los `#id` de las entidades nuevas se **renumeran** (por la adopción del origen); en `B-3`, además, reaparece el conjunto de unidades. Los GlobalId de los grupos y conjuntos **no tocados** entre guardados **se conservan** (en la base se regeneraban solo en el guardado donde cambiaban, y luego se perdían). El GlobalId de `IfcProject`, los de los elementos del modelo y el conjunto del panel de proyecto (se regenera en cada guardado, preexistente) se tratan como en S14.
+
+**Criterios de aceptación de P1-04f-1b:** (1) S01 documentada en rojo antes de la corrección y en verde después; (2) S02-S15 y S17-S32 en verde (S16 contra el umbral aprobado; S19 provisional); (3) S13: los hashes del **primer** guardado coinciden con los de f-1, y los manifiestos de f-1 permanecen **sin modificar**; (4) G1-G5; (5) batería completa (`tsc -b`, `lint` sin advertencias nuevas, `npm test`, `build`, `check:dist`, E2E existentes); (6) evidencias sin datos personales ni de organización (los `.ifc` solo con sumas); (7) ningún cambio fuera de `IFCViewer.tsx` y de, como mucho, un módulo puro nuevo de sesión de guardado (D38).
 
 ## 7. Entrega propuesta
 **P1-04f-1b — «Guardados IFC sucesivos sin pérdida»**, un PR independiente, **antes de f-3**:
@@ -162,13 +238,21 @@ Solo si D38 se aprueba, la lógica de líneas base y origen se extrae a un módu
 | 4 | Fixtures sintéticos no representan IFC de otros programas | Declarado; se pide un IFC real autorizado para una prueba manual (M) antes de fusionar |
 | 5 | El aviso de cambios sin guardar cambia de forma sutil | S12 contra el escenario de F02 |
 | 6 | Que la sesión de f-3 use la composición antes de la corrección | D39: f-3 no puede guardar versiones reales hasta validar f-1b |
+| 7 | **Carreras durante el guardado** (booleanos que se limpian, `setSetup(values)`, solapes, resultados tardíos): existen hoy y A las agravaría sin la política | Política §4.1 (P1-P9) como condición de A; pruebas S20-S27 con escrituras retrasadas |
+| 8 | Que el rebase provoque recálculos visibles (planos, estructura, 3D) | §3.6 y pruebas S28-S31; estabilizar por contenido si hace falta |
+| 9 | Crecimiento lineal del `#id` máximo con A (≈25 por guardado en el fixture) | Medido en §4.3 con curva hasta 500 guardados y criterio acotado; compactar queda fuera de alcance |
+| 10 | Que se «actualicen hashes históricos» de f-1 para ocultar un cambio | S13/S32: manifiestos de f-1 intactos; oráculo y tabla de diferencias intencionadas |
 
 **Decisiones pendientes (numeración correlativa a D19-D35):**
-- **D36:** elección entre A (recomendada), B (reserva) o variante, tras la auditoría.
-- **D37:** umbral aceptable de retención de memoria y tiempo (G3).
+- **D36:** elección entre A (recomendada), B (reserva) o variante, tras la auditoría; **condicionada a la política de coherencia de §4.1** (obligaciones de prueba P1-P9, pruebas S20-S27).
+- **D37:** **aprobación escrita del umbral** de memoria, tiempo y crecimiento de `#id` de §4.3 (métricas M1-M5, tamaños 1-200 MiB, tope absoluto por tamaño) antes de aceptar la implementación.
 - **D38:** extraer un módulo puro de sesión de guardado para probar secuencias en Node (recomendado) o limitarse a E2E.
 - **D39:** dependencia «f-3 no guarda versiones IFC reales hasta f-1b validada» (y su registro en el plan P1-04f cuando se revise).
 - **D40:** autorización de un IFC real de producción (no de cliente sin permiso) para la prueba manual S-M1; si no se autoriza, se declara como límite.
+- **D41:** política de **un solo guardado de archivo en vuelo** (ignorar con aviso, recomendada) frente a encolar el último (descartado por ahora: añade orden y estados).
+- **D42:** separar la **línea base de origen** de la **línea base de disco** (P5), con los booleanos `planDirty`/`structureDirty` sustituidos por comparaciones con el snapshot.
+- **D43:** harness F02 **sucesivo** (S32) con manifiestos propios y tabla de diferencias intencionadas; los de f-1 no se tocan.
 
 ## 9. Historial
+- **v0.2 (2026-11-19):** precisiones de la primera auditoría independiente (SHA `82e7f4d`). **A:** política de coherencia del guardado ante operaciones asíncronas y ediciones concurrentes (§1.5, I9, §4.1 con P1-P9, §4.2, D41-D42, pruebas S20-S27). **B:** coherencia de estados derivados tras `setIfcBytes(data)` (§3.6, E8-E9, pruebas S28-S31). **C:** F02 histórico intacto; S13/S18 reformuladas y nuevo S32 con oráculo y tabla de diferencias intencionadas (D43). **D:** presupuesto de rendimiento y crecimiento de `#id` (§4.3, D37), distinción escritura verificada frente a descarga (§4.2) y alcance provisional de S19. Citas de línea corregidas a `main` @ `ae443bc`.
 - **v0.1 (2026-11-19):** primera versión, a partir del informe técnico posterior a f-1 y de las mediciones de `evidence/p1-04f-1b/diagnostico.md`. Pendiente de auditoría independiente; sin código.

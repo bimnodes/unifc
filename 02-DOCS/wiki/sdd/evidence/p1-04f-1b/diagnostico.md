@@ -216,3 +216,65 @@ const setA = new Set(sa), setB = new Set(sb)
 console.log('only in A2:', sa.filter(l => !setB.has(l)).slice(0, 3).map(l => l.slice(0, 110)))
 console.log('only in B2:', sb.filter(l => !setA.has(l)).slice(0, 3).map(l => l.slice(0, 110)))
 ```
+
+## 4. Estados derivados y crecimiento de `#id` tras guardados rebasados (E8-E9; v0.2 del plan)
+Mediciones con el mismo proyecto sintético (dos planos), simulando el rebase (cada guardado compone sobre los bytes del anterior) con `composeIfcBytes` real. **Límite:** fixture sintético; la lectura de estructura y de planos es la de la aplicación (`readStructure`, `readPlanRefs`).
+
+Salida real:
+```
+plan ref ids/names/levels equal after 4 saves: true 2
+structure (ids, names, elevations) equal after 4 saves: false
+max #id after 1,2,5,10,25,50 saves (A, alternating units/views rewrite): 108 128 202 316 672 1256 | base max #id 80
+entities after 50 saves: 117 size 9501 vs base 6482
+lines base/cur 7 7
+only base: [
+  '8|IFCPROJECT|Proyecto Sintético P0||rooms=0|el=0',
+  '    12|IFCBUILDING|Gebäude||rooms=0|el=0'
+]
+only cur : [
+  '8|IFCPROJECT|Proyecto Reforma Straße ñ||rooms=0|el=0',
+  '    12|IFCBUILDING|Edificio Ärztehaus||rooms=0|el=0'
+]
+structure equal: 1 save vs 4 rebased saves: true
+```
+
+Notas de lectura:
+- **E8 (planos y estructura):** tras 4 guardados rebasados, los `id`, nombres y niveles de las referencias de plano son **iguales**. La lectura de estructura difiere de la del origen solo porque el panel de proyecto cambia el nombre del proyecto y del edificio (los valores `FULL_VALUES`, no el rebase); el **control** compara un guardado frente a cuatro rebasados con los mismos valores y da **igual**.
+- **E9 (`#id`):** con unidades y vistas alternando, el `#id` máximo crece **de forma lineal** (≈25 por guardado: 108 tras 1, 128 tras 2, 202 tras 5, 316 tras 10, 672 tras 25, 1256 tras 50; la base tiene 80) mientras las entidades se mantienen (117 tras 50) y el tamaño solo refleja los conjuntos añadidos. Es el coste de A frente a B (que parte siempre del origen); el plan lo acota en §4.3 con una curva hasta 500 guardados.
+- **No medido:** efectos en la interfaz (recálculo de `allPlans`, listeners de plano, selección en Estructura, recarga 3D): son deducidos por lectura del código y los cubren las pruebas S28-S31 del plan.
+
+```ts
+import { composeIfcBytes } from '{REPO}/src/projectSetup/composeIfc.ts'
+import { frozenProject, FULL_VALUES } from '{REPO}/src/projectSetup/composeIfcFixture.ts'
+import { withSeededRandom } from '{REPO}/src/projectSetup/ifcIdentityFixture.ts'
+import { readPlanRefs } from '{REPO}/src/projectSetup/ifcPlans.ts'
+import { readStructure } from '{REPO}/src/projectSetup/ifcStructure.ts'
+import { decodeBytes } from '{REPO}/src/projectSetup/ifcSetup.ts'
+import { newGuid } from '{REPO}/src/ifcGuid.ts'
+const base = frozenProject()
+const refs = readPlanRefs(base)
+const plans = Object.fromEntries(refs.map((r, i) => [r.id, { page: 3, scale: 0.01 * (i + 1), offset: { x: 5, y: -2 } }]))
+const units = { length: 'cm', area: 'ft2', volume: 'l', angle: 'rad' } as const
+const views = { defaults: { '400': { cut: 1.5, bottomOffset: -0.2, topOffset: 0.1, scale: 100 } }, views: {} }
+const run = (seed: number, input: any) => withSeededRandom(seed, () => composeIfcBytes({ ...input, newGuid }).data)
+let cur = base
+for (let i = 0; i < 4; i++) cur = run(i + 1, { ifcBytes: cur, values: FULL_VALUES, ...(i === 0 ? { catalog: ['410.0.1'], plans, units, views } : {}) })
+const flat = (b: Uint8Array) => JSON.stringify(readStructure(b), (k, v) => v)
+const ids = (b: Uint8Array) => readPlanRefs(b).map(r => `${r.id}:${r.name}:${r.levelName}:${r.elevation}`)
+console.log('plan ref ids/names/levels equal after 4 saves:', JSON.stringify(ids(base).map(x => x.split(':').slice(0, 3).join(':'))) === JSON.stringify(ids(cur).map(x => x.split(':').slice(0, 3).join(':'))), ids(cur).length)
+console.log('structure (ids, names, elevations) equal after 4 saves:', flat(base) === flat(cur))
+const maxId = (b: Uint8Array) => Math.max(...decodeBytes(b).split('\n').map(l => Number(/^#(\d+)=/.exec(l)?.[1] ?? 0)))
+let a = base; const ms: number[] = []
+for (let i = 0; i < 50; i++) { a = run(100 + i, { ifcBytes: a, values: { ...FULL_VALUES, projectNumber: 'P-' + i }, ...(i % 2 === 0 ? { units } : { views }) }); ms.push(maxId(a)) }
+console.log('max #id after 1,2,5,10,25,50 saves (A, alternating units/views rewrite):', [0, 1, 4, 9, 24, 49].map(i => ms[i]).join(' '), '| base max #id', maxId(base))
+const count = (b: Uint8Array) => decodeBytes(b).split('\n').filter(l => /^#\d+=/.test(l)).length
+console.log('entities after 50 saves:', count(a), 'size', a.length, 'vs base', base.length)
+const sb = JSON.parse(flat(base)), sc = JSON.parse(flat(cur))
+const brief = (n: any, d = 0): string[] => [`${'  '.repeat(d)}${n.id}|${n.type ?? n.kind ?? ''}|${n.name}|${n.elevation ?? ''}|rooms=${n.rooms ?? ''}|el=${n.elements ?? ''}`, ...(n.children ?? []).flatMap((c: any) => brief(c, d + 1))]
+const lb = sb.flatMap((n: any) => brief(n)), lc = sc.flatMap((n: any) => brief(n))
+console.log('lines base/cur', lb.length, lc.length)
+console.log('only base:', lb.filter((l: string) => !lc.includes(l)).slice(0, 4))
+console.log('only cur :', lc.filter((l: string) => !lb.includes(l)).slice(0, 4))
+const once = run(77, { ifcBytes: base, values: FULL_VALUES, catalog: ['410.0.1'], plans, units, views })
+console.log('structure equal: 1 save vs 4 rebased saves:', flat(once) === flat(cur))
+```

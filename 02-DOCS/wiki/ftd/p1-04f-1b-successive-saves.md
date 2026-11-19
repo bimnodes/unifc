@@ -15,7 +15,7 @@ Dejar por escrito, antes de tocar código, el diagnóstico, las invariantes, la 
 Solo documentación: `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` y la evidencia del diagnóstico `02-DOCS/wiki/sdd/evidence/p1-04f-1b/diagnostico.md`. Sin cambios en `IFCViewer.tsx`, `composeIfc.ts`, pruebas existentes, Cloudflare ni el plan P1-04f v0.3 aprobado.
 
 ## Qué contiene el plan
-Diagnóstico (causa en `IFCViewer.tsx`, datos y modos afectados, reproducido frente a deducido); invariantes I1-I8; comparación de A (rebasar tras guardar), B (componer desde el origen con diferencias) y C (reescribir siempre), con mediciones; recomendación **A con condiciones** (puertas G1-G5; B como reserva); integración con `composeIfcBytes()` y `VersionSource`; matriz de pruebas S01-S19 (la primera, roja con el código actual); entrega independiente; riesgos y decisiones D36-D40.
+Diagnóstico (causa en `IFCViewer.tsx`, datos y modos afectados, reproducido frente a deducido); invariantes I1-I9 (incluida la coherencia con ediciones concurrentes); comparación de A (rebasar tras guardar), B (componer desde el origen con diferencias) y C (reescribir siempre), con mediciones; recomendación **A con condiciones** (puertas G1-G5; B como reserva); integración con `composeIfcBytes()` y `VersionSource`; política de coherencia del guardado (P1-P9, obligaciones de prueba), resultado físico frente a estado de cambios, estados derivados tras el rebase, presupuesto de rendimiento y de `#id`; matriz de pruebas S01-S32 (la primera, roja con el código actual); entrega independiente; riesgos y decisiones D36-D43.
 
 Hallazgo que condiciona la elección: B regenera los GlobalId de todos los grupos y conjuntos de propiedades en cada guardado (medido); A los conserva.
 
@@ -25,10 +25,11 @@ Implementar la corrección; cambiar el plan P1-04f v0.3 (solo se propone la depe
 ## Tasks
 - [x] Diagnóstico con reproducción en la aplicación real y mediciones de composición
 - [x] Plan P1-04f-1b v0.1 (invariantes, alternativas, pruebas, entrega, riesgos)
-- [ ] Auditoría independiente del plan
-- [ ] Decisión de la persona responsable sobre D36-D40
+- [x] Primera auditoría independiente (PR #93, SHA `82e7f4d`): diagnóstico y alternativa A aceptados como dirección técnica; precisiones A-D aplicadas en v0.2
+- [ ] Segunda auditoría independiente del plan v0.2
+- [ ] Decisión de la persona responsable sobre D36-D43 (incluida la aprobación escrita del umbral de rendimiento, D37)
 - [ ] Autorización separada para implementar
 - [ ] Merge del PR documental (solo con autorización expresa)
 
 ## Next step
-Auditoría del plan. Solo después y con autorización separada, la implementación de P1-04f-1b (pruebas rojas primero).
+Segunda auditoría del plan v0.2. Solo después y con autorización separada, la implementación de P1-04f-1b (pruebas rojas primero).
