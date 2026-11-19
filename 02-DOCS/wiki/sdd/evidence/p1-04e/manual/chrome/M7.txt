@@ -1,0 +1,115 @@
+M7 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+
+TRES INTENTOS (cada uno con una carpeta formato 1 nueva; Claude Code guardó el estado de disco de cada una)
+ Intento 1 · legacy2 · Slow writes 3000 ms · la persona NO cerró la pestaña a tiempo: la migración terminó entera (diario 14:30:17, .bak :20, unifc.json.v1 :23, unifc.json :26, result :29, hora local; 3 s entre escrituras). Ver M7-intento1-files.txt. No es una interrupción.
+ Intento 2 · legacy3 · Slow writes 3000 ms · la persona NO cerró a tiempo: la migración terminó entera (9 entradas, manifiesto formato 2). Ver M7-intento2-files.txt. No es una interrupción.
+ Intento 3 · legacy4 · Slow writes 20000 ms · la persona cerró la pestaña con Ctrl+W tras ver una línea «about to» del Log (la persona escribió «cerrada»). Este es el intento válido.
+
+INTENTO 3, ESTADO DE DISCO JUSTO DESPUÉS DE CERRAR (sin reabrir el navegador; M7-files-despues-cierre.txt, tomado por Claude Code a las 14:37:42 hora local)
+ - legacy4\unifc contenía SOLO unifc.json (79 B, formato 1) con el hash original 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028 = el de antes de migrar.
+ - No existía la carpeta recovery, ni diario, ni .bak, ni unifc.json.v1; 0 archivos vacíos.
+ - Es decir: la interrupción se produjo ANTES de que se escribiera ningún archivo de la migración (ni siquiera el diario). El manifiesto quedó intacto, ni a medias ni sustituido.
+ - Procesos de Chrome en ese momento: 0.
+
+INTENTO 3, REAPERTURA Y NUEVA MIGRACIÓN
+Texto del panel Log pegado por la persona responsable (sin editar; más reciente primero). Es el Log de la pestaña reabierta: el Log de la pestaña cerrada se perdió al cerrarla, así que NO se sabe qué línea «about to» concreta vio la persona antes de cerrar.
+
+13:41:17.771  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37",
+    "instanceId": "09b5bca75d018483939491287c1638f7",
+    "phase": "needs-adoption"
+  }
+}
+13:41:17.340  > Confirm migration (with the id of the plan shown)
+13:41:03.308  < Preview migration: {
+  "status": "planned",
+  "migrationId": "8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T13:36:15.299Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "09b5bca75d018483939491287c1638f7",
+      "createdAt": "2026-11-19T13:36:15.299Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+13:41:03.299  > Preview migration
+13:40:55.296  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+13:40:40.685  > Choose folder (real picker)
+13:40:02.781  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+13:40:01.105  > reconnect
+13:39:45.960  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+13:39:45.957  > Open (after reload or restart)
+13:39:40.941  harness ready; folder picker available; registry: indexeddb
+
+DISCO TRAS LA NUEVA MIGRACIÓN (M7-files-despues.txt, Claude Code)
+ - Hash de unifc.json.v1 y del .bak: IDÉNTICOS al original (34FD289D...).
+ - unifc.json formato 2, instanceId 09b5bca75d018483939491287c1638f7 (nuevo), createdAt conservado.
+ - plan.cdbaf374....json, manifest-v1.cdbaf374....bak y result.cdbaf374....json: el mismo <intento>. 0 archivos vacíos.
+ - Estado final en el Log: phase "needs-adoption" (la carpeta legacy de M6b seguía vinculada como activa; mismo motivo que H3).
+
+LÍMITES DE ESTA PRUEBA (no se oculta nada)
+ - Solo se probó la interrupción en el punto MÁS TEMPRANO (antes de la primera escritura). NO se probaron: interrupción con el diario ya escrito y sin .bak, con el .bak y sin la copia legible, ni con un archivo vacío de una escritura cortada.
+ - La persona no pudo leer a tiempo las líneas del Log con 3000 ms (dos intentos sin interrumpir); con 20000 ms sí cerró, pero el Log de esa pestaña no se conserva.

@@ -1,0 +1,121 @@
+M6 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+
+SECUENCIA (persona responsable)
+ Prepare a legacy FORMAT 1 folder -> C:\unifc-manual\legacy; (hash del manifiesto original, tomado por Claude Code en M6-files-antes.txt); Choose folder -> la misma carpeta; Preview migration; Confirm migration.
+
+Texto del panel Log, copiado y pegado por la persona responsable (más reciente primero). Sin editar.
+
+12:43:47.452  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d",
+    "instanceId": "c1e553beb469e63b3fc4ab6d9977d707",
+    "phase": "needs-adoption"
+  }
+}
+12:43:47.035  > Confirm migration (with the id of the plan shown)
+12:43:34.194  < Preview migration: {
+  "status": "planned",
+  "migrationId": "59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T12:35:50.864Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "c1e553beb469e63b3fc4ab6d9977d707",
+      "createdAt": "2026-11-19T12:35:50.864Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+12:43:34.187  > Preview migration
+12:43:19.940  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+12:43:08.483  > Choose folder (real picker)
+12:35:50.912  < Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker): {
+  "ok": true,
+  "createdFolder": true,
+  "createdManifest": true
+}
+12:35:40.927  > Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker)
+12:35:33.638  < Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker): {
+  "ok": false,
+  "code": "denied"
+}
+12:35:33.636  > Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker)
+12:34:42.892  < Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker): {
+  "ok": false,
+  "code": "denied"
+}
+12:34:42.890  > Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker)
+12:31:13.223  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}
+12:31:13.223  > Save a synthetic version
+12:30:24.129  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:30:24.125  > Open (after reload or restart)
+12:30:21.085  harness ready; folder picker available; registry: indexeddb
+
+OBSERVACIONES DE CLAUDE CODE (de la captura M6.png y del disco; M6-files-antes.txt y M6-files-despues.txt)
+ - Hash SHA256 del manifiesto original (antes): 6965072898C410CDB674E7F737C1161FE3DE57DBB247162DDA3A91A63FB93242
+ - Hash de unifc\unifc.json.v1 (después): 6965072898C410CDB674E7F737C1161FE3DE57DBB247162DDA3A91A63FB93242 -> IDÉNTICO.
+ - Hash de recovery\manifest\<id>\manifest-v1.87a11b5df56a5840dbea1c141cd772cb.bak: el mismo -> IDÉNTICO al original.
+ - unifc.json es formato 2: projectId 0HarnessSyntheticPr01, instanceId c1e553beb469e63b3fc4ab6d9977d707 (nuevo), createdAt conservado.
+ - Existen plan.87a11b5d....json (1382 B), manifest-v1.87a11b5d....bak (79 B) y result.87a11b5d....json (429 B): el MISMO <intento> (87a11b5df56a5840dbea1c141cd772cb) en los tres, dentro de recovery\manifest\59e6bcf1....
+ - Estado final en pantalla: phase "needs-adoption", reason "replaces-active", chainVerified false. El Registry sigue con el vínculo de la carpeta A activo (instanceId e2186056..., lastSeen gen. 3): la carpeta migrada NO se vinculó en silencio.
+ - En el Log aparecen dos "Prepare a legacy FORMAT 1 folder" con {"ok": false, "code": "denied"} (12:34:42 y 12:35:33) antes del que funcionó (12:35:50). La persona no lo recuerda con certeza: cree que era un tema de permisos y que los volvió a activar en los ajustes del sitio para poder elegir la carpeta. Es consistente con la revocación de M5, pero no está verificado ni se ha repetido.

@@ -1,0 +1,175 @@
+M7 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+INTERRUPCION TEMPRANA (legacy2). Prepare/Choose (la persona eligio la carpeta y concedio el permiso), Preview, Slow writes 20000 ms + Apply delay y Confirm migration (Claude Code). Un vigilante de Claude Code termino los procesos del Edge de pruebas (solo ese perfil; el Edge habitual de la persona siguio funcionando) en cuanto el Log mostro la primera linea 'about to createIfAbsent .../plan.*.json' = ANTES de escribir el diario (M7-files-tras-matar.txt: unifc.json formato 1 con el hash original, sin recovery). Reapertura: Open -> needs-permission, Reconnect (la persona concedio) -> connected, Choose legacy2 (la persona), Preview, Confirm migration (Claude Code, retardo 0).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#67 2026-11-19T15:01:40.115Z]
+15:01:40.116  > Choose folder (real picker)
+[#68 2026-11-19T15:01:50.708Z]
+15:01:50.708  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#69 2026-11-19T15:02:12.080Z]
+15:02:12.080  > Preview migration
+[#70 2026-11-19T15:02:12.099Z]
+15:02:12.099  < Preview migration: {
+  "status": "planned",
+  "migrationId": "b99e1b5335d843d6af2574dae473f835cc98061c7f596c22decf61d1906c06a5",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T15:01:29.018Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "207ff22f535f1026dcd495ffb23462c2",
+      "createdAt": "2026-11-19T15:01:29.018Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+[#71 2026-11-19T15:02:13.680Z]
+15:02:13.680  slow motion: 20000 ms per write
+[#72 2026-11-19T15:02:19.760Z]
+
+### EDGE M7: Confirm migration pulsado por Claude Code con el vigilante activo
+[#73 2026-11-19T15:02:19.798Z]
+15:02:19.798  > Confirm migration (with the id of the plan shown)
+[#74 2026-11-19T15:02:19.819Z]
+15:02:19.819  about to createIfAbsent recovery/manifest/b99e1b5335d843d6af2574dae473f835cc98061c7f596c22decf61d1906c06a5/plan.29f7c52c83544a0e537f6b5ed38829a2.json (waiting 20000 ms: now is the moment to interrupt)
+[#75 2026-11-19T15:02:36.606Z]
+
+### EDGE M7: navegador de pruebas reabierto tras la interrupcion temprana
+[#76 2026-11-19T15:02:36.775Z]
+15:02:36.781  > Open (after reload or restart)
+[#77 2026-11-19T15:02:36.789Z]
+15:02:36.795  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#78 2026-11-19T15:02:38.108Z]
+15:02:38.114  > reconnect
+[#79 2026-11-19T15:02:46.298Z]
+15:02:46.305  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#80 2026-11-19T15:02:54.858Z]
+15:02:54.864  > Choose folder (real picker)
+[#81 2026-11-19T15:03:26.765Z]
+15:03:26.771  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#82 2026-11-19T15:03:37.879Z]
+15:03:37.880  > Preview migration
+[#83 2026-11-19T15:03:37.899Z]
+15:03:37.900  < Preview migration: {
+  "status": "planned",
+  "migrationId": "4dacdaeb7804790375b8a406c1dbc9acff5d1a73278ae5f7fc797015bba636db",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T15:01:29.018Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "9a70c0e60aed1e377747227a1c6c2ec9",
+      "createdAt": "2026-11-19T15:01:29.018Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+[#84 2026-11-19T15:03:39.445Z]
+15:03:39.446  > Confirm migration (with the id of the plan shown)
+[#85 2026-11-19T15:03:39.740Z]
+15:03:39.741  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "4dacdaeb7804790375b8a406c1dbc9acff5d1a73278ae5f7fc797015bba636db",
+    "instanceId": "9a70c0e60aed1e377747227a1c6c2ec9",
+    "phase": "needs-adoption"
+  }
+}

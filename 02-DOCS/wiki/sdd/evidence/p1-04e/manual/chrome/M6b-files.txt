@@ -1,0 +1,17 @@
+﻿M6b · listado de C:\unifc-manual\legacy tomado por Claude Code (no por la persona) el 2026-11-19 tras Confirm adoption. Comparar con M6-files-despues.txt.
+
+
+FullName                                                                                                                                                         Length LastWriteTime      
+--------                                                                                                                                                         ------ -------------      
+C:\unifc-manual\legacy\unifc                                                                                                                                            19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery                                                                                                                                   19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\unifc.json                                                                                                                          149    19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery\manifest                                                                                                                          19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery\manifest\59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d                                                         19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery\manifest\59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d\manifest-v1.87a11b5df56a5840dbea1c141cd772cb.bak 79     19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery\manifest\59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d\plan.87a11b5df56a5840dbea1c141cd772cb.json       1382   19.11.2026 13:43:47
+C:\unifc-manual\legacy\unifc\recovery\manifest\59e6bcf14622e5181c90829727a6482483e28068b4e9b2aea601ebaa66576b2d\result.87a11b5df56a5840dbea1c141cd772cb.json     429    19.11.2026 13:43:47
+
+
+

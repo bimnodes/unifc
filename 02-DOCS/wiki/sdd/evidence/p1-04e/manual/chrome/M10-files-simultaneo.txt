@@ -1,0 +1,106 @@
+﻿M10 simultaneo · analisis de disco de C:\unifc-manual\A\unifc tomado por Claude Code (no por la persona) el 2026-11-19 tras 'simultaneo hecho'.
+Directorios de commit: 18; generaciones distintas: 18; maxima: 18; generaciones con mas de un commit (bifurcacion): 0; directorios de commit con != 1 archivo: 0; archivos vacios: 0.
+HEAD.a: {"checksum":"025cc5c056cd04909787e98b9c918ed4672d8783fdebbea4da93c36d3c765ee0","commit":"8970d11231c13e9b06f75b74bd39febd567787430d3b5da11d9975497b27aad6","format":1,"generation":17,"projectId":"0HarnessSyntheticPr01"}
+HEAD.b: {"checksum":"19153885ce5eef34dc0170f1cda1318d815afa1e7d4052784ecfe8ab308c28b2","commit":"f08cd5114bd088cd5ea40c37a65f9018111f69f17ff7bccb465759f2a0416776","format":1,"generation":18,"projectId":"0HarnessSyntheticPr01"}
+
+
+FullName                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                          ------ -------------      
+C:\unifc-manual\A\unifc                                                                                                                                  19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\blobs                                                                                                                            19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\commits                                                                                                                          19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\HEAD.a.json                                                                                                               218    19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\HEAD.b.json                                                                                                               218    19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\unifc.json                                                                                                                149    19.11.2026 12:55:14
+C:\unifc-manual\A\unifc\blobs\15                                                                                                                         19.11.2026 15:22:27
+C:\unifc-manual\A\unifc\blobs\1b                                                                                                                         19.11.2026 15:22:32
+C:\unifc-manual\A\unifc\blobs\44                                                                                                                         19.11.2026 15:22:26
+C:\unifc-manual\A\unifc\blobs\6b                                                                                                                         19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\blobs\6e                                                                                                                         19.11.2026 15:20:39
+C:\unifc-manual\A\unifc\blobs\7f                                                                                                                         19.11.2026 15:22:33
+C:\unifc-manual\A\unifc\blobs\80                                                                                                                         19.11.2026 15:22:35
+C:\unifc-manual\A\unifc\blobs\87                                                                                                                         19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\a0                                                                                                                         19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\ab                                                                                                                         19.11.2026 15:22:30
+C:\unifc-manual\A\unifc\blobs\ac                                                                                                                         19.11.2026 15:22:24
+C:\unifc-manual\A\unifc\blobs\ae                                                                                                                         19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5                                                                                                                         19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\c8                                                                                                                         19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\blobs\d2                                                                                                                         19.11.2026 15:22:36
+C:\unifc-manual\A\unifc\blobs\d5                                                                                                                         19.11.2026 15:22:22
+C:\unifc-manual\A\unifc\blobs\e8                                                                                                                         19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\blobs\15\1504b80fe43c6d90d1317e54f0094925094db3a51d2c87ce31c6df6be07ab908                                                        19.11.2026 15:22:27
+C:\unifc-manual\A\unifc\blobs\15\1504b80fe43c6d90d1317e54f0094925094db3a51d2c87ce31c6df6be07ab908\dbb1ace1f908153d790cae64a59d88bf.bin            99     19.11.2026 15:22:27
+C:\unifc-manual\A\unifc\blobs\1b\1bb05e9e1ef3c90a1d244da879d7c136251fd93bd014db5b584794c0c253ab05                                                        19.11.2026 15:22:32
+C:\unifc-manual\A\unifc\blobs\1b\1bb05e9e1ef3c90a1d244da879d7c136251fd93bd014db5b584794c0c253ab05\9086bbd87bc623d0fb788db3c2e4f6e4.bin            99     19.11.2026 15:22:32
+C:\unifc-manual\A\unifc\blobs\44\441665ed651600a98c2fdd4a94a18f3a09dedf5adc443c2bee3dc0b664004eda                                                        19.11.2026 15:22:26
+C:\unifc-manual\A\unifc\blobs\44\441665ed651600a98c2fdd4a94a18f3a09dedf5adc443c2bee3dc0b664004eda\2e7e7100a085c9d0f640c4fa97c29550.bin            99     19.11.2026 15:22:26
+C:\unifc-manual\A\unifc\blobs\6b\6b63bff3891705adcf1a89d3b6ce91883f86d4498309e3606a7b8bae9a03a4bc                                                        19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\blobs\6b\6baeaeebd4f195aac03007e475b960ef5e1d1e01c3fb5d0a817ea35321e1de5f                                                        19.11.2026 15:22:29
+C:\unifc-manual\A\unifc\blobs\6b\6b63bff3891705adcf1a89d3b6ce91883f86d4498309e3606a7b8bae9a03a4bc\4a73844c20c9e75877789bd199b885fc.bin            100    19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\blobs\6b\6baeaeebd4f195aac03007e475b960ef5e1d1e01c3fb5d0a817ea35321e1de5f\244743de4cd7869b5b95e04de440bbda.bin            99     19.11.2026 15:22:29
+C:\unifc-manual\A\unifc\blobs\6e\6e9051321fa8132efb8e51c2a435963b196c2336cb9fe972b9bc047fe1865cb1                                                        19.11.2026 15:20:39
+C:\unifc-manual\A\unifc\blobs\6e\6e9051321fa8132efb8e51c2a435963b196c2336cb9fe972b9bc047fe1865cb1\6c7d6e008f7b6b02f02fd1ec85a728bc.bin            99     19.11.2026 15:20:39
+C:\unifc-manual\A\unifc\blobs\7f\7f27ac37e1148a3a3919e612778535da14c7dc5af5d25a0975f16ec96a2e6dbb                                                        19.11.2026 15:22:33
+C:\unifc-manual\A\unifc\blobs\7f\7f27ac37e1148a3a3919e612778535da14c7dc5af5d25a0975f16ec96a2e6dbb\4876addfe3c0de77597047596c5d887f.bin            99     19.11.2026 15:22:33
+C:\unifc-manual\A\unifc\blobs\80\80b9c0698f890cbe3352d12372acdc0c44fa900c08b34565d60a1bcba2e2f3fc                                                        19.11.2026 15:22:35
+C:\unifc-manual\A\unifc\blobs\80\80b9c0698f890cbe3352d12372acdc0c44fa900c08b34565d60a1bcba2e2f3fc\660dc6b2d6f888d7c11dc1e2bf85ea89.bin            100    19.11.2026 15:22:35
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905                                                        19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905\be69dabd8c2cf1fdaa948ef3759faec7.bin            99     19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\a0\a0511b2d5c274f3e3b863645a93596d45f018ab16c9bf874e7974de8472723fc                                                        19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\a0\a0511b2d5c274f3e3b863645a93596d45f018ab16c9bf874e7974de8472723fc\b96a363ce28ada6781df1882272573fa.bin            99     19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\ab\ab2f5c119945cff2e06a1d2cde8ce334865721c61e2094940e5b7d86761b6269                                                        19.11.2026 15:22:30
+C:\unifc-manual\A\unifc\blobs\ab\ab2f5c119945cff2e06a1d2cde8ce334865721c61e2094940e5b7d86761b6269\e357ce0e88ab6963a147e187b736e207.bin            99     19.11.2026 15:22:30
+C:\unifc-manual\A\unifc\blobs\ac\ac52a7478255f8728380bbecbc6a8bf12b03e55472200ce9756bcb6166865fdd                                                        19.11.2026 15:22:24
+C:\unifc-manual\A\unifc\blobs\ac\ac52a7478255f8728380bbecbc6a8bf12b03e55472200ce9756bcb6166865fdd\d3d1c24da4f5d4553304628171f93d7b.bin            99     19.11.2026 15:22:24
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467                                                        19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467\4768f85b56f038512c1adb2c11d462c3.bin            99     19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517                                                        19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517\785f61fd77780828421700c4a34e14d1.bin            99     19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\c8\c8f2ec01cc47dbffbdac4c498eb3af403c30d9701e512c687d9c80887ee8a5d0                                                        19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\blobs\c8\c8f2ec01cc47dbffbdac4c498eb3af403c30d9701e512c687d9c80887ee8a5d0\5ca86b5cd9ba97fe710de59bae6bd6ac.bin            100    19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\blobs\d2\d25f97f1bb1340d6318e1def703b74382638570a11d07594c3e022e93167ca86                                                        19.11.2026 15:22:36
+C:\unifc-manual\A\unifc\blobs\d2\d25f97f1bb1340d6318e1def703b74382638570a11d07594c3e022e93167ca86\0af717b7df866c20242fdcac1b1040ca.bin            100    19.11.2026 15:22:36
+C:\unifc-manual\A\unifc\blobs\d5\d57bcbf761c562e81b94658f911b4b2f3fd0e1ac28422d91a583360e8f58e420                                                        19.11.2026 15:22:22
+C:\unifc-manual\A\unifc\blobs\d5\d57bcbf761c562e81b94658f911b4b2f3fd0e1ac28422d91a583360e8f58e420\b400e6968c5385d47db6dc9c31296d48.bin            99     19.11.2026 15:22:22
+C:\unifc-manual\A\unifc\blobs\e8\e8a1e4f18e1d897850107482a963228825e3b5c27f61b6c73acfcfee3582ca67                                                        19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\blobs\e8\e8a1e4f18e1d897850107482a963228825e3b5c27f61b6c73acfcfee3582ca67\9fba3324c86da45dac61f8011f591d52.bin            99     19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1                                              19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e                                              19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f                                              19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits\0000000004-0da4bf22e88e56c6a5bb70aae428581715a2d9eeeb29a2d64f20b07d3e29e5e2                                              19.11.2026 15:16:13
+C:\unifc-manual\A\unifc\commits\0000000005-036ada1bf3d0921afbcc4d81a2fc44d40625a452c7f586c91475b1f1bc49f7c5                                              19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits\0000000006-dc377b9f6309182efe0fc6685d31adb4c0ca7721022195123edf269236ca2f09                                              19.11.2026 15:20:39
+C:\unifc-manual\A\unifc\commits\0000000007-b409c561c0cfc6591d7dabefbb3f30a2c5a7b9a9d3ef82a96109885e325e2ff2                                              19.11.2026 15:22:22
+C:\unifc-manual\A\unifc\commits\0000000008-9fdffe43b4c879a4aa587332737cca4d8f6dedaa0434d310f12ea6249e126af4                                              19.11.2026 15:22:24
+C:\unifc-manual\A\unifc\commits\0000000009-1e590d31aed460e36548b99e214beccc646f1c6b21773e972e24f3413baacca3                                              19.11.2026 15:22:26
+C:\unifc-manual\A\unifc\commits\0000000010-3cf4786e2a299fbf6f5d020256583d7c2851a5a3236ac021c5bbbada92c5b6b2                                              19.11.2026 15:22:27
+C:\unifc-manual\A\unifc\commits\0000000011-04a9f6b23a3a0f9cee90136a7439acb40bfbac692694c3b5b6cae05257adfe7e                                              19.11.2026 15:22:29
+C:\unifc-manual\A\unifc\commits\0000000012-9b19a03a3635723d2db8ec901d3bf3e30e272ff883a59f2f03b49215ec46c2ef                                              19.11.2026 15:22:30
+C:\unifc-manual\A\unifc\commits\0000000013-f4f920e54ab37aaf63d1694a87a8a540276ce0e975f8bd5c4011266603d43846                                              19.11.2026 15:22:32
+C:\unifc-manual\A\unifc\commits\0000000014-850f4cb3a6717d5248dd899c28766a76213788feb04c12421b5d08efbb78d8ea                                              19.11.2026 15:22:33
+C:\unifc-manual\A\unifc\commits\0000000015-21711e6ea92f6b4145d53c4f547c3d2123f6aa7f94d3b9af71103f4496b0914e                                              19.11.2026 15:22:35
+C:\unifc-manual\A\unifc\commits\0000000016-7539b4ae81fa8667477e300396e6a639c311efdef180eeb5ccbf24cb9ee1461c                                              19.11.2026 15:22:36
+C:\unifc-manual\A\unifc\commits\0000000017-8970d11231c13e9b06f75b74bd39febd567787430d3b5da11d9975497b27aad6                                              19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\commits\0000000018-f08cd5114bd088cd5ea40c37a65f9018111f69f17ff7bccb465759f2a0416776                                              19.11.2026 15:22:39
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1\a2297d92063e659c222f1f33ab8a10ba.json 293    19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e\9bc2c1c4ad76399c1193ecc53445f3e5.json 355    19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f\38e5db0ab8dd85478f7e58a22e3cb978.json 355    19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits\0000000004-0da4bf22e88e56c6a5bb70aae428581715a2d9eeeb29a2d64f20b07d3e29e5e2\f8640ab364576a7ddc8ea957cb179d53.json 355    19.11.2026 15:16:13
+C:\unifc-manual\A\unifc\commits\0000000005-036ada1bf3d0921afbcc4d81a2fc44d40625a452c7f586c91475b1f1bc49f7c5\c4b9846ef8da63b7aca92123702ca978.json 355    19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits\0000000006-dc377b9f6309182efe0fc6685d31adb4c0ca7721022195123edf269236ca2f09\9b2a24e066092a2619be5a5c71c2280e.json 355    19.11.2026 15:20:39
+C:\unifc-manual\A\unifc\commits\0000000007-b409c561c0cfc6591d7dabefbb3f30a2c5a7b9a9d3ef82a96109885e325e2ff2\a08f2a8cf14aeefd7b1930c640fe02e0.json 355    19.11.2026 15:22:22
+C:\unifc-manual\A\unifc\commits\0000000008-9fdffe43b4c879a4aa587332737cca4d8f6dedaa0434d310f12ea6249e126af4\ab77ea71abb9aa2449530346d23e862d.json 355    19.11.2026 15:22:24
+C:\unifc-manual\A\unifc\commits\0000000009-1e590d31aed460e36548b99e214beccc646f1c6b21773e972e24f3413baacca3\9a246882db4b3e0671489a3deb308129.json 355    19.11.2026 15:22:26
+C:\unifc-manual\A\unifc\commits\0000000010-3cf4786e2a299fbf6f5d020256583d7c2851a5a3236ac021c5bbbada92c5b6b2\522a10987cbb801ca832971d2e276508.json 356    19.11.2026 15:22:27
+C:\unifc-manual\A\unifc\commits\0000000011-04a9f6b23a3a0f9cee90136a7439acb40bfbac692694c3b5b6cae05257adfe7e\051f0c2c2a4d9046aedcdfe7e5af9446.json 356    19.11.2026 15:22:29
+C:\unifc-manual\A\unifc\commits\0000000012-9b19a03a3635723d2db8ec901d3bf3e30e272ff883a59f2f03b49215ec46c2ef\b1cc31ad4cc398804220d71b43cf5f0b.json 356    19.11.2026 15:22:30
+C:\unifc-manual\A\unifc\commits\0000000013-f4f920e54ab37aaf63d1694a87a8a540276ce0e975f8bd5c4011266603d43846\128ccbe39828e85bde7dc032057a167f.json 356    19.11.2026 15:22:32
+C:\unifc-manual\A\unifc\commits\0000000014-850f4cb3a6717d5248dd899c28766a76213788feb04c12421b5d08efbb78d8ea\fce1bd24fbd3625c36da180f51b3212c.json 356    19.11.2026 15:22:33
+C:\unifc-manual\A\unifc\commits\0000000015-21711e6ea92f6b4145d53c4f547c3d2123f6aa7f94d3b9af71103f4496b0914e\a190fe4a1715a71b89453f0411a9da34.json 357    19.11.2026 15:22:35
+C:\unifc-manual\A\unifc\commits\0000000016-7539b4ae81fa8667477e300396e6a639c311efdef180eeb5ccbf24cb9ee1461c\bc44f3426156e4041de9305a8a23b595.json 357    19.11.2026 15:22:36
+C:\unifc-manual\A\unifc\commits\0000000017-8970d11231c13e9b06f75b74bd39febd567787430d3b5da11d9975497b27aad6\685ed67cc5523986040c3b9eb270d69c.json 357    19.11.2026 15:22:37
+C:\unifc-manual\A\unifc\commits\0000000018-f08cd5114bd088cd5ea40c37a65f9018111f69f17ff7bccb465759f2a0416776\0a500323d00775fed452febec9042f11.json 357    19.11.2026 15:22:39
+
+
+

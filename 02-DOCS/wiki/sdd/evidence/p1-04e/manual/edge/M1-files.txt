@@ -1,0 +1,26 @@
+﻿M1 (Edge) · listado de C:\unifc-manual-edge\A tomado por Claude Code el 2026-11-19 tras M1.
+
+
+FullName                                                                                                                                               Length LastWriteTime      
+--------                                                                                                                                               ------ -------------      
+C:\unifc-manual-edge\A\unifc                                                                                                                                  19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs                                                                                                                            19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\commits                                                                                                                          19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\HEAD.a.json                                                                                                               217    19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\HEAD.b.json                                                                                                               217    19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\unifc.json                                                                                                                149    19.11.2026 15:50:29
+C:\unifc-manual-edge\A\unifc\blobs\35                                                                                                                         19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\9a                                                                                                                         19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\blobs\35\359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a                                                        19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\35\359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a\1d74f94d28bd53d2a508dbf309d1a41c.bin            99     19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\9a\9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46                                                        19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\blobs\9a\9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46\834c97ecbc1897ee7faebc8ad62d9c25.bin            99     19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000001-6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d                                              19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000002-d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e                                              19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\commits\0000000001-6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d\abf84aa2afbc99fc48bd3b2abd082f7e.json 293    19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000002-d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e\102a69cb01fea9f696585490e4d96aa3.json 355    19.11.2026 15:50:55
+
+
+
+unifc.json SHA256: C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723
+{"app":"UniFC","createdAt":"2026-11-19T14:50:29.719Z","format":2,"instanceId":"43db948f999676473b82083cd02241be","projectId":"0HarnessSyntheticPr01"}

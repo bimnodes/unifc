@@ -1,0 +1,17 @@
+﻿M7 (intento 3, legacy4) · estado de C:\unifc-manual\legacy4 justo DESPUES de cerrar la pestana a mitad de la migracion, tomado por Claude Code (no por la persona) a las 14:37:42 (hora local) el 2026-11-19, sin reabrir el navegador. Hash original del manifiesto: 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028
+
+
+FullName                                 Length LastWriteTime      
+--------                                 ------ -------------      
+C:\unifc-manual\legacy4\unifc                   19.11.2026 14:36:15
+C:\unifc-manual\legacy4\unifc\unifc.json 79     19.11.2026 14:36:15
+
+
+
+unifc.json SHA256: 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T13:36:15.299Z"
+}
+

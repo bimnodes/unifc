@@ -1,0 +1,19 @@
+﻿M7 intento 2 (NO interrumpido: la persona no logro cerrar la pestana a tiempo) · estado de C:\unifc-manual\legacy3 tomado por Claude Code (no por la persona) el 2026-11-19.
+
+
+FullName                                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                                          ------ -------------      
+C:\unifc-manual\legacy3\unifc                                                                                                                                            19.11.2026 14:34:24
+C:\unifc-manual\legacy3\unifc\recovery                                                                                                                                   19.11.2026 14:34:15
+C:\unifc-manual\legacy3\unifc\unifc.json                                                                                                                          149    19.11.2026 14:34:24
+C:\unifc-manual\legacy3\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 14:34:21
+C:\unifc-manual\legacy3\unifc\recovery\manifest                                                                                                                          19.11.2026 14:34:15
+C:\unifc-manual\legacy3\unifc\recovery\manifest\c4036d3e6de737b34586762216404c75cd7e7ab68e9a9516581613b7d0ab18b5                                                         19.11.2026 14:34:27
+C:\unifc-manual\legacy3\unifc\recovery\manifest\c4036d3e6de737b34586762216404c75cd7e7ab68e9a9516581613b7d0ab18b5\manifest-v1.85dbf883ff080639e29ec1e39c58ece5.bak 79     19.11.2026 14:34:18
+C:\unifc-manual\legacy3\unifc\recovery\manifest\c4036d3e6de737b34586762216404c75cd7e7ab68e9a9516581613b7d0ab18b5\plan.85dbf883ff080639e29ec1e39c58ece5.json       1382   19.11.2026 14:34:15
+C:\unifc-manual\legacy3\unifc\recovery\manifest\c4036d3e6de737b34586762216404c75cd7e7ab68e9a9516581613b7d0ab18b5\result.85dbf883ff080639e29ec1e39c58ece5.json     429    19.11.2026 14:34:27
+
+
+
+unifc.json:
+{"app":"UniFC","createdAt":"2026-11-19T13:33:14.359Z","format":2,"instanceId":"1fc5eb5dc23bd976a362a8402de9a79f","projectId":"0HarnessSyntheticPr01"}

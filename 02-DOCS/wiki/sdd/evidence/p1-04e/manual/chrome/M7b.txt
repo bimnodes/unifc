@@ -1,0 +1,113 @@
+M7b · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Interrupción TARDÍA de la migración (con el diario ya escrito y sin .bak), carpeta C:\unifc-manual\legacy5.
+
+QUIÉN HIZO QUÉ (exacto)
+ - La persona responsable: preparó la carpeta formato 1 con el selector real, la eligió, previsualizó, puso Slow writes en 20000 ms, pulsó Confirm migration, y después reabrió Chrome y repitió el flujo.
+ - Claude Code: NO pulsó nada en el arnés. Dejó en marcha un script de vigilancia (scratchpad, watch-m7b.ps1) que, al detectar en disco un plan.*.json NO vacío y ningún .bak, terminó todos los procesos de Chrome con Stop-Process -Force. La persona había aceptado antes este procedimiento (el procedimiento permite «matar el proceso desde el Administrador de tareas»). El cierre NO lo hizo la persona.
+ - Momento de la muerte del proceso (log del vigilante): 14:47:01.567 hora local; 15 procesos de Chrome terminados. Diario visto: recovery\manifest\70b9dc1c...\plan.f0e722c6450e5b16d7e0a29092d3df40.json (1382 B).
+
+ESTADO DE DISCO JUSTO DESPUÉS DE MATAR CHROME (sin reabrir; M7b-files-tras-matar.txt, tomado por el vigilante a la misma hora)
+ - legacy5\unifc\unifc.json: formato 1, hash DF4BE8AAE779CCC11A27F85D93EDE186F45A081AF6FCE2999780810D93161676 = el original (M7b-files-antes.txt). El manifiesto NO se tocó.
+ - Existía el diario plan.f0e722c6....json (1382 B); NO existían ningún .bak, ni unifc.json.v1, ni result.*.json; 0 archivos vacíos.
+ - Es decir: interrupción entre «diario escrito y verificado» y «.bak sin empezar».
+
+REAPERTURA Y NUEVA MIGRACIÓN
+Texto del panel Log pegado por la persona responsable (sin editar; más reciente primero):
+
+13:48:25.621  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0",
+    "instanceId": "b5ad44994897ee0bc81aac7ce1a7e445",
+    "phase": "needs-adoption"
+  }
+}
+13:48:25.157  > Confirm migration (with the id of the plan shown)
+13:48:20.949  slow motion: 0 ms per write
+13:48:11.657  < Preview migration: {
+  "status": "planned",
+  "migrationId": "8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T13:45:15.970Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "b5ad44994897ee0bc81aac7ce1a7e445",
+      "createdAt": "2026-11-19T13:45:15.970Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+13:48:11.650  > Preview migration
+13:48:04.686  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+13:47:52.829  > Choose folder (real picker)
+13:47:47.742  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+13:47:45.239  > reconnect
+13:47:31.249  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+13:47:31.247  > Open (after reload or restart)
+13:47:26.842  harness ready; folder picker available; registry: indexeddb
+
+DISCO TRAS LA NUEVA MIGRACIÓN (M7b-files-despues.txt, Claude Code)
+ - Choose folder con el diario huérfano en disco -> needs-migration: el diario huérfano NO bloqueó nada.
+ - unifc.json.v1 y el .bak nuevo: hash IDÉNTICO al original (DF4BE8AA...).
+ - unifc.json formato 2, instanceId b5ad44994897ee0bc81aac7ce1a7e445 (nuevo; distinto del que habría usado el intento interrumpido), createdAt conservado.
+ - La nueva migración creó su PROPIA carpeta recovery\manifest\8b0c02ed...\ con plan, .bak y result del mismo <intento> (af1b6cd5...). El diario huérfano 70b9dc1c...\plan.f0e722c6....json sigue en disco, sin limpiar (la limpieza de recovery/ no es parte de este alcance). 0 archivos vacíos.
+ - Estado final en el Log: phase "needs-adoption" (la carpeta legacy de M6b sigue vinculada como activa; mismo motivo que H3).

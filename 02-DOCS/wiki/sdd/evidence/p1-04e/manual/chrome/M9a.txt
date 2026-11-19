@@ -1,0 +1,41 @@
+M9a · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Solo otro proyecto: el manifiesto de A pasa a ser el de otra carpeta con otro projectId.
+
+QUIÉN HIZO QUÉ
+ - Persona responsable: cambió el campo Project a 3HarnessSyntheticPr02, eligió C:\unifc-manual\B con el selector (se creó su manifiesto: Choose folder -> connected, createdNow true), volvió a poner 0HarnessSyntheticPr01 y pulsó Open.
+ - Claude Code (no la persona): COPIÓ B\unifc\unifc.json sobre A\unifc\unifc.json con Copy-Item, tras guardar el original en M9a-A-unifc.json.original. Hashes en M9a-hashes-antes.txt: A original 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B; B 1FE88D774EA8AC892A3CA2EC5CBB28BC780BF8B3C8D88592CA6259FB051F9CF0; tras copiar A = B. El manifiesto copiado es formato 2 con projectId 3HarnessSyntheticPr02 e instanceId 7eaf0757efda47c8145b7aaecd07546f.
+
+RESULTADO
+ - Log: Open -> {"ok": true, "status": "foreign-project", ..., "data": {"phase": "foreign-project"}} (14:04:46.199).
+ - Controller state (captura M9a.png): phase "foreign-project", reason "foreign-project", blockers [], head null, chainVerified false, instanceId e218605621035128217f9f879370e3e8 (la del vínculo de A).
+ - Registry (captura): sin cambios (vínculo de A activo, el de legacy inactivo).
+ - Disco (M9a-files-despues-open.txt, Claude Code): A conserva 21 entradas; el único archivo distinto del listado anterior es unifc.json (el que sustituyó Claude Code). No se escribió nada más.
+
+Texto nuevo del panel Log pegado por la persona responsable (sin editar; más reciente primero). Debajo de estas entradas el Log es idéntico al de M8.txt (13:59:27 ... 13:47:26):
+
+14:04:46.199  < Open (after reload or restart): {
+  "ok": true,
+  "status": "foreign-project",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "foreign-project"
+  }
+}
+14:04:46.191  > Open (after reload or restart)
+14:03:55.693  < Choose folder (real picker): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+14:03:37.674  > Choose folder (real picker)
+
+NOTA SOBRE LA CAPTURA: una primera captura de este paso incluía una ventana ajena al arnés y se borró sin guardarla en el repositorio; esta es la segunda, tomada con Chrome al frente.

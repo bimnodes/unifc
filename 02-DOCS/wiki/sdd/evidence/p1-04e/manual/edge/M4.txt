@@ -1,0 +1,84 @@
+M4 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Reinicio ordenado por Claude Code; Open -> needs-permission; Reconnect (Claude Code) y la persona pulso 'Nicht zulassen' (dialogo: 'Darf diese Website Dateien bearbeiten? http://localhost:5173 koennen Dateien in A bearbeiten.' con 'Zulassen' / 'Nicht zulassen'; captura M4-dialogo2.png del 2.o dialogo, recortada a la ventana de Edge de pruebas); Open x3 y Save (Claude Code); 2.o Reconnect y la persona volvio a pulsar 'Nicht zulassen'. En el 1.er dialogo la persona solo escribio 'denegado' sin detallar el texto.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#20 2026-11-19T14:52:20.239Z]
+
+### EDGE M4: reinicio ordenado
+[#21 2026-11-19T14:52:28.482Z]
+14:52:28.483  > Open (after reload or restart)
+[#22 2026-11-19T14:52:28.497Z]
+14:52:28.497  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#23 2026-11-19T14:52:30.098Z]
+14:52:30.098  > reconnect
+[#24 2026-11-19T14:52:51.588Z]
+14:52:51.588  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#25 2026-11-19T14:53:02.432Z]
+14:53:02.433  > Open (after reload or restart)
+[#26 2026-11-19T14:53:02.446Z]
+14:53:02.447  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#27 2026-11-19T14:53:03.180Z]
+14:53:03.181  > Open (after reload or restart)
+[#28 2026-11-19T14:53:03.196Z]
+14:53:03.196  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#29 2026-11-19T14:53:03.947Z]
+14:53:03.948  > Open (after reload or restart)
+[#30 2026-11-19T14:53:03.963Z]
+14:53:03.963  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#31 2026-11-19T14:53:04.714Z]
+14:53:04.715  > Save a synthetic version
+[#32 2026-11-19T14:53:04.715Z]
+14:53:04.715  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}
+[#33 2026-11-19T14:53:10.435Z]
+14:53:10.435  > reconnect
+[#34 2026-11-19T14:53:30.680Z]
+14:53:30.678  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}

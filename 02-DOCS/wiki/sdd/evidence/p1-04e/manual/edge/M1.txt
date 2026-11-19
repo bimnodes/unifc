@@ -1,0 +1,245 @@
+M1 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Secuencia: Open (Claude Code) -> Choose folder (Claude Code pulsó; la persona eligió C:\unifc-manual-edge\A en el selector real y pulsó 'Zulassen' en el diálogo de permiso; el texto exacto del diálogo no se anotó) -> Save x2 (Claude Code) -> Recover (chain) (Claude Code). Disco (M1-files.txt): unifc.json formato 2 (instanceId 43db948f999676473b82083cd02241be), HEAD.a.json, HEAD.b.json, blobs\, commits\ (16 entradas).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#1 2026-11-19T14:50:06.656Z]
+
+### EDGE M1 start (profile C:\unifc-manual-edge-profile, Edge 157.0.4341.60)
+[#2 2026-11-19T14:50:06.718Z]
+14:50:06.717  > Open (after reload or restart)
+[#3 2026-11-19T14:50:06.731Z]
+14:50:06.730  < Open (after reload or restart): {
+  "ok": true,
+  "status": "unbound",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#4 2026-11-19T14:50:12.532Z]
+14:50:12.532  > Choose folder (real picker)
+[#5 2026-11-19T14:50:29.810Z]
+14:50:29.809  < Choose folder (real picker): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+[#6 2026-11-19T14:50:53.865Z]
+14:50:53.865  > Save a synthetic version
+[#7 2026-11-19T14:50:54.052Z]
+14:50:54.053  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 1,
+    "commitId": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#8 2026-11-19T14:50:55.131Z]
+14:50:55.132  > Save a synthetic version
+[#9 2026-11-19T14:50:55.355Z]
+14:50:55.356  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 2,
+    "commitId": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#10 2026-11-19T14:50:56.449Z]
+14:50:56.449  > Recover (chain)
+[#11 2026-11-19T14:50:56.491Z]
+14:50:56.491  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "official",
+    "reason": null,
+    "slot": "b",
+    "generation": 2,
+    "commitId": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "valid",
+      "size": 217,
+      "digest": "91bb008ae0c2da1d78a42c22ab8e2e397c807bb1adc5bb773fd5959b4047a5f7",
+      "generation": 1,
+      "commit": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "valid",
+      "size": 217,
+      "digest": "6f6777f48ab28da4ef06adf0d87b5391e2d2f111af9ee5fad2ae6545a0d984d6",
+      "generation": 2,
+      "commit": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    }
+  ],
+  "commits": [
+    {
+      "generation": 1,
+      "id": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": null,
+      "ifc": {
+        "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 2,
+      "id": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "ifc": {
+        "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "blobs": [
+    {
+      "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "versions": [
+    {
+      "generation": 1,
+      "commitId": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "parent": null,
+      "ifc": {
+        "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "parent": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "ifc": {
+        "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "recoverable": [
+    {
+      "generation": 1,
+      "commitId": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "parent": null,
+      "ifc": {
+        "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "parent": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "ifc": {
+        "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": {
+    "generation": 2,
+    "commitId": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+    "ref": {
+      "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+      "size": 99
+    },
+    "isOfficial": true,
+    "newerUnverifiable": 0
+  },
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-official",
+      "severity": "info",
+      "path": null,
+      "detail": "HEAD points at generation 2"
+    }
+  ],
+  "fingerprint": "d7b839f80b449c4c44da8e1c1da6a8f2b6f15390d7291ff79da12ce80d031bf8"
+}

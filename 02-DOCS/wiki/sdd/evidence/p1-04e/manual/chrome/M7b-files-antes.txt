@@ -1,0 +1,17 @@
+﻿M7b · estado de C:\unifc-manual\legacy5 ANTES de migrar, tomado por Claude Code (no por la persona) el 2026-11-19 tras 'legacy5 preparada'.
+
+
+FullName                                 Length LastWriteTime      
+--------                                 ------ -------------      
+C:\unifc-manual\legacy5\unifc                   19.11.2026 14:45:15
+C:\unifc-manual\legacy5\unifc\unifc.json 79     19.11.2026 14:45:15
+
+
+
+SHA256 unifc.json: DF4BE8AAE779CCC11A27F85D93EDE186F45A081AF6FCE2999780810D93161676
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T13:45:15.970Z"
+}
+

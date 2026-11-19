@@ -1,0 +1,9 @@
+﻿M9a (Edge) · tomado por Claude Code el 2026-11-19.
+A\unifc\unifc.json SHA256 (original): C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723
+B\unifc\unifc.json SHA256: C40AE510DB5AA9C30059A2DA2BE31D9CE2B86CAA4B71A1AF11C2A101742A984D
+B manifest:
+{"app":"UniFC","createdAt":"2026-11-19T15:07:43.993Z","format":2,"instanceId":"45b3f4bd7a195c0395a5c3d68915df5e","projectId":"3HarnessSyntheticPr02"}
+A manifest (original):
+{"app":"UniFC","createdAt":"2026-11-19T14:50:29.719Z","format":2,"instanceId":"43db948f999676473b82083cd02241be","projectId":"0HarnessSyntheticPr01"}
+
+--- Despues de M9a Claude Code RESTAURO el manifiesto original de A: SHA256 C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723 (igual al original: True) ---

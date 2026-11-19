@@ -1,0 +1,21 @@
+M2 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Cierre ORDENADO del navegador de pruebas por Claude Code (se pidió cerrar la ventana principal; 0 procesos del perfil después) y reapertura con el mismo perfil. Open (Claude Code) -> needs-permission. Si salió algún diálogo: ver la respuesta de la persona en el informe (pendiente de anotar).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#12 2026-11-19T14:51:17.907Z]
+
+### EDGE M2: cierre ordenado del navegador de pruebas (CDP Browser.close) y reapertura
+[#13 2026-11-19T14:51:45.028Z]
+
+### EDGE M2: navegador reabierto
+[#14 2026-11-19T14:51:45.182Z]
+14:51:45.183  > Open (after reload or restart)
+[#15 2026-11-19T14:51:45.196Z]
+14:51:45.197  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}

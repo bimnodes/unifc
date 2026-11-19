@@ -1,0 +1,1 @@
+﻿M9c (Edge) · tomado por Claude Code el 2026-11-19 tras Confirm adoption de A-copy. Archivos de A\unifc y A-copy\unifc distintos por hash: 0. Entradas: A 26, A-copy 26. SHA256 unifc.json A: C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723; A-copy: C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723

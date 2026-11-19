@@ -1,0 +1,6 @@
+﻿M10 (Edge) · analisis de disco de C:\unifc-manual-edge\A\unifc tomado por Claude Code el 2026-11-19 tras la ronda alternada. Directorios de commit: 27; generacion maxima: 27; bifurcaciones: 0; directorios con != 1 archivo: 0; archivos vacios: 0.
+Autores:
+5cd49a39f5d3df3156a0382c05a731c3 escribio 25 commits: 1,2,3,4,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27
+86e9cd5139d3c2937f6e422eac0d791c escribio 2 commits: 5,7
+HEAD.a: {"checksum":"6020eb71377dee67ddb28c7df45ce091ae999c3949530654220ea6b644743c71","commit":"e2f73a664cb9be06387add3e60bca977cb917231f886d9552752d05ad3d16667","format":1,"generation":27,"projectId":"0HarnessSyntheticPr01"}
+HEAD.b: {"checksum":"9e4f29e8e8736c841b634259130ee15c3e03f7d7629abdc0dd1ab9cbaf0d8d40","commit":"71062afbc346e69a912412660e18b72c9f8ccfb6df6bac581e4c8fc7d67b0eae","format":1,"generation":26,"projectId":"0HarnessSyntheticPr01"}

@@ -1,0 +1,512 @@
+M11 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M11 (Edge), carpeta en el OneDrive CORPORATIVO de IBV-HD (C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync-edge; solo datos sinteticos, sincronizados con esa cuenta). La persona eligio la carpeta y concedio el permiso; Claude Code pulso Recover (chain) (carpeta vacia), Confirm adoption (reason replaces-active, por el vinculo previo), 5 Save secuenciales cada 1,5 s y Recover (chain) final. Sin promesa sobre el sincronizador.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#215 2026-11-19T15:22:47.409Z]
+
+### EDGE M11: OneDrive corporativo (unifc-manual-sync-edge): Choose folder
+[#216 2026-11-19T15:22:47.502Z]
+15:22:47.501  > Choose folder (real picker)
+[#217 2026-11-19T15:23:35.237Z]
+15:23:35.236  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+[#218 2026-11-19T15:23:44.191Z]
+15:23:44.191  > Recover (chain)
+[#219 2026-11-19T15:23:44.207Z]
+15:23:44.206  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "none",
+    "reason": null,
+    "slot": null,
+    "generation": null,
+    "commitId": null,
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "absent",
+      "size": null,
+      "digest": null,
+      "generation": null,
+      "commit": null,
+      "projectId": null,
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "absent",
+      "size": null,
+      "digest": null,
+      "generation": null,
+      "commit": null,
+      "projectId": null,
+      "code": null
+    }
+  ],
+  "commits": [],
+  "blobs": [],
+  "versions": [],
+  "recoverable": [],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": null,
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-none",
+      "severity": "info",
+      "path": null,
+      "detail": "no version has ever been saved here"
+    }
+  ],
+  "fingerprint": "39b9e1ec096ab5ce947d88039d4bb67687cf25eac31f7ae291203a27a97d3741"
+}
+[#220 2026-11-19T15:23:46.290Z]
+15:23:46.290  > Confirm adoption
+[#221 2026-11-19T15:23:46.324Z]
+15:23:46.324  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#222 2026-11-19T15:23:48.205Z]
+15:23:48.208  > Save a synthetic version
+[#223 2026-11-19T15:23:48.403Z]
+15:23:48.406  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 1,
+    "commitId": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#224 2026-11-19T15:23:49.771Z]
+15:23:49.774  > Save a synthetic version
+[#225 2026-11-19T15:23:49.994Z]
+15:23:49.997  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 2,
+    "commitId": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#226 2026-11-19T15:23:51.338Z]
+15:23:51.341  > Save a synthetic version
+[#227 2026-11-19T15:23:51.580Z]
+15:23:51.583  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 3,
+    "commitId": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#228 2026-11-19T15:23:52.906Z]
+15:23:52.909  > Save a synthetic version
+[#229 2026-11-19T15:23:53.156Z]
+15:23:53.159  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 4,
+    "commitId": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#230 2026-11-19T15:23:54.472Z]
+15:23:54.475  > Save a synthetic version
+[#231 2026-11-19T15:23:54.740Z]
+15:23:54.743  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 5,
+    "commitId": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#232 2026-11-19T15:24:04.005Z]
+15:24:04.008  > Recover (chain)
+[#233 2026-11-19T15:24:04.080Z]
+15:24:04.082  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "official",
+    "reason": null,
+    "slot": "a",
+    "generation": 5,
+    "commitId": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "valid",
+      "size": 217,
+      "digest": "26318a2c341a5a748e783f0f61bb95ad60499b913ea6f9704f89a3df6bdfe680",
+      "generation": 5,
+      "commit": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "valid",
+      "size": 217,
+      "digest": "85ad9eaefb47e84dea31618dfd02f602acc9ba3447f8a7a134b1e71ac2630b57",
+      "generation": 4,
+      "commit": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    }
+  ],
+  "commits": [
+    {
+      "generation": 1,
+      "id": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": null,
+      "ifc": {
+        "hash": "83f33806b18b3d2e6a001d07c349e0110deac630fc0a2409046756ce095adff2",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 2,
+      "id": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "ifc": {
+        "hash": "4e5e4079ef8ea6a2cd43d10e3530f063423fb0dbb763542bba0539e153203122",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 3,
+      "id": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "ifc": {
+        "hash": "2d534d25d0412320a8b45a51b0d8f088e4d2c86778edbd1830c672bc287138c3",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 4,
+      "id": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "ifc": {
+        "hash": "aa62a8014224c62c646deb25cb555210753494f13ce749efd321091fc78df631",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 5,
+      "id": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "ifc": {
+        "hash": "b2b0db3dd4c6c7e63480c9c61263ee73938824d5fae03d2f6b38f6dfe50c64ee",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "blobs": [
+    {
+      "hash": "2d534d25d0412320a8b45a51b0d8f088e4d2c86778edbd1830c672bc287138c3",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "4e5e4079ef8ea6a2cd43d10e3530f063423fb0dbb763542bba0539e153203122",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "83f33806b18b3d2e6a001d07c349e0110deac630fc0a2409046756ce095adff2",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "aa62a8014224c62c646deb25cb555210753494f13ce749efd321091fc78df631",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "b2b0db3dd4c6c7e63480c9c61263ee73938824d5fae03d2f6b38f6dfe50c64ee",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "versions": [
+    {
+      "generation": 1,
+      "commitId": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "parent": null,
+      "ifc": {
+        "hash": "83f33806b18b3d2e6a001d07c349e0110deac630fc0a2409046756ce095adff2",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "parent": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "ifc": {
+        "hash": "4e5e4079ef8ea6a2cd43d10e3530f063423fb0dbb763542bba0539e153203122",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "parent": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "ifc": {
+        "hash": "2d534d25d0412320a8b45a51b0d8f088e4d2c86778edbd1830c672bc287138c3",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 4,
+      "commitId": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "parent": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "ifc": {
+        "hash": "aa62a8014224c62c646deb25cb555210753494f13ce749efd321091fc78df631",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 5,
+      "commitId": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+      "parent": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "ifc": {
+        "hash": "b2b0db3dd4c6c7e63480c9c61263ee73938824d5fae03d2f6b38f6dfe50c64ee",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "recoverable": [
+    {
+      "generation": 1,
+      "commitId": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "parent": null,
+      "ifc": {
+        "hash": "83f33806b18b3d2e6a001d07c349e0110deac630fc0a2409046756ce095adff2",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "parent": "f54c9a9782931b6a27f4d02c33748b4ef21d0f302f6281885b604487e45f4fa7",
+      "ifc": {
+        "hash": "4e5e4079ef8ea6a2cd43d10e3530f063423fb0dbb763542bba0539e153203122",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "parent": "c70b1a574b339045dca51be8d8eef2d45aa2bc272949eb981c5d7747f1a4393b",
+      "ifc": {
+        "hash": "2d534d25d0412320a8b45a51b0d8f088e4d2c86778edbd1830c672bc287138c3",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 4,
+      "commitId": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "parent": "279bedb7eb029d7f45d0bc7c7d15e2c1d17aab514425fc5e6015f5017090c7cb",
+      "ifc": {
+        "hash": "aa62a8014224c62c646deb25cb555210753494f13ce749efd321091fc78df631",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 5,
+      "commitId": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+      "parent": "7f38c11415c6f649c22d96d10bbfc09df612241c579be2adc1d7ec5a34388471",
+      "ifc": {
+        "hash": "b2b0db3dd4c6c7e63480c9c61263ee73938824d5fae03d2f6b38f6dfe50c64ee",
+        "size": 100
+      },
+      "instanceId": "28cedc1071e2fbc9a92d200e621b1b62",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": {
+    "generation": 5,
+    "commitId": "ac73986f42c4182ea2867dbc80555f56c4ccee5aa66eef73a0d3a5034c3ff5f3",
+    "ref": {
+      "hash": "b2b0db3dd4c6c7e63480c9c61263ee73938824d5fae03d2f6b38f6dfe50c64ee",
+      "size": 100
+    },
+    "isOfficial": true,
+    "newerUnverifiable": 0
+  },
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-official",
+      "severity": "info",
+      "path": null,
+      "detail": "HEAD points at generation 5"
+    }
+  ],
+  "fingerprint": "c589cfc378f7e885e2e2af1a2c26d6f93058ff9b0b1aed0c35c63781fb91e91f"
+}

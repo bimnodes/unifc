@@ -1,0 +1,22 @@
+﻿M7 (intento 3, legacy4) · estado DESPUES de reabrir y volver a migrar, tomado por Claude Code (no por la persona) el 2026-11-19.
+Hash original: 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028
+Hash unifc.json.v1: 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028  igual=True
+.bak manifest-v1.cdbaf374b05b1c132bf497b172caaadf.bak hash=34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028 igual=True
+
+
+FullName                                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                                          ------ -------------      
+C:\unifc-manual\legacy4\unifc                                                                                                                                            19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery                                                                                                                                   19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\unifc.json                                                                                                                          149    19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery\manifest                                                                                                                          19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery\manifest\8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37                                                         19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery\manifest\8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37\manifest-v1.cdbaf374b05b1c132bf497b172caaadf.bak 79     19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery\manifest\8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37\plan.cdbaf374b05b1c132bf497b172caaadf.json       1382   19.11.2026 14:41:17
+C:\unifc-manual\legacy4\unifc\recovery\manifest\8e51e4d95c41e4800178f45d61b84c4b0d083b81be0d8180b3d02817da6d2f37\result.cdbaf374b05b1c132bf497b172caaadf.json     429    19.11.2026 14:41:17
+
+
+
+unifc.json:
+{"app":"UniFC","createdAt":"2026-11-19T13:36:15.299Z","format":2,"instanceId":"09b5bca75d018483939491287c1638f7","projectId":"0HarnessSyntheticPr01"}

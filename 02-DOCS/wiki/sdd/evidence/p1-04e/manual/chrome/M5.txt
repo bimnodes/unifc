@@ -1,0 +1,121 @@
+M5 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+
+SECUENCIA (persona responsable)
+ 1. Reconnect + «Zulassen» -> connected (12:25:30-12:25:31).
+ 2. Con la pestaña abierta y sin recargar, revocar el permiso en la configuración del sitio (icono a la izquierda de la dirección). Chrome mostró: «Aktualisiere diese Seite, um die neuen Einstellungen auf dieser Website zu übernehmen» (captura M5.png).
+ 3. Sin recargar: Save a synthetic version (12:28:09).
+ 4. Recargar la página ("Neu laden"), Open y Save (12:30-12:31).
+
+PARTE A · CON LA PESTAÑA ABIERTA, SIN RECARGAR (Log pegado por la persona antes de recargar, sin editar; más reciente primero)
+
+12:28:09.569  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 3,
+    "commitId": "a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+12:28:09.202  > Save a synthetic version
+12:25:31.153  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:25:30.005  > reconnect
+12:22:33.281  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:20.200  > reconnect
+12:22:08.224  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}
+12:22:08.223  > Save a synthetic version
+12:22:01.942  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:01.940  > Open (after reload or restart)
+12:22:01.288  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:01.285  > Open (after reload or restart)
+12:21:53.476  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:21:53.475  > Open (after reload or restart)
+12:21:18.043  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:21:01.059  > reconnect
+12:20:44.578  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:20:44.575  > Open (after reload or restart)
+12:20:39.680  harness ready; folder picker available; registry: indexeddb
+
+Controller state tras el Save (captura M5.png): phase "connected", head.generation 3, commitId a94393fb...; Registry: lastSeen generation 3.
+Disco (listados tomados por Claude Code): M5-files-antes.txt (16 entradas, última escritura 12:55:58 hora local) -> M5-files-despues.txt (21 entradas, última escritura 13:28:09): 5 entradas nuevas (commit de la generación 3, su blob/archivos y HEAD.a.json actualizado).
+La hora local del listado (13:28:09) corresponde a las 12:28:09 UTC del Log.
+
+PARTE B · DESPUÉS DE RECARGAR (transcrito por Claude Code de la captura M5-recarga.png; el panel Log solo se ve en parte y NO se pegó su texto)
+  12:30:21.085  harness ready; folder picker available; registry: indexeddb
+  12:30:24.125  > Open (after reload or restart)
+  12:30:24.129  < Open: { ok: true, status: "needs-permission", stale: false, code: null, message: null, data: null }
+  12:31:13.223  > Save a synthetic version
+  (resultado de Save: solo se ve el final de la entrada, con message: "nothing is written while the folder is \"needs-permission\"" y data: null; la parte superior de la entrada no se ve)
+Controller state: phase "needs-permission", reason "prompt", head null, chainVerified false.
+Registry: active true, lastSeen generation 3 (sin cambios).
+Observación de la persona: tras recargar, Open da phase "needs-permission"; no sabía decir si Save se había rechazado.
+Disco tras la recarga (M5-files-recarga.txt): 21 entradas, 0 nuevas respecto a M5-files-despues.txt; última escritura 13:28:09 (la del Save de la parte A). Es decir, el Save posterior a la recarga no escribió nada.
+No salió ningún diálogo de permiso con Open (observado por la persona).
+
+ADENDA (después): el Log pegado en M6 contiene completas las entradas posteriores a la recarga de M5 (copiadas por la persona, sin editar):
+12:31:13.223  < Save a synthetic version: { "ok": false, "status": "not-ready", "stale": false, "code": "needs-permission", "message": "nothing is written while the folder is \"needs-permission\"", "data": null }
+12:31:13.223  > Save a synthetic version
+12:30:24.129  < Open (after reload or restart): { "ok": true, "status": "needs-permission", ... }
+12:30:24.125  > Open (after reload or restart)
+12:30:21.085  harness ready; folder picker available; registry: indexeddb
+Es decir, el Save posterior a la recarga SÍ devolvió `not-ready` / `needs-permission` (la parte B de arriba solo se había podido ver en parte).

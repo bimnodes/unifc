@@ -1,0 +1,29 @@
+﻿M9b · listado de A tomado por Claude Code (no por la persona) el 2026-11-19 DESPUES de Confirm adoption. Entradas: 21. Archivos distintos respecto a M9b-files-despues-open.txt: 0. B2: 2 entradas (antes 2: unifc y unifc.json).
+
+
+FullName                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                          ------ -------------      
+C:\unifc-manual\A\unifc                                                                                                                                  19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs                                                                                                                            19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits                                                                                                                          19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\HEAD.a.json                                                                                                               217    19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\HEAD.b.json                                                                                                               217    19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\unifc.json                                                                                                                149    19.11.2026 15:08:22
+C:\unifc-manual\A\unifc\blobs\87                                                                                                                         19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\ae                                                                                                                         19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5                                                                                                                         19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905                                                        19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905\be69dabd8c2cf1fdaa948ef3759faec7.bin            99     19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467                                                        19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467\4768f85b56f038512c1adb2c11d462c3.bin            99     19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517                                                        19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517\785f61fd77780828421700c4a34e14d1.bin            99     19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1                                              19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e                                              19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f                                              19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1\a2297d92063e659c222f1f33ab8a10ba.json 293    19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e\9bc2c1c4ad76399c1193ecc53445f3e5.json 355    19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f\38e5db0ab8dd85478f7e58a22e3cb978.json 355    19.11.2026 13:28:09
+
+
+

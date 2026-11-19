@@ -1,0 +1,21 @@
+M10 · Chrome 157.0.8103.79 + Edge · Windows 11 Pro 10.0.26300 · 2026-11-19
+Chrome y Edge sobre la MISMA carpeta (C:\unifc-manual\A). Hechos por la persona con el selector real; las capturas, listados y analisis de disco los tomó Claude Code. NO se promete exclusión entre navegadores.
+Identidades: Chrome = clientId 86e9cd5139d3c2937f6e422eac0d791c; Edge = clientId 5180ab72db986e33bc80c4475a7127b6; instanceId de la carpeta e218605621035128217f9f879370e3e8.
+
+1. CHROME vincula A (Choose -> Confirm adoption) -> advanced-by-other (unseen). Save sin confirmar: no guardó (HEAD seguía en gen. 3: M10-files-chrome-guardo.txt). Confirm advance + Save -> `saved`, generación 4 (captura M10-chrome-gen4.png; M10-files-chrome-guardo2.txt).
+2. EDGE: Choose -> A (needs-adoption por tener B2) -> Confirm adoption -> advanced-by-other -> Confirm advance (ligado al commit 0da4bf22..., gen. 4, de Chrome) -> Save -> `saved`, generación 5, clientId de Edge (Log pegado por la persona; captura recortada M10-edge-guardo.png; M10-files-edge-guardo.txt).
+3. CHROME: Open -> advanced-by-other, reason other-writer, head gen. 5 con el clientId de Edge (captura M10-chrome-otro-escritor.png). Save SIN confirmar -> no escribió nada: disco idéntico (31 entradas, M10-files-chrome-sin-confirmar.txt). (El texto de la respuesta del Save no se vio en la captura; que no escribió se prueba por disco.)
+4. CHROME: Confirm advance + Save -> `saved`, generación 6 (captura M10-chrome-gen6.png).
+5. GUARDADOS ALTERNADOS, 1.ª ronda (M10-files-simultaneo.txt): la persona pulsó Save alternando en los dos navegadores y Recover (chain) en ambos. El Log de esa ronda SE PERDIÓ: el panel del arnés tiene un límite de tamaño y el Recover lo llenó (M10-log-*-truncado.txt solo conservan el Recover). Disco tras la ronda: 18 commits en cadena lineal (generaciones 1-18), 0 bifurcaciones, 0 commits parciales, 18 blobs, 0 archivos vacíos, HEAD.a gen. 17 y HEAD.b gen. 18 válidos; las generaciones 7-18 las escribió Edge, Chrome no escribió ninguna (su última es la 6). Recover (chain) en ambos: cadena íntegra 1-18, HEAD oficial en 18 (la parte final del JSON, con repairBlockers y forks, quedó cortada; ver el análisis de disco).
+6. REPETICIÓN (M10b) CONSERVANDO EL LOG (se copió el Log antes de pulsar Recover):
+   - EDGE: Open -> connected; Confirm advance -> nothing-to-confirm; luego 6 Save, TODOS `saved`, generaciones 19, 20, 21, 22, 23 y 24 (14:29:45 a 14:29:54).
+   - CHROME: Open -> advanced-by-other; Confirm advance -> confirmed (14:28:30); luego 6 Save, TODOS `needs-confirmation` (14:29:47 a 14:29:54), sin escribir nada: la confirmación de Chrome quedó anulada porque Edge adelantó HEAD.
+   - Los Save de los dos navegadores se intercalan en el tiempo (p. ej. Edge 14:29:45.870, Chrome 14:29:47.058, Edge 14:29:48.075, Chrome 14:29:48.416, ...), es decir, sí se pulsaron alternados.
+   - Disco (M10b-files-despues.txt): 24 commits, generación máxima 24, 0 bifurcaciones, 0 archivos vacíos, HEAD.a gen. 23 y HEAD.b gen. 24 válidos; las generaciones 19-24 son del clientId de Edge (leído de los archivos de commit).
+   - ETIQUETAS: la persona guardó los dos archivos de Log intercambiados (log-chrome-M10b.txt contenía el de Edge y viceversa). Se corrigió su asignación con la prueba del clientId (ver cabeceras de M10b-log-chrome.txt y M10b-log-edge.txt).
+
+LÍMITES
+ - En ninguna de las dos rondas aparecieron `head-moved` ni una bifurcación: Chrome siempre quedó rechazado antes de llegar a escribir (`needs-confirmation`), así que la comparación de HEAD bajo el cerrojo del almacén de versiones no se ejercitó con dos escrituras realmente simultáneas.
+ - La 1.ª ronda no tiene Log (solo disco y Recover).
+ - La captura de Edge se recortó para no incluir otras pestañas; no hay captura de Edge de la repetición M10b.
+ - Se prueba que no hubo exclusión entre navegadores solo en el sentido de que los dos escribieron en la misma carpeta; no se pretende que la haya.

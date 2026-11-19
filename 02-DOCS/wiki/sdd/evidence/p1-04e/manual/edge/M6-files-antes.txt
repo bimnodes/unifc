@@ -1,0 +1,17 @@
+﻿M6 (Edge) · estado de C:\unifc-manual-edge\legacy ANTES de migrar, tomado por Claude Code el 2026-11-19.
+
+
+FullName                                     Length LastWriteTime      
+--------                                     ------ -------------      
+C:\unifc-manual-edge\legacy\unifc                   19.11.2026 16:00:26
+C:\unifc-manual-edge\legacy\unifc\unifc.json 79     19.11.2026 16:00:26
+
+
+
+SHA256 unifc.json: 4538F2766E78D0FCDF7C9690547B635A0559B4A8C5FF8A574BEEEC57620422E0
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T15:00:26.280Z"
+}
+

@@ -1,0 +1,1036 @@
+M10 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M10 (Edge) tras corregir la preparacion (ver M10-intento-erroneo.txt). Edge: Choose A (la persona) -> needs-adoption/duplicate-instance -> Confirm adoption (Claude Code) -> advanced-by-other (unseen); Save sin confirmar -> needs-confirmation; Confirm advance + Save -> saved gen. 6. Chrome (la persona, en su navegador habitual; Log en M10-log-chrome.txt): gen. 5 y 7 con confirmacion. RONDA ALTERNADA: Edge (Claude Code) lanzo 20 Save cada 1,5 s (15:16:15-15:16:45 UTC) -> los 20 'saved' (gens. 8-27). Chrome empezo a pulsar a las 15:16:56, 11 s DESPUES de que acabara el bucle de Edge: NO HUBO SOLAPAMIENTO real; todos los Save de Chrome fueron rechazados (1 busy, 1 'confirmation is void', ~50 needs-confirmation). Al final Recover (chain) en Edge (Claude Code).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#155 2026-11-19T15:14:42.416Z]
+
+### EDGE M10: el intento anterior se hizo sobre A-copy (error de preparacion de Claude Code). Se re-vincula A en Edge.
+[#156 2026-11-19T15:14:42.445Z]
+15:14:42.446  > Choose folder (real picker)
+[#157 2026-11-19T15:14:51.254Z]
+15:14:51.255  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#158 2026-11-19T15:15:00.343Z]
+15:15:00.344  > Confirm adoption
+[#159 2026-11-19T15:15:00.528Z]
+15:15:00.529  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+[#160 2026-11-19T15:15:02.242Z]
+15:15:02.243  > Save a synthetic version
+[#161 2026-11-19T15:15:02.242Z]
+15:15:02.243  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+[#162 2026-11-19T15:15:03.509Z]
+15:15:03.510  > Confirm advance (HEAD moved by another writer)
+[#163 2026-11-19T15:15:03.510Z]
+15:15:03.510  < Confirm advance (HEAD moved by another writer): {
+  "ok": true,
+  "status": "confirmed",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "commitId": "c1bd30b907f3e7c9672f8ab5ab69f02a502b6b8741de80e8f22bdc89ce481d28"
+  }
+}
+[#164 2026-11-19T15:15:04.358Z]
+15:15:04.359  > Save a synthetic version
+[#165 2026-11-19T15:15:04.618Z]
+15:15:04.619  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 6,
+    "commitId": "25729c02302aefc2eb94254c1f5541ddacac49c7e373cb3c37daa252714cef00",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#166 2026-11-19T15:16:07.190Z]
+
+### EDGE M10: preparacion de la ronda alternada: Open y Confirm advance
+[#167 2026-11-19T15:16:07.225Z]
+15:16:07.227  > Open (after reload or restart)
+[#168 2026-11-19T15:16:07.381Z]
+15:16:07.383  < Open (after reload or restart): {
+  "ok": true,
+  "status": "advanced-by-other",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+[#169 2026-11-19T15:16:08.841Z]
+15:16:08.843  > Confirm advance (HEAD moved by another writer)
+[#170 2026-11-19T15:16:08.841Z]
+15:16:08.843  < Confirm advance (HEAD moved by another writer): {
+  "ok": true,
+  "status": "confirmed",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "commitId": "2f71f9c5598450f3d3d83ff32ab235afb6b768c4dd1f6ec5772ea9367d3c58d7"
+  }
+}
+[#171 2026-11-19T15:16:15.063Z]
+
+### EDGE M10: INICIO RONDA ALTERNADA (Edge: 20 Save cada 1.5 s, lanzados por Claude Code; Chrome: la persona pulsa Save repetidamente)
+[#172 2026-11-19T15:16:15.159Z]
+15:16:15.160  > Save a synthetic version
+[#173 2026-11-19T15:16:15.456Z]
+15:16:15.458  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 8,
+    "commitId": "90638011a67353263ff2a2ca8b328523d136f18bdd8bcbc990130590b1e9ee98",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#174 2026-11-19T15:16:16.707Z]
+15:16:16.709  > Save a synthetic version
+[#175 2026-11-19T15:16:17.014Z]
+15:16:17.016  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 9,
+    "commitId": "0a258589704573b52cd524deb9a07691d6dd44ac0c9dcd6d1c71481017738a34",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#176 2026-11-19T15:16:18.274Z]
+15:16:18.276  > Save a synthetic version
+[#177 2026-11-19T15:16:18.568Z]
+15:16:18.570  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 10,
+    "commitId": "a7ddbe149f4468d30f4de79fe14d62faeca80c9de62c51c2f5ffd0e609ab7180",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#178 2026-11-19T15:16:19.844Z]
+15:16:19.845  > Save a synthetic version
+[#179 2026-11-19T15:16:20.134Z]
+15:16:20.136  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 11,
+    "commitId": "d89f4d32f3eacbea9cdd96bffc653c348a5944482b0bdc9fc216c93cd338e858",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#180 2026-11-19T15:16:21.391Z]
+15:16:21.392  > Save a synthetic version
+[#181 2026-11-19T15:16:21.698Z]
+15:16:21.700  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 12,
+    "commitId": "7efbfe4c83b1b3d8451a5d4c2e08511951d4525194937ea80d67bca905dc7ff1",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#182 2026-11-19T15:16:22.941Z]
+15:16:22.943  > Save a synthetic version
+[#183 2026-11-19T15:16:23.278Z]
+15:16:23.280  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 13,
+    "commitId": "6c5d9709bae4182e3d2f01859f11c1f653ff6ecf12b17f7b4e5bdea7d457523e",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#184 2026-11-19T15:16:24.507Z]
+15:16:24.509  > Save a synthetic version
+[#185 2026-11-19T15:16:24.864Z]
+15:16:24.866  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 14,
+    "commitId": "e5841b152df192b857551407aa8b56291351374bcf3aa94e32000dd327a41e12",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#186 2026-11-19T15:16:26.073Z]
+15:16:26.075  > Save a synthetic version
+[#187 2026-11-19T15:16:26.447Z]
+15:16:26.449  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 15,
+    "commitId": "415bdf98439478d724a84c5fbcecfb9e345d22e03025f69315ea3e5ac7e7ec85",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#188 2026-11-19T15:16:27.640Z]
+15:16:27.642  > Save a synthetic version
+[#189 2026-11-19T15:16:27.980Z]
+15:16:27.982  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 16,
+    "commitId": "067bd2b489b2480c51efa7d7b880a06298c7b738c938fdcba3bfca1a4f69bbe9",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#190 2026-11-19T15:16:29.207Z]
+15:16:29.209  > Save a synthetic version
+[#191 2026-11-19T15:16:29.573Z]
+15:16:29.574  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 17,
+    "commitId": "04c2c093032ec722af843eab5d3fb49c33fab8e98be44f4f794390fc402f696f",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#192 2026-11-19T15:16:30.774Z]
+15:16:30.775  > Save a synthetic version
+[#193 2026-11-19T15:16:31.131Z]
+15:16:31.132  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 18,
+    "commitId": "caacb632d2e9717428b7c7523619f73fbe30acb879079c2adb488e05401a497c",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#194 2026-11-19T15:16:32.341Z]
+15:16:32.342  > Save a synthetic version
+[#195 2026-11-19T15:16:32.714Z]
+15:16:32.716  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 19,
+    "commitId": "e2b5abbaca5722a53a8d9d477e246786f98f97cecc0d4c81157984dd1ec3f626",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#196 2026-11-19T15:16:33.908Z]
+15:16:33.910  > Save a synthetic version
+[#197 2026-11-19T15:16:34.306Z]
+15:16:34.308  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 20,
+    "commitId": "de19f66e2ec4bfec6070b13b678c91c902f1795a417d1ae873ef410a515eb762",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#198 2026-11-19T15:16:35.474Z]
+15:16:35.476  > Save a synthetic version
+[#199 2026-11-19T15:16:35.884Z]
+15:16:35.886  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 21,
+    "commitId": "c8acd1c145972d588a49b71ea824bef9c6aa71749f87c574bfc19f5ddaa87027",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#200 2026-11-19T15:16:37.041Z]
+15:16:37.043  > Save a synthetic version
+[#201 2026-11-19T15:16:37.442Z]
+15:16:37.443  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 22,
+    "commitId": "d2ba7011db67cbc10fcaa186a9321e0c3025eee2f6fc325387aaf27a88d1c344",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#202 2026-11-19T15:16:38.607Z]
+15:16:38.609  > Save a synthetic version
+[#203 2026-11-19T15:16:39.011Z]
+15:16:39.013  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 23,
+    "commitId": "e9cb6b9e27a4d73943fa9479160aeebb508b05638343c80d6691d21aae885a16",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#204 2026-11-19T15:16:40.175Z]
+15:16:40.177  > Save a synthetic version
+[#205 2026-11-19T15:16:40.597Z]
+15:16:40.599  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 24,
+    "commitId": "1af7b718ed31c933e55ad9d1fc4dd4651fdf69a39f6ffc4d36a3f378b8ebb5ab",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#206 2026-11-19T15:16:41.742Z]
+15:16:41.744  > Save a synthetic version
+[#207 2026-11-19T15:16:42.167Z]
+15:16:42.168  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 25,
+    "commitId": "e9bab7b7a8c1ea9643be7eee91fee2dda3e8ec1c1f8793259edc02d2419354d1",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#208 2026-11-19T15:16:43.307Z]
+15:16:43.309  > Save a synthetic version
+[#209 2026-11-19T15:16:43.746Z]
+15:16:43.747  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 26,
+    "commitId": "71062afbc346e69a912412660e18b72c9f8ccfb6df6bac581e4c8fc7d67b0eae",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#210 2026-11-19T15:16:44.857Z]
+15:16:44.859  > Save a synthetic version
+[#211 2026-11-19T15:16:45.306Z]
+15:16:45.307  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 27,
+    "commitId": "e2f73a664cb9be06387add3e60bca977cb917231f886d9552752d05ad3d16667",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#212 2026-11-19T15:16:46.408Z]
+
+### EDGE M10: FIN RONDA ALTERNADA (20 Save lanzados)
+[#213 2026-11-19T15:18:59.660Z]
+15:18:59.660  > Recover (chain)
+[#214 2026-11-19T15:18:59.933Z]
+15:18:59.932  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "official",
+    "reason": null,
+    "slot": "a",
+    "generation": 27,
+    "commitId": "e2f73a664cb9be06387add3e60bca977cb917231f886d9552752d05ad3d16667",
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "valid",
+      "size": 218,
+      "digest": "478817160730cd944bfce3b15c6e7072699e8f193db56f0946eae723993cebee",
+      "generation": 27,
+      "commit": "e2f73a664cb9be06387add3e60bca977cb917231f886d9552752d05ad3d16667",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "valid",
+      "size": 218,
+      "digest": "5e9e4ca327c879279aa9bea6982915bc384579f704cf0643875a2910b7d28689",
+      "generation": 26,
+      "commit": "71062afbc346e69a912412660e18b72c9f8ccfb6df6bac581e4c8fc7d67b0eae",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    }
+  ],
+  "commits": [
+    {
+      "generation": 1,
+      "id": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": null,
+      "ifc": {
+        "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 2,
+      "id": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d",
+      "ifc": {
+        "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 3,
+      "id": "eaa1a563b232d9d3f1a010dcd336ba35e238dadb1b13463cc5a1a471ff337ddf",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e",
+      "ifc": {
+        "hash": "682ffbd480b7c348a33497b7160b85f69fe41949172c8de01d4cd16925213282",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 4,
+      "id": "903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "eaa1a563b232d9d3f1a010dcd336ba35e238dadb1b13463cc5a1a471ff337ddf",
+      "ifc": {
+        "hash": "8c9814f3b5050622984e6a783ee063905c6dd0f1e0a650a50f9854a8e3a133c0",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 5,
+      "id": "c1bd30b907f3e7c9672f8ab5ab69f02a502b6b8741de80e8f22bdc89ce481d28",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2",
+      "ifc": {
+        "hash": "64c2a6da6ad42903a74888bd40bc1b8dd59347993d70d01b8f00e1f0a9b295d5",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 6,
+      "id": "25729c02302aefc2eb94254c1f5541ddacac49c7e373cb3c37daa252714cef00",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "c1bd30b907f3e7c9672f8ab5ab69f02a502b6b8741de80e8f22bdc89ce481d28",
+      "ifc": {
+        "hash": "c1124b25173fd4cc973cb8bfb47c0f6c81987ef502b0dad664bf5b323509abb9",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 7,
+      "id": "2f71f9c5598450f3d3d83ff32ab235afb6b768c4dd1f6ec5772ea9367d3c58d7",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "25729c02302aefc2eb94254c1f5541ddacac49c7e373cb3c37daa252714cef00",
+      "ifc": {
+        "hash": "d01f41fc9551f5796ac51325f6a6fe6634296bfd3e579ba78e4e6460838afe43",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 8,
+      "id": "90638011a67353263ff2a2ca8b328523d136f18bdd8bcbc990130590b1e9ee98",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "2f71f9c5598450f3d3d83ff32ab235afb6b768c4dd1f6ec5772ea9367d3c58d7",
+      "ifc": {
+        "hash": "40a583158fc4427d3e9312265888cee5f7a4bb7cbfd9fd9812773bfd972aca82",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 9,
+      "id": "0a258589704573b52cd524deb9a07691d6dd44ac0c9dcd6d1c71481017738a34",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "90638011a67353263ff2a2ca8b328523d136f18bdd8bcbc990130590b1e9ee98",
+      "ifc": {
+        "hash": "f4a4a829fc03bed20e88b041a556b31a6b34dbed335c9efaab5688991b9388d4",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 10,
+      "id": "a7ddbe149f4468d30f4de79fe14d62faeca80c9de62c51c2f5ffd0e609ab7180",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "0a258589704573b52cd524deb9a07691d6dd44ac0c9dcd6d1c71481017738a34",
+      "ifc": {
+        "hash": "17812cfa36a82d8463e79cce8e0530c9d806315e842dff447418c18a83d6f6aa",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 11,
+      "id": "d89f4d32f3eacbea9cdd96bffc653c348a5944482b0bdc9fc216c93cd338e858",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "a7ddbe149f4468d30f4de79fe14d62faeca80c9de62c51c2f5ffd0e609ab7180",
+      "ifc": {
+        "hash": "7427b922f365c2859c2a0b425192b4ff68214e6b6a69d359597888e6a8bd2518",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 12,
+      "id": "7efbfe4c83b1b3d8451a5d4c2e08511951d4525194937ea80d67bca905dc7ff1",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "d89f4d32f3eacbea9cdd96bffc653c348a5944482b0bdc9fc216c93cd338e858",
+      "ifc": {
+        "hash": "ddebbdd91a185db086b3c433c0a53f0b3e9ce87c70c8df92d836da9fc0bc7c81",
+        "size": 99
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 13,
+      "id": "6c5d9709bae4182e3d2f01859f11c1f653ff6ecf12b17f7b4e5bdea7d457523e",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "7efbfe4c83b1b3d8451a5d4c2e08511951d4525194937ea80d67bca905dc7ff1",
+      "ifc": {
+        "hash": "0d470fb4bf0fa27a578af59760f98ffa8a63c94f719ff3fdb051d6b9757c7aa0",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 14,
+      "id": "e5841b152df192b857551407aa8b56291351374bcf3aa94e32000dd327a41e12",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "6c5d9709bae4182e3d2f01859f11c1f653ff6ecf12b17f7b4e5bdea7d457523e",
+      "ifc": {
+        "hash": "867a9cfea8a661c33e64f8e7cafd18e2f4708ca777c9403f96829b1d2db18056",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 15,
+      "id": "415bdf98439478d724a84c5fbcecfb9e345d22e03025f69315ea3e5ac7e7ec85",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "e5841b152df192b857551407aa8b56291351374bcf3aa94e32000dd327a41e12",
+      "ifc": {
+        "hash": "2042c1fb23156ef013eae172b0655873a7dbec13289dfd64a19cab3cb0c09caa",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 16,
+      "id": "067bd2b489b2480c51efa7d7b880a06298c7b738c938fdcba3bfca1a4f69bbe9",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "415bdf98439478d724a84c5fbcecfb9e345d22e03025f69315ea3e5ac7e7ec85",
+      "ifc": {
+        "hash": "bd76b9ca000e5467db1484ed51fe98679fd25c11fb7110d5cdf413cda593c7e8",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 17,
+      "id": "04c2c093032ec722af843eab5d3fb49c33fab8e98be44f4f794390fc402f696f",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "067bd2b489b2480c51efa7d7b880a06298c7b738c938fdcba3bfca1a4f69bbe9",
+      "ifc": {
+        "hash": "6b4e81c332332bdb9a96a2890108adda686de6a3d4f92d85a87d0c649373c27f",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 18,
+      "id": "caacb632d2e9717428b7c7523619f73fbe30acb879079c2adb488e05401a497c",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "04c2c093032ec722af843eab5d3fb49c33fab8e98be44f4f794390fc402f696f",
+      "ifc": {
+        "hash": "8499852c6df4865d5ce0ba1b300161496ec5b39e695a3792a99aaf915efdedb4",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 19,
+      "id": "e2b5abbaca5722a53a8d9d477e246786f98f97cecc0d4c81157984dd1ec3f626",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "caacb632d2e9717428b7c7523619f73fbe30acb879079c2adb488e05401a497c",
+      "ifc": {
+        "hash": "172c16ecf964b374969cc736209d8fc0ac004b4ceebd0a00e46439ddf0a8cc79",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 20,
+      "id": "de19f66e2ec4bfec6070b13b678c91c902f1795a417d1ae873ef410a515eb762",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "e2b5abbaca5722a53a8d9d477e246786f98f97cecc0d4c81157984dd1ec3f626",
+      "ifc": {
+        "hash": "0a4078a4f388b5888e18886e5a75e2ec9cd7a6cbd754533251cc206880d42eb8",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 21,
+      "id": "c8acd1c145972d588a49b71ea824bef9c6aa71749f87c574bfc19f5ddaa87027",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "de19f66e2ec4bfec6070b13b678c91c902f1795a417d1ae873ef410a515eb762",
+      "ifc": {
+        "hash": "8668f0fbc010bfbfd53185473c0037c2f78a19c6777c6b692ed8cd8bca6548ec",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 22,
+      "id": "d2ba7011db67cbc10fcaa186a9321e0c3025eee2f6fc325387aaf27a88d1c344",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "c8acd1c145972d588a49b71ea824bef9c6aa71749f87c574bfc19f5ddaa87027",
+      "ifc": {
+        "hash": "63e399bf4669c927c6e74ef397a3c37ce404a1d7f861338c5024b37999fb8731",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 23,
+      "id": "e9cb6b9e27a4d73943fa9479160aeebb508b05638343c80d6691d21aae885a16",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "d2ba7011db67cbc10fcaa186a9321e0c3025eee2f6fc325387aaf27a88d1c344",
+      "ifc": {
+        "hash": "6d4aae2e0e2ae9216abe1c6cb935afc74a06a722e9ecd2b7f222b31e197897d4",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 24,
+      "id": "1af7b718ed31c933e55ad9d1fc4dd4651fdf69a39f6ffc4d36a3f378b8ebb5ab",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "e9cb6b9e27a4d73943fa9479160aeebb508b05638343c80d6691d21aae885a16",
+      "ifc": {
+        "hash": "1953d8508aa5520afa9fbd97091d93b13385925147d3bdc7c314116a92ac48d6",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 25,
+      "id": "e9bab7b7a8c1ea9643be7eee91fee2dda3e8ec1c1f8793259edc02d2419354d1",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "1af7b718ed31c933e55ad9d1fc4dd4651fdf69a39f6ffc4d36a3f378b8ebb5ab",
+      "ifc": {
+        "hash": "1f8fd46aca2353bd41a52d11e6edcefeb81a84c7a33a51ecd26ca0319332d47c",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 26,
+      "id": "71062afbc346e69a912412660e18b72c9f8ccfb6df6bac581e4c8fc7d67b0eae",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "e9bab7b7a8c1ea9643be7eee91fee2dda3e8ec1c1f8793259edc02d2419354d1",
+      "ifc": {
+        "hash": "21a43dc68405cc033230a94589a35300955f9bda5f9cff4183c290d5008a8df8",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 27,
+      "id": "e2f73a664cb9be06387add3e60bca977cb917231f886d9552752d05ad3d16667",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "71062afbc346e69a912412660e18b72c9f8ccfb6df6bac581e4c8fc7d67b0eae",
+      "ifc": {
+        "hash": "47f30775e9857fc2497bb0ada6f33527f047bb341a01558d6d15b79070d7d126",
+        "size": 100
+      },
+      "instanceId": "43db948f999676473b82083cd02241be",
+      "clientId": "5cd49a39f5d3df3156a0382c05a731c3",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "blobs": [
+    {
+      "hash": "0a4078a4f388b5888e18886e5a75e2ec9cd7a6cbd754533251cc206880d42eb8",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "0d470fb4bf0fa27a578af59760f98ffa8a63c94f719ff3fdb051d6b9757c7aa0",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "172c16ecf964b374969cc736209d8fc0ac004b4ceebd0a00e46439ddf0a8cc79",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "17812cfa36a82d8463e79cce8e0530c9d806315e842dff447418c18a83d6f6aa",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "1953d8508aa5520afa9fbd97091d93b13385925147d3bdc7c314116a92ac48d6",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "1f8fd46aca2353bd41a52d11e6edcefeb81a84c7a33a51ecd26ca0319332d47c",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "2042c1fb23156ef013eae172b0655873a7dbec13289dfd64a19cab3cb0c09caa",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "21a43dc68405cc033230a94589a35300955f9bda5f9cff4183c290d5008a8df8",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "40a583158fc4427d3e9312265888cee5f7a4bb7cbfd9fd9812773bfd972aca82",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "47f30775e9857fc2497bb0ada6f33527f047bb341a01558d6d15b79070d7d126",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "63e399bf4669c927c6e74ef397a3c37ce404a1d7f861338c5024b37999fb8731",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "64c2a6da6ad42903a74888bd40bc1b8dd59347993d70d01b8f00e1f0a9b295d5",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "682ffbd480b7c348a33497b7160b85f69fe41949172c8de01d4cd16925213282",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "6b4e81c332332bdb9a96a2890108adda686de6a3d4f92d85a87d0c649373c27f",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "6d4aae2e0e2ae9216abe1c6cb935afc74a06a722e9ecd2b7f222b31e197897d4",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "7427b922f365c2859c2a0b425192b4ff68214e6b6a69d359597888e6a8bd2518",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "8499852c6df4865d5ce0ba1b300161496ec5b39e695a3792a99aaf915efdedb4",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "8668f0fbc010bfbfd53185473c0037c2f78a19c6777c6b692ed8cd8bca6548ec",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "867a9cfea8a661c33e64f8e7cafd18e2f4708ca777c9403f96829b1d2db18056",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "8c9814f3b5050622984e6a783ee063905c6dd0f1e0a650a50f9854a8e3a133c0",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46",
+      "size": 99,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "bd76b9ca000e5467db1484ed51

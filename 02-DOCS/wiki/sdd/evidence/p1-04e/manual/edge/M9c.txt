@@ -1,0 +1,66 @@
+M9c · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M9c (Edge). La persona re-vinculo A (Choose; Confirm adoption lo pulso Claude Code) y eligio C:\unifc-manual-edge\A-copy. Claude Code hizo la COPIA FISICA con robocopy (11 archivos, 0 diferencias por hash; manifiestos iguales C24C4FFA...5723, instanceId 43db948f999676473b82083cd02241be), pulso Confirm adoption. Resultado: Choose A-copy -> needs-adoption / duplicate-instance (registro y carpetas sin cambios); Confirm adoption -> advanced-by-other (unseen) con el mismo instanceId, boundAt nuevo y lastSeen null; ninguna carpeta cambio (M9c-files-despues.txt). El panel Registry no muestra la ruta del handle: que ahora apunte a A-copy se deduce del boundAt nuevo y del lastSeen a null (igual que en Chrome).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#138 2026-11-19T15:11:09.944Z]
+
+### EDGE M9c: re-vinculacion de A
+[#139 2026-11-19T15:11:09.977Z]
+15:11:09.978  > Choose folder (real picker)
+[#140 2026-11-19T15:11:28.817Z]
+15:11:28.819  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#141 2026-11-19T15:11:35.108Z]
+15:11:35.110  > Confirm adoption
+[#142 2026-11-19T15:11:35.258Z]
+15:11:35.260  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#143 2026-11-19T15:11:42.036Z]
+
+### EDGE M9c: copia fisica de A hecha por Claude Code; Choose A-copy
+[#144 2026-11-19T15:11:42.076Z]
+15:11:42.078  > Choose folder (real picker)
+[#145 2026-11-19T15:11:58.266Z]
+15:11:58.272  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#146 2026-11-19T15:11:59.371Z]
+15:11:59.377  > Confirm adoption
+[#147 2026-11-19T15:11:59.514Z]
+15:11:59.520  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}

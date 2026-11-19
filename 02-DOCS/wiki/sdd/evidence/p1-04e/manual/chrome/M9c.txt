@@ -1,0 +1,63 @@
+M9c · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Carpeta copiada físicamente con el MISMO instanceId.
+
+QUIÉN HIZO QUÉ
+ - Persona responsable: re-vinculó A en Chrome (Choose folder -> A, Confirm adoption; 14:11-14:12 en el Log), eligió C:\unifc-manual\A-copy con el selector real y pulsó Confirm adoption.
+ - Claude Code (no la persona): HIZO LA COPIA FÍSICA de C:\unifc-manual\A\unifc a C:\unifc-manual\A-copy\unifc con robocopy /E /COPY:DAT (la plantilla dice que la copia la hace la persona con el Explorador). Verificación por hash (M9c-files-antes.txt): 9 archivos comparados, 0 diferencias; manifiesto de A = manifiesto de A-copy = 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B (instanceId e218605621035128217f9f879370e3e8).
+
+RESULTADO
+ - Choose folder -> A-copy (14:12:48): status "needs-adoption". Captura tomada por Claude Code antes de confirmar (no guardada en el repositorio): phase "needs-adoption", reason "duplicate-instance", Registry sin cambios (vínculo de A activo, lastSeen gen. 3). Disco tras el Choose (M9c-files-tras-choose.txt): A y A-copy con los mismos hashes, 21 entradas cada una: NINGUNA carpeta cambió.
+ - Confirm adoption (14:13:14) -> status "adopted", phase "advanced-by-other" (captura M9c.png): advance.reason "unseen", head generación 3 (commit a94393fb...), instanceId e2186056... (el mismo: ningún identificador cambió).
+ - Registry tras adoptar (captura): la instancia e218... sigue activa, con boundAt 2026-11-19T14:13:14.676Z (nuevo) y lastSeen null (antes: boundAt 11:55:14.364Z, lastSeen gen. 3). El panel Registry del arnés NO muestra la ruta del handle: que el handle sea ahora A-copy se deduce del boundAt nuevo y del lastSeen a null (una reactivación de la misma carpeta los habría conservado), no se ve directamente.
+ - Disco tras adoptar (M9c-files-despues.txt): A y A-copy idénticas entre sí por hash, 21 entradas cada una; adoptar no escribió en ninguna.
+
+Texto nuevo del panel Log pegado por la persona responsable (sin editar; más reciente primero). Debajo de 13:48:25 hacia atrás es idéntico a M8.txt/M7b.txt; las entradas 14:03-14:10 son las de M9a.txt/M9b.txt:
+
+14:13:14.745  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+14:13:14.626  > Confirm adoption
+14:12:48.302  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+14:12:39.697  > Choose folder (real picker)
+14:12:05.957  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+14:12:05.842  > Confirm adoption
+14:12:02.956  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+14:11:53.799  > Choose folder (real picker)

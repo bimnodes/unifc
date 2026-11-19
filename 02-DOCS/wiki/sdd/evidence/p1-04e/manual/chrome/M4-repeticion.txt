@@ -1,0 +1,78 @@
+M4 REPETICIÓN · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Repetición de M4 pedida porque la persona no recordaba qué botón pulsó en la primera ejecución (M4.txt, que se conserva sin tocar).
+Secuencia: cierre completo de Chrome, reapertura del arnés, Open, Reconnect (diálogo 1) + «Nicht zulassen», Open x3, Save, Reconnect (diálogo 2) + «Nicht zulassen».
+
+Hechos verificados en esta repetición:
+  - Diálogo 1 (captura M4-repeticion-dialogo1.png, tomada por Claude Code con el diálogo abierto): «Möchtest du dieser Website erlauben, Dateien zu bearbeiten? http://localhost:5173 kann Dateien in A bearbeiten». Botones: «Zulassen» y «Nicht zulassen».
+  - La persona confirmó que pulsó «Nicht zulassen» (botón de la derecha, con el ratón) y que no salió ningún otro mensaje.
+  - Tras la denegación 1 (M4-repeticion-tras-denegar1.png): phase "needs-permission", reason "prompt".
+  - Diálogo 2 (M4-repeticion-dialogo2.png): el mismo diálogo, solo tras pulsar Reconnect. La persona pulsó «Nicht zulassen».
+  - Estado final (M4-repeticion.png): phase "needs-permission", reason "prompt", registro sin cambios (active true, lastSeen gen. 2).
+  - Disco (M4-repeticion-files.txt, tomado por Claude Code): 0 archivos nuevos o modificados respecto a M1.
+
+Texto del panel Log, copiado y pegado por la persona responsable (más reciente primero). Sin editar.
+
+12:22:33.281  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:20.200  > reconnect
+12:22:08.224  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}
+12:22:08.223  > Save a synthetic version
+12:22:01.942  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:01.940  > Open (after reload or restart)
+12:22:01.288  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:22:01.285  > Open (after reload or restart)
+12:21:53.476  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:21:53.475  > Open (after reload or restart)
+12:21:18.043  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:21:01.059  > reconnect
+12:20:44.578  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:20:44.575  > Open (after reload or restart)
+12:20:39.680  harness ready; folder picker available; registry: indexeddb

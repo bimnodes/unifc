@@ -1,0 +1,101 @@
+M6 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Prepare legacy (Claude Code; la persona eligio C:\unifc-manual-edge\legacy y concedio el permiso), Choose folder sobre la misma carpeta (la persona eligio la carpeta), Preview migration y Confirm migration (Claude Code) -> migrated (phase needs-adoption: A seguia vinculada, como H3). Despues Confirm adoption (Claude Code, M6b) -> adopted. Hash original 4538F276...22E0; hash de unifc.json.v1 y del .bak IDENTICO (M6-files-antes.txt y M6-files-despues.txt).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#54 2026-11-19T15:00:11.593Z]
+15:00:11.597  > Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker)
+[#55 2026-11-19T15:00:26.330Z]
+15:00:26.329  < Prepare a legacy FORMAT 1 folder (as P1-03 does; real picker): {
+  "ok": true,
+  "createdFolder": true,
+  "createdManifest": true
+}
+[#56 2026-11-19T15:00:36.065Z]
+15:00:36.065  > Choose folder (real picker)
+[#57 2026-11-19T15:00:49.298Z]
+15:00:49.298  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-migration",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-migration",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#58 2026-11-19T15:00:56.697Z]
+15:00:56.697  > Preview migration
+[#59 2026-11-19T15:00:56.717Z]
+15:00:56.716  < Preview migration: {
+  "status": "planned",
+  "migrationId": "24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T15:00:26.280Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "192860ee1cee325c211f95c95d684764",
+      "createdAt": "2026-11-19T15:00:26.280Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+[#60 2026-11-19T15:00:58.314Z]
+15:00:58.313  > Confirm migration (with the id of the plan shown)
+[#61 2026-11-19T15:00:58.626Z]
+15:00:58.626  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95",
+    "instanceId": "192860ee1cee325c211f95c95d684764",
+    "phase": "needs-adoption"
+  }
+}
+[#62 2026-11-19T15:01:07.398Z]
+15:01:07.397  > Confirm adoption
+[#63 2026-11-19T15:01:07.430Z]
+15:01:07.430  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}

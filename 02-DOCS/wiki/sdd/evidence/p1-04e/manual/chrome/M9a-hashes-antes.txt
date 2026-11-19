@@ -1,0 +1,15 @@
+﻿M9a · tomado por Claude Code (no por la persona) el 2026-11-19 tras 'B preparada', ANTES de copiar.
+A\unifc\unifc.json SHA256: 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B
+B\unifc\unifc.json SHA256: 1FE88D774EA8AC892A3CA2EC5CBB28BC780BF8B3C8D88592CA6259FB051F9CF0
+
+A manifest:
+{"app":"UniFC","createdAt":"2026-11-19T11:55:14.294Z","format":2,"instanceId":"e218605621035128217f9f879370e3e8","projectId":"0HarnessSyntheticPr01"}
+B manifest:
+{"app":"UniFC","createdAt":"2026-11-19T14:03:55.623Z","format":2,"instanceId":"7eaf0757efda47c8145b7aaecd07546f","projectId":"3HarnessSyntheticPr02"}
+
+--- Despues de que Claude Code copiara B\unifc\unifc.json sobre A\unifc\unifc.json (Copy-Item) ---
+A\unifc\unifc.json SHA256: 1FE88D774EA8AC892A3CA2EC5CBB28BC780BF8B3C8D88592CA6259FB051F9CF0 (igual al de B: True)
+Entradas en A: 21
+
+--- Despues de M9a, Claude Code RESTAURO el manifiesto original de A (Copy-Item desde M9a-A-unifc.json.original) ---
+A\unifc\unifc.json SHA256: 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B (igual al original: True)

@@ -1,0 +1,34 @@
+﻿M9b (Edge) · listado de A inmediatamente ANTES de copiar el manifiesto de B2.
+
+
+FullName                                                                                                                                               Length LastWriteTime      
+--------                                                                                                                                               ------ -------------      
+C:\unifc-manual-edge\A\unifc                                                                                                                                  19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\blobs                                                                                                                            19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\commits                                                                                                                          19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\HEAD.a.json                                                                                                               217    19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\HEAD.b.json                                                                                                               217    19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\unifc.json                                                                                                                149    19.11.2026 15:50:29
+C:\unifc-manual-edge\A\unifc\blobs\35                                                                                                                         19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\68                                                                                                                         19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\blobs\8c                                                                                                                         19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\blobs\9a                                                                                                                         19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\blobs\35\359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a                                                        19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\35\359ae38a7a48c76c5198271d7d1dca88f2337186ed2b56228fab2f444ae58a5a\1d74f94d28bd53d2a508dbf309d1a41c.bin            99     19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\blobs\68\682ffbd480b7c348a33497b7160b85f69fe41949172c8de01d4cd16925213282                                                        19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\blobs\68\682ffbd480b7c348a33497b7160b85f69fe41949172c8de01d4cd16925213282\2025c388dd6528f98b7a8f9ed4c25c12.bin            99     19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\blobs\8c\8c9814f3b5050622984e6a783ee063905c6dd0f1e0a650a50f9854a8e3a133c0                                                        19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\blobs\8c\8c9814f3b5050622984e6a783ee063905c6dd0f1e0a650a50f9854a8e3a133c0\3457177cad7dc000ca85b0837c9daee7.bin            99     19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\blobs\9a\9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46                                                        19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\blobs\9a\9a8a7eee3af1a9a1e37c07a3be1d1c046e908d0cda8f66996baed21ca0a07a46\834c97ecbc1897ee7faebc8ad62d9c25.bin            99     19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000001-6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d                                              19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000002-d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e                                              19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\commits\0000000003-eaa1a563b232d9d3f1a010dcd336ba35e238dadb1b13463cc5a1a471ff337ddf                                              19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\commits\0000000004-903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2                                              19.11.2026 15:54:22
+C:\unifc-manual-edge\A\unifc\commits\0000000001-6a80abef5c0f57853a071332e24fde6c1517a37ecae9d7ecc0062d376195697d\abf84aa2afbc99fc48bd3b2abd082f7e.json 293    19.11.2026 15:50:53
+C:\unifc-manual-edge\A\unifc\commits\0000000002-d0822420b45fca27514e30086d91e4acb19112df18b74fe76ceebf798d43b15e\102a69cb01fea9f696585490e4d96aa3.json 355    19.11.2026 15:50:55
+C:\unifc-manual-edge\A\unifc\commits\0000000003-eaa1a563b232d9d3f1a010dcd336ba35e238dadb1b13463cc5a1a471ff337ddf\88082f775a48672bc281c74f8c0de6d4.json 355    19.11.2026 15:54:11
+C:\unifc-manual-edge\A\unifc\commits\0000000004-903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2\36676ebc2260bba672a46f841b671516.json 355    19.11.2026 15:54:22
+
+
+

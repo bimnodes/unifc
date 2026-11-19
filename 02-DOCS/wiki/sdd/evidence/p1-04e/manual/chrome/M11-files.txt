@@ -1,0 +1,10 @@
+﻿M11 · listado de C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync tomado por Claude Code (no por la persona) el 2026-11-19 tras 'OneDrive hecho'. Archivos: 1; vacios: 0; nombres de conflicto: 0.
+
+
+FullName                                                                Length LastWriteTime       Attributes
+--------                                                                ------ -------------       ----------
+C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync\unifc                   19.11.2026 15:35:24  Directory
+C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync\unifc\unifc.json 149    19.11.2026 15:35:24    Archive
+
+
+

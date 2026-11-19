@@ -1,0 +1,40 @@
+M9b · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Solo otra instancia: mismo proyecto, otro instanceId.
+
+QUIÉN HIZO QUÉ
+ - Persona responsable: con EDGE (otro navegador, otro registro) eligió la carpeta nueva C:\unifc-manual\B2 para el mismo proyecto 0HarnessSyntheticPr01 (se creó su manifiesto, instanceId 51ac3f77660f3b558d7110371d486c0a); en Chrome pulsó Open y después Confirm adoption.
+ - Claude Code (no la persona): COPIÓ B2\unifc\unifc.json sobre A\unifc\unifc.json con Copy-Item. Hashes en M9b-hashes-antes.txt: A original 84B6C7EC...653B; B2 443635FD16AA5975E8735A9D75885709BE9237648746E47DB4377C4800AC410B; tras copiar A = B2. Tras M9b, Claude Code restauró el manifiesto original de A (ver el final de M9b-hashes-antes.txt).
+ - Lo que la persona hizo en Edge se ha visto solo por su resultado en disco (el manifiesto de B2); no se han recogido capturas ni Log de Edge para este paso.
+
+RESULTADO
+ - Open (Chrome, 14:09:21) -> status "needs-adoption", phase "needs-adoption". Captura previa a adoptar (tomada por Claude Code; no guardada en el repositorio porque no hacía falta duplicarla): phase "needs-adoption", reason "foreign-instance", Registry sin cambios (A activa con su instancia e2186056...). Disco: A solo difiere en unifc.json (sustituido por Claude Code); el Open no escribió nada (M9b-files-despues-open.txt).
+ - Confirm adoption (Chrome, 14:10:31) -> status "adopted", phase "advanced-by-other". Controller state (captura M9b.png): phase "advanced-by-other", reason "unseen", instanceId 51ac3f77660f3b558d7110371d486c0a (la instancia nueva), head generación 3 (commit a94393fb..., escritor 86e9cd51...). La instancia anterior (e2186056...) queda en el Registry inactiva, con su lastSeen gen. 3.
+ - Disco tras adoptar (M9b-files-despues-adopcion.txt): A sin ningún cambio respecto a antes (0 archivos distintos, 21 entradas); B2 con las mismas 2 entradas. Adoptar NO escribió en ninguna carpeta.
+ - «advanced-by-other / unseen»: la instancia nueva no había visto nunca el HEAD de A; el primer guardado desde ella exigiría confirmar el avance (no se probó aquí).
+
+Texto nuevo del panel Log pegado por la persona responsable (sin editar; más reciente primero). Debajo, el Log es idéntico al de M9a.txt y M8.txt (desde 14:04:46 hacia atrás):
+
+14:10:31.215  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+14:10:31.101  > Confirm adoption
+14:09:21.289  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption"
+  }
+}
+14:09:21.280  > Open (after reload or restart)
+
+LÍMITE: la captura de «antes de confirmar» (reason foreign-instance) la vio Claude Code en pantalla y la leyó, pero se descartó sin guardarla; el Log lo confirma con el status needs-adoption.

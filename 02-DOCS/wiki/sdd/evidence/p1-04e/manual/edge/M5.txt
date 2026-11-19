@@ -1,0 +1,69 @@
+M5 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Reconnect (Claude Code) y la persona pulso 'Zulassen' -> connected; la persona REVOCO el permiso en los ajustes del sitio de Edge SIN recargar y escribio 'revocado' (no detallo el texto de ningun aviso ni la ruta exacta de los menus). Save (Claude Code) -> saved gen. 3 (guardo con el permiso supuestamente revocado). Recarga de la pagina, Open -> connected, Save -> saved gen. 4: en Edge la revocacion NO se aplico ni siquiera tras recargar (a diferencia de Chrome 157). DISCREPANCIA SIN EXPLICAR: queda por saber si la revocacion se hizo donde correspondia. Disco: M5-files-despues.txt (21 entradas tras el 1.er Save) y M5-files-recarga.txt (26 entradas tras el 2.o).
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#35 2026-11-19T14:53:53.758Z]
+
+### EDGE M5: Reconnect y revocacion en ajustes del sitio sin recargar
+[#36 2026-11-19T14:53:53.798Z]
+14:53:53.798  > reconnect
+[#37 2026-11-19T14:53:58.683Z]
+14:53:58.683  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#38 2026-11-19T14:54:11.099Z]
+14:54:11.100  > Save a synthetic version
+[#39 2026-11-19T14:54:11.341Z]
+14:54:11.342  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 3,
+    "commitId": "eaa1a563b232d9d3f1a010dcd336ba35e238dadb1b13463cc5a1a471ff337ddf",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+[#40 2026-11-19T14:54:19.211Z]
+
+### EDGE M5: recarga de la pagina (Claude Code) y Open+Save
+[#41 2026-11-19T14:54:21.431Z]
+14:54:21.432  > Open (after reload or restart)
+[#42 2026-11-19T14:54:21.517Z]
+14:54:21.518  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#43 2026-11-19T14:54:22.683Z]
+14:54:22.683  > Save a synthetic version
+[#44 2026-11-19T14:54:22.925Z]
+14:54:22.925  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 4,
+    "commitId": "903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+
+
+ADENDA: captura del panel de permisos del sitio de Edge, aportada por la persona DESPUES de los dos Save (M5-panel-permisos.png): 'Dateibearbeitung' con el interruptor en verde y el texto 'Fragen (Standardeinstellung)' (valor por defecto, ni bloqueado ni con permiso guardado). El panel no lista ninguna carpeta concreta en esta vista. Por eso el intento anterior se considera NO CONCLUYENTE: no esta demostrado que la revocacion se hiciera sobre la concesion existente. Se repetira como M5b.

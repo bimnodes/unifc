@@ -1,0 +1,7 @@
+﻿M9b (Edge) · tomado por Claude Code el 2026-11-19 tras 'B2 elegida' (en Chrome, otro navegador y otro registro), ANTES de copiar.
+A SHA256: C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723
+B2 SHA256: 6AA4E19464BEF608C18CC02AFE7FB543B3FF2156C19F84089D96BFDDEDC00C3E
+B2 manifest:
+{"app":"UniFC","createdAt":"2026-11-19T15:10:39.041Z","format":2,"instanceId":"149cc578e2ca68dcd2919f55b690dd29","projectId":"0HarnessSyntheticPr01"}
+
+--- Despues de M9b Claude Code RESTAURO el manifiesto original de A: SHA256 C24C4FFA49022D6FED79CE4698204FD8B057404D47F5F24B0FE99914C2605723 (igual al original: True) ---

@@ -1,0 +1,14 @@
+M2 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Texto del panel Log del arnés tras cerrar Chrome por completo y reabrirlo, copiado y pegado por la persona responsable. Sin editar.
+Observaciones de la persona responsable: (1) no salió ningún diálogo de permiso; (2) phase = needs-permission.
+
+12:01:00.739  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:01:00.735  > Open (after reload or restart)
+12:00:45.586  harness ready; folder picker available; registry: indexeddb

@@ -1,0 +1,75 @@
+M4 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Texto del panel Log del arnés, copiado y pegado por la persona responsable (entradas más recientes primero). Sin editar.
+Secuencia hecha por la persona: cerrar Chrome, reabrir el arnés, Open, Reconnect + «Nicht zulassen», Open x3, Save, Reconnect + «Nicht zulassen».
+(La persona no ha detallado todavía qué botón exacto del diálogo pulsó cada vez: ver el hallazgo H1 de la plantilla.)
+
+12:17:06.944  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:16:58.414  > reconnect
+12:16:42.544  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}
+12:16:42.543  > Save a synthetic version
+12:16:23.222  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:16:23.219  > Open (after reload or restart)
+12:16:22.567  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:16:22.564  > Open (after reload or restart)
+12:16:21.965  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:16:21.962  > Open (after reload or restart)
+12:16:11.018  < reconnect: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:16:09.287  > reconnect
+12:15:46.734  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:15:46.730  > Open (after reload or restart)
+12:15:43.461  harness ready; folder picker available; registry: indexeddb
+
+--- Anotado por Claude Code a partir de la captura M4.png (no del texto pegado) ---
+Controller state tras la secuencia: phase "needs-permission", reason "prompt", blockers [], head null, chainVerified false.
+Registry: sin cambios respecto a M3 (active true, lastSeen gen. 2, commit 005b0c85...).
+Disco: ver M4-files.txt; ningún archivo nuevo ni modificado respecto a M1.
+Tiempos entre "> reconnect" y su resultado (calculados del Log): 1er reconnect 12:16:09.287 -> 12:16:11.018 (1,7 s); 2º reconnect 12:16:58.414 -> 12:17:06.944 (8,5 s).
