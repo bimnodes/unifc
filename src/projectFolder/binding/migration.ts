@@ -119,32 +119,12 @@ export async function scanManifestBackups(storage: ReadOnlyStorage): Promise<Bac
         continue
       }
 
-      // The journals first: every valid one says which original this migration was for
-      const journalDigests: string[] = []
-      let journalProblem: string | null = null
-      for (const entry of listed.value) {
-        if (entry.kind !== 'file' || !JOURNAL_FILE.test(entry.name)) continue
-        const sized = await storage.size(`${base}/${entry.name}`)
-        if (!sized.ok) {
-          unread(`${base}/${entry.name}: ${sized.code}`)
-          journalProblem = 'a journal could not be read'
-          continue
-        }
-        if (sized.value === 0) {
-          notes.push(`${base}/${entry.name}: empty, what an interrupted write leaves: ignored`)
-          continue
-        }
-        const read = sized.value > JOURNAL_MAX_BYTES ? ({ ok: true, bytes: new Uint8Array() } as const) : await readBounded(`${base}/${entry.name}`, JOURNAL_MAX_BYTES)
-        if (!read.ok) {
-          unread(`${base}/${entry.name}: ${read.code}`)
-          journalProblem = 'a journal could not be read'
-          continue
-        }
-        const digest = sized.value > JOURNAL_MAX_BYTES ? null : journalSourceDigest(read.bytes, directory.name)
-        if (digest === null) {
-          journalProblem = `${entry.name} is not a coherent journal of this migration`
-          notes.push(`${base}/${entry.name}: ${journalProblem}`)
-        } else journalDigests.push(digest)
+      // Journals that no backup of the same attempt belongs to (a cut between writing the journal and the backup, or an empty one) are
+      // not evidence of anything: they neither validate a backup of ANOTHER attempt nor block this one. They are only noted.
+      const files = new Set(listed.value.filter(entry => entry.kind === 'file').map(entry => entry.name))
+      for (const name of files) {
+        if (!JOURNAL_FILE.test(name)) continue
+        if (!files.has(`manifest-v1.${name.slice('plan.'.length, -'.json'.length)}.bak`)) notes.push(`${base}/${name}: a journal without the backup of its attempt, ignored`)
       }
 
       for (const entry of listed.value) {
@@ -175,9 +155,31 @@ export async function scanManifestBackups(storage: ReadOnlyStorage): Promise<Bac
         const kind = classifyManifest(read.bytes)
         let reason: string | null = null
         if (kind.kind !== 'v1') reason = `not a format 1 manifest (${kind.kind})`
-        else if (journalDigests.length === 0) reason = journalProblem ?? 'no journal says what this backup is for'
-        else if (journalProblem !== null) reason = journalProblem
-        else if (journalDigests.some(journalDigest => journalDigest !== digest)) reason = 'the journal records another original'
+        else {
+          // The journal of THIS attempt (plan.<attempt>.json for manifest-v1.<attempt>.bak), and it must verify, not just exist
+          const attempt = entry.name.slice('manifest-v1.'.length, -'.bak'.length)
+          const journalName = `plan.${attempt}.json`
+          if (!files.has(journalName)) reason = `there is no journal of this attempt (${journalName})`
+          else {
+            const journalSized = await storage.size(`${base}/${journalName}`)
+            if (!journalSized.ok) {
+              candidates.push(candidate({ size: read.bytes.length, digest, verdict: 'unreadable', reason: `its journal: ${journalSized.code}` }))
+              complete = false
+              continue
+            }
+            if (journalSized.value === 0) reason = 'the journal of this attempt is empty'
+            else if (journalSized.value > JOURNAL_MAX_BYTES) reason = 'the journal of this attempt is too big'
+            else {
+              const journal = await readBounded(`${base}/${journalName}`, JOURNAL_MAX_BYTES)
+              if (!journal.ok) {
+                candidates.push(candidate({ size: read.bytes.length, digest, verdict: 'unreadable', reason: `its journal: ${journal.code}` }))
+                complete = false
+                continue
+              }
+              reason = await journalProblem(journal.bytes, directory.name, digest, read.bytes.length)
+            }
+          }
+        }
         candidates.push(candidate({ size: read.bytes.length, digest, verdict: reason === null ? 'compatible' : 'incompatible', reason }))
       }
     }
@@ -205,17 +207,27 @@ export async function scanManifestBackups(storage: ReadOnlyStorage): Promise<Bac
   return { complete, candidates, verdict: 'ambiguous', source: null, notes }
 }
 
-// The digest of the original a journal says its plan was for, or null if it is not a coherent journal of migration `migrationId`
-function journalSourceDigest(bytes: Uint8Array, migrationId: string): string | null {
+// Why a journal does NOT validate the backup of its attempt, or null if it does. It must be exactly {format, kind, migrationId, plan} in canonical JSON;
+// its `plan` must be an INTACT plan (the same check `migrate` makes: the structure, and the id is the SHA-256 of the plan without it, and the manifest it
+// describes is the one its digest states); the migration id must be the directory's; and the original it declares (digest and size) must be this very backup.
+async function journalProblem(bytes: Uint8Array, migrationId: string, digest: string, size: number): Promise<string | null> {
+  let value: Record<string, unknown>
   try {
-    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { format?: unknown; kind?: unknown; migrationId?: unknown; plan?: { migrationId?: unknown; source?: { digest?: unknown } } }
-    if (!same(canonicalBytes(value), bytes)) return null
-    if (value.format !== 1 || value.kind !== 'manifest-migration-plan' || value.migrationId !== migrationId || value.plan?.migrationId !== migrationId) return null
-    const digest = value.plan?.source?.digest
-    return typeof digest === 'string' && HASH.test(digest) ? digest : null
+    const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 'the journal is not an object'
+    value = parsed as Record<string, unknown>
+    if (!same(canonicalBytes(value), bytes)) return 'the journal is not canonical JSON'
   } catch {
-    return null
+    return 'the journal is not readable JSON'
   }
+  if (Object.keys(value).sort().join() !== 'format,kind,migrationId,plan') return 'the journal does not have exactly its fields'
+  if (value.format !== 1 || value.kind !== 'manifest-migration-plan') return 'the journal is not a manifest migration journal'
+  if (value.migrationId !== migrationId) return "the journal's migration id is not the directory's"
+  const plan = value.plan as { migrationId?: unknown; source?: { digest?: unknown; size?: unknown } } | null
+  if (!(await planIsIntact(plan))) return 'the plan in the journal is not intact (its id is not derived from its own content)'
+  if (plan?.migrationId !== migrationId) return "the plan's migration id is not the journal's"
+  if (plan?.source?.digest !== digest || plan?.source?.size !== size) return 'the journal declares another original than this backup'
+  return null
 }
 
 // ---- The plan --------------------------------------------------------------------------------------------------------------------
@@ -298,6 +310,9 @@ export async function planMigration(input: PlanMigrationInput, options: { newIns
     source = { origin: 'current', bytes: input.manifest }
     // A copy of ANOTHER original already in place is not ours to overwrite: stop before anything is written
     for (const candidate of backups.candidates) if (candidate.verdict === 'compatible' && candidate.digest !== current.digest) refuse('backup-conflict', `${candidate.path} holds a different original than the manifest`)
+    // Backups that already exist and cannot be verified or are incompatible (not empty: an empty file is what a cut leaves) mean that, if the manifest were
+    // lost later, it could not be restored: that is known NOW, so the migration is not done. Nothing is chosen, changed or removed; a person has to look.
+    if (!refusals.some(item => item.code === 'backup-conflict') && backups.verdict === 'ambiguous') refuse('ambiguous-backups', `there are earlier backups that are incompatible, contradictory or unverifiable, so a lost manifest could not be restored: migrating is refused until a person looks at them (${backups.notes.join('; ')})`)
   } else if (kind.kind === 'empty' && input.manifest) {
     current = { state: 'empty', digest: await sha256(input.manifest), size: input.manifest.length }
     if (backups.verdict === 'none') refuse('no-backup', 'the manifest is empty and there is no backup to restore it from')
@@ -347,20 +362,30 @@ export async function planMigration(input: PlanMigrationInput, options: { newIns
   return { ok: true, plan: { ...body, migrationId } as MigrationPlan }
 }
 
+// A plan is intact when it has exactly the structure of a plan, its id is the SHA-256 of the rest, and the manifest it would write is the one whose digest
+// it states. Used by `migrate` on the plan it is given and by the scan on the plan inside a journal: the same check, so a journal cannot vouch for a
+// backup with a plan that `migrate` itself would refuse.
 async function planIsIntact(plan: unknown): Promise<boolean> {
-  if (typeof plan !== 'object' || plan === null) return false
+  if (typeof plan !== 'object' || plan === null || Array.isArray(plan)) return false
   const candidate = plan as Record<string, unknown>
-  if (candidate.format !== MIGRATION_PLAN_FORMAT || typeof candidate.migrationId !== 'string' || !HASH.test(candidate.migrationId)) return false
+  if (Object.keys(candidate).sort().join() !== 'basedOn,createdAt,current,expected,format,instanceId,migrationId,preview,projectId,source') return false
+  const hash = (value: unknown): value is string => typeof value === 'string' && HASH.test(value)
+  const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+  if (candidate.format !== MIGRATION_PLAN_FORMAT || !hash(candidate.migrationId) || !hash(candidate.basedOn)) return false
   if (typeof candidate.projectId !== 'string' || !validProjectId(candidate.projectId) || !isIdentity(candidate.instanceId) || !isoDate(candidate.createdAt)) return false
-  const expected = candidate.expected as { manifestDigest?: unknown } | undefined
-  const source = candidate.source as { digest?: unknown } | undefined
-  if (!expected || typeof expected.manifestDigest !== 'string' || !source || typeof source.digest !== 'string') return false
+  const current = candidate.current as { state?: unknown; digest?: unknown; size?: unknown } | null
+  const source = candidate.source as { origin?: unknown; digest?: unknown; size?: unknown } | null
+  const expected = candidate.expected as { manifestDigest?: unknown; manifestSize?: unknown } | null
+  if (!current || (current.state !== 'v1' && current.state !== 'empty') || !hash(current.digest) || !count(current.size)) return false
+  if (!source || (source.origin !== 'current' && source.origin !== 'backup') || !hash(source.digest) || !count(source.size)) return false
+  if (!expected || !hash(expected.manifestDigest) || !count(expected.manifestSize)) return false
+  if (typeof candidate.preview !== 'object' || candidate.preview === null) return false
   const { migrationId, ...rest } = candidate
   try {
     if ((await sha256(canonicalBytes(rest))) !== migrationId) return false
-    // The bytes of the manifest it would write are the ones whose digest it states
+    // The bytes of the manifest it would write are the ones whose digest and size it states
     const manifest = encodeManifestV2({ createdAt: candidate.createdAt, instanceId: candidate.instanceId, projectId: candidate.projectId })
-    return (await sha256(manifest)) === expected.manifestDigest
+    return (await sha256(manifest)) === expected.manifestDigest && manifest.length === expected.manifestSize
   } catch {
     return false
   }
@@ -443,19 +468,36 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
   const base = `${MIGRATION_ROOT}/${plan.migrationId}`
 
   // A new file, written and read back: or nothing. Whatever the write reports, the read decides; a name that exists is never written over.
-  async function createVerified(path: (attempt: string) => string, bytes: Uint8Array): Promise<{ ok: true; path: string } | { ok: false; code: StorageErrorCode }> {
-    let code: StorageErrorCode = 'io-error'
+  async function createOne(where: string, bytes: Uint8Array): Promise<{ ok: true } | { ok: false; code: StorageErrorCode; taken: boolean }> {
+    const created = await adapter.createIfAbsent(where, bytes)
+    if (created.ok && !created.value.created) return { ok: false, code: 'io-error', taken: true }
+    const back = await adapter.read(where, { maxBytes: bytes.length + 1 })
+    if (back.ok && same(back.value, bytes)) return { ok: true }
+    return { ok: false, code: !created.ok ? created.code : back.ok ? 'io-error' : back.code, taken: false }
+  }
+  // One identity (128 random bits) for an attempt: `plan.<attempt>.json` and `manifest-v1.<attempt>.bak` are a PAIR, and the scan will ask the
+  // journal of the very attempt to vouch for its backup. A name that is taken is never written over: another identity is drawn, for both.
+  async function createPair(journal: Uint8Array, original: Uint8Array): Promise<{ ok: true; journal: string; backup: string; attempt: string } | { ok: false; code: StorageErrorCode; step: 'journal' | 'backup' }> {
+    let failure: { code: StorageErrorCode; step: 'journal' | 'backup' } = { code: 'io-error', step: 'journal' }
     for (let tries = 0; tries < 3; tries++) {
-      const where = path(newAttemptId())
-      const created = await adapter.createIfAbsent(where, bytes)
-      if (created.ok && !created.value.created) continue
-      if (!created.ok) code = created.code
-      const back = await adapter.read(where, { maxBytes: bytes.length + 1 })
-      if (back.ok && same(back.value, bytes)) return { ok: true, path: where }
-      if (created.ok) code = back.ok ? 'io-error' : back.code
-      return { ok: false, code }
+      const attempt = newAttemptId()
+      const journalPath = `${base}/plan.${attempt}.json`
+      const backupPath = `${base}/manifest-v1.${attempt}.bak`
+      const first = await createOne(journalPath, journal)
+      if (!first.ok) {
+        failure = { code: first.code, step: 'journal' }
+        if (first.taken) continue
+        return { ok: false, ...failure }
+      }
+      const second = await createOne(backupPath, original)
+      if (!second.ok) {
+        failure = { code: second.code, step: 'backup' }
+        if (second.taken) continue
+        return { ok: false, ...failure }
+      }
+      return { ok: true, journal: journalPath, backup: backupPath, attempt }
     }
-    return { ok: false, code }
+    return { ok: false, ...failure }
   }
 
   // The manifest as it is: its bytes, none (absent), or why it could not be read
@@ -488,6 +530,7 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
       const verified = await verifyApplied(seen.report, seen.scan, seen.manifest)
       if (verified === 'applied') return { ok: true, status: 'already-applied', migrationId: plan.migrationId, instanceId: plan.instanceId, recoveredAfterError: false, resultJournal: 'not-written' }
       if (verified === 'unverifiable') return failure('unknown', 'the manifest is the planned one but the folder or the backups could not be verified: nothing was written')
+      if (verified === 'ambiguous') return failure('ambiguous-backups', 'the manifest is the planned one but the backups are not all verified and in agreement, so it could not be restored: it is not reported as applied, and nothing was written')
       return failure('conflict', 'the manifest is the planned one but the backups are missing or differ, or the folder is no longer safe: nothing was written')
     }
     if (!seen.report.complete || !seen.scan.complete) return failure('unknown', 'the folder could not be read completely: nothing was written and the state is not verified')
@@ -524,10 +567,10 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
 
     // ---- The two backups, each written and read back BEFORE the manifest is touched
     const journalBytes = canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: plan.migrationId, plan })
-    const journal = await createVerified(attempt => `${base}/plan.${attempt}.json`, journalBytes)
-    if (!journal.ok) return failure('backup-failed', 'the journal could not be written and verified: the manifest was not touched', { code: journal.code })
-    const immutable = await createVerified(attempt => `${base}/manifest-v1.${attempt}.bak`, original)
-    if (!immutable.ok) return failure('backup-failed', 'the backup could not be written and verified: the manifest was not touched', { code: immutable.code })
+    const pair = await createPair(journalBytes, original)
+    if (!pair.ok) return failure('backup-failed', pair.step === 'journal' ? 'the journal could not be written and verified: the manifest was not touched' : 'the backup could not be written and verified: the manifest was not touched', { code: pair.code })
+    const journal = { path: pair.journal }
+    const immutable = { path: pair.backup }
     if (!copyExists || copyEmpty) {
       // Absent: created. Empty (a cut): filled, which replaces nothing but an empty file.
       if (copyEmpty) await adapter.writeAtomic(READABLE_COPY_PATH, original)
@@ -554,6 +597,7 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
       const verdict = await verifyApplied(...(await refresh()), after.bytes)
       if (verdict === 'applied') outcome = { ok: true, status: 'migrated', migrationId: plan.migrationId, instanceId: plan.instanceId, recoveredAfterError: !wrote.ok, resultJournal: 'not-written' }
       else if (verdict === 'unverifiable') outcome = failure('unknown', 'the manifest reads as the planned one but the backups or the folder could not be verified', { code: wrote.ok ? null : wrote.code })
+      else if (verdict === 'ambiguous') outcome = failure('ambiguous-backups', 'the manifest reads as the planned one but the backups are not all verified and in agreement, so it could not be restored: it is not reported as migrated')
       else outcome = failure('conflict', 'the manifest reads as the planned one but a backup differs or the folder is no longer safe')
     } else if (after.bytes !== null && (await sha256(after.bytes)) === plan.current.digest) {
       outcome = failure('not-migrated', wrote.ok ? 'the manifest was written but reads back as before' : 'the manifest could not be written; it is as it was', { code: wrote.ok ? null : wrote.code })
@@ -563,7 +607,8 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
 
     // The outcome is recorded, best effort: it never changes the outcome
     const record = canonicalBytes({ format: 1, kind: 'manifest-migration-result', migrationId: plan.migrationId, status: outcome.ok ? outcome.status : outcome.status, backup: immutable.path, journal: journal.path })
-    const written = await createVerified(attempt => `${base}/result.${attempt}.json`, record)
+    // The result is the third file of the same attempt; if its name is taken it is simply not recorded (it never changes the outcome)
+    const written = await createOne(`${base}/result.${pair.attempt}.json`, record)
     return { ...outcome, resultJournal: written.ok ? 'written' : 'failed' }
 
     async function refresh(): Promise<[RecoverReport | null, BackupScan | null]> {
@@ -575,12 +620,14 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
 
   // The planned manifest is in place; are the backups there and the folder still safe?
   //  applied: yes · unverifiable: something could not be read · otherwise: a backup is missing or differs, or the folder is blocked
-  async function verifyApplied(report: RecoverReport | null, scan: BackupScan | null, manifest: Uint8Array): Promise<'applied' | 'unverifiable' | 'differs'> {
+  async function verifyApplied(report: RecoverReport | null, scan: BackupScan | null, manifest: Uint8Array): Promise<'applied' | 'unverifiable' | 'differs' | 'ambiguous'> {
     if (report === null || scan === null || !report.complete || !scan.complete) return 'unverifiable'
     const kind = classifyManifest(manifest)
     if (kind.kind !== 'v2' || kind.manifest.instanceId !== plan.instanceId || kind.manifest.projectId !== plan.projectId) return 'differs'
     if (report.projectId !== plan.projectId || report.repairBlockers.length > 0) return 'differs'
     // The readable copy and a recovery backup of THIS migration hold the original, byte for byte
+    // A folder whose backups are not all verified and in agreement is not a migration that could be restored: not applied, whatever else is true
+    if (scan.verdict !== 'unique') return 'ambiguous'
     const copy = scan.candidates.find(candidate => candidate.origin === 'readable-copy')
     const own = scan.candidates.filter(candidate => candidate.origin === 'recovery-backup' && candidate.migrationId === plan.migrationId)
     if (!copy || copy.verdict !== 'compatible' || copy.digest !== plan.source.digest) return 'differs'

@@ -106,6 +106,31 @@ async function assertMigrated(fs: SimFs, original: string, projectId = PROJECT) 
   assert.deepEqual(report.repairBlockers, [])
 }
 
+
+// ---- Helpers for backups and journals ------------------------------------------------------------------------------------------------------
+
+// The journal of the (first) recovery backup in the folder: the one of its own attempt
+function ownJournal(fs: SimFs): string {
+  return filesOf(fs, '.bak')[0].replace('/manifest-v1.', '/plan.').replace(/\.bak$/, '.json')
+}
+function rewriteJournal(fs: SimFs, mutate: (journal: Record<string, unknown>) => void): void {
+  const path = ownJournal(fs)
+  const journal = JSON.parse(fs.text(path) as string) as Record<string, unknown>
+  mutate(journal)
+  fs.seed(path, canonicalBytes(journal))
+}
+// A real, intact plan for another original (another folder), to be planted as a perfectly good attempt of ANOTHER migration
+async function otherOriginalPlan(_fs: SimFs, createdAt: string): Promise<{ plan: MigrationPlan; original: string }> {
+  const other = await folder({ manifest: v1Text(createdAt) })
+  return { plan: await planOf(other, 'c3'.repeat(16)), original: v1Text(createdAt) }
+}
+// Plants an attempt, journal and backup with ONE identity, under the directory of its plan
+function plantAttempt(fs: SimFs, plan: MigrationPlan, original: string, attempt: string): void {
+  const directory = `${MIGRATION_ROOT}/${plan.migrationId}`
+  fs.seed(`${directory}/plan.${attempt}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: plan.migrationId, plan }))
+  fs.seed(`${directory}/manifest-v1.${attempt}.bak`, original)
+}
+
 // ---- planMigration is pure ---------------------------------------------------------------------------------------------------------
 
 test('planMigration es puro y determinista: sin almacenamiento, sin mutar la entrada, el mismo estado da el mismo plan, y el plan es JSON canónico verificable', async () => {
@@ -459,7 +484,7 @@ test('la verificación final comprueba el manifiesto, AMBAS copias y el diagnós
       }
     }
     const result = failed(await go(fs, plan))
-    assert.ok(['conflict', 'unknown'].includes(result.status), `${name}: ${result.status}`)
+    assert.ok(['conflict', 'unknown', 'ambiguous-backups'].includes(result.status), `${name}: ${result.status}`)
     assert.notEqual(result.status as string, 'migrated', name)
   }
 })
@@ -504,24 +529,18 @@ test('E21 · manifiesto vacío con respaldos incompatibles, contradictorios o no
     ['la copia legible no es un manifiesto', fs => fs.seed(READABLE_COPY_PATH, 'basura')],
     ['la copia legible es de formato 2', fs => fs.seed(READABLE_COPY_PATH, encodeManifestV2({ createdAt: CREATED, instanceId: INSTANCE_B, projectId: PROJECT }))],
     ['una copia inmutable contradictoria con su propio diario', fs => fs.corrupt(filesOf(fs, '.bak')[0], { flip: 0 })],
-    ['otra copia inmutable válida con otro original (contradictoria)', async fs => {
-      const other = v1Text('2020-01-01T00:00:00.000Z')
-      const id = 'e'.repeat(64)
-      const plan = { migrationId: id, source: { digest: await sha256(bytes(other)) } }
-      fs.seed(`${MIGRATION_ROOT}/${id}/plan.${hex(50)}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: id, plan }))
-      fs.seed(`${MIGRATION_ROOT}/${id}/manifest-v1.${hex(51)}.bak`, other)
+    ['otro intento íntegro (diario y copia) con OTRO original: contradictoria', async fs => {
+      const other = await otherOriginalPlan(fs, '2020-01-01T00:00:00.000Z')
+      plantAttempt(fs, other.plan, other.original, hex(51))
     }],
     ['una copia inmutable sin diario', fs => fs.seed(`${MIGRATION_ROOT}/${'d'.repeat(64)}/manifest-v1.${hex(52)}.bak`, v1Text())],
-    ['un diario incoherente en el directorio de la copia', async fs => {
-      const first = (await gather(fs)).backups.candidates.find(candidate => candidate.origin === 'recovery-backup')
-      assert.ok(first)
-      const id = first.migrationId as string
-      fs.seed(`${MIGRATION_ROOT}/${id}/plan.${hex(53)}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: id, plan: { migrationId: id, source: { digest: 'a'.repeat(64) } } }))
-    }],
-    ['un diario que no es JSON canónico', async fs => {
-      const first = (await gather(fs)).backups.candidates.find(candidate => candidate.origin === 'recovery-backup')
-      fs.seed(`${MIGRATION_ROOT}/${first?.migrationId}/plan.${hex(54)}.json`, '{ "no": "canónico" }')
-    }],
+    ['el diario de su propio intento queda ilegible', fs => fs.corrupt(ownJournal(fs), { flip: 7 })],
+    ['el diario de su propio intento deja de ser JSON canónico', fs => fs.seed(ownJournal(fs), '{ "no": "canónico" }')],
+    ['el diario de su propio intento queda vacío', fs => fs.corrupt(ownJournal(fs), 'empty')],
+    ['el diario de su propio intento con un plan parcial (el digest correcto, el plan no verifica)', async fs => rewriteJournal(fs, journal => void (journal.plan = { migrationId: journal.migrationId, source: { digest: (journal.plan as { source: { digest: string } }).source.digest } }))],
+    ['el diario de su propio intento con el plan editado (otro instanceId, mismo migrationId)', async fs => rewriteJournal(fs, journal => void ((journal.plan as { instanceId: string }).instanceId = INSTANCE_B))],
+    ['el diario de su propio intento con otro migrationId que el directorio', async fs => rewriteJournal(fs, journal => void (journal.migrationId = 'f'.repeat(64)))],
+    ['el diario de su propio intento con un campo de más', async fs => rewriteJournal(fs, journal => void (journal.extra = true))],
     ['una copia que no se puede leer', fs => void fs.rules.push({ op: 'read', path: /\.bak$/, action: 'denied', repeat: true })],
     ['una copia demasiado grande', fs => fs.seed(`${MIGRATION_ROOT}/${'c'.repeat(64)}/manifest-v1.${hex(55)}.bak`, new Uint8Array(5000).fill(32))],
   ]
@@ -891,7 +910,293 @@ test('un unifc.json.v1 VACÍO (lo que deja un corte al crearlo) no es un conflic
   // A copy WITH content that differs is still a conflict, never filled over
   const conflict = await folder({ versions: ['IFC uno'] })
   const conflictPlan = await planOf(conflict)
-  conflict.seed(READABLE_COPY_PATH, 'x')
+  conflict.seed(READABLE_COPY_PATH, v1Text('2020-01-01T00:00:00.000Z'))
   assert.equal(failed(await go(conflict, conflictPlan)).status, 'backup-conflict')
-  assert.equal(conflict.text(READABLE_COPY_PATH), 'x')
+  assert.equal(conflict.text(READABLE_COPY_PATH), v1Text('2020-01-01T00:00:00.000Z'))
+  // ... and one that is not even a manifest is a backup nobody can trust: ambiguous, never filled over
+  const garbage = await folder({ versions: ['IFC uno'] })
+  const garbagePlan = await planOf(garbage)
+  garbage.seed(READABLE_COPY_PATH, 'x')
+  assert.equal(failed(await go(garbage, garbagePlan)).status, 'ambiguous-backups')
+  assert.equal(garbage.text(READABLE_COPY_PATH), 'x')
+})
+
+// ---- Second audit of PR #89: one attempt for a pair, journals that verify, and a policy about backups that cannot be trusted -----------------
+
+// The journal and the backup of an attempt are a pair named with ONE identity
+function attemptsOf(fs: SimFs) {
+  return {
+    journals: filesOf(fs, '.json').filter(path => /\/plan\./.test(path)),
+    backups: filesOf(fs, '.bak'),
+    results: filesOf(fs, '.json').filter(path => /\/result\./.test(path)),
+  }
+}
+const idOf = (path: string) => /\.([0-9a-f]{32})\.(?:json|bak)$/.exec(path)?.[1]
+
+// An intact plan with something changed and its id derived again from its own bytes
+async function planWith(plan: MigrationPlan, patch: (copy: MigrationPlan) => void): Promise<MigrationPlan> {
+  const copy = JSON.parse(JSON.stringify(plan)) as MigrationPlan
+  patch(copy)
+  const { migrationId: _old, ...rest } = copy
+  return { ...rest, migrationId: await sha256(canonicalBytes(rest)) }
+}
+
+test('E14 · el diario y el respaldo de un intento son una PAREJA con UNA identidad (plan.<intento>.json y manifest-v1.<intento>.bak), y el resultado es del mismo intento', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(fs)
+  done(await go(fs, plan, { newAttemptId: counter(1000) }))
+  const { journals, backups, results } = attemptsOf(fs)
+  assert.equal(journals.length, 1)
+  assert.equal(backups.length, 1)
+  assert.equal(results.length, 1)
+  assert.equal(idOf(journals[0]), idOf(backups[0]))
+  assert.equal(idOf(results[0]), idOf(backups[0]))
+  assert.equal(idOf(backups[0]), hex(1001), 'ONE identity was drawn for the three, not one per file')
+})
+
+test('E14 · si el nombre de un intento ya existe se toma OTRA identidad para la pareja entera, sin tocar lo que había', async () => {
+  // The journal name is taken
+  {
+    const fs = await folder({ versions: ['IFC uno'] })
+    const plan = await planOf(fs)
+    const taken = `${MIGRATION_ROOT}/${plan.migrationId}/plan.${hex(1001)}.json`
+    fs.seed(taken, '')
+    const before = fs.text(taken)
+    done(await go(fs, plan, { newAttemptId: counter(1000) }))
+    assert.equal(fs.text(taken), before, 'the existing file was not written over')
+    assert.equal(idOf(attemptsOf(fs).backups[0]), hex(1002))
+    assert.equal(idOf(attemptsOf(fs).journals.find(path => idOf(path) === hex(1002)) as string), hex(1002))
+    await assertMigrated(fs, v1Text())
+  }
+  // The backup name is taken (an empty file: what a cut leaves): the journal already written for that identity stays, orphan, and a new pair is made
+  {
+    const fs = await folder({ versions: ['IFC uno'] })
+    const plan = await planOf(fs)
+    const taken = `${MIGRATION_ROOT}/${plan.migrationId}/manifest-v1.${hex(1001)}.bak`
+    fs.seed(taken, '')
+    done(await go(fs, plan, { newAttemptId: counter(1000) }))
+    assert.equal(fs.text(taken), '')
+    const { journals, backups } = attemptsOf(fs)
+    assert.ok(journals.some(path => idOf(path) === hex(1001)), 'the journal of the abandoned identity is still there')
+    assert.ok(backups.some(path => idOf(path) === hex(1002) && fs.text(path) === v1Text()))
+    assert.equal((await scanManifestBackups(readOnly(fs.adapter()))).verdict, 'unique')
+    await assertMigrated(fs, v1Text())
+  }
+})
+
+test('E21 · ningún diario de OTRO intento valida un respaldo: sin el suyo, la copia es incompatible aunque el directorio tenga diarios íntegros', async () => {
+  const { fs } = await migratedThenEmptied()
+  const { journals, backups } = attemptsOf(fs)
+  assert.equal(journals.length, 1)
+  // A second, perfectly good backup of the same original under another attempt, whose own journal does not exist; the directory HAS an intact journal
+  const dir = backups[0].slice(0, backups[0].lastIndexOf('/'))
+  fs.seed(`${dir}/manifest-v1.${hex(90)}.bak`, v1Text())
+  const scan = await scanManifestBackups(readOnly(fs.adapter()))
+  assert.equal(scan.verdict, 'ambiguous')
+  const stray = scan.candidates.find(candidate => candidate.path.endsWith(`${hex(90)}.bak`))
+  assert.equal(stray?.verdict, 'incompatible')
+  assert.match(stray?.reason ?? '', /no journal of this attempt/)
+  // The attempt that has its own journal is still compatible
+  assert.equal(scan.candidates.find(candidate => candidate.path === backups[0])?.verdict, 'compatible')
+
+  // A journal that belongs to ANOTHER plan, placed under the name of this attempt, does not vouch for it either
+  const other = await otherOriginalPlan(fs, '2020-01-01T00:00:00.000Z')
+  fs.seed(`${dir}/plan.${hex(90)}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: other.plan.migrationId, plan: other.plan }))
+  const again = await scanManifestBackups(readOnly(fs.adapter()))
+  assert.equal(again.verdict, 'ambiguous')
+  assert.match(again.candidates.find(candidate => candidate.path.endsWith(`${hex(90)}.bak`))?.reason ?? '', /migration id is not the directory's/)
+})
+
+test('E21 · varios intentos del MISMO plan (reintentos tras cortes): cada copia con su propio diario íntegro, y juntas son una fuente única', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(fs)
+  // Three attempts at the same plan: the first two are cut when the manifest is about to be replaced
+  for (const start of [1000, 2000]) {
+    fs.rules.push({ op: 'writeAtomic', path: MANIFEST_PATH, boundary: 'open', action: 'crash' })
+    await assert.rejects(go(fs, plan, { newAttemptId: counter(start) }))
+    fs.restart()
+    fs.rules.length = 0
+  }
+  done(await go(fs, plan, { newAttemptId: counter(3000) }))
+  const { journals, backups } = attemptsOf(fs)
+  assert.deepEqual([journals.length, backups.length], [3, 3])
+  assert.deepEqual(journals.map(idOf).sort(), backups.map(idOf).sort())
+  const scan = await scanManifestBackups(readOnly(fs.adapter()))
+  assert.deepEqual([scan.verdict, scan.candidates.filter(candidate => candidate.origin === 'recovery-backup').length], ['unique', 3])
+  fs.corrupt(MANIFEST_PATH, 'empty')
+  const restore = await planOf(fs, INSTANCE_B)
+  assert.equal(restore.source.origin, 'backup')
+})
+
+test('E15 · interrupción entre crear el diario y crear el respaldo (y durante cada uno): queda un diario huérfano o un archivo vacío, nada bloquea, y el reintento termina', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(fs)
+  // The backup file is being created when the process dies
+  fs.rules.push({ op: 'createIfAbsent', path: /\.bak$/, boundary: 'open', action: 'crash' })
+  await assert.rejects(go(fs, plan, { newAttemptId: counter(1000) }))
+  fs.restart()
+  fs.rules.length = 0
+  const left = attemptsOf(fs)
+  assert.equal(left.journals.length, 1, 'the journal was written and verified before the backup was started')
+  assert.ok(left.backups.every(path => fs.text(path) === ''), 'whatever exists of the backup is an empty file')
+  assert.equal(fs.text(MANIFEST_PATH), v1Text(), 'the manifest was not touched')
+
+  // An orphan journal and an empty backup are NOT backups and block nothing
+  const scan = await scanManifestBackups(readOnly(fs.adapter()))
+  assert.notEqual(scan.verdict, 'ambiguous', scan.notes.join('; '))
+  assert.equal(scan.candidates.filter(candidate => candidate.origin === 'recovery-backup').length, 0)
+  done(await go(fs, plan, { newAttemptId: counter(2000) }))
+  await assertMigrated(fs, v1Text())
+  assert.equal(attemptsOf(fs).journals.length, 2, 'the orphan journal is kept: nothing is deleted')
+})
+
+test('E21 · un diario cuyo plan no verifica criptográficamente NO es una fuente: manifiesto vacío, un único .bak válido y un diario con el digest correcto pero el plan editado, parcial o incoherente', async () => {
+  const original = v1Text()
+  const digest = await sha256(bytes(original))
+  const dir = 'a'.repeat(64)
+  const real = await planOf(await folder({ manifest: original }))
+  const intactElsewhere = await planWith(real, copy => void (copy.instanceId = INSTANCE_B))
+  const journals: [string, string, unknown][] = [
+    ['plan parcial con el digest correcto', dir, { migrationId: dir, source: { digest } }],
+    ['plan con el digest y el tamaño pero sin el resto', dir, { migrationId: dir, source: { digest, size: original.length } }],
+    ['plan íntegro de otro migrationId (no es el del directorio)', dir, real],
+    ['plan editado: otro instanceId con el mismo migrationId', dir, { ...real, migrationId: dir, instanceId: INSTANCE_B }],
+    ['plan editado con el migrationId del directorio y todo lo demás de un plan real', dir, { ...intactElsewhere, migrationId: dir }],
+    ['plan sin la vista previa', dir, (({ preview: _p, ...rest }) => rest)(real as unknown as Record<string, unknown>)],
+    ['plan con un campo de más', dir, { ...real, extra: 1 }],
+  ]
+  for (const [name, directory, plan] of journals) {
+    const fs = await folder({ manifest: '' })
+    fs.seed(`${MIGRATION_ROOT}/${dir}/manifest-v1.${hex(5)}.bak`, original)
+    fs.seed(`${MIGRATION_ROOT}/${dir}/plan.${hex(5)}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: directory, plan }))
+    const scan = await scanManifestBackups(readOnly(fs.adapter()))
+    assert.equal(scan.verdict, 'ambiguous', `${name}: ${scan.notes.join('; ')}`)
+    assert.equal(scan.source, null, name)
+    const refused = await planMigration(await gather(fs), { newInstanceId: () => INSTANCE_B })
+    assert.equal(!refused.ok && refused.refusals.some(item => item.code === 'ambiguous-backups'), true, name)
+    // A restoration cannot be made from it, with any plan
+    const before = fs.digest()
+    const attempt = failed(await go(fs, real))
+    assert.ok(['stale-plan', 'ambiguous-backups', 'invalid-plan'].includes(attempt.status), `${name}: ${attempt.status}`)
+    assert.deepEqual(fs.digest(), before, name)
+  }
+  // The same backup with an intact journal of its own IS a source: the check is not just strict, it is exact
+  const good = await folder({ manifest: '' })
+  const intact = await planWith(real, copy => void (copy.source.origin = 'current'))
+  plantAttempt(good, intact, original, hex(5))
+  const scan = await scanManifestBackups(readOnly(good.adapter()))
+  assert.equal(scan.verdict, 'unique')
+  assert.equal(scan.source?.digest, digest)
+})
+
+test('E21 · un diario íntegro cuyo original declarado (digest o tamaño) no es el de SU copia: la copia es incompatible', async () => {
+  const original = v1Text()
+  const real = await planOf(await folder({ manifest: original }))
+  const other = v1Text('2020-01-01T00:00:00.000Z')
+  const variants: [string, MigrationPlan, string][] = [
+    ['otro digest', await planWith(real, copy => void (copy.source.digest = 'b'.repeat(64))), original],
+    ['otro tamaño', await planWith(real, copy => void (copy.source.size = real.source.size + 1)), original],
+    ['otro original en la copia', real, other],
+  ]
+  for (const [name, plan, content] of variants) {
+    const fs = await folder({ manifest: '' })
+    plantAttempt(fs, plan, content, hex(7))
+    const scan = await scanManifestBackups(readOnly(fs.adapter()))
+    assert.equal(scan.verdict, 'ambiguous', `${name}: ${scan.notes.join('; ')}`)
+    assert.match(scan.candidates[0].reason ?? '', /declares another original/, name)
+  }
+})
+
+test('E14 · el diario que escribe migrate es íntegro y vale para SU copia: la pareja pasa la misma comprobación que usa la restauración', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(fs)
+  done(await go(fs, plan))
+  const scan = await scanManifestBackups(readOnly(fs.adapter()))
+  const own = scan.candidates.find(candidate => candidate.origin === 'recovery-backup')
+  assert.deepEqual([own?.verdict, own?.reason, scan.verdict], ['compatible', null, 'unique'])
+})
+
+// ---- Backups that already exist and cannot be trusted ------------------------------------------------------------------------------------------
+
+test('E14 · con un manifiesto v1 válido y un respaldo previo NO vacío sin diario válido: no se migra (ambiguous-backups), antes de tocar el manifiesto, y un plan anterior tampoco se aplica', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const early = await planOf(fs)
+  // A non-empty backup that nobody can vouch for appears under recovery/manifest/
+  fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, v1Text('2019-01-01T00:00:00.000Z'))
+  const scan = await scanManifestBackups(readOnly(fs.adapter()))
+  assert.equal(scan.verdict, 'ambiguous')
+
+  const refused = await planMigration(await gather(fs), { newInstanceId: () => INSTANCE_A })
+  assert.equal(!refused.ok && refused.refusals.some(item => item.code === 'ambiguous-backups'), true)
+
+  const digest = fs.digest()
+  const mark = fs.trace.length
+  assert.equal(failed(await go(fs, early)).status, 'ambiguous-backups')
+  noWrites(fs, mark)
+  assert.deepEqual(fs.digest(), digest, 'nothing was written, chosen or removed')
+
+  // Later the manifest is lost: it is still not restorable, and it is known now
+  fs.corrupt(MANIFEST_PATH, 'empty')
+  const lost = await planMigration(await gather(fs), { newInstanceId: () => INSTANCE_A })
+  assert.equal(!lost.ok && lost.refusals.some(item => item.code === 'ambiguous-backups'), true)
+})
+
+test('E14 · el mismo rechazo con un respaldo previo que no se puede leer, que no es un manifiesto, o con una copia legible que no lo es; los vacíos de un corte no cuentan', async () => {
+  const cases: [string, (fs: SimFs) => void, boolean][] = [
+    ['no se puede leer', fs => {
+      fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, v1Text())
+      fs.rules.push({ op: 'read', path: /\.bak$/, action: 'denied', repeat: true })
+    }, true],
+    ['no es un manifiesto', fs => fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, 'basura'), true],
+    ['es un formato 2', fs => fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, encodeManifestV2({ createdAt: CREATED, instanceId: INSTANCE_B, projectId: PROJECT })), true],
+    ['la copia legible no es un manifiesto', fs => fs.seed(READABLE_COPY_PATH, 'basura'), true],
+    ['vacío en recovery/ (un corte)', fs => fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, ''), false],
+    ['diario vacío en recovery/ (un corte)', fs => fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/plan.${hex(80)}.json`, ''), false],
+    ['copia legible vacía (un corte)', fs => fs.seed(READABLE_COPY_PATH, ''), false],
+    ['diario sin copia (un corte)', async fs => {
+      const other = await otherOriginalPlan(fs, CREATED)
+      fs.seed(`${MIGRATION_ROOT}/${other.plan.migrationId}/plan.${hex(81)}.json`, canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: other.plan.migrationId, plan: other.plan }))
+    }, false],
+    ['archivos ajenos en recovery/', fs => fs.seed(`${MIGRATION_ROOT}/notas.txt`, 'x'), false],
+  ]
+  for (const [name, arrange, blocks] of cases) {
+    const fs = await folder({ versions: ['IFC uno'] })
+    await arrange(fs)
+    const planned = await planMigration(await gather(fs), { newInstanceId: () => INSTANCE_A })
+    if (blocks) assert.equal(!planned.ok && planned.refusals.some(item => item.code === 'ambiguous-backups' || item.code === 'incomplete'), true, name)
+    else assert.ok(planned.ok, `${name}: ${JSON.stringify(planned).slice(0, 200)}`)
+  }
+})
+
+test('E14 · tras migrar, un respaldo no vacío incompatible que aparece después impide anunciar «already-applied»: ambiguous-backups, sin escribir nada', async () => {
+  const fs = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(fs)
+  done(await go(fs, plan))
+  assert.equal(done(await go(fs, plan)).status, 'already-applied')
+  fs.seed(`${MIGRATION_ROOT}/${'b'.repeat(64)}/manifest-v1.${hex(80)}.bak`, 'basura')
+  const digest = fs.digest()
+  const mark = fs.trace.length
+  const result = failed(await go(fs, plan))
+  assert.equal(result.status, 'ambiguous-backups')
+  noWrites(fs, mark)
+  assert.deepEqual(fs.digest(), digest)
+})
+
+test('E15 · tras cualquier corte, el estado de los respaldos que dejan los propios cortes NUNCA es ambiguo (solo huérfanos y vacíos), y siempre se puede reintentar', async () => {
+  const template = await folder({ versions: ['IFC uno'] })
+  const plan = await planOf(template)
+  const boundaries = await forEachCrashPoint(
+    () => cloneFs(template),
+    adapter => migrate(adapter, plan, { confirmed: plan.migrationId, locks: memoryLocks(), newAttemptId: counter(1000) }),
+    async (fs, at) => {
+      const scan = await scanManifestBackups(readOnly(fs.adapter()))
+      assert.notEqual(scan.verdict, 'ambiguous', `@${at.index} ${at.op}/${at.boundary} ${at.path}: ${scan.notes.join('; ')}`)
+      assert.equal(scan.complete, true)
+      // A second cut, in the retry, leaves it just as sane
+      const result = await migrate(fs.adapter('retry'), plan, { confirmed: plan.migrationId, locks: sharedMemoryLocks(), newAttemptId: counter(3000) })
+      assert.ok(result.ok, `@${at.index}: ${JSON.stringify(result).slice(0, 200)}`)
+      assert.equal((await scanManifestBackups(readOnly(fs.adapter()))).verdict, 'unique')
+    }
+  )
+  assert.ok(boundaries.length > 50)
 })
