@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { composeDeterministic, deterministicGuid, fixtureCases, legacyCompose } from './composeIfcFixture.ts'
 import { withSeededRandom } from './ifcIdentityFixture.ts'
 import { newGuid } from '../ifcGuid.ts'
+import { composeIfcBytes } from './composeIfc.ts'
 import { encodeText } from './ifcSetup.ts'
 
 // P1-04f-1 · F01 — pruebas de CARACTERIZACIÓN de la composición de bytes del guardado IFC (escritas ANTES del refactor).
@@ -80,4 +82,84 @@ test('F01 · con el generador de GlobalId real y semilla la cadena es reproducib
 test('F01 · un IFC sin IfcProject lanza el mismo error y no devuelve nada', () => {
   const bytes = encodeText("ISO-10303-21;\nDATA;\n#1=IFCWALL('x',$,$,$,$,$,$,$);\nENDSEC;\nEND-ISO-10303-21;\n")
   assert.throws(() => legacyCompose({ ifcBytes: bytes, values: { projectName: 'X' }, newGuid: deterministicGuid() }), { message: 'No IfcProject found in the IFC file' })
+})
+
+// ---- F01 · la función compartida frente a la referencia congelada y a los hashes dorados ---------------------------------------------------------------
+
+test('F01 · composeIfcBytes reproduce los hashes dorados de la cadena original en las 33 combinaciones', () => {
+  for (const item of fixtureCases()) {
+    const result = composeDeterministic(composeIfcBytes, item.input)
+    assert.equal(sha(result.data), GOLDEN[item.name][0], item.name)
+    assert.equal(result.data.length, GOLDEN[item.name][1], item.name)
+    assert.equal(result.native, true, item.name)
+  }
+})
+
+test('F01 · composeIfcBytes y la cadena original dan EXACTAMENTE los mismos bytes (comparación byte a byte, no solo por hash)', () => {
+  for (const item of fixtureCases()) {
+    const legacy = composeDeterministic(legacyCompose, item.input)
+    const shared = composeDeterministic(composeIfcBytes, item.input)
+    assert.equal(shared.data.length, legacy.data.length, item.name)
+    assert.equal(Buffer.compare(Buffer.from(shared.data), Buffer.from(legacy.data)), 0, item.name)
+    assert.equal(shared.native, legacy.native, item.name)
+  }
+})
+
+test('F01 · cada grupo cambiado llega al archivo y los no cambiados no se escriben', () => {
+  const text = (name: string) => Buffer.from(composeDeterministic(composeIfcBytes, fixtureCases().find(c => c.name === name)!.input).data).toString('latin1')
+  const all = text('full-catalog+plans+units+views')
+  assert.ok(all.includes('Pset_UniFC_ProjectUnits'))
+  assert.ok(all.includes('Default.400'))
+  const none = text('full-none')
+  assert.equal(none.includes('Pset_UniFC_ProjectUnits'), false, 'las unidades no cambiaron: no se escriben')
+  assert.equal(none.includes('Default.400'), false, 'las vistas no cambiaron: no se escriben')
+})
+
+test('F01 · un grupo vacío es un cambio (catálogo vaciado) y la ausencia del grupo es «sin cambio»', () => {
+  const emptied = composeDeterministic(composeIfcBytes, fixtureCases().find(c => c.name === 'full-catalog-emptied')!.input).data
+  const none = composeDeterministic(composeIfcBytes, fixtureCases().find(c => c.name === 'full-none')!.input).data
+  assert.notEqual(sha(emptied), sha(none))
+  assert.equal(sha(emptied), GOLDEN['full-catalog-emptied'][0])
+})
+
+test('F01 · es pura: no modifica la entrada y mismos datos de entrada dan los mismos bytes', () => {
+  const item = fixtureCases().find(c => c.name === 'full-catalog+plans+units+views')!
+  const before = sha(item.input.ifcBytes)
+  const first = sha(composeDeterministic(composeIfcBytes, item.input).data)
+  const second = sha(composeDeterministic(composeIfcBytes, item.input).data)
+  assert.equal(first, second)
+  assert.equal(sha(item.input.ifcBytes), before, 'composeIfcBytes modificó los bytes de entrada')
+})
+
+test('F01 · con el generador real: con semilla es el MISMO resultado que la cadena original; sin semilla difiere (D21 sigue igual)', () => {
+  const item = fixtureCases().find(c => c.name === 'full-catalog+units')!
+  const seeded = (compose: typeof composeIfcBytes) => withSeededRandom(42, () => sha(compose({ ...item.input, newGuid }).data))
+  assert.equal(seeded(composeIfcBytes), seeded(legacyCompose))
+  assert.notEqual(sha(composeIfcBytes({ ...item.input, newGuid }).data), sha(composeIfcBytes({ ...item.input, newGuid }).data))
+})
+
+test('F01 · los errores son los de los escritores: un IFC sin IfcProject lanza el mismo error y no devuelve nada', () => {
+  const bytes = encodeText("ISO-10303-21;\nDATA;\n#1=IFCWALL('x',$,$,$,$,$,$,$);\nENDSEC;\nEND-ISO-10303-21;\n")
+  const input = { ifcBytes: bytes, values: { projectName: 'X' }, newGuid: deterministicGuid() }
+  assert.throws(() => composeIfcBytes(input), { message: 'No IfcProject found in the IFC file' })
+  assert.throws(() => composeIfcBytes({ ...input, catalog: ['410.0.1'], units: { length: 'm', area: 'm2', volume: 'm3', angle: 'deg' } }), { message: 'No IfcProject found in the IFC file' })
+})
+
+// ---- F14 · el guardado de producción compone SOLO con la función compartida ----------------------------------------------------------------------------
+
+test('F14 · IFCViewer.tsx llama a composeIfcBytes y ya no importa ni llama a los escritores (no hay una segunda copia de la cadena)', () => {
+  const source = readFileSync(new URL('../IFCViewer.tsx', import.meta.url), 'utf8')
+  assert.match(source, /import \{ composeIfcBytes \} from '\.\/projectSetup\/composeIfc'/)
+  assert.equal((source.match(/composeIfcBytes\(/g) ?? []).length, 1)
+  for (const writer of ['writeProject', 'writeCatalog', 'writePlanPlacements', 'writeUnits', 'writeViews']) assert.equal(source.includes(writer), false, writer)
+  // The guard for huge files stays in the caller, before anything is composed
+  assert.match(source, /if \(hugeFile\) \{\s+setDownloadFailed\(true\)\s+return\s+\}/)
+})
+
+test('F14 · el orden de la cadena en composeIfc.ts es el original (project → catalog → plans → units → views) y no lee el reloj ni el azar por su cuenta', () => {
+  const source = readFileSync(new URL('./composeIfc.ts', import.meta.url), 'utf8')
+  const order = ['writeProject(ifcBytes', 'writeCatalog(written.data', 'writePlanPlacements(withCatalog', 'writeUnits(withPlans', 'writeViews(withUnits'].map(needle => source.indexOf(needle))
+  assert.ok(order.every(position => position > 0))
+  assert.deepEqual([...order].sort((a, b) => a - b), order)
+  assert.equal(/Date|Math\.random|crypto|performance/.test(source.replace(/\/\/.*$/gm, '')), false)
 })

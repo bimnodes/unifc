@@ -9,15 +9,14 @@ import { SectionSlider } from './SectionSlider'
 import { ViewCube } from './ViewCube'
 import { newGuid } from './ifcGuid'
 import { condenseForReading, decodeForReading, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
-import { writeProject } from './projectSetup/ifcNativeWrite'
+import { composeIfcBytes } from './projectSetup/composeIfc'
 import { readCatalogSelection } from './projectSetup/ifcCatalog'
-import { readPlanRefs, readProjectId, writePlanPlacements, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
+import { readPlanRefs, readProjectId, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
 import { PlanDialog } from './newProject/underlay/PlanDialog'
 import { askLinked, noteHandle, recallLinked, recallPlan, rememberLinked, rememberPlan, type PlanHandle } from './newProject/underlay/planStore'
 import './newProject/new-project-journey.css'
-import { writeCatalog } from './projectSetup/ifcCatalogWrite'
-import { readUnits, writeUnits } from './projectSetup/ifcUnits'
-import { readViews, writeViews } from './projectSetup/ifcViews'
+import { readUnits } from './projectSetup/ifcUnits'
+import { readViews } from './projectSetup/ifcViews'
 import { DEFAULT_UNITS, sameUnits, type ProjectUnits } from './projectSetup/units'
 import { CATALOG_TREE, catalogLabel, catalogNode, toggleCatalogNode } from './newProject/catalog/hlsk'
 import { readLinkedReference } from './newProject/linkedReference'
@@ -381,16 +380,16 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         if (base !== safeFileName(title)) values = { ...setup, projectName: base }
       }
 
-      const written = writeProject(ifcBytes, values, newGuid)
-      const native = written.native
-      // The catalog groups are rewritten only when the choice changed, so other files are left as they are
-      const withCatalog = catalogChanged ? writeCatalog(written.data, catalog) : written.data
-      // The scale and position set in the viewer are written into the plan references
-      const withPlans = planDirty ? writePlanPlacements(withCatalog, planChanges) : withCatalog
-      // The units are rewritten only when they changed
-      const withUnits = unitsChanged ? writeUnits(withPlans, units, newGuid) : withPlans
-      // The view settings are rewritten only when they changed
-      const data = viewsChanged ? writeViews(withUnits, viewConfig, newGuid) : withUnits
+      // The same bytes wherever they are needed: the composition lives in projectSetup/composeIfc.ts (P1-04f-1)
+      const { data, native } = composeIfcBytes({
+        ifcBytes,
+        values,
+        catalog: catalogChanged ? catalog : undefined,
+        plans: planDirty ? planChanges : undefined,
+        units: unitsChanged ? units : undefined,
+        views: viewsChanged ? viewConfig : undefined,
+        newGuid,
+      })
 
       if (mode === 'download') {
         const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
