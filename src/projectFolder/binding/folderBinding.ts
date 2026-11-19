@@ -30,7 +30,7 @@ import { bestLocks, type LockProvider } from '../storage/locks.ts'
 import { readOnly } from '../storage/readOnly.ts'
 import { recover, type RecoverMode, type RecoverReport } from '../storage/recover.ts'
 import { createVersionStore } from '../storage/versionStore.ts'
-import { adoptBinding, decideBinding, type BindingDecision } from './bindingPolicy.ts'
+import { adoptBinding, decideBinding, sameEntry, type BindingDecision } from './bindingPolicy.ts'
 import type { BindingRecord, BindingStore } from './bindingStore.ts'
 import { newIdentity } from './identity.ts'
 import { MANIFEST_MAX_BYTES, checkManifest, classifyManifest, encodeManifestV2, type ManifestKind } from './manifest.ts'
@@ -169,6 +169,20 @@ const no = (status: string, extra: Partial<OpResult> = {}): OpResult => ({ ok: f
 
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : '')
 
+// The registry says the binding this operation was working with is no longer the one in force
+class BindingRevoked extends Error {
+  readonly code: string
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
+}
+
+// What the registry of THIS browser profile serializes between tabs: whoever changes which folder a project uses, and whoever records what was last seen in it.
+// It is ordered AFTER the head lock of an instance (a save takes head, then this one; an adoption takes only this one), so the two cannot wait for each other.
+// It reaches the tabs of one profile only: between profiles or computers there is no registry in common and no exclusion.
+const bindingLockKey = (projectId: string) => `unifc:project:${projectId}:binding`
+
 export function createFolderBinding(options: FolderBindingOptions): FolderBinding {
   const store = options.store
   const locks = options.locks ?? bestLocks()
@@ -260,6 +274,24 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     return { ok: true, kind: classifyManifest(read.value) }
   }
 
+  // Anything in `unifc/` beyond an empty manifest (what an interrupted creation leaves) and the operating system's own litter is a sign of earlier use
+  const IGNORABLE = new Set(['.DS_Store', 'desktop.ini', 'Thumbs.db'])
+  async function signsOfUse(adapter: StorageAdapter): Promise<{ ok: true; names: string[] } | { ok: false }> {
+    const listed = await adapter.list('')
+    if (!listed.ok) return { ok: false }
+    const names: string[] = []
+    for (const entry of listed.value) {
+      if (IGNORABLE.has(entry.name)) continue
+      if (entry.name === MANIFEST_PATH && entry.kind === 'file') {
+        // Only an EMPTY manifest is the leftover of an interrupted creation; one with content is a manifest (a format that is read elsewhere)
+        const sized = await adapter.size(MANIFEST_PATH)
+        if (sized.ok && sized.value === 0) continue
+      }
+      names.push(entry.name)
+    }
+    return { ok: true, names }
+  }
+
   const headOf = (report: RecoverReport): HeadSummary | null => {
     if (report.head.state !== 'official' || report.head.commitId === null || report.head.generation === null) return null
     const version = report.versions.find(item => item.commitId === report.head.commitId)
@@ -287,12 +319,48 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     return { reason: 'other-writer', head, writers: [...new Set(after)], confirmed: false }
   }
 
+  // Is this binding still the one in force, and is its handle THIS folder? Anything that cannot be proven blocks (never "probably").
+  async function bindingHolds(projectId: string, instanceId: string, dir: DirHandle): Promise<{ ok: true; record: BindingRecord } | { ok: false; code: string }> {
+    const got = await store.get(projectId, instanceId)
+    if (!got.ok) return { ok: false, code: `store-${got.code}` }
+    const record = got.value
+    if (!record) return { ok: false, code: 'binding-removed' }
+    if (!record.active) return { ok: false, code: 'binding-replaced' }
+    const compared = await sameEntry(record.handle, dir as never)
+    if (!compared.comparable) return { ok: false, code: 'handle-not-comparable' }
+    if (!compared.same) return { ok: false, code: 'handle-replaced' }
+    return { ok: true, record }
+  }
+
+  // What stops a write after a whole-chain diagnosis: incomplete, repair blockers, a HEAD that is not official, a pending commit of another writer
+  function chainBlockers(report: RecoverReport, clientId: string | null): string[] {
+    const blockers = [...report.repairBlockers]
+    if (!report.complete && !blockers.includes('incomplete')) blockers.push('incomplete')
+    // HEAD must be official (or none): a damaged or ambiguous HEAD is repaired by `repair`, not written over. The one exception is the interrupted first
+    // save of THIS browser, which the same content finishes.
+    if (report.head.state === 'unknown') {
+      const own = report.head.reason === 'no-valid-head' && report.versions.length === 1 && report.versions[0].clientId !== null && report.versions[0].clientId === clientId
+      if (!own) blockers.push(`head-${report.head.reason}`)
+    }
+    // A pending commit of ANOTHER writer is never continued (it may be in progress in another browser)
+    for (const pending of report.head.pending) {
+      const writer = report.versions.find(version => version.commitId === pending.id)?.clientId ?? null
+      if (writer === null || writer !== clientId) {
+        blockers.push('foreign-pending')
+        break
+      }
+    }
+    return blockers
+  }
+
   // The checks of §6.2, in order, from the handle to HEAD. Returns the state it ends in; `connected` or `advanced-by-other` mean a save may follow.
   async function verify(token: Token, entry: Entry, dir: DirHandle, registered: BindingRecord, clientId: string | null, announce: boolean): Promise<{ state: FolderState; report: RecoverReport | null }> {
     const projectId = token.projectId
-    // What this browser last saw is read FRESH from the registry: another tab of the same profile may have saved since this record was loaded
-    const fresh = await store.get(projectId, registered.instanceId)
-    const record = fresh.ok && fresh.value ? fresh.value : registered
+    // The registry is read FRESH, and the binding must still be the one in force for THIS folder: another tab of the profile may have replaced it, removed it or
+    // pointed it at another physical copy since this record was loaded. A registry that cannot be read is not "the old record is fine": it blocks.
+    const held = await bindingHolds(projectId, registered.instanceId, dir)
+    if (!held.ok) return { state: { ...IDLE, folderName: registered.folderName, instanceId: registered.instanceId, phase: 'blocked', blockers: [held.code], reason: held.code }, report: null }
+    const record = held.record
     entry.record = record
     const base = { folderName: record.folderName, instanceId: record.instanceId }
     const out = (state: Partial<FolderState> & { phase: Phase }, report: RecoverReport | null = null) => ({ state: { ...IDLE, ...base, ...state }, report })
@@ -325,22 +393,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     const chain = await recover(readOnly(adapter), { projectId, mode: 'chain', signal: token.controller.signal })
     if (!chain.ok) return out({ phase: 'idle', reason: chain.code })
     const report = chain.report
-    const blockers = [...report.repairBlockers]
-    if (!report.complete && !blockers.includes('incomplete')) blockers.push('incomplete')
-    // HEAD must be official (or none): a damaged or ambiguous HEAD is repaired by `repair`, not written over. The one exception is the interrupted first
-    // save of THIS browser, which the same content finishes.
-    if (report.head.state === 'unknown') {
-      const own = report.head.reason === 'no-valid-head' && report.versions.length === 1 && report.versions[0].clientId !== null && report.versions[0].clientId === clientId
-      if (!own) blockers.push(`head-${report.head.reason}`)
-    }
-    // A pending commit of ANOTHER writer is never continued (it may be in progress in another browser)
-    for (const pending of report.head.pending) {
-      const writer = report.versions.find(version => version.commitId === pending.id)?.clientId ?? null
-      if (writer === null || writer !== clientId) {
-        blockers.push('foreign-pending')
-        break
-      }
-    }
+    const blockers = chainBlockers(report, clientId)
     if (blockers.length > 0) return out({ phase: 'blocked', blockers, head: headOf(report), reason: blockers[0] }, report)
 
     // 7: HEAD against what this browser last saw
@@ -383,7 +436,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     }
     // A folder this very call created with a fresh identity, and no other binding to replace: the person's choice of the folder is the confirmation
     if (createdNow && decision.kind === 'unknown-instance') {
-      const adopted = await adoptBinding(store, decision, { confirmed: true, now })
+      const adopted = await locks.run(bindingLockKey(projectId), () => adoptBinding(store, decision, { confirmed: true, now }))
       if (!adopted.ok) {
         show(token, entry, { phase: 'failed', folderName, reason: adopted.code })
         return
@@ -519,12 +572,21 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         return settle(token, no(read.code === 'denied' ? 'denied' : 'unavailable'))
       }
 
-      // A manifest-less (or empty, with no backups anywhere) `unifc/` is a NEW folder: it gets a format 2 manifest with a fresh identity
+      // A manifest-less (or empty, with no backups anywhere) `unifc/` is NOT proof of a new folder: HEAD, commits, blobs or backups beside it say it was used
+      // (a lost or emptied manifest, an interrupted creation, a copy that lost it). A new identity is written ONLY over a folder with no sign of earlier use;
+      // otherwise nothing is written, and the person is told why.
       let createdNow = false
       if (read.kind.kind === 'absent' || read.kind.kind === 'empty') {
         const backups = read.kind.kind === 'empty' ? await scanManifestBackups(readOnly(adapter)) : null
         const restorable = backups !== null && (backups.candidates.length > 0 || backups.verdict !== 'none')
         if (!restorable) {
+          const used = await signsOfUse(adapter)
+          if (!alive(token)) return settle(token, no('stale'))
+          if (!used.ok || used.names.length > 0) {
+            const reason = used.ok ? 'existing-storage' : 'storage-unverified'
+            show(token, entry, { phase: 'blocked', reason, blockers: [reason], folderName: dir.name, message: used.ok ? `unifc/ has data (${used.names.slice(0, 5).join(', ')}) but no usable manifest: no identity was created` : 'unifc/ could not be inspected: no identity was created' })
+            return settle(token, no('blocked', { code: reason, message: 'the folder has signs of earlier use and no verifiable manifest: nothing was written', data: { entries: used.ok ? used.names : [] } }))
+          }
           if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before the manifest was written' }))
           const bytes = encodeManifestV2({ createdAt: now(), instanceId: newInstanceId(), projectId })
           const written = read.kind.kind === 'absent' ? await adapter.createIfAbsent(MANIFEST_PATH, bytes) : await adapter.writeAtomic(MANIFEST_PATH, bytes)
@@ -592,34 +654,79 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
 
   // ---- adoption ---------------------------------------------------------------------------------------------------------------------------------
 
+  // Nothing of the registry changes until the CANDIDATE folder has been checked, in this order: the person confirmed; the manifest on disk is still the one the
+  // decision was made from (project and instance included); permission; the whole chain, complete and verified, with no repair blockers and no pending commit of
+  // another writer; the witness is still valid; and only then, under the registry lock, the decision is evaluated again against the registry (`adoptBinding`)
+  // and the binding changes. Whatever fails leaves the previous binding exactly as it was.
   async function confirmAdoption(projectId: string, opts: { confirmed: boolean }): Promise<OpResult> {
     if (busy.has(projectId)) return no('busy')
     const entry = entryOf(projectId)
     const decision = entry.decision
     if (!decision || entry.state.phase !== 'needs-adoption') return no('nothing-to-adopt')
+    if (opts.confirmed !== true) return no('not-confirmed', { code: 'not-confirmed' })
     const token = begin(projectId, 'adopt')
     if (!token) return no('busy')
     try {
-      const adopted = await adoptBinding(store, decision, { confirmed: opts.confirmed === true, now })
+      const candidate = decision.input.selected as unknown as DirHandle
+      const folderName = candidate.name
+      const refuse = (status: string, code: string, message: string, phase?: Phase, blockers: string[] = []): OpResult => {
+        if (phase) {
+          // The candidate is not bound: the controller keeps holding the folder of the binding that is still in force
+          if (entry.record) entry.dir = entry.record.handle as unknown as DirHandle
+          show(token, entry, { phase, reason: code, blockers, folderName, message })
+        }
+        return settle(token, no(status, { code, message }))
+      }
+      const expected = decision.input.manifest
+      // 1. The manifest on disk, read again: it must be exactly what the person decided on (same classification, so same project and same instance)
+      const adapter = createAdapter(candidate)
+      const sameManifest = async (): Promise<'same' | 'changed' | 'unreadable'> => {
+        const read = await readManifest(adapter)
+        if (!read.ok) return 'unreadable'
+        return JSON.stringify(read.kind) === JSON.stringify(expected) ? 'same' : 'changed'
+      }
+      const first = await sameManifest()
+      if (!alive(token)) return settle(token, no('stale'))
+      if (first !== 'same') {
+        entry.decision = null
+        return refuse(first === 'changed' ? 'stale-decision' : 'unavailable', first === 'changed' ? 'manifest-changed' : 'manifest-unreadable', first === 'changed' ? 'the manifest changed since it was chosen: nothing was adopted' : 'the manifest could not be read: nothing was adopted', first === 'changed' ? 'failed' : 'unavailable')
+      }
+      // 2. Permission and availability of the candidate
+      const permission = await queryWrite(candidate)
+      if (!alive(token)) return settle(token, no('stale'))
+      if (permission !== 'granted') return refuse(permission === 'denied' ? 'denied' : 'needs-permission', permission, 'the permission is not granted: nothing was adopted (the confirmation can be repeated once it is)')
+      // 3. The whole chain of the candidate: complete, verified, no blockers (a fork, a damaged HEAD, an incomplete diagnosis, a pending commit of another writer)
+      const clientId = await clientIdOf()
+      const chain = await recover(readOnly(adapter), { projectId, mode: 'chain', signal: token.controller.signal })
+      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed during the diagnosis: nothing was adopted' }))
+      if (!chain.ok) return refuse('blocked', chain.code, 'the folder could not be diagnosed: nothing was adopted', 'blocked', [chain.code])
+      const blockers = chainBlockers(chain.report, clientId)
+      if (blockers.length > 0) {
+        entry.decision = null
+        return refuse('blocked', blockers[0], `the folder cannot be adopted (${blockers.join(', ')}): the previous binding stays`, 'blocked', blockers)
+      }
+      // 4. The witness, and the manifest once more right before the registry changes
+      if ((await sameManifest()) !== 'same') {
+        entry.decision = null
+        return refuse('stale-decision', 'manifest-changed', 'the manifest changed during the checks: nothing was adopted', 'failed')
+      }
+      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
+      // 5. Only now the binding changes, under the registry lock, if the decision still holds against the registry as it is NOW
+      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now }) : Promise.resolve(null)))
+      if (adopted === null) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
       if (!adopted.ok) {
-        // Not confirmed: nothing changed. Obsolete: the registry moved on; start again from `choose` or `open`.
+        // Obsolete: the registry moved on; start again from `choose` or `open`.
         if (adopted.code === 'stale-decision') {
           entry.decision = null
           show(token, entry, { phase: 'failed', reason: 'stale-decision', folderName: entry.state.folderName })
         }
-        return settle(token, no(adopted.code === 'not-confirmed' ? 'not-confirmed' : adopted.code === 'stale-decision' ? 'stale-decision' : 'failed', { code: adopted.code }))
+        return settle(token, no(adopted.code === 'stale-decision' ? 'stale-decision' : 'failed', { code: adopted.code }))
       }
       entry.record = adopted.record
       entry.decision = null
       entry.confirmation = null
-      const dir = adopted.record.handle as unknown as DirHandle
-      entry.dir = dir
-      const permission = await queryWrite(dir)
-      if (permission !== 'granted') {
-        show(token, entry, { phase: permissionPhase(permission), reason: permission, folderName: adopted.record.folderName, instanceId: adopted.record.instanceId })
-        return settle(token, ok('adopted', { data: { permission } }))
-      }
-      const verified = await verify(token, entry, dir, adopted.record, await clientIdOf(), true)
+      entry.dir = candidate
+      const verified = await verify(token, entry, candidate, adopted.record, clientId, true)
       show(token, entry, verified.state)
       return settle(token, ok('adopted', { data: { phase: verified.state.phase } }))
     } finally {
@@ -762,6 +869,8 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       }
       const verified = await verify(token, entry, dir, record, clientId, false)
       if (!alive(token)) return settle(token, no('stale', { message: 'the project changed during verification: nothing was written' }))
+      // The binding verification just used (fresh from the registry, and proven to be this folder's): the write is only allowed while it is still the one in force
+      const verifiedRecord = entry.record ?? record
       const phaseNow = verified.state.phase
       if (phaseNow !== 'connected' && phaseNow !== 'advanced-by-other') {
         show(token, entry, verified.state)
@@ -781,27 +890,64 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
 
       // 4. The save. `expectedHead` makes the version store compare HEAD again, under its own lock, and stop if it moved.
       if (!alive(token)) return settle(token, no('stale', { message: 'the project changed: nothing was written' }))
+      // Inside the head lock, and holding the registry lock for the whole write, the binding is checked ONE MORE TIME: if another tab of this profile replaced it
+      // (another instance, or another physical copy of this one) or removed it, nothing is written. The adoption takes the same registry lock, so it waits for the write.
+      const headKey = `unifc:${record.instanceId}:head`
+      const guarded: LockProvider = {
+        kind: locks.kind,
+        run: <T>(key: string, work: () => Promise<T>): Promise<T> =>
+          key !== headKey
+            ? locks.run(key, work)
+            : locks.run(key, () =>
+                locks.run(bindingLockKey(projectId), async () => {
+                  const held = await bindingHolds(projectId, record.instanceId, dir)
+                  if (!held.ok) throw new BindingRevoked(held.code)
+                  if (held.record.boundAt !== verifiedRecord.boundAt) throw new BindingRevoked('binding-replaced')
+                  return work()
+                })
+              ),
+      }
       const versions = createVersionStore(createAdapter(dir), {
         blobs: createBlobStore(createAdapter(dir), { locks, lockKey: `unifc:${record.instanceId}:blobs`, maxBytes }),
-        locks,
+        locks: guarded,
         lockKey: `unifc:${record.instanceId}`,
         appVersion,
         identity: { instanceId: record.instanceId, clientId },
       })
-      const saved = await versions.save({ projectId, bytes, expectedHead: head ? head.commitId : null, signal: token.controller.signal })
+      let saved: Awaited<ReturnType<typeof versions.save>>
+      try {
+        saved = await versions.save({ projectId, bytes, expectedHead: head ? head.commitId : null, signal: token.controller.signal })
+      } catch (error) {
+        if (!(error instanceof BindingRevoked)) throw error
+        entry.confirmation = null
+        show(token, entry, { phase: 'blocked', reason: error.code, blockers: [error.code], folderName: record.folderName, instanceId: record.instanceId, message: 'the binding of this folder is no longer the one in force: nothing was written' })
+        return settle(token, no('blocked', { code: error.code, message: 'the binding changed before the write: nothing was written', data: { blockers: [error.code] } }))
+      }
 
       // 5. What the version store says is believed exactly as far as it goes
       if (saved.ok) {
         // `saved` and `unchanged` are verified (HEAD, commit and blob read back): ONLY now does `lastSeen` move, and it is read fresh from the registry
         const writer = saved.status === 'saved' ? clientId : (head?.clientId ?? null)
-        const stored = await store.get(projectId, record.instanceId)
-        const fresh = stored.ok && stored.value ? stored.value : record
-        const updated: BindingRecord = { ...fresh, lastSeen: { generation: saved.generation, commitId: saved.commitId, clientId: writer } }
-        await store.put(updated)
-        entry.record = { ...updated, active: fresh.active }
+        const seen = { generation: saved.generation, commitId: saved.commitId, clientId: writer }
+        // The registry is changed under its lock and ONLY if the binding is still the one in force for this folder; its answer is believed exactly as far as it goes
+        const persisted = await locks.run(bindingLockKey(projectId), async (): Promise<{ ok: true; record: BindingRecord } | { ok: false; code: string }> => {
+          const held = await bindingHolds(projectId, record.instanceId, dir)
+          if (!held.ok) return held
+          const updated: BindingRecord = { ...held.record, lastSeen: seen }
+          const put = await store.put(updated)
+          return put.ok ? { ok: true, record: updated } : { ok: false, code: `store-${put.code}` }
+        })
         entry.confirmation = null
-        show(token, entry, { phase: 'connected', folderName: record.folderName, instanceId: record.instanceId, head: { generation: saved.generation, commitId: saved.commitId, clientId: writer, instanceId: record.instanceId }, chainVerified: true })
-        return settle(token, ok(saved.status, { data: { generation: saved.generation, commitId: saved.commitId, recoveredAfterError: saved.recoveredAfterError } }))
+        const data = { generation: saved.generation, commitId: saved.commitId, recoveredAfterError: saved.recoveredAfterError, lastSeenPersisted: persisted.ok }
+        const newHead = { generation: saved.generation, commitId: saved.commitId, clientId: writer, instanceId: record.instanceId }
+        if (persisted.ok) {
+          entry.record = persisted.record
+          show(token, entry, { phase: 'connected', folderName: record.folderName, instanceId: record.instanceId, head: newHead, chainVerified: true })
+          return settle(token, ok(saved.status, { data }))
+        }
+        // The version IS saved (verified in the folder), but what this browser remembers of it was NOT updated: it is said, never presented as persisted
+        show(token, entry, { phase: 'connected', folderName: record.folderName, instanceId: record.instanceId, head: newHead, chainVerified: true, message: `the version was saved but the registry was not updated (${persisted.code})` })
+        return settle(token, ok(saved.status, { code: 'registry-not-updated', message: `the version is saved, but this browser could not record it (${persisted.code}); the next opening will compare HEAD again`, data: { ...data, registry: persisted.code } }))
       }
 
       // Not saved: `lastSeen` stays exactly as it was. Then the folder is looked at again, so the screen shows what is true.

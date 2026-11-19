@@ -289,6 +289,16 @@ test('E06 · el mismo proyecto vuelve a elegir con el selector anterior aún abi
 
 // ---- E07 · the project changes during preparation, migration and save --------------------------------------------------------------------
 
+// What a path in the folder is a step of (a write of one kind never leads to a write of another after the project changed)
+function stepKind(path: string): string {
+  if (/\/plan\.[^/]+\.json$/.test(path)) return 'journal'
+  if (/\.bak$/.test(path)) return 'backup'
+  if (/\/result\.[^/]+\.json$/.test(path)) return 'result'
+  if (path === 'unifc.json') return 'manifest'
+  if (path === 'unifc.json.v1') return 'copy'
+  return path.split('/')[0]
+}
+
 async function opsOf(run: (b: Browser) => Promise<unknown>, prepare: () => Promise<Browser>): Promise<number> {
   const b = await prepare()
   const start = b.controls.log.length
@@ -338,8 +348,15 @@ test('E07 · cambiar de proyecto en CADA operación de la preparación, la migra
       const after = b.controls.log.slice(start).filter(op => op.index - start > nth)
       // The committing write (the one that replaces the manifest or publishes HEAD) never starts after the project changed
       assert.equal(after.filter(op => op.name === 'writeAtomic').length, 0, `${label}: a committing write started after the change`)
-      // At most the step already in flight (a journal and its backup, or one file) is finished
-      assert.ok(after.filter(op => op.name === 'createIfAbsent').length <= 2, `${label}: ${after.filter(op => op.name === 'createIfAbsent').length} new files after the change`)
+      // The step that was in flight when the project changed (the call at index `nth`) may be finished: a blob being stored, a journal being written. NO
+      // step of ANOTHER kind begins afterwards: not a backup after its journal, not a commit after a blob, never HEAD or the manifest. The one exception is the
+      // record of the outcome of a migration whose manifest write had already begun (`result.<attempt>.json`): it documents what happened and changes nothing.
+      const started = b.controls.log.slice(start)[nth - 1]
+      const kindOfStep = started ? stepKind(started.path) : null
+      const newWrites = after.filter(op => WRITES.includes(op.name) && stepKind(op.path) !== 'result')
+      const foreign = newWrites.filter(op => stepKind(op.path) !== kindOfStep)
+      assert.equal(foreign.length, 0, `${label}: a new step began after the change: ${foreign.map(op => `${op.name} ${op.path}`).join(', ')} (in flight: ${started?.name} ${started?.path})`)
+      assert.ok(newWrites.length <= 1, `${label}: ${newWrites.length} writes of the step in flight`)
       assert.ok(!shown.includes('working'), `${label}: "working" was shown in another project`)
       assert.notEqual(b.binding.getState(PROJECT).phase, 'working', label)
       if (nth <= total) assert.equal(result.stale, true, `${label}: the result must say it is obsolete`)
@@ -1200,4 +1217,482 @@ test('E07 · un guardado cuyo proyecto cambia pero que termina verificado «save
   assert.equal((await lastSeenOf(w.store))?.generation, 1)
   assert.equal(w.binding.getState(OTHER).phase, 'idle')
   assert.notEqual(w.binding.getState(PROJECT).phase, 'working')
+})
+
+// ======================================================================================================================================
+// Primera auditoría independiente del PR #90 (P1-04e-3): cuatro defectos de los límites de seguridad del controlador
+// ======================================================================================================================================
+
+// The whole tree of a folder as text: names and bytes. Two equal snapshots mean nothing was written, created or removed.
+function snapshot(dir: FakeDir, prefix = ''): string[] {
+  const out: string[] = []
+  for (const [name, child] of [...dir.children].sort(([a], [b]) => a.localeCompare(b))) {
+    if (child instanceof FakeDir) out.push(`${prefix}${name}/`, ...snapshot(child, `${prefix}${name}/`))
+    else out.push(`${prefix}${name}=${new TextDecoder().decode(child.content)}`)
+  }
+  return out
+}
+const registry = async (store: BindingStore) => {
+  const listed = await store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  return listed.value.map(record => ({ ...record, handle: record.handle.name }))
+}
+const sameHandles = async (store: BindingStore) => {
+  const listed = await store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  return listed.value.map(record => record.handle)
+}
+
+// Another folder of the same project with ITS OWN identity, ready to be chosen by `tab`'s browser (same registry, same locks: another tab of the profile)
+async function otherInstanceFolder(tab: Browser, locks: LockProvider, prepare?: (b: Browser) => Promise<void>): Promise<{ other: Browser; root: FakeDir; faults: Faults }> {
+  const faults: Faults = {}
+  const root = new FakeDir('otra', faults)
+  const prep = browser(root, faults, { instances: ids('e') })
+  await bound(prep)
+  await prepare?.(prep)
+  const other = browser(root, faults, { clientId: tab.clientId, store: tab.store, locks, pick: async () => ({ ok: true, root: asDir(root) }) })
+  return { other, root, faults }
+}
+
+// A physical copy (same manifest, same identity) of the `unifc/` folder of `original`
+async function physicalCopy(original: FakeDir): Promise<{ root: FakeDir; faults: Faults; dir: FakeDir }> {
+  const faults: Faults = {}
+  const root = new FakeDir('copia', faults)
+  const dir = (await root.getDirectoryHandle('unifc', { create: true })) as unknown as FakeDir
+  const clone = (from: FakeDir, to: FakeDir) => {
+    for (const [name, child] of from.children) {
+      if (child instanceof FakeDir) {
+        const sub = new FakeDir(name, faults)
+        to.children.set(name, sub)
+        clone(child, sub)
+      } else to.children.set(name, new (child.constructor as new (content: Uint8Array) => never)(Uint8Array.from(child.content)))
+    }
+  }
+  clone(original, dir)
+  return { root, faults, dir }
+}
+
+// ---- 1 · un vínculo obsoleto no guarda --------------------------------------------------------------------------------------------------------
+
+test('A1 · la pestaña B sustituye el vínculo activo por OTRA instancia; la pestaña A, aún conectada, no guarda: «blocked», sin escribir y con lastSeen intacto', async () => {
+  const locks = sharedMemoryLocks()
+  const a = world({ locks })
+  await bound(a)
+  ok(await a.binding.save(PROJECT, IFC('uno')))
+  const seenBefore = await lastSeenOf(a.store)
+  const folderBefore = snapshot(unifc(a.root))
+
+  const { other: b } = await otherInstanceFolder(a, locks)
+  ok(await b.binding.choose(PROJECT))
+  assert.equal(phaseOf(b), 'needs-adoption')
+  ok(await b.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  assert.equal((await recordOf(a.store)).instanceId.startsWith('e'), true, 'B is the active binding now')
+
+  assert.equal(phaseOf(a), 'connected', 'A does not know yet')
+  const mark = a.controls.log.length
+  const result = await a.binding.save(PROJECT, IFC('dos'))
+  assert.deepEqual([result.ok, result.status, result.code], [false, 'blocked', 'binding-replaced'])
+  assert.equal(writes(a.controls, mark).length, 0, 'not one write')
+  assert.deepEqual(snapshot(unifc(a.root)), folderBefore, 'the folder of A is exactly as it was')
+  assert.equal(phaseOf(a), 'blocked')
+  // The instance of A is still registered, inactive, and what was seen of it did not change
+  const listed = await a.store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  const old = listed.value.find(record => !record.active)
+  assert.deepEqual(old?.lastSeen, seenBefore)
+})
+
+test('A2 · la pestaña B adopta una COPIA física de A con el MISMO instanceId (sustituye el handle): A no guarda en el original ni toca el lastSeen de la copia', async () => {
+  const locks = sharedMemoryLocks()
+  const a = world({ locks })
+  await bound(a)
+  ok(await a.binding.save(PROJECT, IFC('uno')))
+  const original = unifc(a.root)
+  const copy = await physicalCopy(original)
+  const copyBefore = snapshot(copy.dir)
+  const originalBefore = snapshot(original)
+
+  const b = browser(copy.root, copy.faults, { clientId: a.clientId, store: a.store, locks, pick: async () => ({ ok: true, root: asDir(copy.root) }) })
+  ok(await b.binding.choose(PROJECT))
+  assert.equal(b.binding.getState(PROJECT).reason, 'duplicate-instance')
+  ok(await b.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const adopted = await recordOf(a.store)
+  assert.equal(adopted.handle, copy.dir as unknown as typeof adopted.handle, 'the registry points to the copy')
+  assert.equal(adopted.lastSeen, null)
+  const copyAfterAdoption = snapshot(copy.dir)
+  assert.deepEqual(copyAfterAdoption, copyBefore, 'adopting wrote nothing in the copy')
+
+  const mark = a.controls.log.length
+  const result = await a.binding.save(PROJECT, IFC('dos'))
+  assert.deepEqual([result.ok, result.status, result.code], [false, 'blocked', 'handle-replaced'])
+  assert.equal(writes(a.controls, mark).length, 0)
+  assert.deepEqual(snapshot(original), originalBefore, 'the original was not written')
+  assert.deepEqual(snapshot(copy.dir), copyBefore, 'the copy was not written')
+  assert.equal((await recordOf(a.store)).lastSeen, null, 'the lastSeen of the copy was not updated by A')
+  assert.equal((await recordOf(a.store)).handle, copy.dir as unknown as typeof adopted.handle)
+})
+
+test('A3 · el vínculo se sustituye justo antes de la escritura: quien toma primero el cerrojo del registro decide, y un guardado rechazado no escribe nada', async () => {
+  for (const replaceIt of [true, false]) {
+    const locks = sharedMemoryLocks()
+    const a = world({ locks })
+    await bound(a)
+    const { other: b } = await otherInstanceFolder(a, locks)
+    ok(await b.binding.choose(PROJECT))
+    const base = a.controls.created
+    let adoption: Promise<OpResult> | null = null
+    a.controls.hook = op => {
+      // 1 adapter for the verification, 2 for the version store: from the third on, A is inside its save
+      if (replaceIt && adoption === null && a.controls.created - base >= 3 && op.name !== 'list') adoption = b.binding.confirmAdoption(PROJECT, { confirmed: true })
+    }
+    const mark = a.controls.log.length
+    const result = await a.binding.save(PROJECT, IFC('uno'))
+    a.controls.hook = undefined
+    if (adoption) await adoption
+    if (!replaceIt) {
+      assert.equal(result.status, 'saved')
+      continue
+    }
+    if (result.ok) assert.ok(writes(a.controls, mark).length > 0)
+    else assert.equal(writes(a.controls, mark).length, 0, 'a refused save wrote nothing')
+  }
+})
+
+test('A4 · la adopción de B espera al guardado de A (mismo cerrojo del registro): A termina su escritura bajo un vínculo vigente, B adopta después, y A dice que NO pudo actualizar el registro', async () => {
+  const locks = sharedMemoryLocks()
+  const a = world({ locks })
+  await bound(a)
+  const { other: b } = await otherInstanceFolder(a, locks)
+  ok(await b.binding.choose(PROJECT))
+
+  let reached!: () => void
+  const atWrite = new Promise<void>(resolve => (reached = resolve))
+  let release!: () => void
+  const gate = new Promise<void>(resolve => (release = resolve))
+  a.controls.hook = async op => {
+    if (op.name === 'createIfAbsent') {
+      a.controls.hook = undefined
+      reached()
+      await gate
+    }
+  }
+  const saving = a.binding.save(PROJECT, IFC('uno'))
+  await atWrite
+  // A is inside its write; B tries to change which folder the project uses
+  const adopting = b.binding.confirmAdoption(PROJECT, { confirmed: true })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal((await recordOf(a.store)).instanceId.startsWith('a'), true, 'the registry did not change while A was writing')
+  release()
+  const [saved, adoption] = await Promise.all([saving, adopting])
+
+  assert.equal(saved.ok, true, JSON.stringify(saved))
+  assert.equal(saved.status, 'saved')
+  // The registry was not updated and A says so: it never presents it as persisted
+  assert.equal(saved.code, 'registry-not-updated')
+  assert.equal(saved.data?.lastSeenPersisted, false)
+  assert.equal(adoption.ok, true, JSON.stringify(adoption))
+  assert.equal((await recordOf(a.store)).instanceId.startsWith('e'), true)
+  const listed = await a.store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  assert.equal(listed.value.find(record => record.instanceId.startsWith('a'))?.lastSeen, null, 'nothing was recorded for the replaced binding')
+})
+
+test('A5 · un fallo del registro tras un guardado verificado no se oculta: «saved» con code registry-not-updated, lastSeenPersisted=false y lastSeen intacto; si leer el registro falla, no se guarda', async () => {
+  const base = createMemoryBindingStore({ newId: () => 'c1'.repeat(16) })
+  let failPut = false
+  let failGet = false
+  const store: BindingStore = {
+    ...base,
+    put: record => (failPut ? Promise.resolve({ ok: false, code: 'failed' } as const) : base.put(record)),
+    get: (project, instance) => (failGet ? Promise.resolve({ ok: false, code: 'failed' } as const) : base.get(project, instance)),
+  }
+  const faults: Faults = {}
+  const w = browser(new FakeDir('elegida', faults), faults, { store })
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const seen = await lastSeenOf(store)
+
+  failPut = true
+  const result = await w.binding.save(PROJECT, IFC('dos'))
+  assert.equal(result.ok, true, 'the version IS in the folder')
+  assert.equal(result.status, 'saved')
+  assert.equal(result.code, 'registry-not-updated')
+  assert.equal(result.data?.lastSeenPersisted, false)
+  assert.match(String(result.message), /could not record it/)
+  assert.deepEqual(await lastSeenOf(store), seen, 'lastSeen is exactly what it was')
+  assert.match(w.binding.getState(PROJECT).message ?? '', /registry was not updated/)
+  failPut = false
+
+  // The registry cannot be READ: the old record is not used silently
+  failGet = true
+  const mark = w.controls.log.length
+  const blocked = await w.binding.save(PROJECT, IFC('tres'))
+  assert.deepEqual([blocked.ok, blocked.status, blocked.code], [false, 'blocked', 'store-failed'])
+  assert.equal(writes(w.controls, mark).length, 0)
+})
+
+// ---- 2 · no adoptar antes de verificar ------------------------------------------------------------------------------------------------------
+
+async function adoptionOf(prepare: (b: Browser) => Promise<void>, tweak?: (other: Browser) => void) {
+  const locks = sharedMemoryLocks()
+  const a = world({ locks })
+  await bound(a)
+  ok(await a.binding.save(PROJECT, IFC('uno')))
+  const { other, root } = await otherInstanceFolder(a, locks, prepare)
+  ok(await other.binding.choose(PROJECT))
+  assert.equal(phaseOf(other), 'needs-adoption')
+  tweak?.(other)
+  const before = await registry(a.store)
+  const handles = await sameHandles(a.store)
+  const folderBefore = snapshot(root)
+  const mark = other.controls.log.length
+  return {
+    a,
+    other,
+    root,
+    async expectUntouched(result: OpResult, status: string) {
+      assert.equal(result.ok, false, JSON.stringify(result))
+      assert.equal(result.status, status, JSON.stringify(result))
+      assert.deepEqual(await registry(a.store), before, 'the registry is exactly as it was')
+      assert.deepEqual(await sameHandles(a.store), handles)
+      assert.equal(writes(other.controls, mark).length, 0, 'the candidate was not written')
+      assert.deepEqual(snapshot(root), folderBefore)
+      const active = await recordOf(a.store)
+      assert.equal(active.instanceId.startsWith('a'), true, 'the previous binding is still the active one')
+    },
+  }
+}
+
+test('B1 · una carpeta candidata con una BIFURCACIÓN no se adopta: «blocked», el vínculo anterior sigue activo y no se toca el registro', async () => {
+  const t = await adoptionOf(async prep => {
+    const first = ok(await prep.binding.save(PROJECT, IFC('x1')))
+    ok(await prep.binding.save(PROJECT, IFC('x2')))
+    const report = await prep.binding.diagnose(PROJECT)
+    const rival = await encodeCommit({ format: 1, projectId: PROJECT, generation: 2, parent: first.data?.commitId as string, ifc: report.report?.versions[1].ifc as { hash: string; size: number }, appVersion: 'rival', instanceId: null, clientId: null })
+    const adapter = createFsaAdapter(asDir(unifc(prep.root)))
+    assert.ok((await adapter.createIfAbsent(`${commitDirectory(2, rival.id)}/${'1'.repeat(32)}.json`, rival.bytes)).ok)
+  })
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+  await t.expectUntouched(result, 'blocked')
+  assert.ok(t.other.binding.getState(PROJECT).blockers.includes('fork'))
+})
+
+test('B2 · una carpeta candidata con el HEAD DAÑADO no se adopta: «blocked» y nada cambia', async () => {
+  const t = await adoptionOf(async prep => {
+    ok(await prep.binding.save(PROJECT, IFC('x1')))
+    ok(await prep.binding.save(PROJECT, IFC('x2')))
+    unifc(prep.root).put('HEAD.b.json', 'esto no es un hueco')
+  })
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+  await t.expectUntouched(result, 'blocked')
+  assert.ok(t.other.binding.getState(PROJECT).blockers.includes('head-damaged-slot'))
+})
+
+test('B3 · una carpeta candidata con el diagnóstico INCOMPLETO (blobs ilegibles) no se adopta: «blocked» y nada cambia', async () => {
+  const t = await adoptionOf(
+    async prep => {
+      ok(await prep.binding.save(PROJECT, IFC('x1')))
+    },
+    other => {
+      other.controls.inject = op => (op.name === 'read' && op.path.startsWith('blobs/') ? { ok: false, code: 'io-error' } : undefined)
+    }
+  )
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+  await t.expectUntouched(result, 'blocked')
+  assert.ok(t.other.binding.getState(PROJECT).blockers.includes('incomplete'))
+})
+
+test('B4 · un commit PENDIENTE de otro escritor en la carpeta candidata tampoco se adopta', async () => {
+  const t = await adoptionOf(async prep => {
+    ok(await prep.binding.save(PROJECT, IFC('x1')))
+    const report = await prep.binding.diagnose(PROJECT)
+    const head = report.report?.versions[0]
+    const pending = await encodeCommit({ format: 1, projectId: PROJECT, generation: 2, parent: head?.commitId as string, ifc: { hash: 'd'.repeat(64), size: 3 }, appVersion: 'otro', instanceId: 'f'.repeat(32), clientId: '9'.repeat(32) })
+    const adapter = createFsaAdapter(asDir(unifc(prep.root)))
+    assert.ok((await adapter.createIfAbsent(`${commitDirectory(2, pending.id)}/${'3'.repeat(32)}.json`, pending.bytes)).ok)
+  })
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+  assert.equal(result.ok, false)
+  assert.notEqual(result.status, 'adopted')
+  assert.equal((await recordOf(t.a.store)).instanceId.startsWith('a'), true, 'the previous binding is still active')
+})
+
+test('B5 · el manifiesto cambia físicamente ENTRE choose() y confirmAdoption(): «stale-decision», el vínculo anterior sigue y el registro no se toca', async () => {
+  const t = await adoptionOf(async () => {})
+  // Someone replaces the candidate's manifest after the person saw it
+  unifc(t.root).put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: '7'.repeat(32), projectId: PROJECT })) as string)
+  const changed = snapshot(t.root)
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+  assert.equal(result.ok, false)
+  assert.equal(result.status, 'stale-decision')
+  assert.equal(result.code, 'manifest-changed')
+  assert.equal((await recordOf(t.a.store)).instanceId.startsWith('a'), true)
+  assert.deepEqual(snapshot(t.root), changed)
+  const listed = await t.a.store.listByProject(PROJECT)
+  assert.ok(listed.ok && listed.value.length === 1, 'no record was added')
+})
+
+test('B6 · la época se invalida DURANTE la adopción (en cada llamada a la carpeta candidata): obsoleta, sin tocar el registro', async () => {
+  // How many calls does a confirmation make on the candidate?
+  const probe = await adoptionOf(async () => {})
+  const startAt = probe.other.controls.log.length
+  ok(await probe.other.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const total = probe.other.controls.log.length - startAt
+  assert.ok(total > 5, `${total} calls`)
+
+  // The adoption is ONE write in the registry. Invalidating the witness before it: nothing changes. After it (the verification that follows): what was done stays
+  // (it is reported, and the screen is not touched), and from then on it is always the same outcome.
+  let adoptedFrom = Infinity
+  for (let nth = 1; nth <= total; nth++) {
+    const t = await adoptionOf(async () => {})
+    const before = await registry(t.a.store)
+    const start = t.other.controls.log.length
+    t.other.controls.hook = op => {
+      if (op.index - start === nth) t.other.binding.switchProject(OTHER)
+    }
+    const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: true })
+    t.other.controls.hook = undefined
+    assert.equal(result.stale, true, `@${nth}: ${JSON.stringify(result)}`)
+    if (result.status === 'adopted') {
+      adoptedFrom = Math.min(adoptedFrom, nth)
+      assert.equal((await recordOf(t.a.store)).instanceId.startsWith('e'), true, `@${nth}`)
+    } else {
+      assert.ok(nth < adoptedFrom, `@${nth}: not adopted after an adoption at ${adoptedFrom}`)
+      assert.deepEqual(await registry(t.a.store), before, `@${nth}: the registry was not touched`)
+    }
+  }
+  assert.ok(adoptedFrom > 6, `the checks of the candidate come first: the binding changes from call ${adoptedFrom}`)
+})
+
+test('B7 · sin confirmar no se lee ni se escribe nada de la carpeta candidata; confirmada y sana, se adopta y queda vinculada y verificada', async () => {
+  const t = await adoptionOf(async () => {})
+  const calls = t.other.controls.log.length
+  const result = await t.other.binding.confirmAdoption(PROJECT, { confirmed: false })
+  assert.equal(result.status, 'not-confirmed')
+  assert.equal(t.other.controls.log.length, calls, 'not even a read')
+  assert.equal(phaseOf(t.other), 'needs-adoption')
+  ok(await t.other.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  assert.equal((await recordOf(t.a.store)).instanceId.startsWith('e'), true)
+  assert.equal(phaseOf(t.other), 'connected')
+})
+
+// ---- 3 · no crear un manifiesto nuevo sobre almacenamiento previo ---------------------------------------------------------------------------
+
+async function refusedAsUsed(w: Browser, entries: string[] | null = null) {
+  const folder = unifc(w.root)
+  const before = snapshot(folder)
+  const rootBefore = snapshot(w.root)
+  const mark = w.controls.log.length
+  const result = await w.binding.choose(PROJECT)
+  assert.deepEqual([result.ok, result.status, result.code], [false, 'blocked', 'existing-storage'], JSON.stringify(result))
+  assert.equal(writes(w.controls, mark).length, 0, 'not one write')
+  assert.deepEqual(snapshot(folder), before, 'the folder is exactly as it was')
+  assert.deepEqual(snapshot(w.root), rootBefore)
+  const state = w.binding.getState(PROJECT)
+  assert.deepEqual([state.phase, state.reason, state.blockers], ['blocked', 'existing-storage', ['existing-storage']])
+  const listed = await w.store.listByProject(PROJECT)
+  assert.ok(listed.ok && listed.value.length === 0, 'nothing is bound')
+  if (entries) for (const name of entries) assert.ok((result.data?.entries as string[]).includes(name), `${name} is reported`)
+}
+
+test('C1 · manifiesto AUSENTE con commits y HEAD anteriores: no se crea ninguna identidad; estado estructurado y carpeta sin cambios', async () => {
+  const w = await legacyFolder(['uno', 'dos'])
+  unifc(w.root).children.delete(MANIFEST_FILE)
+  await refusedAsUsed(w, ['blobs'])
+})
+
+test('C2 · manifiesto VACÍO sin respaldo pero con versiones existentes: no se escribe una identidad nueva', async () => {
+  const w = await legacyFolder(['uno', 'dos'])
+  unifc(w.root).put(MANIFEST_FILE, '')
+  await refusedAsUsed(w)
+})
+
+test('C3 · manifiesto ausente con commits de OTRO proyecto: tampoco se crea identidad', async () => {
+  const w = await legacyFolder([])
+  unifc(w.root).children.delete(MANIFEST_FILE)
+  const adapter = createFsaAdapter(asDir(unifc(w.root)))
+  const locks = sharedMemoryLocks()
+  const versions = createVersionStore(adapter, { blobs: createBlobStore(adapter, { locks }), locks, appVersion: 'antes' })
+  assert.ok((await versions.save({ projectId: OTHER, bytes: IFC('de otro') })).ok)
+  await refusedAsUsed(w)
+})
+
+test('C4 · una carpeta REALMENTE nueva sí se prepara (y la basura del sistema operativo no cuenta como uso)', async () => {
+  const w = world()
+  await bound(w)
+  assert.equal(classifyManifest(bytes(unifc(w.root).text(MANIFEST_FILE))).kind, 'v2')
+  const litter = world()
+  const dir = (await litter.root.getDirectoryHandle('unifc', { create: true })) as unknown as FakeDir
+  dir.put('.DS_Store', 'x')
+  dir.put('Thumbs.db', 'x')
+  await bound(litter)
+})
+
+test('C5 · un manifiesto VACÍO como único contenido (creación interrumpida) se completa; con cualquier otra cosa al lado, es una carpeta usada', async () => {
+  const interrupted = world()
+  const dir = (await interrupted.root.getDirectoryHandle('unifc', { create: true })) as unknown as FakeDir
+  dir.put(MANIFEST_FILE, '')
+  await bound(interrupted)
+  assert.equal(classifyManifest(bytes(unifc(interrupted.root).text(MANIFEST_FILE))).kind, 'v2')
+
+  const used = world()
+  const other = (await used.root.getDirectoryHandle('unifc', { create: true })) as unknown as FakeDir
+  other.put(MANIFEST_FILE, '')
+  other.put('notas.txt', 'esto es de alguien')
+  await refusedAsUsed(used, ['notas.txt'])
+})
+
+test('C6 · una carpeta que no se puede inspeccionar no recibe identidad: «storage-unverified»', async () => {
+  const w = world()
+  await w.root.getDirectoryHandle('unifc', { create: true })
+  // The first listing (is the handle answering?) works; the second one, the inspection of earlier use, fails
+  let lists = 0
+  w.controls.inject = op => (op.name === 'list' && ++lists === 2 ? { ok: false, code: 'io-error' } : undefined)
+  const mark = w.controls.log.length
+  const result = await w.binding.choose(PROJECT)
+  assert.deepEqual([result.ok, result.status, result.code], [false, 'blocked', 'storage-unverified'])
+  assert.equal(writes(w.controls, mark).length, 0)
+  assert.equal(unifc(w.root).children.size, 0)
+})
+
+// ---- 4 · cancelar entre el diario y el respaldo --------------------------------------------------------------------------------------------
+
+test('D1 · el testigo se invalida DESPUÉS de crear y verificar el diario y ANTES del respaldo: el diario se conserva, no empieza ningún .bak, el manifiesto no cambia y el resultado es «aborted»', async () => {
+  const w = await legacyFolder(['IFC uno'])
+  ok(await w.binding.choose(PROJECT))
+  const preview = await w.binding.previewMigration(PROJECT)
+  assert.ok(preview.plan)
+  const manifestBefore = unifc(w.root).text(MANIFEST_FILE)
+  let switched = false
+  const start = w.controls.log.length
+  w.controls.hook = op => {
+    // The verification of the journal is its read-back: the journal is already written
+    if (!switched && op.name === 'read' && /\/plan\.[^/]+\.json$/.test(op.path)) {
+      switched = true
+      w.binding.switchProject(OTHER)
+    }
+  }
+  const result = await w.binding.confirmMigration(PROJECT, { confirmed: preview.plan?.migrationId as string })
+  w.controls.hook = undefined
+  assert.ok(switched, 'the journal was verified')
+  assert.deepEqual([result.ok, result.status, result.stale], [false, 'aborted', true])
+  assert.match(String(result.message), /journal stays/)
+
+  const own = w.controls.log.slice(start).filter(op => WRITES.includes(op.name))
+  assert.deepEqual(own.map(op => stepKind(op.path)), ['journal'], `only the journal was created: ${own.map(op => op.path).join(', ')}`)
+  assert.equal(unifc(w.root).text(MANIFEST_FILE), manifestBefore, 'the manifest did not change')
+  const all = snapshot(unifc(w.root)).join('\n')
+  assert.match(all, /plan\.[0-9a-f]+\.json=/, 'the journal exists')
+  assert.doesNotMatch(all, /\.bak=/, 'no backup was begun')
+  assert.doesNotMatch(all, /^unifc\.json\.v1=/m, 'no readable copy either')
+})
+
+test('D2 · sin cancelación, la misma migración sí crea el diario Y el respaldo (D1 prueba la cancelación, no una migración rota)', async () => {
+  const w = await legacyFolder(['IFC uno'])
+  ok(await w.binding.choose(PROJECT))
+  const preview = await w.binding.previewMigration(PROJECT)
+  ok(await w.binding.confirmMigration(PROJECT, { confirmed: preview.plan?.migrationId as string }))
+  const all = snapshot(unifc(w.root)).join('\n')
+  assert.match(all, /plan\.[0-9a-f]+\.json=/)
+  assert.match(all, /\.bak=/)
 })

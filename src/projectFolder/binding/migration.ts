@@ -477,9 +477,11 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
   }
   // One identity (128 random bits) for an attempt: `plan.<attempt>.json` and `manifest-v1.<attempt>.bak` are a PAIR, and the scan will ask the
   // journal of the very attempt to vouch for its backup. A name that is taken is never written over: another identity is drawn, for both.
-  async function createPair(journal: Uint8Array, original: Uint8Array): Promise<{ ok: true; journal: string; backup: string; attempt: string } | { ok: false; code: StorageErrorCode; step: 'journal' | 'backup' }> {
+  async function createPair(journal: Uint8Array, original: Uint8Array): Promise<{ ok: true; journal: string; backup: string; attempt: string } | { ok: false; code: StorageErrorCode; step: 'journal' | 'backup' | 'aborted'; journalKept?: string }> {
     let failure: { code: StorageErrorCode; step: 'journal' | 'backup' } = { code: 'io-error', step: 'journal' }
     for (let tries = 0; tries < 3; tries++) {
+      // A NEW attempt (a name was taken) is a new write: after a cancellation it does not begin
+      if (tries > 0 && options.signal?.aborted) return { ok: false, code: 'io-error', step: 'aborted' }
       const attempt = newAttemptId()
       const journalPath = `${base}/plan.${attempt}.json`
       const backupPath = `${base}/manifest-v1.${attempt}.bak`
@@ -489,6 +491,8 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
         if (first.taken) continue
         return { ok: false, ...failure }
       }
+      // The journal exists and is verified; the backup is the NEXT write. After a cancellation it does not begin, and the journal stays (it is evidence).
+      if (options.signal?.aborted) return { ok: false, code: 'io-error', step: 'aborted', journalKept: journalPath }
       const second = await createOne(backupPath, original)
       if (!second.ok) {
         failure = { code: second.code, step: 'backup' }
@@ -569,6 +573,7 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
     const journalBytes = canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: plan.migrationId, plan })
     if (options.signal?.aborted) return failure('aborted', 'cancelled before anything was written: the manifest was not touched')
     const pair = await createPair(journalBytes, original)
+    if (!pair.ok && pair.step === 'aborted') return failure('aborted', pair.journalKept ? 'cancelled after the journal and before the backup: no backup was started, the journal stays and the manifest was not touched' : 'cancelled before a new attempt began: the manifest was not touched')
     if (!pair.ok) return failure('backup-failed', pair.step === 'journal' ? 'the journal could not be written and verified: the manifest was not touched' : 'the backup could not be written and verified: the manifest was not touched', { code: pair.code })
     const journal = { path: pair.journal }
     const immutable = { path: pair.backup }
