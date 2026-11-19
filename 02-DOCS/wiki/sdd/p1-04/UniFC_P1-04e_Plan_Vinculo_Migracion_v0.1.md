@@ -1,0 +1,223 @@
+# UniFC P1-04e — Plan técnico: vínculo persistente, migración del manifiesto y concurrencia (v0.1, para aprobación)
+
+Estado: **propuesta, sin código.** Parte de `main` en `b292ba2` (P1-04a..d entregadas). Aplica a P1-04e las decisiones D1-D6 del plan P1-04 (en particular **D5**: el guardado en carpeta sigue siendo experimental y sin conexión a la interfaz, y **D6**: sesión manual real obligatoria antes de fusionar) y las condiciones 4, 5 y 6 de su revisión. Complementa §4.6, §4.7, §4.8 y las pruebas T1-T4, T10-T12, T16, T18, T20 y T21 del plan P1-04.
+
+## 1. Alcance
+
+**Sí:** identidad (`clientId`, `instanceId`), manifiesto formato 2, vínculo carpeta-proyecto guardado en IndexedDB, recuperación del handle y del permiso tras reiniciar, migración 1→2, comprobaciones al reabrir, testigos de operación y cerrojos, estrategia conservadora ante escritores independientes, un arnés de desarrollo para la sesión manual.
+
+**No:** interfaz de UniFC (P1-04f), ningún botón, ninguna conexión con el guardado IFC actual, Cloudflare, proyectos reales de clientes, limpieza de huérfanos, resolución de bifurcaciones, commit v2, colaboración. **El mecanismo actual de abrir y guardar IFC no cambia y sigue siendo la vía segura**: todo lo nuevo vive en módulos nuevos, y el flujo de P1-03 (`projectFolderStore`, `folderAccess`) queda como está salvo la ampliación de nombres reservados de §4.7.
+
+## 2. Qué hay y qué falta
+
+**Hay (P1-03):** `unifc/unifc.json` (formato 1: `app`, `format`, `createdAt`), `prepareProjectFolder`, `saveInProjectFolder`, un estado por pestaña en memoria (`projectFolderStore`) que se pierde al recargar y que descarta la carpeta si cambia el proyecto. **(P1-04a..d):** adaptador v2 (OPFS y FSA), blobs, commits, HEAD, `recover` y `repair`; el commit v1 ya tiene `instanceId` y `clientId` (a `null`); `readOnly`.
+
+**Falta (esta entrega):**
+1. El vínculo no sobrevive a recargar ni se comprueba contra la carpeta: un `unifc/` de otro proyecto se aceptaría.
+2. No hay identidad: dos carpetas del mismo proyecto, o dos copias del IFC, no se distinguen.
+3. El permiso se pide en el momento de elegir; no hay camino de reconexión tras reiniciar ni de revocación a mitad.
+4. Cambiar de proyecto mientras el selector o la preparación están en curso deja el estado «working» visible en otro proyecto (hoy sin corrupción, pero sin testigo).
+5. No existe migración del manifiesto: un formato 2 sería «ajeno» para el código actual.
+
+## 3. Identidad
+
+| Dato | Qué identifica | Cómo se genera | Dónde vive |
+|---|---|---|---|
+| `projectId` | El proyecto: GlobalId de `IfcProject` (sobrevive a guardar y reabrir) | Del IFC abierto | Manifiesto 2, commits, hueco de HEAD |
+| `instanceId` | **Esta carpeta** (una instancia de almacenamiento del proyecto) | 128 bits aleatorios (32 hexadecimales) al vincular una carpeta nueva o migrar | Manifiesto 2, registro de vínculo, commits |
+| `clientId` | **Este navegador** (perfil y origen) como escritor | 128 bits aleatorios, una vez | IndexedDB (`meta`), commits |
+
+- Los tres son opacos y locales; **nunca salen del equipo** y no son datos personales. Si IndexedDB se borra, el `clientId` se regenera: el navegador aparece como un escritor nuevo (inofensivo) y los vínculos hay que recrearlos (nunca se pierde contenido de la carpeta).
+- **Un proyecto sin GlobalId, o un IFC mayor que el límite del almacén, no se vincula** (T16): mensaje claro y guardado de siempre.
+- **El IFC no lleva el `instanceId`** (sus bytes se conservan exactos; el escritor que preserva GlobalId es P1-05). La relación entre el IFC abierto y una carpeta se establece por `projectId`, por la elección de la persona y, como evidencia adicional, por el hash (§6.3).
+- **Commits:** `instanceId` y `clientId` ya forman parte del commit v1 (hasta ahora `null`). `save` pasa a recibirlos (cambio aditivo en `versionStore`); el formato **no cambia**. Un commit sin identidad (anterior a esta entrega) sigue siendo válido.
+
+## 4. Manifiesto formato 2
+
+`unifc/unifc.json`, JSON canónico (los mismos bytes en cualquier navegador; se verifica por bytes exactos):
+
+```
+{"app":"UniFC","createdAt":"<el del formato 1>","format":2,"instanceId":"<32 hex>","projectId":"<GlobalId>"}
+```
+
+- **Estricto:** exactamente esos campos. Otro conjunto de campos, un formato mayor que 2, otro `app` o JSON ilegible ⇒ **solo lectura** y se informa (`future-format`, `foreign-manifest`, `invalid`).
+- **El formato 1 sigue legible**: se reconoce, se lee y puede migrarse; mientras tanto no se vincula ni se escribe nada de versiones.
+- **Compatibilidad hacia atrás verificada:** el código de P1-03 acepta formatos `1..MANIFEST_FORMAT (1)`, así que un `unifc.json` formato 2 le resulta ajeno (`foreign-manifest`) y **no lo toca** (seguro, aunque con un mensaje poco exacto; se corrige en P1-04f). Una prueba lo fija.
+- **Carpetas nuevas** creadas por el código nuevo se escriben directamente en formato 2 (con `projectId` e `instanceId`); el flujo de P1-03 sigue creando formato 1 hasta P1-04f.
+
+## 5. Vínculo persistente: registro en IndexedDB
+
+Base `unifc-folder-bindings`, versión 1, dos almacenes:
+- `bindings`, clave `${projectId}:${instanceId}`, índice por `projectId`: `{projectId, instanceId, handle, folderName, boundAt, lastSeen: {generation, commitId, clientId} | null}`. El `handle` es el `FileSystemDirectoryHandle` de la carpeta `unifc/` (clonable estructuradamente en Chromium y Edge).
+- `meta`: `clientId`.
+
+- **Varios registros por proyecto están permitidos**, pero **solo uno está activo** en una pestaña para un proyecto; cambiar de carpeta para un mismo `projectId` pide confirmación explícita y **sustituye el vínculo activo, no fusiona nada**.
+- **`isSameEntry`** distingue «la misma carpeta elegida otra vez» de «otra carpeta con el mismo `instanceId`» (una copia del sistema operativo) y de «otra instancia».
+- **Sin IndexedDB** (modo privado, bloqueado, cuota, desalojo): el vínculo vale solo para la sesión, se avisa, y nada se rompe. Todo acceso a IndexedDB está dentro de `try/catch` y la funcionalidad se degrada a «elegir de nuevo».
+- Una abstracción `BindingStore` con implementaciones en memoria (pruebas) e IndexedDB.
+- Firefox y Safari no tienen selector de carpetas: siguen sin carpeta (T14); la entrega no añade nada ahí.
+
+## 6. Reapertura y reconexión
+
+### 6.1 Permiso (con gesto del usuario)
+1. Al abrir un proyecto con GlobalId se leen sus registros (sin pedir permiso).
+2. `queryPermission({mode: 'readwrite'})`: **`granted`** ⇒ se verifica la carpeta (§6.2); **`prompt`** ⇒ estado «necesita permiso», **sin ningún diálogo**; **`denied`** ⇒ «sin permiso», sin bucles de reintento.
+3. `requestPermission` solo se llama **dentro de un manejador de clic** («Reconectar carpeta»), lo primero que hace el manejador (la activación del usuario caduca; el registro ya está en memoria).
+4. **Revocación a mitad:** cada operación de escritura vuelve a consultar el permiso; si ya no es `granted`, devuelve `denied` estructurado, no cambia el estado oficial y el estado pasa a «necesita permiso». Una lectura (`recover`) solo necesita permiso de lectura.
+5. **Hipótesis sin probar** (plan P1-04): con una carpeta elegida por la persona, ¿vuelve el permiso a `prompt` tras reiniciar? Chrome 122+ ofrece «Permitir en cada visita». Esto lo mide la sesión manual (§10), no se asume.
+
+### 6.2 Qué se comprueba antes de permitir guardar (carpeta ya concedida)
+En este orden, y cada paso con el testigo de §7; el primero que falla fija el estado y **no se escribe nada**:
+
+| # | Comprobación | Si falla |
+|---|---|---|
+| 1 | El handle responde (la carpeta existe: no fue movida, borrada o desmontada) | `unavailable`: el registro se conserva; se puede elegir la carpeta de nuevo |
+| 2 | `unifc.json` existe y es legible | formato 1 ⇒ `needs-migration`; vacío ⇒ `manifest-empty` (restaurable, §8); ausente o ajeno ⇒ `foreign` |
+| 3 | Formato conocido y estricto | futuro o inválido ⇒ `read-only` |
+| 4 | `projectId` del manifiesto = el del proyecto abierto | otro ⇒ `foreign-project` («carpeta de otro proyecto»), sin escribir |
+| 5 | `instanceId` del manifiesto = el del registro | distinto ⇒ `foreign-instance`: la carpeta ya no es la que este navegador vinculó (reemplazada o copiada); **no se vincula en silencio**, hace falta confirmación explícita para adoptarla |
+| 6 | `recover` en modo `head`, y en modo `chain` en segundo plano o a petición | `repairBlockers` (bifurcación, formato futuro, proyecto ajeno, incompleto) ⇒ `blocked`: solo lectura, con el informe |
+| 7 | HEAD frente a `lastSeen` | ver §6.4 |
+
+Todas las respuestas son estados con motivo; nunca una excepción.
+
+### 6.3 Relación del IFC abierto con la carpeta (evidencia, no decisión)
+Cuando la persona pide vincular o adoptar, se calcula el SHA-256 del IFC abierto (hasta 50 MiB: 0,1-0,3 s) y se compara con las versiones de la carpeta: **«es la versión g»** (el hash está en la cadena), **«es anterior a HEAD»** (está en la cadena pero no es la última), **«no consta en la carpeta»** (otra copia, divergida o ajena). Se muestra en la confirmación y no se usa para decidir sola. Solo se calcula en acciones explícitas, nunca en segundo plano.
+
+### 6.4 Carpeta que cambió desde la última vez
+`lastSeen` es la última generación y el `clientId` que este navegador vio o escribió. Al reconectar:
+- HEAD igual a `lastSeen` o descendiente **nuestro** ⇒ normal.
+- HEAD **avanzó por otro `clientId`** (otro navegador, otro equipo) ⇒ estado `advanced-by-other`: se permite leer y se muestra «la carpeta tiene versiones de otro navegador (generación N)»; **el primer guardado tras este cambio exige confirmación explícita** y muestra la relación del §6.3, porque guardar el IFC en memoria como última versión puede dejar fuera esos cambios del «último» (el historial los conserva). Una vez confirmado, `lastSeen` se actualiza.
+- Bifurcación o `repairBlockers` ⇒ `blocked`.
+- Un commit **pendiente de otro `clientId`** nunca se publica con `repair` desde aquí (podría estar en curso en otro navegador); se informa. Uno **nuestro** (mismo `clientId` e `instanceId`) se puede continuar como hoy (el mismo contenido termina la publicación).
+
+## 7. Concurrencia
+
+### 7.1 Testigo de operación (T1-T3)
+Un controlador sin React (`FolderBinding`) con una **época** global y un **testigo** `(projectId, época)` por operación (elegir, preparar, reconectar, migrar, guardar):
+- Cambiar de proyecto, reiniciar o empezar otra operación incrementa la época; **antes de cada `await` con efecto** (tras el selector, antes de cada escritura, antes de fijar el estado) se comprueba el testigo: si ya no vale, la operación **no escribe más y descarta su resultado**. Lo ya creado queda y se informa.
+- **El selector del navegador no se puede cancelar:** su resultado, si llega tras cambiar de proyecto, se descarta sin guardar el handle (T1). El estado «working» pertenece al proyecto que lo inició, no se ve en otro (cierra el hueco 4 de §2).
+- Una sola operación mutante a la vez por proyecto: la segunda espera o se rechaza (T3).
+
+### 7.2 Cerrojos
+`bestLocks()` con clave `unifc:${instanceId}:head`, la misma que usan `save` y `repair` (el `lockKey` del almacén de versiones pasa a ser por instancia, no por proyecto): serializa **pestañas del mismo perfil** sobre la misma carpeta; carpetas distintas no se bloquean entre sí. Otra clave `unifc:${instanceId}:manifest` para la migración. Fuera de Web Locks (sin soporte) se usa el respaldo en memoria, que solo cubre una pestaña.
+
+### 7.3 Escritores independientes: estrategia conservadora, sin prometer exclusión
+**No hay exclusión entre navegadores ni equipos, ni la habrá con este adaptador (sin compare-and-swap).** Web Locks y el `fingerprint` no la dan. No se implementa ningún «candado en archivo» o «lease» (daría una falsa sensación de exclusión que el adaptador no puede cumplir). En su lugar, **detectar y detenerse**:
+1. Identidad en cada commit (`clientId`, `instanceId`) ⇒ las ramas divergentes se atribuyen.
+2. Antes de cada guardado se relee HEAD (ya lo hace `save`) y se compara con `lastSeen` (§6.4).
+3. Un guardado que resulta `conflict`, `unknown` o una bifurcación detiene los guardados siguientes hasta diagnosticar (`recover`) y, si procede, reparar (P1-04d).
+4. Las bifurcaciones solo se diagnostican (D7); no se resuelven.
+5. La documentación y los textos futuros dicen «guardado y verificado», nunca «seguro frente a otros».
+
+### 7.4 Nombres reservados (cambio mínimo y aditivo en P1-03)
+`saveInProjectFolder` solo protege `unifc.json`. Se añaden a los nombres protegidos, sin distinguir mayúsculas: `unifc.json.v1`, `HEAD.a.json`, `HEAD.b.json`, `blobs`, `commits`, `recovery`, `lost+found`, para que un guardado genérico no pueda pisarlos. Es la única modificación del código de P1-03.
+
+## 8. Migración del manifiesto 1→2
+
+El manifiesto 1→2 es la **única escritura sobre un archivo existente que no es un hueco de HEAD** (D4); por eso tiene su propio protocolo y su propia confirmación. Mismo patrón que `repair`: plan puro, vista previa estructurada, confirmación igual al identificador, respaldo verificado, una escritura, verificación final.
+
+### 8.1 Plan (puro)
+`planMigration(estado, {projectId})` solo se genera si: formato 1 válido de UniFC; permiso de escritura; `recover` completo y **sin `repairBlockers`**; el `projectId` del proyecto abierto existe; y **si la carpeta ya tiene commits, todos son de ese `projectId`** (si no, `foreign-project`). Contiene: digest y tamaño del manifiesto actual, los bytes exactos del formato 2 (con el `instanceId` aleatorio generado **al planificar**, de modo que la confirmación lo cubre), el nombre de la copia y una vista previa («esta carpeta quedará vinculada al proyecto X con la identidad Y; se conserva una copia exacta del manifiesto actual»). `migrationId` = SHA-256 del plan canónico.
+
+### 8.2 Ejecución
+1. Confirmación = `migrationId` (si no, ni se lee).
+2. Bajo `unifc:${instanceId}:manifest`: se relee `unifc.json`; su digest debe ser el del plan (si no, `stale-plan`, sin escribir). Un `unifc.json` ya formato 2 con los bytes del plan ⇒ `already-applied` (se comprueba por bytes, no por huella).
+3. **Copia:** `unifc.json.v1` con `createIfAbsent` y los bytes exactos del original; se relee y se compara por hash. Si **ya existe y es igual**, se sigue (idempotencia); si **existe y difiere**, se aborta sin tocar nada (`backup-conflict`).
+4. **Escritura:** `unifc.json` formato 2 con `writeAtomic`.
+5. **Verificación final:** se relee el manifiesto (bytes exactos del plan) y la copia (bytes exactos del original) y se comprueba que `recover` sigue sin bloqueos; solo entonces `migrated`. Si no se puede comprobar: `unknown`.
+
+### 8.3 Estados tras un corte (todos con prueba, T21)
+| Estado | Cómo se llega | Qué hace el sistema |
+|---|---|---|
+| Solo v1 | corte antes de la copia | el mismo plan se puede repetir |
+| v1 + copia | corte tras la copia | el mismo plan se repite (copia igual ⇒ sigue) |
+| v2 + copia | migración completa | `already-applied` |
+| **v2 vacío + copia** | corte durante `close()` del manifiesto nuevo | `manifest-empty`: restaurable; se planifica de nuevo usando **la copia** como original (con confirmación) |
+| v2 sin copia | imposible por el orden de los pasos (solo si un tercero borra la copia) | se lee el v2; sin recuperación desde la copia |
+
+Dos navegadores migrando a la vez generan dos `instanceId` distintos: gana el último en escribir; el otro **lo detecta al verificar** (bytes distintos) y devuelve `conflict`, sin vincular. No se promete exclusión.
+
+## 9. Matriz de pruebas automatizadas
+
+Sobre el simulador determinista, el adaptador FSA con **manejadores simulados ampliados** (permiso con guion `granted`/`prompt`/`denied`, activación del usuario requerida para `requestPermission`, `isSameEntry`, carpeta movida o borrada) y, en navegador real automatizado, **IndexedDB real con handles de OPFS** en Chromium y Firefox (guardar y recuperar el handle, `isSameEntry`). El selector real y los permisos reales no se pueden automatizar: van en §10.
+
+| Id | Escenario | Resultado esperado |
+|---|---|---|
+| E01 | Manifiesto 2: ida y vuelta, JSON canónico, campo extra, formato futuro, `app` ajeno, ilegible, vacío | Clasificación exacta; futuro y ajeno en solo lectura; formato 1 reconocido |
+| E02 | Código de P1-03 frente a un manifiesto 2 | `foreign-manifest`, no escribe |
+| E03 | `clientId`: se crea una vez, persiste, se regenera si IndexedDB se borra; sin IndexedDB funciona en memoria | Sin excepciones |
+| E04 | Registro de vínculo: guardar, recuperar el handle, varios por proyecto, uno activo, `isSameEntry` | El handle recuperado es la misma carpeta |
+| E05 | **Mismo `projectId`, distinto `instanceId`** (dos carpetas, o copia del IFC o de la carpeta) | Nunca se vincula en silencio; confirmación explícita; sustituir no fusiona; el commit siguiente lleva el `clientId` |
+| E06 | **Cambio de proyecto durante el selector** abierto | Resultado descartado, handle no guardado, sin «working» ni carpeta en el otro proyecto, nada escrito |
+| E07 | **Cambio de proyecto durante la preparación, la migración o el guardado** (en cada `await` con efecto) | La operación se detiene en el siguiente punto, lo creado queda y se informa; ningún estado cruza de proyecto |
+| E08 | Dos operaciones mutantes solapadas (doble clic, dos pestañas con cerrojo) | Una escribe; la otra espera o se rechaza |
+| E09 | Permiso `granted`/`prompt`/`denied` al reconectar; `requestPermission` solo con gesto | `prompt` ⇒ sin diálogo; sin gesto, no se pide; `denied` ⇒ sin bucle |
+| E10 | Permiso revocado entre pasos y a mitad de guardar, migrar y reparar | `denied` estructurado; estado oficial intacto; estado «necesita permiso» |
+| E11 | Reapertura: carpeta movida o borrada; manifiesto cambiado, vacío, de otro proyecto, de otra instancia | Un estado con motivo por caso; no se escribe nada |
+| E12 | HEAD avanzó por otro `clientId` desde `lastSeen`; bifurcación; commit pendiente propio y ajeno | `advanced-by-other` con confirmación; `blocked`; el pendiente ajeno nunca se publica; el propio se continúa |
+| E13 | Relación IFC-carpeta por hash (en la cadena, anterior a HEAD, desconocido, mayor que el límite) | La etiqueta correcta; sin cálculo en segundo plano |
+| E14 | Migración: plan puro, confirmación, copia que falla o difiere, original que cambia, ya aplicada | `not-confirmed`, `backup-failed`, `backup-conflict`, `stale-plan`, `already-applied`; sin escribir antes de tiempo |
+| E15 | **Migración cortada en cada frontera**, permisos revocados en cada operación, pérdida de energía | Los estados de §8.3; nunca un estado a medias; v2 vacío restaurable con la copia |
+| E16 | Dos migraciones concurrentes (con y sin cerrojo común) | Con cerrojo, una; sin él, el perdedor devuelve `conflict` (no se promete detectarlo a tiempo) |
+| E17 | Nombres reservados en el guardado genérico (sin distinguir mayúsculas) | `protected`, sin escribir |
+| E18 | `save` con identidad: los commits llevan `instanceId` y `clientId`; commits antiguos sin identidad siguen válidos; `recover` los atribuye | El formato v1 no cambia |
+| E19 | Proyecto sin GlobalId, IFC mayor que el límite, navegador sin selector | Sin vínculo, mensaje claro, guardado de siempre disponible; sin botones muertos |
+| E20 | Abrir y guardar IFC (E2E existentes) y la compilación de producción | Idénticos a `main`; el arnés y el código experimental no están en `dist/` |
+
+## 10. Sesión manual real (obligatoria antes de fusionar P1-04e)
+
+**Dónde:** Chrome y Edge actuales en Windows (perfil real, con reinicio del navegador entre pasos), sobre **datos sintéticos** (un IFC de prueba, no de clientes). macOS y Safari quedan fuera de esta sesión y se documentan como no comprobados (D6 los preveía; esta autorización exige Windows con Chrome/Edge).
+
+**Cómo, sin conectar la interfaz de UniFC:** un **arnés de desarrollo** (`harness/p1-04e.html`, servido solo por el servidor de desarrollo; no entra en la compilación: una prueba lo comprueba) con botones que llaman al controlador: elegir carpeta, reconectar, migrar, guardar una versión de prueba, `recover`, mostrar el registro de IndexedDB y el estado. Sin textos finales ni diseño.
+
+**Carpetas:** una en disco local (NTFS), una dentro de una carpeta sincronizada (OneDrive) para observar el comportamiento del sincronizador, y, si hay una, una unidad de red (sin promesa).
+
+| Id | Paso | Qué se registra |
+|---|---|---|
+| M1 | Elegir una carpeta con el selector real; vincular; guardar 2 versiones | Permiso concedido; estructura en disco; `recover` limpio |
+| M2 | **Cerrar y reiniciar el navegador por completo**; reabrir el arnés | **Estado del permiso** (`granted` o `prompt`) en Chrome y en Edge; si persiste con «Permitir en cada visita» |
+| M3 | Con `prompt`: pulsar «Reconectar» (gesto) | `requestPermission` funciona con el gesto; sin gesto no se pide |
+| M4 | Denegar el permiso en el diálogo; reintentar | `denied` sin bucle; mensaje claro |
+| M5 | **Revocar el permiso desde la configuración del sitio** con la pestaña abierta; intentar guardar | `denied` estructurado; nada se escribe; estado «necesita permiso» |
+| M6 | Migrar una carpeta formato 1 real creada con el flujo actual de P1-03 | Vista previa, confirmación, `unifc.json.v1` idéntico (comparar por hash fuera del navegador), manifiesto 2 |
+| M7 | Matar la pestaña durante la migración (Administrador de tareas) y reabrir | Uno de los estados de §8.3; se restaura |
+| M8 | Mover, renombrar y borrar la carpeta elegida y reabrir | `unavailable`; sin excepciones |
+| M9 | Sustituir `unifc.json` por el de otra carpeta (otro `projectId` y otra `instanceId`) y reabrir | `foreign-project` y `foreign-instance`; no se escribe |
+| M10 | **Dos perfiles o navegadores (Chrome y Edge) sobre la misma carpeta**, guardando alternativamente | `advanced-by-other` con confirmación; si divergen, bifurcación detectada y atribuida; **se anota que no hubo exclusión** |
+| M11 | Carpeta en OneDrive: guardar y observar el sincronizador | Archivos vacíos o conflictos transitorios; qué ve `recover` |
+| M12 | Cierre del equipo en caliente (si es viable en una máquina de pruebas) | Qué se perdió; L2 no prometido |
+
+La sesión la ejecuta una persona responsable; el resultado (navegador y versión, Windows, fecha, cada paso con su resultado, capturas, hallazgos y desviaciones) se guarda en `02-DOCS/wiki/sdd/evidence/p1-04e/manual-session-<navegador>.md`. **El PR de cierre de P1-04e no se fusiona sin ese documento y sin ningún hallazgo bloqueante abierto.** Un resultado inesperado (por ejemplo, el permiso que no vuelve) cambia el diseño del §6 antes de fusionar.
+
+## 11. Entregas
+
+Un PR por parte, cada uno desde `main`, con su FTD y evidencias, sin fusión automática. Orden fijo.
+
+| Entrega | Contenido | Aceptación |
+|---|---|---|
+| **P1-04e-1** Identidad y vínculo | `clientId`, `instanceId`, manifiesto 2 (formato, clasificación pura), `BindingStore` (memoria e IndexedDB), nombres reservados, `save` con identidad, `recover` que atribuye | E01-E05, E13, E17, E18 |
+| **P1-04e-2** Migración | `planMigration`, `migrate`, estados de §8.3, restauración | E14-E16 |
+| **P1-04e-3** Conexión, testigos y arnés | `FolderBinding` (testigos, permisos, reapertura, `advanced-by-other`), cerrojos por instancia, arnés de desarrollo | E06-E12, E19, E20 y **la sesión manual M1-M12** |
+
+**P1-04e no se considera entregado** hasta que P1-04e-3 se fusione con la sesión manual documentada. Rollback: cada PR se revierte por separado; el formato 1 sigue legible y el flujo de P1-03 no cambia.
+
+## 12. Decisiones que necesito de ti
+- **D11 — `instanceId` aleatorio** (recomendado) frente a derivado del manifiesto: derivado haría que dos copias del sistema operativo de una carpeta formato 1 compartan identidad y anularía su función.
+- **D12 — Varios vínculos por proyecto, uno activo**, y sustituir con confirmación (recomendado) frente a un único vínculo por proyecto.
+- **D13 — Confirmación de `advanced-by-other`** en el primer guardado tras cada avance de otro cliente (recomendado) frente a no pedirla y solo avisar.
+- **D14 — Arnés de desarrollo** para la sesión manual (recomendado) frente a esperar a la interfaz de P1-04f.
+- **D15 — Tres PR** (e-1, e-2, e-3; la sesión manual condiciona e-3) frente a uno solo.
+- **D16 — Carpetas nuevas del código nuevo escritas ya en formato 2**, con el flujo de P1-03 intacto hasta P1-04f (recomendado).
+- **D17 — Relación IFC-carpeta por hash** solo en acciones explícitas (recomendado).
+- **D18 — Ampliación de los nombres reservados** del guardado genérico (§7.4) como única modificación de P1-03 (recomendado).
+
+## 13. Riesgos residuales previstos
+1. **Sin exclusión entre navegadores o equipos**: solo detección y parada; un guardado «verificado» puede ser contradicho después.
+2. **Dependencia del permiso del navegador**: si Chrome o Edge no devuelven el permiso tras reiniciar, la reconexión siempre exigirá un gesto; la sesión manual lo mide.
+3. **IndexedDB no es fiable como única memoria**: puede borrarse; se pierde el vínculo, no el contenido, y se reconstruye eligiendo la carpeta y adoptándola con confirmación.
+4. **`advanced-by-other` es una barrera de confirmación, no una garantía**: la persona puede confirmar y dejar fuera cambios de otro del «último» (el historial los conserva).
+5. **Sincronizadores y unidades de red**: comportamiento sin medir hasta M11.
+6. **Migración concurrente desde dos navegadores**: el perdedor lo detecta al verificar, sin garantía de hacerlo a tiempo.
+7. **Versión mezclada**: una pestaña con código de P1-03 frente a un manifiesto 2 lo rechaza (seguro, mensaje poco exacto hasta P1-04f).
+8. **No comprobado:** macOS, Safari, WebKit, Firefox (sin selector), carpetas de clientes y fallos reales del sistema operativo.

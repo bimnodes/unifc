@@ -44,4 +44,5 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04c Commits inmutables y puntero transaccional HEAD](p1-04c-commits-head.md) | 2026-11-19 | ✅ Shipped (PR #83) |
 | [P1-04d Plan de recuperación](p1-04d-plan-recuperacion.md) | 2026-11-19 | ✅ Shipped (PR #84) |
 | [P1-04d-1 recover(): recuperación de solo lectura](p1-04d-1-recover.md) | 2026-11-19 | ✅ Shipped (PR #85) |
-| [P1-04d-2 planRepair() y repair(): reparaciones R1-R3](p1-04d-2-repair.md) | 2026-11-19 | 🔎 In review |
+| [P1-04d-2 planRepair() y repair(): reparaciones R1-R3](p1-04d-2-repair.md) | 2026-11-19 | ✅ Shipped (PR #86) |
+| [P1-04e Plan de vínculo, migración y concurrencia](p1-04e-plan-vinculo.md) | 2026-11-19 | 🔎 In review |
