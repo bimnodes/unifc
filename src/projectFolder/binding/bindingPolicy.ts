@@ -1,28 +1,30 @@
 // P1-04e-1 — What a browser decides when it meets a folder: the policy of §3, §5 and §6.2 of the P1-04e plan, with no folder access.
 //
 // Input: the project asked for, what `unifc.json` is (manifest.ts), the bindings this browser has for the project, and the handle of the
-// folder just chosen. Output: a decision. Nothing is bound in silence:
+// folder just chosen. Output: a decision. Nothing is bound in silence, and nothing changes which folder is active without a confirmation:
 //
-//   already-bound       this very folder (same entry) is registered for this project and instance: nothing to confirm
+//   already-bound       this very folder (same entry) is the ACTIVE binding of the project: nothing to confirm, nothing to write
+//   reactivates         this very folder is registered for the project and instance but is NOT the active one: making it active changes
+//                       which folder the project uses (D12), so it needs a confirmation. It is the same physical folder, so what this browser
+//                       saw of it (`lastSeen`) is kept.
 //   unknown-instance    the manifest is this project's, but this browser has no binding for that instance and none is active
 //   replaces-active     the manifest is this project's, and ANOTHER instance is this browser's active binding: adopting it replaces that one
 //   duplicate-instance  the browser has a binding for this very project and instance, and the chosen folder is NOT that entry (or the two
-//                       cannot be compared): another physical copy with the same identity. Read-only until it is adopted explicitly.
+//                       cannot be compared): another physical copy with the same identity. Read-only until it is adopted explicitly, and what
+//                       was seen of the other folder is NOT kept.
 //
 // Copying a folder keeps its manifest, so a copy and its original have the same `instanceId`. The manifest alone cannot tell them apart; the handle
-// this browser registered can, and only here. Adopting a folder changes only this browser's record: it never writes in the folder and never changes
-// an identifier. `adoptBinding` needs `confirmed: true`.
+// this browser registered can, and only here.
+//
+// A decision is TIED to what was evaluated: it carries the folder it was made for (`input.selected`), it is frozen, and only `decideBinding` can
+// issue one. `adoptBinding` registers THAT folder (there is no other way to name one), and before it writes it evaluates the same input again against
+// the bindings as they are NOW: a decision that no longer holds (another binding was made active or removed since) is refused (`stale-decision`),
+// never turned into a silent replacement. It writes only in the store, never in a folder, and creates or changes no identifier.
+// Not covered here: that the manifest on disk still says what the decision was made from (nothing in this module reads a folder: the controller of
+// P1-04e-3 reads it again under its lock), and a second tab changing the store between the check and the write (the same lock covers that).
 
 import { checkManifest, type ManifestCheck, type ManifestKind, type ManifestV2 } from './manifest.ts'
 import type { BindingRecord, BindingStore, HandleLike, StoreErrorCode } from './bindingStore.ts'
-
-export type BindingDecision =
-  // The manifest says the folder cannot be bound as it is: see `check`
-  | { kind: 'blocked'; check: Exclude<ManifestCheck, { state: 'ok' }> }
-  | { kind: 'already-bound'; record: BindingRecord; manifest: ManifestV2 }
-  | { kind: 'unknown-instance'; manifest: ManifestV2; adoptable: true }
-  | { kind: 'replaces-active'; manifest: ManifestV2; active: BindingRecord; adoptable: true }
-  | { kind: 'duplicate-instance'; manifest: ManifestV2; record: BindingRecord; comparable: boolean; adoptable: true }
 
 export interface DecideInput {
   projectId: string
@@ -32,6 +34,23 @@ export interface DecideInput {
   // The folder (`unifc/`) the person just chose or the browser just reopened
   selected: HandleLike
 }
+
+// What a decision was made from, kept with it
+export interface DecisionBasis {
+  projectId: string
+  manifest: ManifestKind
+  selected: HandleLike
+}
+
+export type BindingDecision = { readonly input: DecisionBasis } & (
+  // The manifest says the folder cannot be bound as it is: see `check`
+  | { kind: 'blocked'; check: Exclude<ManifestCheck, { state: 'ok' }> }
+  | { kind: 'already-bound'; record: BindingRecord; manifest: ManifestV2 }
+  | { kind: 'reactivates'; record: BindingRecord; active: BindingRecord | null; manifest: ManifestV2; adoptable: true }
+  | { kind: 'unknown-instance'; manifest: ManifestV2; adoptable: true }
+  | { kind: 'replaces-active'; manifest: ManifestV2; active: BindingRecord; adoptable: true }
+  | { kind: 'duplicate-instance'; manifest: ManifestV2; record: BindingRecord; comparable: boolean; adoptable: true }
+)
 
 // Whether two handles are the same entry. Unsupported, a failure or `false` are all "not the same": the safe answer.
 export async function sameEntry(a: HandleLike, b: HandleLike): Promise<{ same: boolean; comparable: boolean }> {
@@ -49,48 +68,89 @@ export async function sameEntry(a: HandleLike, b: HandleLike): Promise<{ same: b
   return { same: false, comparable: false }
 }
 
+// The decisions this module issued: a copy, or one made by hand, is not one
+const issued = new WeakSet<object>()
+
+function freeze<T extends object>(decision: T): T {
+  Object.freeze(decision)
+  issued.add(decision)
+  return decision
+}
+
 export async function decideBinding(input: DecideInput): Promise<BindingDecision> {
+  const basis: DecisionBasis = Object.freeze({ projectId: input.projectId, manifest: input.manifest, selected: input.selected })
   const mine = input.registered.filter(record => record.projectId === input.projectId)
   const active = mine.find(record => record.active) ?? null
   // The instance is compared below with the registered handles, not here: here only the project
   const check = checkManifest(input.manifest, { projectId: input.projectId, instanceId: null })
-  if (check.state !== 'ok') return { kind: 'blocked', check }
+  if (check.state !== 'ok') return freeze({ input: basis, kind: 'blocked' as const, check })
   const manifest = check.manifest
 
   const sameInstance = mine.find(record => record.instanceId === manifest.instanceId)
   if (sameInstance) {
     const compared = await sameEntry(sameInstance.handle, input.selected)
-    if (compared.same) return { kind: 'already-bound', record: sameInstance, manifest }
-    return { kind: 'duplicate-instance', manifest, record: sameInstance, comparable: compared.comparable, adoptable: true }
+    if (!compared.same) return freeze({ input: basis, kind: 'duplicate-instance' as const, manifest, record: sameInstance, comparable: compared.comparable, adoptable: true as const })
+    // The same folder: if it is already the active one there is nothing to decide; if not, activating it changes the active folder
+    if (sameInstance.active) return freeze({ input: basis, kind: 'already-bound' as const, record: sameInstance, manifest })
+    return freeze({ input: basis, kind: 'reactivates' as const, record: sameInstance, active, manifest, adoptable: true as const })
   }
-  if (active) return { kind: 'replaces-active', manifest, active, adoptable: true }
-  return { kind: 'unknown-instance', manifest, adoptable: true }
+  if (active) return freeze({ input: basis, kind: 'replaces-active' as const, manifest, active, adoptable: true as const })
+  return freeze({ input: basis, kind: 'unknown-instance' as const, manifest, adoptable: true as const })
 }
 
-export type AdoptResult = { ok: true; record: BindingRecord } | { ok: false; code: 'not-confirmed' | 'not-adoptable' | StoreErrorCode }
+// What must be the same for a decision to still hold: the kind, the instance, and which records it relied on
+function signature(decision: BindingDecision): string {
+  const part = (record: BindingRecord | null) => (record ? `${record.instanceId}/${record.active}/${record.boundAt}` : '-')
+  switch (decision.kind) {
+    case 'blocked':
+      return `blocked|${decision.check.state}`
+    case 'already-bound':
+      return `already-bound|${decision.manifest.instanceId}|${part(decision.record)}`
+    case 'reactivates':
+      return `reactivates|${decision.manifest.instanceId}|${part(decision.record)}|${part(decision.active)}`
+    case 'unknown-instance':
+      return `unknown-instance|${decision.manifest.instanceId}`
+    case 'replaces-active':
+      return `replaces-active|${decision.manifest.instanceId}|${part(decision.active)}`
+    case 'duplicate-instance':
+      return `duplicate-instance|${decision.manifest.instanceId}|${part(decision.record)}|${decision.comparable}`
+  }
+}
 
-// Registers the folder as the ACTIVE binding of the project, after an explicit confirmation. It writes only in the store: not in the folder, and no
-// identifier is created or changed (the record carries the manifest's own). `lastSeen` starts empty: nothing is known of a folder this browser has
-// not seen, so the next check asks instead of assuming.
-export async function adoptBinding(
-  store: BindingStore,
-  decision: BindingDecision,
-  options: { confirmed: boolean; selected: HandleLike; now?: () => string }
-): Promise<AdoptResult> {
+export type AdoptResult = { ok: true; record: BindingRecord; written: boolean } | { ok: false; code: 'not-confirmed' | 'not-adoptable' | 'stale-decision' | StoreErrorCode }
+
+// Registers THE FOLDER THE DECISION WAS MADE FOR as the active binding of the project, after an explicit confirmation, if the decision still holds.
+// `lastSeen` is kept only when it is the same physical folder (`reactivates`); a copy (`duplicate-instance`), a new instance or a replacement start
+// with `null`: nothing is known of a folder this browser has not seen, so the next check asks instead of assuming.
+export async function adoptBinding(store: BindingStore, decision: BindingDecision, options: { confirmed: boolean; now?: () => string }): Promise<AdoptResult> {
+  // Only a decision `decideBinding` issued, untouched: not a copy, not one made by hand
+  if (typeof decision !== 'object' || decision === null || !issued.has(decision)) return { ok: false, code: 'stale-decision' }
   if (decision.kind === 'blocked') return { ok: false, code: 'not-adoptable' }
-  if (options.confirmed !== true && decision.kind !== 'already-bound') return { ok: false, code: 'not-confirmed' }
+  const needsConfirmation = decision.kind !== 'already-bound'
+  if (needsConfirmation && options.confirmed !== true) return { ok: false, code: 'not-confirmed' }
+
+  // Evaluate the same input again against the bindings as they are now
+  const listed = await store.listByProject(decision.input.projectId)
+  if (!listed.ok) return { ok: false, code: listed.code }
+  const now = await decideBinding({ ...decision.input, registered: listed.value })
+  if (signature(now) !== signature(decision)) return { ok: false, code: 'stale-decision' }
+
+  // Already the active binding of this very folder: there is nothing to write
+  if (decision.kind === 'already-bound') return { ok: true, record: decision.record, written: false }
+
   const manifest = decision.manifest
-  const now = options.now ?? (() => new Date().toISOString())
-  const previous = decision.kind === 'already-bound' ? decision.record : null
+  const clock = options.now ?? (() => new Date().toISOString())
+  const sameFolder = decision.kind === 'reactivates'
+  const selected = decision.input.selected
   const record: BindingRecord = {
     projectId: manifest.projectId,
     instanceId: manifest.instanceId,
-    handle: options.selected,
-    folderName: options.selected.name,
-    boundAt: previous?.boundAt ?? now(),
+    handle: selected,
+    folderName: selected.name,
+    boundAt: sameFolder ? decision.record.boundAt : clock(),
     active: true,
-    lastSeen: previous?.lastSeen ?? null,
+    lastSeen: sameFolder ? decision.record.lastSeen : null,
   }
   const stored = await store.put(record)
-  return stored.ok ? { ok: true, record } : { ok: false, code: stored.code }
+  return stored.ok ? { ok: true, record, written: true } : { ok: false, code: stored.code }
 }

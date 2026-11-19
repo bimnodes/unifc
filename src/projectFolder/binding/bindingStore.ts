@@ -51,6 +51,8 @@ export interface BindingStore {
   get: (projectId: string, instanceId: string) => Promise<StoreResult<BindingRecord | null>>
   listByProject: (projectId: string) => Promise<StoreResult<BindingRecord[]>>
   remove: (projectId: string, instanceId: string) => Promise<StoreResult<void>>
+  // Closes the connection to the database, when there is one (IndexedDB): what a test does before deleting it. Never throws.
+  close?: () => Promise<void>
 }
 
 const validLastSeen = (value: unknown): value is LastSeen | null => {
@@ -246,6 +248,16 @@ export function createIndexedDbBindingStore(options: IndexedDbOptions = {}): Bin
         tx.objectStore('bindings').delete(keyOf(projectId, instanceId))
         await finished(tx)
       }),
+    async close() {
+      const pending = opened
+      opened = null
+      if (!pending) return
+      try {
+        ;(await pending).close()
+      } catch {
+        // it never opened: nothing to close
+      }
+    },
   }
 }
 
@@ -294,5 +306,6 @@ export function createResilientBindingStore(options: IndexedDbOptions = {}): Res
     get: (projectId, instanceId) => through(store => store.get(projectId, instanceId)),
     listByProject: projectId => through(store => store.listByProject(projectId)),
     remove: (projectId, instanceId) => through(store => store.remove(projectId, instanceId)),
+    close: () => primary.close?.() ?? Promise.resolve(),
   }
 }

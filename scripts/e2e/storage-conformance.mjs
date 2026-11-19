@@ -51,15 +51,46 @@ async function inBrowser() {
   const { runBindingConformance } = await import('/src/projectFolder/binding/bindingConformance.ts')
   const { createIndexedDbBindingStore } = await import('/src/projectFolder/binding/bindingStore.ts')
   const created = []
+  const stores = []
+  const track = store => (stores.push(store), store)
   const freshBinding = async () => {
     const name = `unifc-binding-test-${crypto.randomUUID()}`
     created.push(name)
     const a = await base.getDirectoryHandle(`bind-a-${name}`, { create: true })
     const b = await base.getDirectoryHandle(`bind-b-${name}`, { create: true })
-    return { store: createIndexedDbBindingStore({ name }), again: () => createIndexedDbBindingStore({ name }), handles: { a, b } }
+    return { store: track(createIndexedDbBindingStore({ name })), again: () => track(createIndexedDbBindingStore({ name })), handles: { a, b } }
   }
   const bindingCases = await runBindingConformance(freshBinding)
-  for (const name of created) await new Promise(resolve => ((request => ((request.onsuccess = request.onerror = request.onblocked = () => resolve()), request))(indexedDB.deleteDatabase(name))))
+
+  // Clean up for real: close every connection first, then delete each database. `blocked` proves nothing: only `success` means it was deleted
+  // (a database that stays blocked is a failure, not a pass), and the deletion is checked by opening the name again: a database that still existed
+  // would open without an upgrade; one that was deleted is created new (upgrade needed), and that probe is deleted too.
+  await Promise.all(stores.map(store => store.close()))
+  const waitFor = (request, timeout = 3000) =>
+    new Promise(resolve => {
+      let blocked = false
+      const timer = setTimeout(() => resolve(blocked ? 'blocked' : 'timeout'), timeout)
+      const done = outcome => (clearTimeout(timer), resolve(outcome))
+      request.onsuccess = () => done('success')
+      request.onerror = () => done('error')
+      request.onblocked = () => (blocked = true)
+    })
+  const bindingCleanup = { databases: created.length, deleted: 0, failed: [] }
+  for (const name of created) {
+    const outcome = await waitFor(indexedDB.deleteDatabase(name))
+    if (outcome !== 'success') {
+      bindingCleanup.failed.push(`${name}: delete ${outcome}`)
+      continue
+    }
+    let existed = true
+    const probe = indexedDB.open(name)
+    probe.onupgradeneeded = () => (existed = false)
+    const probed = await waitFor(probe)
+    if (probed === 'success') probe.result.close()
+    const removedAgain = await waitFor(indexedDB.deleteDatabase(name))
+    if (probed !== 'success' || existed || removedAgain !== 'success') bindingCleanup.failed.push(`${name}: still there after delete (probe ${probed}, existed ${existed}, cleanup ${removedAgain})`)
+    else bindingCleanup.deleted++
+  }
 
   // The official SHA-256 vectors and the canonical JSON, in the browser's own Web Crypto and JS engine
   const { sha256, sha256Text } = await import('/src/projectFolder/storage/sha256.ts')
@@ -72,7 +103,7 @@ async function inBrowser() {
   }
   // The test cleans its own mess with the browser's API; the product contract has no delete on purpose
   await root.removeEntry(base.name, { recursive: true }).catch(() => {})
-  return { cases, blobCases, versionCases, bindingCases, locks: locks.kind, vectors }
+  return { cases, blobCases, versionCases, bindingCases, bindingCleanup, locks: locks.kind, vectors }
 }
 
 // Two tabs of the same browser take the same lock at the same time: the work must not overlap
@@ -143,8 +174,8 @@ for (const [name, type] of [['Chromium', chromium], ['Firefox', firefox], ['WebK
         await page.goto(url)
       }
     }
-    const { cases, blobCases, versionCases, bindingCases, locks, vectors } = outcome
-    const entry = { target: `OPFS in ${name} (${browser.version()})`, available: true, locks, vectors, cases, blobCases, versionCases, bindingCases }
+    const { cases, blobCases, versionCases, bindingCases, bindingCleanup, locks, vectors } = outcome
+    const entry = { target: `OPFS in ${name} (${browser.version()})`, available: true, locks, vectors, cases, blobCases, versionCases, bindingCases, bindingCleanup }
     if (locks === 'web-locks') entry.crossTabLock = await crossTabLock(context, page)
     results.push(entry)
   } catch (error) {
@@ -201,6 +232,8 @@ const lines = [
   `|---|${results.map(() => '---').join('|')}|`,
   ...BINDING_CONFORMANCE.map(testCase => `| ${testCase.id} ${testCase.title} | ${results.map(entry => markBinding(entry, testCase.id)).join(' | ')} |`),
   '',
+  `- Cleanup of the IndexedDB test databases (connections closed, deletion confirmed by success and by reopening the name): ${results.filter(entry => entry.bindingCleanup).map(entry => `${entry.target}: ${entry.bindingCleanup.deleted}/${entry.bindingCleanup.databases}`).join('; ')}`,
+  '',
   '## Targets that could not run',
   ...results.filter(entry => !entry.available).map(entry => `- **${entry.target}**: UNAVAILABLE — ${entry.reason}`),
   ...(results.some(entry => !entry.available) ? [] : ['- none']),
@@ -226,6 +259,10 @@ for (const entry of results) {
   console.log(`${entry.target}: ${total - bad.length}/${total} pass (contract ${entry.cases.length}, blob store ${entry.blobCases.length}, versions ${entry.versionCases.length}, bindings ${entry.bindingCases.length})${entry.crossTabLock ? `, cross-tab lock overlap=${entry.crossTabLock.overlap}` : ''}`)
   for (const item of bad) console.log(`  FAIL ${item.id}: ${item.detail}`)
   if (entry.vectors) console.log(`  vectors: ${JSON.stringify(entry.vectors)}`)
+  if (entry.bindingCleanup) {
+    console.log(`  IndexedDB test databases: ${entry.bindingCleanup.deleted}/${entry.bindingCleanup.databases} deleted and gone${entry.bindingCleanup.failed.length ? ` — FAILED: ${entry.bindingCleanup.failed.join('; ')}` : ''}`)
+    if (entry.bindingCleanup.failed.length > 0 || entry.bindingCleanup.deleted !== entry.bindingCleanup.databases) failed = true
+  }
   if (bad.length > 0 || entry.crossTabLock?.overlap || (entry.vectors && Object.values(entry.vectors).some(good => !good))) failed = true
 }
 console.log(failed ? 'FAILED' : 'OK')

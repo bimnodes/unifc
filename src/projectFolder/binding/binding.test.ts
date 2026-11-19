@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { FakeDir, asDir, bytes } from '../folderFakeFs.ts'
 import { MANIFEST_FILE, PROJECT_FOLDER, RESERVED_NAMES, prepareProjectFolder, saveInProjectFolder } from '../folderAccess.ts'
 import { canonicalBytes } from '../storage/canonicalJson.ts'
+import { commitDirectory, encodeCommit } from '../storage/commitFormat.ts'
 import { createBlobStore } from '../storage/blobStore.ts'
 import { sharedMemoryLocks } from '../storage/locks.ts'
 import { readOnly } from '../storage/readOnly.ts'
@@ -11,7 +12,7 @@ import { SimFs } from '../storage/simFs.ts'
 import { createVersionStore } from '../storage/versionStore.ts'
 import { adoptBinding, decideBinding, sameEntry } from './bindingPolicy.ts'
 import { BINDING_CONFORMANCE, runBindingConformance, type BindingConformanceContext } from './bindingConformance.ts'
-import { createIndexedDbBindingStore, createMemoryBindingStore, createResilientBindingStore, type BindingRecord, type HandleLike } from './bindingStore.ts'
+import { createIndexedDbBindingStore, createMemoryBindingStore, createResilientBindingStore, type BindingRecord, type BindingStore, type HandleLike } from './bindingStore.ts'
 import { createFakeIndexedDb } from './fakeIndexedDb.ts'
 import { relateIfc } from './ifcRelation.ts'
 import { IDENTITY_PATTERN, isIdentity, newIdentity } from './identity.ts'
@@ -272,9 +273,9 @@ test('E05 · una carpeta del proyecto que este navegador no conoce: «unknown-in
   assert.equal(decision.kind, 'unknown-instance')
   assert.deepEqual(await store.listByProject(PROJECT), { ok: true, value: [] }, 'deciding binds nothing')
 
-  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false, selected: chosen }), { ok: false, code: 'not-confirmed' })
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
   assert.deepEqual(await store.listByProject(PROJECT), { ok: true, value: [] })
-  const adopted = await adoptBinding(store, decision, { confirmed: true, selected: chosen, now: () => CREATED })
+  const adopted = await adoptBinding(store, decision, { confirmed: true, now: () => CREATED })
   assert.ok(adopted.ok)
   const listed = await store.listByProject(PROJECT)
   assert.ok(listed.ok && listed.value.length === 1 && listed.value[0].active && listed.value[0].instanceId === INSTANCE && listed.value[0].lastSeen === null)
@@ -289,8 +290,8 @@ test('E05 · otra instancia del mismo proyecto ya activa: «replaces-active»; a
   assert.equal(decision.kind, 'replaces-active')
   assert.equal(decision.kind === 'replaces-active' && decision.active.instanceId, INSTANCE_2)
 
-  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false, selected: chosen }), { ok: false, code: 'not-confirmed' })
-  assert.ok((await adoptBinding(store, decision, { confirmed: true, selected: chosen })).ok)
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
+  assert.ok((await adoptBinding(store, decision, { confirmed: true })).ok)
   const listed = await store.listByProject(PROJECT)
   assert.ok(listed.ok)
   assert.equal(listed.value.length, 2, 'both are kept')
@@ -302,10 +303,11 @@ test('E05 · la MISMA carpeta elegida otra vez: «already-bound», sin confirmar
   const store = createMemoryBindingStore()
   const chosen = folder('misma') as unknown as HandleLike
   const seen = { generation: 2, commitId: 'd'.repeat(64), clientId: INSTANCE_2 }
-  const registered = [recordFor(chosen, INSTANCE, { lastSeen: seen })]
+  await store.put(recordFor(chosen, INSTANCE, { lastSeen: seen }))
+  const registered = (await store.listByProject(PROJECT)).ok ? [recordFor(chosen, INSTANCE, { lastSeen: seen })] : []
   const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered, selected: chosen })
   assert.equal(decision.kind, 'already-bound')
-  const adopted = await adoptBinding(store, decision, { confirmed: false, selected: chosen })
+  const adopted = await adoptBinding(store, decision, { confirmed: false })
   assert.ok(adopted.ok)
   assert.deepEqual(adopted.ok && adopted.record.lastSeen, seen)
 })
@@ -330,12 +332,12 @@ test('E05 · DOS CARPETAS FÍSICAS con el mismo projectId y el mismo instanceId 
   assert.deepEqual(decision.kind === 'duplicate-instance' && [decision.comparable, decision.adoptable], [true, true])
 
   // Not adopted: nothing changes, anywhere
-  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false, selected: copy as unknown as HandleLike }), { ok: false, code: 'not-confirmed' })
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
   const still = await store.get(PROJECT, INSTANCE)
   assert.ok(still.ok && still.value?.handle === (original as unknown as HandleLike))
 
   // Adopted explicitly: the registered handle for that pair is replaced, nothing is written in either folder, no identifier changes
-  const adopted = await adoptBinding(store, decision, { confirmed: true, selected: copy as unknown as HandleLike })
+  const adopted = await adoptBinding(store, decision, { confirmed: true })
   assert.ok(adopted.ok)
   const after = await store.get(PROJECT, INSTANCE)
   assert.ok(after.ok && after.value?.handle === (copy as unknown as HandleLike) && after.value.instanceId === INSTANCE && after.value.projectId === PROJECT)
@@ -381,7 +383,7 @@ test('E05 · los vínculos de otro proyecto no cuentan, y un manifiesto de otro 
   for (const [name, manifest, state] of blocked) {
     const decision = await decideBinding({ projectId: PROJECT, manifest, registered: [], selected: chosen })
     assert.equal(decision.kind === 'blocked' && decision.check.state, state, name)
-    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true, selected: chosen }), { ok: false, code: 'not-adoptable' }, name)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'not-adoptable' }, name)
   }
   assert.deepEqual(await store.listByProject(PROJECT), { ok: true, value: [] })
 })
@@ -540,4 +542,327 @@ test('E18 · con identidad, un commit pendiente de OTRO navegador no se confunde
   // The browser that wrote it can finish it
   const finished = await createVersionStore(adapter, { blobs, locks, identity: { instanceId: INSTANCE, clientId: 'f'.repeat(32) } }).save({ projectId: PROJECT, bytes: bytes('dos') })
   assert.ok(finished.ok && finished.generation === 2)
+})
+
+// ---- Audit of PR #88: activation, decisions tied to what was evaluated, relation to HEAD, clean-up ---------------------------------------
+
+async function listed(store: BindingStore, projectId = PROJECT): Promise<BindingRecord[]> {
+  const result = await store.listByProject(projectId)
+  assert.ok(result.ok)
+  return result.value
+}
+const byInstance = (records: BindingRecord[], instanceId: string) => records.find(record => record.instanceId === instanceId)
+const SEEN_A = { generation: 4, commitId: 'a'.repeat(64), clientId: INSTANCE_2 }
+
+test('E05 · A registrada e INACTIVA y B activa, y se elige A (la misma carpeta física): «reactivates»; sin confirmación B sigue activa y el registro queda intacto', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  await store.put(recordFor(folderB, INSTANCE_2, { lastSeen: { generation: 9, commitId: 'b'.repeat(64), clientId: null } }))
+  const before = await listed(store)
+
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: before, selected: folderA })
+  assert.equal(decision.kind, 'reactivates', 'choosing the folder that is not the active one is a change of folder')
+  assert.equal(decision.kind === 'reactivates' && decision.active?.instanceId, INSTANCE_2)
+
+  // Not confirmed: nothing changes, B is still the active one
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: undefined as unknown as boolean }), { ok: false, code: 'not-confirmed' })
+  assert.deepEqual(await listed(store), before)
+  assert.deepEqual((await listed(store)).filter(record => record.active).map(record => record.instanceId), [INSTANCE_2])
+
+  // Confirmed: A becomes the active one, it is the same physical folder, so what was seen of it and when it was bound are kept; B is kept, inactive
+  const adopted = await adoptBinding(store, decision, { confirmed: true, now: () => '2030-01-01T00:00:00.000Z' })
+  assert.ok(adopted.ok && adopted.written)
+  const after = await listed(store)
+  assert.equal(after.length, 2)
+  assert.deepEqual(after.filter(record => record.active).map(record => record.instanceId), [INSTANCE])
+  assert.deepEqual(byInstance(after, INSTANCE)?.lastSeen, SEEN_A, 'lastSeen of the same folder is kept')
+  assert.equal(byInstance(after, INSTANCE)?.boundAt, CREATED, 'and so is when it was bound')
+  assert.equal(byInstance(after, INSTANCE_2)?.active, false)
+  assert.equal(byInstance(after, INSTANCE_2)?.lastSeen?.generation, 9, 'B is untouched but for no longer being active')
+})
+
+test('E05 · A inactiva y NINGUNA activa: reactivar también pide confirmación', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: folderA })
+  assert.equal(decision.kind, 'reactivates')
+  assert.equal(decision.kind === 'reactivates' && decision.active, null)
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
+  assert.equal((await listed(store))[0].active, false)
+  assert.ok((await adoptBinding(store, decision, { confirmed: true })).ok)
+  assert.deepEqual((await listed(store))[0].lastSeen, SEEN_A)
+})
+
+test('E05 · A registrada e inactiva, B activa, y se elige OTRA carpeta física con la identidad de A (una copia): «duplicate-instance»; sin confirmar nada cambia; al adoptar NO se conserva lastSeen', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  const copyOfA = folder('copia-de-A') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { active: false, lastSeen: SEEN_A }))
+  await store.put(recordFor(folderB, INSTANCE_2))
+  const before = await listed(store)
+
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: before, selected: copyOfA })
+  assert.equal(decision.kind, 'duplicate-instance')
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'not-confirmed' })
+  assert.deepEqual(await listed(store), before, 'the registry is intact and B is still active')
+
+  const adopted = await adoptBinding(store, decision, { confirmed: true, now: () => '2030-01-01T00:00:00.000Z' })
+  assert.ok(adopted.ok)
+  const after = await listed(store)
+  assert.equal(after.length, 2, 'the pair is one record')
+  const record = byInstance(after, INSTANCE)
+  assert.equal(record?.handle, copyOfA)
+  assert.equal(record?.lastSeen, null, 'nothing is known of a copy this browser has not seen')
+  assert.equal(record?.boundAt, '2030-01-01T00:00:00.000Z')
+  assert.equal(record?.active, true)
+  assert.equal(byInstance(after, INSTANCE_2)?.active, false)
+})
+
+test('E05 · la decisión está LIGADA a la carpeta evaluada: adoptBinding no puede registrar otra distinta', async () => {
+  const store = createMemoryBindingStore()
+  const evaluated = folder('evaluada') as unknown as HandleLike
+  const other = folder('otra') as unknown as HandleLike
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: [], selected: evaluated })
+
+  // There is no option to name another folder; one passed anyway (by a caller that ignores the types) is not read
+  const adopted = await adoptBinding(store, decision, { confirmed: true, selected: other } as never)
+  assert.ok(adopted.ok)
+  assert.equal(adopted.ok && adopted.record.handle, evaluated)
+  assert.equal(adopted.ok && adopted.record.folderName, 'evaluada')
+  assert.equal((await listed(store))[0].handle, evaluated)
+  // @ts-expect-error `selected` is not an option any more: the folder is the one the decision was made for
+  void adoptBinding(createMemoryBindingStore(), decision, { confirmed: true, selected: other })
+})
+
+test('E05 · una decisión copiada, editada o inventada a mano no se acepta («stale-decision»), ni siquiera con otra carpeta dentro', async () => {
+  const store = createMemoryBindingStore()
+  const evaluated = folder('evaluada') as unknown as HandleLike
+  const other = folder('otra') as unknown as HandleLike
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: [], selected: evaluated })
+  if (decision.kind === 'blocked') throw new Error('unexpected')
+
+  // The decision itself is frozen
+  assert.throws(() => {
+    ;(decision as { kind: string }).kind = 'already-bound'
+  }, TypeError)
+  assert.throws(() => {
+    ;(decision.input as { selected: HandleLike }).selected = other
+  }, TypeError)
+
+  const forged = [
+    { ...decision, input: { ...decision.input, selected: other } },
+    { ...decision },
+    { kind: 'unknown-instance', manifest: decision.manifest, adoptable: true, input: { projectId: PROJECT, manifest: kindOf(v2()), selected: other } },
+    null,
+    'unknown-instance',
+  ]
+  for (const item of forged) assert.deepEqual(await adoptBinding(store, item as never, { confirmed: true }), { ok: false, code: 'stale-decision' })
+  assert.deepEqual(await listed(store), [], 'nothing was registered')
+})
+
+test('E05 · una decisión OBSOLETA no se aplica ni sustituye un vínculo en silencio: otra se hizo activa, se borró o cambió entre decidir y adoptar', async () => {
+  const folderA = folder('A') as unknown as HandleLike
+  const folderB = folder('B') as unknown as HandleLike
+  const folderC = folder('C') as unknown as HandleLike
+  const decide = async (store: BindingStore, selected: HandleLike) => decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected })
+
+  // unknown-instance, then another instance becomes the active binding
+  {
+    const store = createMemoryBindingStore()
+    const decision = await decide(store, folderA)
+    assert.equal(decision.kind, 'unknown-instance')
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), before, 'B is still the active one, untouched')
+  }
+  // replaces-active, then the active one is replaced by a third
+  {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const decision = await decide(store, folderA)
+    assert.equal(decision.kind, 'replaces-active')
+    await store.put(recordFor(folderC, 'c'.repeat(32)))
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), before)
+  }
+  // replaces-active, then the active one is removed
+  {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const decision = await decide(store, folderA)
+    await store.remove(PROJECT, INSTANCE_2)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), [])
+  }
+  // reactivates, then the active one changes
+  {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderA, INSTANCE, { active: false }))
+    await store.put(recordFor(folderB, INSTANCE_2))
+    const decision = await decide(store, folderA)
+    assert.equal(decision.kind, 'reactivates')
+    await store.remove(PROJECT, INSTANCE_2)
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), before)
+  }
+  // duplicate-instance, then somebody adopted another copy of the same pair
+  {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderA, INSTANCE))
+    const decision = await decide(store, folderB)
+    assert.equal(decision.kind, 'duplicate-instance')
+    await store.put(recordFor(folderC, INSTANCE, { boundAt: '2031-01-01T00:00:00.000Z' }))
+    const before = await listed(store)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), before)
+  }
+  // already-bound, then the record is gone
+  {
+    const store = createMemoryBindingStore()
+    await store.put(recordFor(folderA, INSTANCE))
+    const decision = await decide(store, folderA)
+    assert.equal(decision.kind, 'already-bound')
+    await store.remove(PROJECT, INSTANCE)
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: false }), { ok: false, code: 'stale-decision' })
+    assert.deepEqual(await listed(store), [])
+  }
+})
+
+test('E05 · una decisión vigente se aplica; «already-bound» no escribe nada; un almacén que falla devuelve su error y no se aplica a medias', async () => {
+  const store = createMemoryBindingStore()
+  const folderA = folder('A') as unknown as HandleLike
+  await store.put(recordFor(folderA, INSTANCE, { lastSeen: SEEN_A }))
+  const before = await listed(store)
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: before, selected: folderA })
+  assert.equal(decision.kind, 'already-bound')
+  const adopted = await adoptBinding(store, decision, { confirmed: false })
+  assert.ok(adopted.ok && adopted.written === false)
+  assert.deepEqual(await listed(store), before)
+
+  // A store that cannot be read or written
+  const failing: BindingStore = { ...store, listByProject: async () => ({ ok: false, code: 'unavailable' as const }) }
+  assert.deepEqual(await adoptBinding(failing, decision, { confirmed: true }), { ok: false, code: 'unavailable' })
+  const fresh = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: [], selected: folder('Z') as unknown as HandleLike })
+  const cannotWrite: BindingStore = { ...createMemoryBindingStore(), put: async () => ({ ok: false, code: 'failed' as const }) }
+  assert.deepEqual(await adoptBinding(cannotWrite, fresh, { confirmed: true }), { ok: false, code: 'failed' })
+})
+
+test('E05 · decidir y adoptar no escriben nada en ninguna carpeta', async () => {
+  const folders = [folder('A'), folder('B'), folder('C')]
+  for (const one of folders) one.put(MANIFEST_FILE, text(v2()))
+  const store = createMemoryBindingStore()
+  await store.put(recordFor(folders[0] as unknown as HandleLike, INSTANCE, { active: false }))
+  await store.put(recordFor(folders[1] as unknown as HandleLike, INSTANCE_2))
+  for (const chosen of folders) {
+    const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(bytes(chosen.text(MANIFEST_FILE))), registered: await listed(store), selected: chosen as unknown as HandleLike })
+    await adoptBinding(store, decision, { confirmed: true })
+  }
+  for (const one of folders) {
+    assert.deepEqual([...one.children.keys()], [MANIFEST_FILE])
+    assert.equal(one.text(MANIFEST_FILE), text(v2()))
+    assert.equal(one.aborted.length, 0)
+  }
+})
+
+// ---- E13 · the relation to HEAD is conservative ----------------------------------------------------------------------------------------
+
+async function interrupted(): Promise<{ fs: SimFs; commitId: string }> {
+  // HEAD generation 2, and a third save cut just before it published
+  const fs = new SimFs()
+  const adapter = fs.adapter()
+  const locks = sharedMemoryLocks()
+  const blobs = createBlobStore(adapter, { locks })
+  const store = createVersionStore(adapter, { blobs, locks, appVersion: 'test', identity: { instanceId: INSTANCE, clientId: INSTANCE_2 } })
+  assert.ok((await store.save({ projectId: PROJECT, bytes: bytes('IFC uno') })).ok)
+  assert.ok((await store.save({ projectId: PROJECT, bytes: bytes('IFC dos') })).ok)
+  fs.rules.push({ op: 'writeAtomic', path: 'HEAD.a.json', boundary: 'open', action: 'crash' })
+  await assert.rejects(store.save({ projectId: PROJECT, bytes: bytes('IFC tres, sin publicar') }))
+  fs.restart()
+  fs.rules.length = 0
+  return { fs, commitId: '' }
+}
+
+test('E13 · HEAD en la generación 2 y un commit PENDIENTE de la 3: el pendiente no es HEAD ni historial oficial', async () => {
+  const { fs } = await interrupted()
+  const chain = await report(fs)
+  assert.deepEqual([chain.head.state, chain.head.generation, chain.head.pending.map(item => item.generation)], ['official', 2, [3]])
+  assert.deepEqual(await relateIfc(bytes('IFC dos'), chain), { relation: 'is-head', generation: 2 })
+  assert.deepEqual(await relateIfc(bytes('IFC uno'), chain), { relation: 'older-version', generation: 1, headGeneration: 2 })
+  // The unpublished commit is verified and has the higher generation: it is still not HEAD
+  assert.deepEqual(await relateIfc(bytes('IFC tres, sin publicar'), chain), { relation: 'unpublished-commit', generation: 3, reason: 'pending' })
+  assert.deepEqual(await relateIfc(bytes('IFC tres, sin publicar'), chain, 5), { relation: 'too-large', size: 22, limit: 5 })
+})
+
+test('E13 · primer guardado interrumpido, sin HEAD oficial: el commit escrito no es HEAD ni historial oficial', async () => {
+  const fs = new SimFs()
+  const adapter = fs.adapter()
+  const locks = sharedMemoryLocks()
+  const store = createVersionStore(adapter, { blobs: createBlobStore(adapter, { locks }), locks, appVersion: 'test' })
+  fs.rules.push({ op: 'writeAtomic', path: 'HEAD.a.json', boundary: 'open', action: 'crash' })
+  await assert.rejects(store.save({ projectId: PROJECT, bytes: bytes('IFC primero') }))
+  fs.restart()
+  fs.rules.length = 0
+  const chain = await report(fs)
+  assert.deepEqual([chain.head.state, chain.head.reason], ['unknown', 'no-valid-head'])
+  assert.equal(chain.versions[0].chain, 'intact')
+  assert.deepEqual(await relateIfc(bytes('IFC primero'), chain), { relation: 'unpublished-commit', generation: 1, reason: 'no-official-head' })
+  assert.deepEqual(await relateIfc(bytes('otro'), chain), { relation: 'not-in-folder' })
+})
+
+test('E13 · con un diagnóstico incompleto o sin la cadena verificada no se afirma nada: ni HEAD, ni historial, ni pendiente', async () => {
+  const { fs } = await interrupted()
+  // Incomplete: the blobs cannot be read
+  fs.rules.push({ op: 'read', path: /^blobs\//, action: 'io', repeat: true })
+  const incomplete = await report(fs)
+  assert.equal(incomplete.complete, false)
+  for (const content of ['IFC dos', 'IFC uno', 'IFC tres, sin publicar']) assert.equal((await relateIfc(bytes(content), incomplete)).relation, 'in-folder-unverified', content)
+  fs.rules.length = 0
+  // 'head' mode: the chain is not verified
+  const head = await report(fs, 'head')
+  for (const content of ['IFC dos', 'IFC uno', 'IFC tres, sin publicar']) assert.equal((await relateIfc(bytes(content), head)).relation, 'in-folder-unverified', content)
+})
+
+test('E13 · un commit válido de otra rama (un segundo génesis) no es HEAD ni historial oficial: «outside-official-history»', async () => {
+  const fs = new SimFs()
+  const adapter = fs.adapter()
+  const locks = sharedMemoryLocks()
+  const blobs = createBlobStore(adapter, { locks })
+  const store = createVersionStore(adapter, { blobs, locks, appVersion: 'test' })
+  assert.ok((await store.save({ projectId: PROJECT, bytes: bytes('IFC uno') })).ok)
+  assert.ok((await store.save({ projectId: PROJECT, bytes: bytes('IFC dos') })).ok)
+  const branch = await blobs.put(bytes('IFC de otra rama'))
+  assert.ok(branch.ok)
+  const genesis = await encodeCommit({ format: 1, projectId: PROJECT, generation: 1, parent: null, ifc: branch.ref, appVersion: 'rama', instanceId: null, clientId: null })
+  assert.ok((await adapter.createIfAbsent(`${commitDirectory(1, genesis.id)}/${'1'.repeat(32)}.json`, genesis.bytes)).ok)
+  const chain = await report(fs)
+  assert.equal(chain.head.state, 'official', 'a fork below HEAD is not HEAD\'s concern')
+  assert.ok(chain.forks.length > 0)
+  assert.deepEqual(await relateIfc(bytes('IFC de otra rama'), chain), { relation: 'outside-official-history', generation: 1 })
+  assert.deepEqual(await relateIfc(bytes('IFC dos'), chain), { relation: 'is-head', generation: 2 })
+})
+
+// ---- The connection is closed before the database is deleted (what the browser conformance relies on) -------------------------------------
+
+test('E04 · close() cierra la conexión, nunca falla (ni sin haberse abierto, ni dos veces) y el almacén sigue siendo usable', async () => {
+  const factory = createFakeIndexedDb()
+  const never = createIndexedDbBindingStore({ factory })
+  await never.close?.()
+  const store = createIndexedDbBindingStore({ factory })
+  assert.ok((await store.getClientId()).ok)
+  await store.close?.()
+  await store.close?.()
+  assert.ok((await store.getClientId()).ok, 'it opens again when used')
+  const resilient = createResilientBindingStore({ factory })
+  assert.ok((await resilient.getClientId()).ok)
+  await resilient.close()
+  await createResilientBindingStore({ factory: null }).close()
+  await createIndexedDbBindingStore({ factory: createFakeIndexedDb({ failOpen: true }) }).close?.()
 })

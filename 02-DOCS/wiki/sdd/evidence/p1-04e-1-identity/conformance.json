@@ -808,6 +808,11 @@
         "status": "pass"
       }
     ],
+    "bindingCleanup": {
+      "databases": 5,
+      "deleted": 5,
+      "failed": []
+    },
     "crossTabLock": {
       "kind": "web-locks",
       "overlap": false,
@@ -815,14 +820,14 @@
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795077029669.5,
-          "end": 1795077029970.7998,
+          "start": 1795078001858.6,
+          "end": 1795078002163.3,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795077029971.2002,
-          "end": 1795077030281.9001,
+          "start": 1795078002163.7998,
+          "end": 1795078002475.4,
           "kind": "web-locks"
         }
       ]
@@ -1101,6 +1106,11 @@
         "status": "pass"
       }
     ],
+    "bindingCleanup": {
+      "databases": 5,
+      "deleted": 5,
+      "failed": []
+    },
     "crossTabLock": {
       "kind": "web-locks",
       "overlap": false,
@@ -1108,14 +1118,14 @@
       "intervals": [
         {
           "name": "tab-1",
-          "start": 1795077039698,
-          "end": 1795077039999,
+          "start": 1795078016741,
+          "end": 1795078017041,
           "kind": "web-locks"
         },
         {
           "name": "tab-2",
-          "start": 1795077040000,
-          "end": 1795077040300,
+          "start": 1795078017042,
+          "end": 1795078017342,
           "kind": "web-locks"
         }
       ]
