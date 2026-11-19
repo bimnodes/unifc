@@ -665,7 +665,9 @@ test("D11 · modo 'head': solo el commit oficial y su blob; no verifica la caden
   assert.equal(report.mode, 'head')
   assert.equal(report.head.state, 'official')
   assert.ok(report.versions.every(version => version.chain === 'not-verified' && version.blob === 'not-checked'))
-  assert.deepEqual(report.recoverable.map(version => version.generation), [3])
+  // Nothing is certified as recoverable without its ancestors; what was seen of HEAD is kept apart
+  assert.deepEqual(report.recoverable, [])
+  assert.deepEqual([report.headObservation?.generation, report.headObservation?.blobVerified, report.headObservation?.chainVerified], [3, true, false])
   assert.equal(report.candidate, null)
   assert.equal(fs.trace.slice(mark).filter(event => event.op === 'read' && event.boundary === 'read' && event.path.startsWith('blobs/')).length, 1)
   await agree(fs, report)
@@ -738,7 +740,11 @@ test('varios proyectos en la carpeta y ninguno pedido: se informa y no se analiz
   const mine = await run(fs, { projectId: PROJECT })
   assert.equal(mine.projectId, PROJECT)
   assert.deepEqual(mine.recoverable.map(version => version.commitId), [results[0].commitId])
-  assert.equal(mine.ambiguous, false)
+  // Data of another project is a condition that blocks any repair, and no candidate is offered
+  assert.equal(mine.ambiguous, true)
+  assert.equal(mine.candidate, null)
+  assert.deepEqual(mine.foreignProjects, [OTHER])
+  assert.ok(mine.repairBlockers.includes('foreign-projects'))
 })
 
 // ---- A cut at every boundary of a save, then recover ----------------------------------------------------------------------------
@@ -768,4 +774,160 @@ test('corte en CADA frontera de un guardado: recover coincide con readHead, no e
     }
   )
   assert.ok(boundaries.length > 20)
+})
+
+// ---- Review of PR #85 -------------------------------------------------------------------------------------------------------------
+
+test("modo 'head': HEAD y su blob válidos pero un antecesor corrupto: no se certifica nada como recuperable; el modo 'chain' sí ve la rotura", async () => {
+  const { fs } = await history(['v1', 'v2', 'v3'])
+  fs.corrupt(blobFile(fs, 'v1'), { flip: 0 })
+  const head = await run(fs, { mode: 'head' })
+  assert.equal(head.head.state, 'official')
+  assert.deepEqual(head.recoverable, [])
+  assert.equal(head.candidate, null)
+  assert.deepEqual([head.headObservation?.generation, head.headObservation?.chainVerified], [3, false])
+  assert.ok(head.versions.every(version => version.chain === 'not-verified'))
+  const chain = await run(fs)
+  assert.equal(chain.headObservation, null)
+  assert.deepEqual(chain.recoverable, [])
+  assert.ok(chain.versions.every(version => version.chain === 'broken' && version.brokenAt?.generation === 1))
+  // In every mode, `recoverable` only ever holds versions whose chain is intact
+  for (const mode of ['head', 'chain'] as const) assert.ok((await run(fs, { mode })).recoverable.every(version => version.chain === 'intact'))
+})
+
+test('HEAD del proyecto A y commits válidos del proyecto B: se analiza A, pero los datos ajenos bloquean cualquier reparación y no hay candidata', async () => {
+  const { fs, results } = await history(['uno', 'dos'])
+  const foreign = await plant(fs, commitOf(1, null, { projectId: OTHER, appVersion: 'b-1' }), 7001)
+  const report = await run(fs, { projectId: PROJECT })
+  assert.equal(report.projectId, PROJECT)
+  // A is analysed in full
+  assert.equal(report.head.state, 'official')
+  assert.equal(report.head.generation, 2)
+  assert.deepEqual(report.recoverable.map(version => version.commitId), results.map(result => result.commitId))
+  assert.ok(report.versions.every(version => version.chain === 'intact'))
+  // B is an identified condition, not a candidate
+  assert.deepEqual(report.foreignProjects, [OTHER])
+  assert.ok(report.repairBlockers.includes('foreign-projects') && report.repairBlockers.includes('ambiguous'))
+  assert.equal(report.ambiguous, true)
+  assert.equal(report.candidate, null)
+  assert.ok(findingCodes(report).includes('foreign-data') && findingCodes(report).includes('foreign-project'))
+  await agree(fs, report, PROJECT)
+
+  // A commit of B at the generation of HEAD: HEAD itself reports a foreign commit, and the analysis of A goes on with the same blockers
+  await plant(fs, commitOf(2, foreign, { projectId: OTHER, appVersion: 'b-2' }), 7002)
+  const worse = await run(fs, { projectId: PROJECT })
+  assert.deepEqual([worse.head.state, worse.head.reason], ['unknown', 'foreign-commit'])
+  assert.deepEqual(worse.recoverable.map(version => version.commitId), results.map(result => result.commitId))
+  assert.ok(worse.repairBlockers.includes('foreign-projects'))
+  assert.equal(worse.candidate, null)
+  await agree(fs, worse, PROJECT)
+})
+
+test('repairBlockers: vacío en una carpeta limpia; incomplete, fork, future-format y varios proyectos lo llenan', async () => {
+  const clean = await history(['uno', 'dos'])
+  assert.deepEqual((await run(clean.fs)).repairBlockers, [])
+
+  const incomplete = await history(['uno', 'dos'])
+  incomplete.fs.rules.push({ op: 'read', path: /^blobs\//, action: 'io', repeat: true })
+  assert.ok((await run(incomplete.fs)).repairBlockers.includes('incomplete'))
+
+  const forked = await history(['uno', 'dos'])
+  await plant(forked.fs, commitOf(2, forked.results[0].commitId, { appVersion: 'rival', ifc: forked.results[1].ref }), 7001)
+  const forkReport = await run(forked.fs)
+  assert.ok(forkReport.repairBlockers.includes('fork') && forkReport.repairBlockers.includes('ambiguous'))
+
+  const future = await history(['uno', 'dos'])
+  future.fs.seed(SLOT_FILES.b, canonicalBytes({ ...JSON.parse(future.fs.text(SLOT_FILES.b) as string), format: 2 }))
+  const futureReport = await run(future.fs)
+  assert.ok(futureReport.repairBlockers.includes('future-format'))
+  assert.equal(futureReport.candidate, null)
+
+  const several = await history(['uno'])
+  await plant(several.fs, commitOf(1, null, { projectId: OTHER }), 7001)
+  assert.ok((await run(several.fs)).repairBlockers.includes('foreign-projects'))
+})
+
+// A second copy of a file under the same directory, with a name that sorts before or after the real attempt
+const BEFORE = '0'.repeat(32)
+const AFTER = 'f'.repeat(32)
+
+test('commit con dos intentos, uno ilegible y otro válido (en cualquier orden): se conserva lo válido, complete:false y nunca se llama corrupto', async () => {
+  for (const [name, unreadableName, how] of [
+    ['ilegible antes, lectura denegada', BEFORE, { op: 'read', action: 'denied' }],
+    ['ilegible después, lectura denegada', AFTER, { op: 'read', action: 'denied' }],
+    ['ilegible antes, size con E/S', BEFORE, { op: 'size', action: 'io' }],
+    ['ilegible después, size con E/S', AFTER, { op: 'size', action: 'io' }],
+  ] as const) {
+    const { fs } = await history(['uno', 'dos'])
+    const real = commitFile(fs, 2)
+    const directory = real.slice(0, real.lastIndexOf('/'))
+    // The same bytes under another name: a second attempt of the same commit
+    fs.seed(`${directory}/${unreadableName}.json`, fs.bytes(real) as Uint8Array)
+    fs.rules.push({ ...how, path: `${directory}/${unreadableName}.json`, repeat: true })
+    const before = fs.digest()
+    const report = await run(fs)
+    const commit = report.commits.find(item => item.generation === 2)
+    assert.deepEqual([commit?.status, commit?.partial], ['valid', true], name)
+    assert.deepEqual(commit?.attempts.map(attempt => attempt.reason), ['unreadable'], name)
+    assert.equal(report.complete, false, name)
+    assert.ok(findingCodes(report).includes('commit-partially-unreadable') && findingCodes(report).includes('incomplete'), name)
+    assert.ok(!findingCodes(report).includes('commit-corrupt'), name)
+    // The valid data found is kept
+    assert.deepEqual(report.recoverable.map(version => version.generation), [1, 2], name)
+    assert.equal(report.head.state, 'official', name)
+    assert.equal(report.candidate, null, name)
+    assert.ok(report.repairBlockers.includes('incomplete'), name)
+    fs.rules.length = 0
+    assert.deepEqual(fs.digest(), before, name)
+  }
+})
+
+test('blob con dos intentos, uno ilegible y otro válido (en cualquier orden): se conserva lo válido, complete:false y nunca se llama corrupto', async () => {
+  for (const [name, unreadableName, how] of [
+    ['ilegible antes, lectura con E/S', BEFORE, { op: 'read', action: 'io' }],
+    ['ilegible después, lectura con E/S', AFTER, { op: 'read', action: 'io' }],
+    ['ilegible antes, size denegado', BEFORE, { op: 'size', action: 'denied' }],
+    ['ilegible después, size denegado', AFTER, { op: 'size', action: 'denied' }],
+  ] as const) {
+    const { fs } = await history(['uno', 'dos'])
+    const real = blobFile(fs, 'dos')
+    const directory = real.slice(0, real.lastIndexOf('/'))
+    fs.seed(`${directory}/${unreadableName}.bin`, fs.bytes(real) as Uint8Array)
+    fs.rules.push({ ...how, path: `${directory}/${unreadableName}.bin`, repeat: true })
+    const report = await run(fs)
+    const blob = report.blobs.find(item => item.hash === report.versions[1].ifc.hash)
+    assert.deepEqual([blob?.status, blob?.partial], ['ok', true], name)
+    assert.deepEqual(blob?.attempts.map(attempt => attempt.reason), ['unreadable'], name)
+    assert.equal(report.versions[1].blob, 'ok', name)
+    assert.equal(report.complete, false, name)
+    assert.ok(findingCodes(report).includes('blob-partially-unreadable') && findingCodes(report).includes('incomplete'), name)
+    assert.ok(!findingCodes(report).includes('blob-corrupt'), name)
+    assert.deepEqual(report.recoverable.map(version => version.generation), [1, 2], name)
+    assert.equal(report.candidate, null, name)
+    assert.equal(report.head.state, 'official', name)
+  }
+})
+
+test('un intento ilegible junto a uno corrupto y ninguno válido: «unreadable», nunca «corrupt» (commit y blob)', async () => {
+  const { fs } = await history(['uno', 'dos'])
+  const commit = commitFile(fs, 2)
+  const commitDirectoryPath = commit.slice(0, commit.lastIndexOf('/'))
+  fs.corrupt(commit, { flip: 4 })
+  fs.seed(`${commitDirectoryPath}/${AFTER}.json`, 'x')
+  fs.rules.push({ op: 'read', path: `${commitDirectoryPath}/${AFTER}.json`, action: 'denied', repeat: true })
+  const report = await run(fs)
+  assert.equal(report.commits.find(item => item.generation === 2)?.status, 'unreadable')
+  assert.ok(!findingCodes(report).includes('commit-corrupt'))
+  assert.equal(report.complete, false)
+
+  const blobs = await history(['uno', 'dos'])
+  const blob = blobFile(blobs.fs, 'dos')
+  const blobDirectoryPath = blob.slice(0, blob.lastIndexOf('/'))
+  blobs.fs.corrupt(blob, { flip: 0 })
+  blobs.fs.seed(`${blobDirectoryPath}/${AFTER}.bin`, 'xyz')
+  blobs.fs.rules.push({ op: 'size', path: `${blobDirectoryPath}/${AFTER}.bin`, action: 'io', repeat: true })
+  const blobReport = await run(blobs.fs)
+  assert.equal(blobReport.versions[1].blob, 'unreadable')
+  assert.ok(!findingCodes(blobReport).includes('blob-corrupt'))
+  assert.equal(blobReport.complete, false)
 })

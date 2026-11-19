@@ -71,6 +71,9 @@ export interface CommitDiagnosis {
   ifc: BlobRef | null
   // The files under this commit that do not verify, and why
   attempts: AttemptDiagnosis[]
+  // Some attempt file could not be READ (denied, io). Not corruption. With status 'valid' it means: a valid attempt was found, and part of
+  // what is there stayed unreadable.
+  partial: boolean
 }
 
 export type BlobStatus = 'ok' | 'missing' | 'corrupt' | 'too-large' | 'unreadable' | 'not-checked'
@@ -79,6 +82,8 @@ export interface BlobDiagnosis {
   size: number
   status: BlobStatus
   attempts: AttemptDiagnosis[]
+  // Some attempt file could not be READ (denied, io). With status 'ok' a valid copy was found and part of what is there stayed unreadable.
+  partial: boolean
 }
 
 // Why a version cannot be recovered. The OLDEST cause in its ancestry is the one reported.
@@ -169,12 +174,20 @@ export interface RecoverReport {
   blobs: BlobDiagnosis[]
   // Every valid commit of the project, oldest first, with what is known of its chain
   versions: VersionDiagnosis[]
-  // The versions that verify, with their whole chain: what can be recovered. Not a choice.
+  // ONLY the versions whose whole chain was verified down to the origin: what can be recovered. Not a choice. Always empty in 'head' mode.
   recoverable: VersionDiagnosis[]
+  // 'head' mode only: what was seen of the official version (its commit and its blob), WITHOUT its ancestors. A partial observation,
+  // never a certificate of recoverability.
+  headObservation: { generation: number; commitId: string; ref: BlobRef; blobVerified: true; chainVerified: false } | null
+  // Projects other than the one analysed that have valid commits or HEAD slots in the folder
+  foreignProjects: string[]
+  // Why no executable repair may be planned from this report. Empty only when none of these conditions holds.
+  //  incomplete, fork, foreign-projects, future-format, ambiguous
+  repairBlockers: string[]
   forks: ForkDiagnosis[]
-  // Several branches, several projects, or a fork: nothing is offered as the candidate
+  // Several branches, a fork, or data of another project: nothing is offered as the candidate
   ambiguous: boolean
-  // The only recoverable tip, when there is exactly one and the diagnosis is complete and unambiguous. Never chosen for anyone.
+  // The only recoverable tip, when there is exactly one, the chain is verified and no repair blocker holds. Never chosen for anyone.
   candidate: Candidate | null
   orphans: {
     // Blob directories that no valid commit points at (listed by name, not read)
@@ -284,10 +297,12 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
       parent: resolved.commit ? resolved.commit.parent : null,
       ifc: resolved.commit ? { hash: resolved.commit.ifc.hash, size: resolved.commit.ifc.size } : null,
       attempts: resolved.attempts,
+      partial: resolved.unreadable,
     })
     const where = commitDirectory(key.generation, key.id)
     if (resolved.status === 'unreadable') incomplete('commit-unreadable', `commit ${key.id} (generation ${key.generation}) could not be read`, where)
     else if (resolved.status === 'corrupt') find('error', 'commit-corrupt', `commit ${key.id} (generation ${key.generation}) has files and none verifies`, where)
+    else if (resolved.status === 'valid' && resolved.unreadable) incomplete('commit-partially-unreadable', `commit ${key.id} (generation ${key.generation}) verifies, but another file under it could not be read`, where)
     else if (resolved.status === 'missing') find('warn', 'commit-empty-directory', `commit ${key.id} (generation ${key.generation}) has no attempt file`, where)
     for (const attempt of resolved.attempts) {
       if (attempt.reason === 'unexpected-entry') unexpected.push(`${where}/${attempt.name}`)
@@ -319,6 +334,7 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
     blobCache.set(cacheKey, diagnosis)
     const where = blobDirectory(ref.hash)
     if (diagnosis.status === 'unreadable') incomplete('blob-unreadable', `the blob ${ref.hash} could not be read`, where)
+    else if (diagnosis.status === 'ok' && diagnosis.partial) incomplete('blob-partially-unreadable', `the blob ${ref.hash} verifies, but another file under it could not be read`, where)
     else if (diagnosis.status === 'missing') find('error', 'blob-missing', `the blob ${ref.hash} is not there`, where)
     else if (diagnosis.status === 'corrupt') find('error', 'blob-corrupt', `the blob ${ref.hash} has files and none is exactly the referenced content`, where)
     else if (diagnosis.status === 'too-large') find('error', 'blob-too-large', `the blob ${ref.hash} is referenced with ${ref.size} bytes, over the limit of ${maxBlob}`, where)
@@ -436,9 +452,11 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
   const chainVerified = mode === 'chain'
   let recoverable: VersionDiagnosis[] = []
   if (chainVerified) recoverable = versions.filter(version => version.chain === 'intact')
-  else if (head.state === 'official') {
+  // 'head' mode: nothing is certified as recoverable without its ancestors; what was seen is kept apart
+  let headObservation: RecoverReport['headObservation'] = null
+  if (!chainVerified && head.state === 'official') {
     const official = byId.get(head.commitId as string)
-    if (official) recoverable = [{ ...official, blob: 'ok' }]
+    if (official) headObservation = { generation: official.generation, commitId: official.commitId, ref: official.ifc, blobVerified: true, chainVerified: false }
   }
 
   // ---- Forks, anywhere in the history (HEAD only reports those at or above the official generation)
@@ -505,9 +523,13 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
 
   // ---- Ambiguity and candidate: nothing is chosen for anyone
   const intactTips = recoverable.filter(version => !recoverable.some(other => other.parent === version.commitId))
-  const ambiguous = severalProjects || forks.length > 0 || intactTips.length > 1
+  const foreignProjects = projectId === null ? [] : projects.filter(project => project !== projectId)
+  if (foreignProjects.length > 0) find('error', 'foreign-data', `the folder also holds valid data of ${foreignProjects.length} other project(s): no executable repair may be planned`)
+  const ambiguous = severalProjects || foreignProjects.length > 0 || forks.length > 0 || intactTips.length > 1
+  const futureFormat = slots.some(slot => slot.status === 'future-format')
+  const repairBlockers = [...(complete ? [] : ['incomplete']), ...(forks.length > 0 ? ['fork'] : []), ...(foreignProjects.length > 0 || severalProjects ? ['foreign-projects'] : []), ...(futureFormat ? ['future-format'] : []), ...(ambiguous ? ['ambiguous'] : [])]
   let candidate: Candidate | null = null
-  if (chainVerified && complete && !ambiguous && intactTips.length === 1) {
+  if (chainVerified && repairBlockers.length === 0 && intactTips.length === 1) {
     const tip = intactTips[0]
     const newer = versions.filter(version => version.generation > tip.generation).length
     candidate = { generation: tip.generation, commitId: tip.commitId, ref: tip.ifc, isOfficial: head.state === 'official' && head.commitId === tip.commitId, newerUnverifiable: newer }
@@ -543,6 +565,9 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
     blobs: sortedBlobs,
     versions,
     recoverable,
+    headObservation,
+    foreignProjects,
+    repairBlockers,
     forks,
     ambiguous,
     candidate,
@@ -616,11 +641,13 @@ async function resolveCommit(fs: Fs, key: { generation: number; id: string }): P
     if (!parsed.ok) result.attempts.push({ name: entry.name, reason: `invalid:${parsed.problem}` })
     else if (parsed.id !== key.id) result.attempts.push({ name: entry.name, reason: 'hash-mismatch' })
     else if (parsed.commit.generation !== key.generation) result.attempts.push({ name: entry.name, reason: 'wrong-generation' })
-    else {
-      result.commit = parsed.commit
-      result.status = 'valid'
-      return result
-    }
+    else if (result.commit === null) result.commit = parsed.commit
+    // A second valid attempt of the same commit is harmless: the first one stays
+  }
+  // Every attempt was examined, in any order: a valid one does not hide another that could not be read
+  if (result.commit) {
+    result.status = 'valid'
+    return result
   }
   // Nothing valid: a read that failed is not proof of corruption
   result.status = result.unreadable ? 'unreadable' : seen === 0 ? 'missing' : 'corrupt'
@@ -628,14 +655,15 @@ async function resolveCommit(fs: Fs, key: { generation: number; id: string }): P
 }
 
 async function examineBlob(fs: Fs, ref: BlobRef, maxBlob: number): Promise<BlobDiagnosis> {
-  const done = (status: BlobStatus, attempts: AttemptDiagnosis[] = []): BlobDiagnosis => ({ hash: ref.hash, size: ref.size, status, attempts })
+  const done = (status: BlobStatus, attempts: AttemptDiagnosis[] = [], partial = false): BlobDiagnosis => ({ hash: ref.hash, size: ref.size, status, attempts, partial })
   // A reference over the limit is never looked at
   if (ref.size > maxBlob) return done('too-large')
   const directory = blobDirectory(ref.hash)
   const listed = await fs.list(directory)
-  if (!listed.ok) return listed.code === 'not-found' ? done('missing') : done('unreadable')
+  if (!listed.ok) return listed.code === 'not-found' ? done('missing') : done('unreadable', [], true)
   const attempts: AttemptDiagnosis[] = []
   let unreadable = false
+  let verified = false
   for (const entry of listed.value) {
     if (entry.kind !== 'file' || !ATTEMPT_BLOB.test(entry.name)) {
       attempts.push({ name: entry.name, reason: 'unexpected-entry' })
@@ -658,10 +686,12 @@ async function examineBlob(fs: Fs, ref: BlobRef, maxBlob: number): Promise<BlobD
         if (read.code !== 'too-large') unreadable = true
       } else if (read.value.length !== ref.size) attempts.push({ name: entry.name, reason: 'size-mismatch' })
       else if ((await sha256(read.value)) !== ref.hash) attempts.push({ name: entry.name, reason: 'hash-mismatch' })
-      else return done('ok', attempts)
+      else verified = true
     }
   }
-  if (unreadable) return done('unreadable', attempts)
+  // Every attempt is examined, in any order: a valid copy does not hide an attempt that could not be read
+  if (verified) return done('ok', attempts, unreadable)
+  if (unreadable) return done('unreadable', attempts, true)
   // `readHead` says missing only when the directory holds nothing at all
   return done(listed.value.length === 0 ? 'missing' : 'corrupt', attempts)
 }

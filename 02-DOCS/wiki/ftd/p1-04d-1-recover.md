@@ -15,7 +15,7 @@ Primera mitad de P1-04d (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04d_Plan_Recupera
 Todo en `src/projectFolder/storage/`; **la aplicación no lo usa** (sin botones, sin conexión con el guardado IFC, sin `repair`, sin `planRepair`, sin migración, sin limpieza). Cloudflare y el diseño no cambian. El contrato del adaptador sigue en v2 y los formatos de commit y de hueco, en v1.
 - `readOnly.ts` — `ReadOnlyStorage = Pick<StorageAdapter, 'capabilities'|'read'|'size'|'exists'|'list'>` y `readOnly(adapter)`: un objeto **nuevo, congelado y simple** (no un proxy ni el adaptador original) con exactamente esos cinco miembros. `writeAtomic` y `createIfAbsent` no existen en él, ni en tipos ni en ejecución.
 - `recover.ts` — `recover(storage: ReadOnlyStorage, {projectId?, mode?, maxBlobBytes?, signal?, onProgress?})` → `{ok:true, report}` o `{ok:false, code: aborted | invalid-input | unsupported-contract}`. Usa lectores propios, sin ninguna ruta de escritura: de `blobStore.ts` importa solo constantes y funciones de nombres (no `createBlobStore`), y de `commitFormat.ts`, funciones puras de formato; no usa `commitStore` ni `versionStore`.
-- `recover.test.ts` — 36 pruebas (D01-D12, D27 y un corte en cada frontera de un guardado).
+- `recover.test.ts` — 42 pruebas (D01-D12, D27, un corte en cada frontera de un guardado y los ajustes de la revisión).
 - `versionConformance.ts` — casos nuevos V09-V13 sobre los tres destinos y los navegadores.
 
 ## Qué verifica
@@ -33,6 +33,11 @@ Informe versionado (`format: 1`), **determinista** (sin reloj ni aleatoriedad) y
 - **`fingerprint`:** SHA-256 de todo lo observado (huecos con su digest, commits, blobs, listados). No incluye `recovery/` (nunca se lee), así que lo que escriba una futura reparación no lo cambia; cambia con cualquier dato observado y con el modo.
 - **Modos:** `chain` (por defecto) y `head` (solo el commit oficial y su blob; no verifica la cadena, no ofrece candidata, `chainVerified: false`; el blob de los commits pendientes no se verifica en este modo). Progreso por fases (`slots`, `commits`, `blobs`, `orphans`, `done`) y cancelación con `AbortSignal` antes de cada llamada al adaptador: se corta limpio (`aborted`) sin haber escrito nada.
 
+## Ajustes de la revisión del PR #85
+1. **Modo `head` y recuperabilidad:** `recoverable` contiene **exclusivamente** versiones con la cadena verificada hasta el origen (`chain: 'intact'`), en cualquier modo; en `head` está siempre vacío. Lo visto del HEAD oficial (commit y blob, sin antecesores) va aparte, en `headObservation: {generation, commitId, ref, blobVerified: true, chainVerified: false}`, que es `null` en modo `chain`. Prueba: HEAD y blob válidos con un antecesor corrupto ⇒ `head` no certifica nada y `chain` ve la rotura.
+2. **Datos de otros proyectos:** con `recover({projectId})` se sigue analizando el proyecto pedido, pero los proyectos ajenos con commits o huecos válidos quedan en `foreignProjects` y el hallazgo `foreign-data`, `ambiguous` pasa a `true` y **no hay candidata**. Nuevo campo `repairBlockers` (`incomplete`, `fork`, `foreign-projects`, `future-format`, `ambiguous`): la lista de motivos por los que no puede planificarse ninguna reparación ejecutable; vacía solo en una carpeta limpia y completa. Prueba: HEAD del proyecto A con commits válidos del proyecto B (también con un commit de B en la generación de HEAD, donde HEAD informa `foreign-commit` igual que `readHead`).
+3. **Lecturas parcialmente fallidas:** `resolveCommit` y `examineBlob` examinan **todos** los intentos en cualquier orden. Si un intento no se pudo leer (`denied`, `io`) y otro verifica, se **conserva el dato válido** (`status: 'valid'`/`'ok'`), el intento ilegible queda como `unreadable` (nunca corrupto), el commit o el blob lleva `partial: true`, el informe tiene `complete: false` y los hallazgos `commit-partially-unreadable` o `blob-partially-unreadable` más `incomplete`, y no hay candidata. Un intento ilegible junto a uno corrupto y ninguno válido da `unreadable`, no `corrupt`. Pruebas con varios intentos por commit y por blob, el ilegible antes y después del válido, con `read` y `size` fallando.
+
 ## Garantía de solo lectura (invariante I4)
 1. **Tipos:** `ReadOnlyStorage` no tiene `writeAtomic` ni `createIfAbsent` (`@ts-expect-error` en la prueba).
 2. **Ejecución:** `Object.keys(readOnly(a))` son exactamente cinco, el objeto está congelado y es un objeto simple.
@@ -40,7 +45,7 @@ Informe versionado (`format: 1`), **determinista** (sin reloj ni aleatoriedad) y
 4. **Espía:** detrás de `readOnly`, un adaptador cuyas escrituras lanzan nunca es llamado, ni con la carpeta dañada.
 
 ## Pruebas reales
-- `npm test`: 633 pruebas, 630 correctas, 3 `todo` (las de OBJETIVO P1-05 ya existentes), 0 fallos.
+- `npm test`: 639 pruebas, 636 correctas, 3 `todo` (las de OBJETIVO P1-05 ya existentes), 0 fallos.
 - `recover.test.ts`: D01 (1, 2 y 10 versiones; carpeta vacía), D02, D03 (hueco × vacío/bit/truncado/sobredimensionado/ajeno; commit × cuatro daños y ausente; blob × ausente y cuatro daños; blob demasiado grande; formato futuro, otro proyecto, `mixed-projects`, entradas ajenas), D04 (blob y commit rotos en la generación 3 de 5), D05 (padre ausente, hueco de generación, padre de otro proyecto), D06 (bifurcación en la punta, en el pasado, de tres ramas y dos génesis), D07 (sin huecos, primer guardado cortado, `slots-disagree`, huecos vacíos), D08 (pendiente), D09 (huérfanos), D10 (permiso denegado en `list`, `size` y `read` desde el principio y a partir de la lectura n; solo los blobs ilegibles; E/S al listar), D11 (100 versiones con 10 contenidos: 10 lecturas de blob; 1000 versiones con blobs repetidos, en unos 0,3 s en el simulador; cadena de 1000 rota a la mitad; cancelación y progreso; modo `head`), D12 (determinismo y fingerprint), D27 (contrato).
 - Conformidad (V01-V13 con los casos nuevos V09-V13): **43/43** en el simulador, en el adaptador FSA sobre manejadores simulados, en OPFS en Chromium 158 y en OPFS en Firefox 159; solapamiento de cerrojos entre pestañas `false`.
 - `tsc -b` y `build` correctos; lint con 0 errores y los 13 avisos que ya existían; E2E del recorrido y de carpeta correctos.
@@ -50,8 +55,8 @@ Informe versionado (`format: 1`), **determinista** (sin reloj ni aleatoriedad) y
 2. **Los tiempos de 1000 versiones son del simulador**: no incluyen el coste real de leer hasta 50 MiB por blob distinto (0,1-0,3 s por blob en las mediciones de P1-04b; una cadena de N contenidos distintos cuesta N veces eso). En OPFS solo se midió la corrección, no el tiempo de cadenas largas.
 3. **Dos implementaciones de la lectura de HEAD** (`readHead` y `recover`): la coincidencia está probada en los escenarios, no impuesta por el código. Si una cambia, la prueba de acuerdo debe fallar.
 4. **`recover` es una instantánea, no una garantía:** otro proceso puede escribir mientras se lee (`list` no es una instantánea, y no hay exclusión entre navegadores o equipos). El `fingerprint` describe lo observado en ese momento.
-5. **Los intentos de un commit se leen hasta el primero válido**; los blobs huérfanos se listan por nombre y **no se verifican**.
-6. **En modo `head` no se verifican los blobs de los pendientes** ni los de la historia.
+5. **Se examinan todos los intentos** de cada commit y de cada blob (en cualquier orden), no solo hasta el primero válido: es más lectura (un blob con varios intentos del tamaño exacto se lee varias veces), a cambio de no ocultar un intento ilegible. Los blobs huérfanos se listan por nombre y **no se verifican**.
+6. **En modo `head` no se verifican los blobs de los pendientes** ni los de la historia, y **no se certifica nada como recuperable**: la versión oficial se informa aparte, en `headObservation`, con `chainVerified: false`.
 7. `candidate` puede ser **anterior a una versión oficial que no verifica** (`newerUnverifiable > 0`); quien lo use debe mostrarlo.
 8. **Sin durabilidad (L2)** ni limpieza: los huérfanos se acumulan.
 
