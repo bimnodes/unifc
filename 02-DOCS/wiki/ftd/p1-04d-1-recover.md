@@ -1,6 +1,6 @@
 ---
 title: "P1-04d-1 — recover(): recuperación de solo lectura"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04d-1-recover
@@ -69,10 +69,11 @@ Informe versionado (`format: 1`), **determinista** (sin reloj ni aleatoriedad) y
 - [x] Informe determinista y versionado con `fingerprint`; `complete:false`; progreso y cancelación
 - [x] Pruebas D01-D12 y de conformidad (V09-V13) en simulado, FSA y OPFS
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta
-- [ ] Revisión y merge por la persona responsable
+- [x] Revisión del PR #85: `recoverable` solo con cadena verificada, datos ajenos y `repairBlockers`, lecturas parcialmente fallidas
+- [x] Revisión y merge por la persona responsable (PR #85, merge `9348e5d`)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04d-1-recover/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`) y `conformance.json`/`.md`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …`.
 
 ## Next step
-P1-04d-2 (`repair`, R1-R3), solo tras revisar y fusionar este PR y con autorización expresa.
+P1-04d-2 (`planRepair` y `repair`, R1-R3): ver `p1-04d-2-repair.md`.
