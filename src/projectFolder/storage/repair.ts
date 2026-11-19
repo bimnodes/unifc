@@ -358,13 +358,18 @@ export async function repair(adapter: StorageAdapter, plan: RepairPlan, options:
   })
 }
 
-// HEAD, the commit, the blob and the whole chain of the planned version verify, and a slot holds exactly the planned bytes
+// HEAD, the commit, the blob and the whole chain of the planned version verify; THE slot of the plan holds exactly the planned bytes; and the
+// diagnosis shows no safety blocker (another project, a fork, a future format, an ambiguity): a version that is still intact does not make a
+// folder that is no longer safe to repair a successful repair
 function satisfies(report: RecoverReport, plan: RepairPlan): boolean {
   if (!report.complete || !report.chainVerified || report.projectId !== plan.projectId) return false
+  if (report.repairBlockers.length > 0) return false
   const head = report.head
   if (head.state !== 'official' || head.commitId !== plan.expected.commitId || head.generation !== plan.expected.generation) return false
   if (!report.versions.some(version => version.commitId === plan.expected.commitId && version.chain === 'intact' && version.blob === 'ok')) return false
-  return report.slots.some(slot => slot.status === 'valid' && slot.digest === plan.expected.slotDigest && slot.commit === plan.expected.commitId)
+  // Not "some slot": the one the plan wrote. Another slot holding the same version does not stand in for it.
+  const written = observe(report, plan.target)
+  return written.status === 'valid' && written.digest === plan.expected.slotDigest && written.commit === plan.expected.commitId
 }
 
 // Both slots and HEAD are exactly as the plan found them

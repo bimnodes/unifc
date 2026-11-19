@@ -753,3 +753,131 @@ test('repair no usa las operaciones de lectura de recover para nada más: el fin
   assert.equal((await diagnose(fs)).fingerprint, one)
   assert.notEqual(one, before.fingerprint)
 })
+
+// ---- Review of PR #86 -------------------------------------------------------------------------------------------------------------
+
+// A commit prepared to be written later, from inside a hook (hooks are synchronous)
+async function prepared(commit: CommitV1, n: number) {
+  const encoded = await encodeCommit(commit)
+  return { path: `${commitDirectory(commit.generation, encoded.id)}/${hex(n)}.json`, bytes: encoded.bytes }
+}
+
+test('already-applied exige que EL hueco del plan tenga los bytes planificados: otro hueco con la misma versión no lo sustituye', async () => {
+  for (const [name, damage] of [
+    ['el actor lo vacía', (fs: SimFs) => fs.corrupt(SLOT_FILES.b, 'empty')],
+    ['el actor lo elimina', (fs: SimFs) => removeFile(fs, SLOT_FILES.b)],
+  ] as const) {
+    // a:1, b:2, a:3 — HEAD.a holds generation 3; HEAD.b (generation 2) is damaged, so the plan is an R1 aimed at HEAD.b to point at generation 3
+    const { fs } = await history(['uno', 'dos', 'tres'])
+    fs.corrupt(SLOT_FILES.b, { flip: 3 })
+    const plan = await planOf(fs)
+    assert.deepEqual([plan.action, plan.target], ['R1', 'b'], name)
+    // HEAD.a holds exactly the bytes the plan would write: any slot would do for the old check
+    assert.equal(await sha256(fs.bytes(SLOT_FILES.a) as Uint8Array), plan.expected.slotDigest, name)
+
+    damage(fs)
+    const head = await diagnose(fs)
+    assert.deepEqual([head.head.state, head.head.generation, head.complete], ['official', 3, true], `${name}: HEAD.a is still valid`)
+
+    const digest = fs.digest()
+    const mark = fs.trace.length
+    const result = failed(await go(fs, plan))
+    assert.notEqual(result.status as string, 'already-applied', name)
+    assert.equal(result.status, 'stale-plan', name)
+    noWrites(fs, mark)
+    assert.deepEqual(fs.digest(), digest, name)
+    assert.deepEqual(recoveryFiles(fs), [], name)
+  }
+})
+
+test('already-applied con el hueco del plan en su sitio, y no con otro: el mismo plan aplicado de verdad sigue siendo already-applied', async () => {
+  const { fs } = await history(['uno', 'dos', 'tres'])
+  fs.corrupt(SLOT_FILES.b, { flip: 3 })
+  const plan = await planOf(fs)
+  assert.equal(done(await go(fs, plan)).status, 'repaired')
+  const mark = fs.trace.length
+  assert.equal(done(await go(fs, plan)).status, 'already-applied')
+  noWrites(fs, mark)
+})
+
+test('un commit válido de OTRO proyecto, anterior a la generación oficial, después de reparar: repetir el plan no es already-applied mientras exista foreign-projects', async () => {
+  const fs = await scenario('R1-damaged')
+  const plan = await planOf(fs)
+  assert.equal(done(await go(fs, plan)).status, 'repaired')
+
+  // Harmless first: an orphan blob changes the fingerprint and blocks nothing
+  assert.ok((await stores(fs, 9000).blobs.put(bytes('un huérfano inocuo'))).ok)
+  assert.equal(done(await go(fs, plan)).status, 'already-applied')
+
+  // Now a valid commit of another project, one generation BELOW the official one (HEAD itself does not see it)
+  await plant(fs, commitOf(1, null, { projectId: OTHER, appVersion: 'b-1' }), 7001)
+  const report = await recover(readOnly(fs.adapter()), { projectId: PROJECT })
+  assert.ok(report.ok)
+  assert.equal(report.report.head.state, 'official')
+  assert.ok(report.report.repairBlockers.includes('foreign-projects'))
+
+  const mark = fs.trace.length
+  const digest = fs.digest()
+  const result = failed(await go(fs, plan))
+  assert.equal(result.status, 'stale-plan')
+  assert.notEqual(result.status as string, 'already-applied')
+  noWrites(fs, mark)
+  assert.deepEqual(fs.digest(), digest)
+})
+
+test('una bifurcación histórica después de reparar: repetir el plan tampoco es already-applied', async () => {
+  const fs = await scenario('R1-damaged')
+  const plan = await planOf(fs)
+  assert.equal(done(await go(fs, plan)).status, 'repaired')
+  // A second genesis: a fork below the official generation, which HEAD does not report
+  await plant(fs, commitOf(1, null, { appVersion: 'otro-genesis' }), 7001)
+  const report = await diagnose(fs)
+  assert.equal(report.head.state, 'official')
+  assert.ok(report.repairBlockers.includes('fork'))
+  const mark = fs.trace.length
+  const result = failed(await go(fs, plan))
+  assert.equal(result.status, 'stale-plan')
+  noWrites(fs, mark)
+})
+
+test('un actor introduce un commit ajeno o una bifurcación histórica DESPUÉS de publicar HEAD y ANTES de la verificación final: no se devuelve «repaired»', async () => {
+  for (const [name, commit] of [
+    ['commit de otro proyecto, anterior a la generación oficial', commitOf(1, null, { projectId: OTHER, appVersion: 'b-1' })],
+    ['bifurcación histórica (segundo génesis)', commitOf(1, null, { appVersion: 'otro-genesis' })],
+  ] as const) {
+    for (const kind of ['R1-damaged', 'R2-older', 'R3-absent'] as const) {
+      // R3 has a single version: the intruder is another project there (a second genesis of the same project would be the same generation)
+      const fs = await scenario(kind)
+      const plan = await planOf(fs)
+      const intruder = await prepared(kind === 'R3-absent' ? commitOf(1, null, { projectId: OTHER, appVersion: 'b-1' }) : commit, 7001)
+      fs.hook = event => {
+        if (event.op === 'writeAtomic' && event.path === SLOT_FILES[plan.target] && event.boundary === 'ack') {
+          fs.hook = undefined
+          fs.seed(intruder.path, intruder.bytes)
+        }
+      }
+      const result = failed(await go(fs, plan))
+      assert.notEqual(result.status as string, 'repaired', `${kind}: ${name}`)
+      assert.equal(result.status, 'conflict', `${kind}: ${name}`)
+      // HEAD itself and the planned version still verify: the refusal is because the folder is no longer safe, not because the repair failed
+      const after = await diagnose(fs)
+      // (in R3 the intruder is at the official generation itself, where HEAD reports a foreign commit: there HEAD is not official any more)
+      if (kind !== 'R3-absent') assert.equal(after.head.commitId, plan.expected.commitId, `${kind}: ${name}`)
+      assert.ok(after.repairBlockers.length > 0, `${kind}: ${name}`)
+    }
+  }
+})
+
+test('un cambio inocuo (un blob huérfano) entre la comprobación y la verificación final no impide «repaired»', async () => {
+  const fs = await scenario('R1-damaged')
+  const plan = await planOf(fs)
+  const orphan = bytes('huérfano a media reparación')
+  const orphanHash = await sha256(orphan)
+  fs.hook = event => {
+    if (event.op === 'writeAtomic' && event.path === SLOT_FILES.b && event.boundary === 'ack') {
+      fs.hook = undefined
+      fs.seed(`blobs/${orphanHash.slice(0, 2)}/${orphanHash}/${hex(7777)}.bin`, orphan)
+    }
+  }
+  assert.equal(done(await go(fs, plan)).status, 'repaired')
+})

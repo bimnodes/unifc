@@ -15,7 +15,7 @@ Segunda mitad de P1-04d (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04d_Plan_Recupera
 Todo en `src/projectFolder/storage/`, sobre la infraestructura aislada (simulador, adaptador FSA sobre manejadores simulados y OPFS de pruebas); **la aplicación no lo usa**: no se conecta a carpetas reales, a la interfaz ni al guardado IFC. Cloudflare y el diseño no cambian; el contrato del adaptador sigue en v2 y los formatos de commit y de hueco, en v1. Sin resolución de bifurcaciones, sin commit v2, sin migraciones, sin limpieza.
 - `repair.ts` — `planRepair(report, {commitId})` y `repair(adapter, plan, {confirmed, locks?, lockKey?, signal?})`.
 - `recover.ts` (cambio aditivo): un hueco de HEAD de más de 4 KiB y hasta 64 KiB se lee una vez para calcular su digest (`SLOT_DIGEST_MAX_BYTES`), de modo que un plan sabe exactamente qué reemplaza y respalda; sigue siendo `oversized`.
-- `repair.test.ts` — 23 pruebas; `versionConformance.ts` — casos nuevos V14-V16.
+- `repair.test.ts` — 29 pruebas; `versionConformance.ts` — casos nuevos V14-V16.
 
 ## Las tres reparaciones (y nada más)
 | Id | Situación | Acción | Sobrescribe |
@@ -32,13 +32,13 @@ Recibe solo el informe de `recover`; no recibe ningún almacenamiento. **Solo ge
 ## `repair`: protocolo
 1. **Antes de leer o escribir nada:** el plan debe estar íntegro (su `planId` es el digest del resto; editarlo da `invalid-plan`) y `confirmed` debe ser **exactamente** el `planId` (si no, `not-confirmed`). Cero llamadas al adaptador en ambos casos (comprobado con un espía).
 2. Bajo `lockKey:head` (misma clave que el almacén de versiones, así se serializa con los guardados de **un** perfil de navegador): se vuelve a ejecutar `recover` en modo `chain` y se clasifica:
-   - **`already-applied`:** HEAD, commit, blob y cadena de la versión planificada verifican y un hueco tiene exactamente los bytes planificados. Se devuelve **sin escribir nada, aunque el fingerprint haya cambiado** (un huérfano nuevo, otro `recovery/`).
+   - **`already-applied`:** HEAD, commit, blob y cadena de la versión planificada verifican, **el hueco del plan (`plan.target`, no cualquiera) tiene exactamente los bytes planificados** y el diagnóstico **no tiene ningún `repairBlockers`**. Se devuelve **sin escribir nada, aunque el fingerprint haya cambiado** por algo inocuo (un blob huérfano, otro `recovery/`). Si apareció un commit de otro proyecto, una bifurcación histórica o cualquier otro bloqueo, no es `already-applied` aunque la versión siga íntegra: es `stale-plan`.
    - **`unknown`:** el diagnóstico no es completo (algo no se pudo leer): ni preparado ni obsoleto, nada se escribe.
    - **listo:** el plan que `planRepair` derivaría **ahora** es exactamente este (mismo `planId`: mismo fingerprint, proyecto, HEAD y huecos).
    - **`stale-plan`:** cualquier otro caso. Bloquea sin escribir; hay que volver a diagnosticar y planificar.
 3. **Respaldo antes de tocar el hueco:** diario `recovery/<planId>/plan.<intento>.json` y, si el hueco tiene bytes, su copia `recovery/<planId>/HEAD.x.json.<intento>.bak`; archivos nuevos, releídos y comparados. Se recomprueba el hueco (tamaño y digest) contra el plan: si cambió desde la comprobación, `stale-plan`. Si el respaldo no verifica, `backup-failed` y **el hueco no se toca**. Un hueco ausente o vacío no tiene bytes que copiar: el diario lo registra.
 4. **Una sola escritura:** `writeAtomic` del hueco del plan.
-5. **Verificación final:** se vuelve a ejecutar `recover` y solo es `repaired` si HEAD es oficial en la versión planificada, su commit, su blob y **toda su cadena** verifican (diagnóstico completo) y un hueco tiene los bytes planificados. Si no se puede verificar: `unknown`. Si es verificable y distinto del anterior y del planificado: `conflict`. Si el hueco quedó como estaba: `not-repaired`; si la escritura de un hueco nuevo se cortó y dejó un archivo vacío (lo que documenta el adaptador): `not-repaired` y a planificar de nuevo.
+5. **Verificación final:** se vuelve a ejecutar `recover` y solo es `repaired` bajo la misma condición que `already-applied`: HEAD es oficial en la versión planificada, su commit, su blob y **toda su cadena** verifican (diagnóstico completo), **el hueco del plan** tiene los bytes planificados y **no hay `repairBlockers`**. Si un actor introduce un commit ajeno o una bifurcación después de publicar HEAD y antes de esta verificación, no es `repaired` (es `conflict`). Si no se puede verificar: `unknown`. Si es verificable y distinto del anterior y del planificado: `conflict`. Si el hueco quedó como estaba: `not-repaired`; si la escritura de un hueco nuevo se cortó y dejó un archivo vacío (lo que documenta el adaptador): `not-repaired` y a planificar de nuevo.
 6. El resultado se registra, sin que afecte al estado, en `recovery/<planId>/result.<intento>.json`.
 
 **Nunca elimina, mueve ni renombra** (el adaptador no puede); no toca blobs ni commits; solo escribe archivos nuevos bajo `recovery/<planId>/` y el hueco del plan; `recovery/` solo crece. **Idempotente:** repetir el mismo plan tras un corte funciona (el fingerprint no incluye `recovery/`).
@@ -50,7 +50,7 @@ Recibe solo el informe de `recover`; no recibe ningún almacenamiento. **Solo ge
 - **Un conflicto que no se puede verificar es `unknown`, nunca éxito.**
 
 ## Pruebas reales
-- `npm test`: 668 pruebas, 665 correctas, 3 `todo` (OBJETIVO P1-05, ya existentes), 0 fallos. `repair.test.ts`: 23.
+- `npm test`: 674 pruebas, 671 correctas, 3 `todo` (OBJETIVO P1-05, ya existentes), 0 fallos. `repair.test.ts`: 29.
 - `planRepair`: pureza (informe congelado, mismo plan, sin almacenamiento), rechazos (incompleto, bifurcación, formato futuro, proyecto ajeno, modo `head`, selección distinta, informe falso, nada que reparar, reversión, HEAD no oficial, dos huecos dañados, `would-not-publish`, hueco demasiado grande).
 - Las tres reparaciones sobre **nueve estados** del hueco de destino (válido anterior, dañado, sobredimensionado, vacío, ausente; R1 sin ningún hueco, con los dos vacíos; R2 con destino válido, vacío y ausente; R3 ausente y vacío): respaldo igual a los bytes originales, un solo reemplazo, nada más cambia, verificación completa; tras R2 se puede volver a guardar (generación siguiente).
 - Confirmación (ausente, vacía, de otro plan, en mayúsculas, plan editado, plan nulo: cero llamadas al adaptador); idempotencia (`already-applied` sin escribir, también con el fingerprint cambiado; `stale-plan` si HEAD avanzó); `stale-plan` ante cinco cambios distintos sin escribir ni crear `recovery/`; `unknown` antes y después de escribir; escritura con error ya publicada (`recoveredAfterError`); escritura fallida (`not-repaired`, repetible).
@@ -63,6 +63,11 @@ Recibe solo el informe de `recover`; no recibe ningún almacenamiento. **Solo ge
 - **Garantía de no destruir** (espía sobre el adaptador en los nueve estados): `createIfAbsent` solo bajo `recovery/<planId>/`, `writeAtomic` solo el hueco del plan, ningún otro archivo cambia, `recovery/` solo crece.
 - Conformidad (V01-V16, casos nuevos V14-V16: R1 con respaldo y `already-applied`, R2 con el HEAD anterior conservado byte a byte, rechazo con bifurcación o con observación de modo `head`): **46/46** en el simulador, el adaptador FSA sobre manejadores simulados, OPFS en Chromium 158 y OPFS en Firefox 159. WebKit no disponible (OPFS falla bajo Playwright/Windows).
 - `tsc -b`, `build`, lint (0 errores, los 13 avisos que ya existían), E2E del recorrido y de carpeta: correctos.
+
+## Ajustes de la revisión del PR #86
+1. **El hueco exacto:** `satisfies()` ya no acepta que *cualquier* hueco tenga el HEAD esperado; comprueba `plan.target`. Prueba: HEAD.a tiene la versión válida (con exactamente los bytes que el plan escribiría), HEAD.b está dañado y el plan es un R1 hacia HEAD.b; antes de ejecutar, un actor externo vacía o elimina HEAD.b, HEAD.a sigue válido ⇒ el plan **no** es `already-applied`, es `stale-plan`, y no se escribe nada (ni `recovery/`).
+2. **Bloqueos nuevos:** `already-applied` y la confirmación final de `repaired` exigen además que el diagnóstico no tenga `repairBlockers`. Pruebas: tras completar un R1 aparece un commit válido de otro proyecto por debajo de la generación oficial (HEAD no lo ve) ⇒ repetir el plan es `stale-plan`, no `already-applied`; lo mismo con una bifurcación histórica (segundo génesis); y si el actor lo introduce **después de publicar HEAD y antes de la verificación final** (en R1, R2 y R3) ⇒ `conflict`, nunca `repaired`. El comportamiento idempotente para cambios inocuos se conserva (un blob huérfano, antes o durante la reparación, sigue dando `already-applied` o `repaired`).
+3. **Sin cambios en las garantías de concurrencia:** sigue sin haber exclusión entre navegadores o equipos.
 
 ## Riesgos y lo que no se ha comprobado
 1. **Sin exclusión entre navegadores o equipos** (ver arriba) y sin compare-and-swap: una reparación puede pisar a otro escritor, o ser pisada, sin saberlo.
