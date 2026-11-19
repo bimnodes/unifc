@@ -18,6 +18,9 @@ import { FakeDir } from '../../src/projectFolder/folderFakeFs.ts'
 import { BLOB_CONFORMANCE, runBlobConformance } from '../../src/projectFolder/storage/blobConformance.ts'
 import { CONFORMANCE, runConformance } from '../../src/projectFolder/storage/conformance.ts'
 import { VERSION_CONFORMANCE, runVersionConformance } from '../../src/projectFolder/storage/versionConformance.ts'
+import { BINDING_CONFORMANCE, runBindingConformance } from '../../src/projectFolder/binding/bindingConformance.ts'
+import { createIndexedDbBindingStore, createMemoryBindingStore } from '../../src/projectFolder/binding/bindingStore.ts'
+import { createFakeIndexedDb } from '../../src/projectFolder/binding/fakeIndexedDb.ts'
 import { createFsaAdapter } from '../../src/projectFolder/storage/fsaAdapter.ts'
 import { memoryLocks } from '../../src/projectFolder/storage/locks.ts'
 import { SimFs } from '../../src/projectFolder/storage/simFs.ts'
@@ -44,6 +47,20 @@ async function inBrowser() {
   const blobCases = await runBlobConformance(fresh, { locks })
   const versionCases = await runVersionConformance(fresh, { locks })
 
+  // The binding store over REAL IndexedDB, with REAL directory handles (OPFS): what is stored is a structured clone of the handle
+  const { runBindingConformance } = await import('/src/projectFolder/binding/bindingConformance.ts')
+  const { createIndexedDbBindingStore } = await import('/src/projectFolder/binding/bindingStore.ts')
+  const created = []
+  const freshBinding = async () => {
+    const name = `unifc-binding-test-${crypto.randomUUID()}`
+    created.push(name)
+    const a = await base.getDirectoryHandle(`bind-a-${name}`, { create: true })
+    const b = await base.getDirectoryHandle(`bind-b-${name}`, { create: true })
+    return { store: createIndexedDbBindingStore({ name }), again: () => createIndexedDbBindingStore({ name }), handles: { a, b } }
+  }
+  const bindingCases = await runBindingConformance(freshBinding)
+  for (const name of created) await new Promise(resolve => ((request => ((request.onsuccess = request.onerror = request.onblocked = () => resolve()), request))(indexedDB.deleteDatabase(name))))
+
   // The official SHA-256 vectors and the canonical JSON, in the browser's own Web Crypto and JS engine
   const { sha256, sha256Text } = await import('/src/projectFolder/storage/sha256.ts')
   const { canonicalize } = await import('/src/projectFolder/storage/canonicalJson.ts')
@@ -55,7 +72,7 @@ async function inBrowser() {
   }
   // The test cleans its own mess with the browser's API; the product contract has no delete on purpose
   await root.removeEntry(base.name, { recursive: true }).catch(() => {})
-  return { cases, blobCases, versionCases, locks: locks.kind, vectors }
+  return { cases, blobCases, versionCases, bindingCases, locks: locks.kind, vectors }
 }
 
 // Two tabs of the same browser take the same lock at the same time: the work must not overlap
@@ -88,7 +105,18 @@ const node = async (target, fresh) => {
   const cases = await runConformance(fresh, { locks: memoryLocks() })
   const blobCases = await runBlobConformance(fresh, { locks: memoryLocks() })
   const versionCases = await runVersionConformance(fresh, { locks: memoryLocks() })
-  results.push({ target, available: true, locks: 'memory', cases, blobCases, versionCases })
+  // The binding store: in memory, and over a small fake IndexedDB (Node has none)
+  const handles = () => ({ a: new FakeDir('carpeta-a'), b: new FakeDir('carpeta-b') })
+  const bindingCases = target.startsWith('Simulated')
+    ? await runBindingConformance(async () => {
+        const store = createMemoryBindingStore()
+        return { store, again: () => store, handles: handles() }
+      })
+    : await runBindingConformance(async () => {
+        const factory = createFakeIndexedDb()
+        return { store: createIndexedDbBindingStore({ factory }), again: () => createIndexedDbBindingStore({ factory }), handles: handles() }
+      })
+  results.push({ target, available: true, locks: 'memory', cases, blobCases, versionCases, bindingCases })
 }
 await node('Simulated file system (Node)', async () => new SimFs().adapter())
 await node('FSA adapter on fake handles (Node)', async () => createFsaAdapter(new FakeDir('root')))
@@ -115,8 +143,8 @@ for (const [name, type] of [['Chromium', chromium], ['Firefox', firefox], ['WebK
         await page.goto(url)
       }
     }
-    const { cases, blobCases, versionCases, locks, vectors } = outcome
-    const entry = { target: `OPFS in ${name} (${browser.version()})`, available: true, locks, vectors, cases, blobCases, versionCases }
+    const { cases, blobCases, versionCases, bindingCases, locks, vectors } = outcome
+    const entry = { target: `OPFS in ${name} (${browser.version()})`, available: true, locks, vectors, cases, blobCases, versionCases, bindingCases }
     if (locks === 'web-locks') entry.crossTabLock = await crossTabLock(context, page)
     results.push(entry)
   } catch (error) {
@@ -142,6 +170,10 @@ const markBlob = (entry, id) => {
   if (!entry.available) return 'N/A'
   return entry.blobCases.find(item => item.id === id)?.status === 'pass' ? 'PASS' : 'FAIL'
 }
+const markBinding = (entry, id) => {
+  if (!entry.available) return 'N/A'
+  return entry.bindingCases.find(item => item.id === id)?.status === 'pass' ? 'PASS' : 'FAIL'
+}
 const lines = [
   '# Storage contract, blob store and versions — conformance results',
   '',
@@ -163,6 +195,12 @@ const lines = [
   `|---|${results.map(() => '---').join('|')}|`,
   ...VERSION_CONFORMANCE.map(testCase => `| ${testCase.id} ${testCase.title} | ${results.map(entry => markVersion(entry, testCase.id)).join(' | ')} |`),
   '',
+  `## Binding store (P1-04e-1) — ${BINDING_CONFORMANCE.length} cases (memory · fake IndexedDB in Node · real IndexedDB with real OPFS handles in the browsers)`,
+  '',
+  `| Case | ${results.map(entry => entry.target).join(' | ')} |`,
+  `|---|${results.map(() => '---').join('|')}|`,
+  ...BINDING_CONFORMANCE.map(testCase => `| ${testCase.id} ${testCase.title} | ${results.map(entry => markBinding(entry, testCase.id)).join(' | ')} |`),
+  '',
   '## Targets that could not run',
   ...results.filter(entry => !entry.available).map(entry => `- **${entry.target}**: UNAVAILABLE — ${entry.reason}`),
   ...(results.some(entry => !entry.available) ? [] : ['- none']),
@@ -183,9 +221,9 @@ for (const entry of results) {
     if (!entry.optional && entry.target.startsWith('OPFS')) failed = true
     continue
   }
-  const bad = [...entry.cases, ...entry.blobCases, ...entry.versionCases].filter(item => item.status !== 'pass')
-  const total = entry.cases.length + entry.blobCases.length + entry.versionCases.length
-  console.log(`${entry.target}: ${total - bad.length}/${total} pass (contract ${entry.cases.length}, blob store ${entry.blobCases.length}, versions ${entry.versionCases.length})${entry.crossTabLock ? `, cross-tab lock overlap=${entry.crossTabLock.overlap}` : ''}`)
+  const bad = [...entry.cases, ...entry.blobCases, ...entry.versionCases, ...entry.bindingCases].filter(item => item.status !== 'pass')
+  const total = entry.cases.length + entry.blobCases.length + entry.versionCases.length + entry.bindingCases.length
+  console.log(`${entry.target}: ${total - bad.length}/${total} pass (contract ${entry.cases.length}, blob store ${entry.blobCases.length}, versions ${entry.versionCases.length}, bindings ${entry.bindingCases.length})${entry.crossTabLock ? `, cross-tab lock overlap=${entry.crossTabLock.overlap}` : ''}`)
   for (const item of bad) console.log(`  FAIL ${item.id}: ${item.detail}`)
   if (entry.vectors) console.log(`  vectors: ${JSON.stringify(entry.vectors)}`)
   if (bad.length > 0 || entry.crossTabLock?.overlap || (entry.vectors && Object.values(entry.vectors).some(good => !good))) failed = true

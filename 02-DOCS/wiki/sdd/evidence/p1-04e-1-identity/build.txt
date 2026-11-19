@@ -1,0 +1,35 @@
+
+> unifc@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+[33m[plugin rolldown:vite-resolve] Module "module" has been externalized for browser compatibility, imported by "c:/Users/alejandre/Desktop/dev/unifc/node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+✓ 246 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                      0.55 kB │ gzip:     0.34 kB
+dist/assets/pdf.worker.min-CjEcRF4W.mjs          1,264.34 kB
+dist/assets/geometryWorker-BuOznSqU.js           3,509.57 kB
+dist/assets/libredwg-web-BDr2AgOx.wasm           7,823.81 kB │ gzip: 2,050.93 kB
+dist/assets/index-CV2IOwVX.css                      13.09 kB │ gzip:     3.53 kB
+dist/assets/fileAccess-DCp62f97.css                 17.01 kB │ gzip:     3.65 kB
+dist/assets/IFCViewer-CrQqONz8.css                  22.10 kB │ gzip:     4.82 kB
+dist/assets/__vite-browser-external-CobD5bNO.js      0.10 kB │ gzip:     0.11 kB
+dist/assets/rolldown-runtime-pP25SEvz.js             0.98 kB │ gzip:     0.56 kB
+dist/assets/dwgShapes-TxYrsxNC.js                    3.24 kB │ gzip:     1.69 kB
+dist/assets/NewProjectJourney-Due_Rw1W.js           57.14 kB │ gzip:    17.21 kB
+dist/assets/libredwg-web-Cd6IhUqM.js               196.28 kB │ gzip:    56.42 kB
+dist/assets/index-BWW9O-1_.js                      359.32 kB │ gzip:   111.13 kB
+dist/assets/pdf-ULJPBbF3.js                        430.16 kB │ gzip:   129.27 kB
+dist/assets/fileAccess-Bi6TQW4x.js                 608.54 kB │ gzip:   158.11 kB
+dist/assets/web-ifc-api-DRuxsu07.js              3,539.48 kB │ gzip:   391.67 kB
+dist/assets/IFCViewer-DsS2p3Sb.js                4,116.05 kB │ gzip:   717.63 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.12s[39m
+exit=0

@@ -93,6 +93,11 @@ export class FakeDir {
     for (const [name, child] of this.children) yield [name, { kind: child instanceof FakeDir ? 'directory' : 'file' }]
   }
 
+  // The same folder is the same object; a folder that was copied is another one (what the browser's own comparison says)
+  async isSameEntry(other: unknown): Promise<boolean> {
+    return other === this
+  }
+
   async queryPermission(): Promise<PermissionState> {
     return this.permission
   }

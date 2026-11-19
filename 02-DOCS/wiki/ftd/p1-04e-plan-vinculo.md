@@ -1,6 +1,6 @@
 ---
 title: "P1-04e — Plan de vínculo persistente, migración y concurrencia (solo documentación)"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: docs/p1-04e-plan
@@ -32,7 +32,7 @@ Implementar nada; interfaz (P1-04f); resolución de bifurcaciones; commit v2; li
 - [x] FTD de P1-04d-2 cerrado como entregado
 - [x] Plan técnico de P1-04e con matriz de pruebas E01-E21 y sesión manual M1-M12 (M12 opcional)
 - [x] Decisión de la persona responsable sobre D11-D18
-- [ ] Revisión y merge
+- [x] Revisión y merge (PR #87, merge `f62bdbf`)
 
 ## Next step
-P1-04e-1 (identidad y vínculo), tras fusionar este PR.
+P1-04e-1 (identidad y vínculo): ver `p1-04e-1-identity.md`.

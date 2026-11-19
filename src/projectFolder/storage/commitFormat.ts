@@ -55,7 +55,7 @@ const IDENTITY = /^[0-9a-f]{32}$/
 export const isHash = (value: unknown): value is string => typeof value === 'string' && HASH.test(value)
 
 // 1 to 128 characters, nothing a file system or a log could read as something else
-const validProjectId = (value: unknown): value is string => typeof value === 'string' && value.length >= 1 && value.length <= 128 && ![...value].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) && value === value.trim()
+export const validProjectId = (value: unknown): value is string => typeof value === 'string' && value.length >= 1 && value.length <= 128 && ![...value].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) && value === value.trim()
 const validGeneration = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 9_999_999_999
 
 export type CommitProblem = 'not-an-object' | 'format' | 'project-id' | 'generation' | 'parent' | 'ifc' | 'app-version' | 'reserved-field' | 'unknown-field'

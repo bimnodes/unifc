@@ -72,6 +72,9 @@ export interface CommitDiagnosis {
   projectId: string | null
   parent: string | null
   ifc: BlobRef | null
+  // Who wrote it (P1-04e): the folder instance and the browser, null in commits made before that
+  instanceId: string | null
+  clientId: string | null
   // The files under this commit that do not verify, and why
   attempts: AttemptDiagnosis[]
   // Some attempt file could not be READ (denied, io). Not corruption. With status 'valid' it means: a valid attempt was found, and part of
@@ -102,6 +105,9 @@ export interface VersionDiagnosis {
   commitId: string
   parent: string | null
   ifc: BlobRef
+  // Who wrote it: null in commits made before P1-04e
+  instanceId: string | null
+  clientId: string | null
   // The commit's own blob
   blob: BlobStatus
   // intact: this commit and all its ancestors verify down to generation 1 · broken: something in that chain does not · not-verified: 'head' mode
@@ -299,6 +305,8 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
       projectId: resolved.commit?.projectId ?? null,
       parent: resolved.commit ? resolved.commit.parent : null,
       ifc: resolved.commit ? { hash: resolved.commit.ifc.hash, size: resolved.commit.ifc.size } : null,
+      instanceId: resolved.commit?.instanceId ?? null,
+      clientId: resolved.commit?.clientId ?? null,
       attempts: resolved.attempts,
       partial: resolved.unreadable,
     })
@@ -445,7 +453,7 @@ async function analyse(storage: ReadOnlyStorage, options: RecoverOptions): Promi
       }
       if (!brokenAt && own !== 'ok') brokenAt = { generation: info.generation, commitId: info.id, problem: own === 'missing' ? 'blob-missing' : own === 'corrupt' ? 'blob-corrupt' : own === 'too-large' ? 'blob-too-large' : 'unreadable' }
     }
-    const version: VersionDiagnosis = { generation: info.generation, commitId: info.id, parent: info.parent, ifc, blob: own, chain: mode === 'chain' ? (brokenAt ? 'broken' : 'intact') : 'not-verified', brokenAt }
+    const version: VersionDiagnosis = { generation: info.generation, commitId: info.id, parent: info.parent, ifc, instanceId: info.instanceId, clientId: info.clientId, blob: own, chain: mode === 'chain' ? (brokenAt ? 'broken' : 'intact') : 'not-verified', brokenAt }
     versions.push(version)
     byId.set(info.id, version)
   }

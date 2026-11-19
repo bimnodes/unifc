@@ -37,6 +37,8 @@ interface PickerWindow {
 export const PROJECT_FOLDER = 'unifc'
 export const MANIFEST_FILE = 'unifc.json'
 export const MANIFEST_FORMAT = 1
+// Names inside `unifc/` that belong to the manifest and to the version store (P1-04a..e): the generic save never writes them. Lower case.
+export const RESERVED_NAMES: readonly string[] = ['unifc.json', 'unifc.json.v1', 'head.a.json', 'head.b.json', 'blobs', 'commits', 'recovery', 'lost+found']
 
 export const canPickFolder = (): boolean => typeof window !== 'undefined' && typeof (window as unknown as PickerWindow).showDirectoryPicker === 'function'
 
@@ -183,9 +185,9 @@ export async function saveInProjectFolder(
   confirmReplace?: (name: string) => Promise<boolean> | boolean
 ): Promise<SaveResult> {
   if (!isPlainFileName(name)) return { ok: false, code: 'invalid-name' }
-  // The manifest is written only by prepareProjectFolder: never through the generic save, whatever the policy.
-  // Compared without case: Windows and macOS folders treat UNIFC.JSON and unifc.json as the same file.
-  if (name.toLowerCase() === MANIFEST_FILE) return { ok: false, code: 'protected' }
+  // The manifest and everything the version store keeps in this folder are written only by their own code: never through the generic save,
+  // whatever the policy. Compared without case: Windows and macOS folders treat UNIFC.JSON and unifc.json as the same file.
+  if (RESERVED_NAMES.includes(name.toLowerCase())) return { ok: false, code: 'protected' }
 
   try {
     let existing: FileHandle | null = null
