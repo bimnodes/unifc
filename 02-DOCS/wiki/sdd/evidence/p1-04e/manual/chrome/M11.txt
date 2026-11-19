@@ -1,5 +1,7 @@
+REGISTRO DERIVADO — rutas redactadas: {USUARIO} y {ORGANIZACION} sustituyen el nombre de usuario de Windows y el nombre de la organización del OneDrive corporativo. Hashes, fechas, tamaños, resultados observados y demás datos técnicos son los originales. El texto sin redactar solo existe en el historial de Git (commits anteriores a la anonimización).
+
 M11 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
-Carpeta dentro de OneDrive: C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync (OneDrive CORPORATIVO de IBV-HD; solo datos sintéticos; se sincronizaron con esa cuenta). SIN PROMESA sobre el comportamiento del sincronizador.
+Carpeta dentro de OneDrive: C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}\unifc-manual-sync (OneDrive CORPORATIVO de {ORGANIZACION}; solo datos sintéticos; se sincronizaron con esa cuenta). SIN PROMESA sobre el comportamiento del sincronizador.
 
 QUIÉN HIZO QUÉ
  - Persona responsable: todos los clics en Chrome y la observación del icono de OneDrive.

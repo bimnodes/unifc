@@ -1,5 +1,7 @@
+REGISTRO DERIVADO — rutas redactadas: {USUARIO} y {ORGANIZACION} sustituyen el nombre de usuario de Windows y el nombre de la organización del OneDrive corporativo. Hashes, fechas, tamaños, resultados observados y demás datos técnicos son los originales. El texto sin redactar solo existe en el historial de Git (commits anteriores a la anonimización).
+
 M11 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
-M11 (Edge), carpeta en el OneDrive CORPORATIVO de IBV-HD (C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync-edge; solo datos sinteticos, sincronizados con esa cuenta). La persona eligio la carpeta y concedio el permiso; Claude Code pulso Recover (chain) (carpeta vacia), Confirm adoption (reason replaces-active, por el vinculo previo), 5 Save secuenciales cada 1,5 s y Recover (chain) final. Sin promesa sobre el sincronizador.
+M11 (Edge), carpeta en el OneDrive CORPORATIVO de {ORGANIZACION} (C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}\unifc-manual-sync-edge; solo datos sinteticos, sincronizados con esa cuenta). La persona eligio la carpeta y concedio el permiso; Claude Code pulso Recover (chain) (carpeta vacia), Confirm adoption (reason replaces-active, por el vinculo previo), 5 Save secuenciales cada 1,5 s y Recover (chain) final. Sin promesa sobre el sincronizador.
 Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
 
 [#215 2026-11-19T15:22:47.409Z]

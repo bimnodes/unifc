@@ -1,10 +1,12 @@
-﻿M11 · listado de C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync tomado por Claude Code (no por la persona) el 2026-11-19 tras 'OneDrive hecho'. Archivos: 1; vacios: 0; nombres de conflicto: 0.
+REGISTRO DERIVADO — rutas redactadas: {USUARIO} y {ORGANIZACION} sustituyen el nombre de usuario de Windows y el nombre de la organización del OneDrive corporativo. Hashes, fechas, tamaños, resultados observados y demás datos técnicos son los originales. El texto sin redactar solo existe en el historial de Git (commits anteriores a la anonimización).
+
+﻿M11 · listado de C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}\unifc-manual-sync tomado por Claude Code (no por la persona) el 2026-11-19 tras 'OneDrive hecho'. Archivos: 1; vacios: 0; nombres de conflicto: 0.
 
 
 FullName                                                                Length LastWriteTime       Attributes
 --------                                                                ------ -------------       ----------
-C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync\unifc                   19.11.2026 15:35:24  Directory
-C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync\unifc\unifc.json 149    19.11.2026 15:35:24    Archive
+C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}\unifc-manual-sync\unifc                   19.11.2026 15:35:24  Directory
+C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}\unifc-manual-sync\unifc\unifc.json 149    19.11.2026 15:35:24    Archive
 
 
 

@@ -2,6 +2,8 @@
 
 > **Para la persona responsable.** Claude Code **no** puede garantizar con certeza que ninguna captura muestre un dato ajeno al arnés, y **no firma en nombre de nadie**. Este documento es una ayuda: la lista de las **51 capturas** (Chrome 26, Edge 25), qué mirar en cada una y los campos de firma. Las casillas y las observaciones las rellena usted.
 
+**Estado de la revisión visual y de la firma: PENDIENTE de la confirmación personal de la persona responsable.** Claude Code no la marca como completada ni firma en su nombre. La anonimización hacia delante de M11 ya está aplicada (ver [propuesta-anonimizacion.md](propuesta-anonimizacion.md)); las capturas **no** se han modificado.
+
 ## Cómo revisarlas rápido
 - Hay una **galería local** (fuera del repositorio) que muestra las capturas una tras otra con su nombre; se ha abierto en su navegador: `galeria-capturas.html` en la carpeta temporal de la sesión de Claude Code. Si ya no está, vuelva a pedirla.
 - Alternativa: abra la carpeta `manual/chrome/` y `manual/edge/` y vea las imágenes en el Explorador.
