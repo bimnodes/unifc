@@ -199,7 +199,15 @@ export function createSaveCoordinator(options: CoordinatorOptions = {}): SaveCoo
         if (witness && !baseValid(record, entry)) verdict = entry.state === 'incierto' && record.stamp.epoch < entry.lastChange ? 'uncertain' : 'stale'
         else {
           const file = await handle.getFile().catch(() => null)
-          if (!file || file.size !== record.size || file.lastModified !== record.lastModified) verdict = 'stale'
+          // Size and date are evidence only if the browser reports them STABLY: two reads in a row of a file nobody touched must agree. A handle whose date changes on every read
+          // (a non-conforming implementation) gives no evidence either way, and then only the generation witness protects (declared limit).
+          if (!file) verdict = 'stale'
+          else if (file.size !== record.size || file.lastModified !== record.lastModified) {
+            // It differs from what was read: believe it only if a second read, a few milliseconds later, agrees with this one
+            await new Promise<void>(resolve => setTimeout(resolve, 3))
+            const again = await handle.getFile().catch(() => null)
+            if (again && again.size === file.size && again.lastModified === file.lastModified) verdict = 'stale'
+          }
         }
       } else if (witness && entry.g > 0) {
         // A destination this tab already wrote (or left uncertain) and this session holds no valid base of it: its own content is not derived from that file

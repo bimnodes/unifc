@@ -520,3 +520,23 @@ test('S40 · «Guardar como» no elude la protección: base propia válida escri
   assert.equal((await waiting).status, 'blocked', 'after waiting it is a destination this tab wrote and session 2 holds no base of')
   assert.equal(fs.text('F'), 'A')
 })
+
+test('metadatos inestables: un manejador cuya fecha cambia en cada lectura no da evidencia (solo protege la generación); uno estable sí', async () => {
+  const fs = new FakeFs()
+  fs.put('F', ORIG)
+  const c = createSaveCoordinator()
+  const real = fs.handle('F')
+  let reads = 0
+  // A non-conforming handle: a fresh modification date on every read
+  const flaky: IfcFileHandle = { ...real, getFile: async () => new File([new Uint8Array(real.name.length)], 'F', { lastModified: 5000 + ++reads }) }
+  c.recordBase(1, flaky, await flaky.getFile())
+  // Session 2 read the file too, before anything was written
+  c.recordBase(2, real, await real.getFile())
+  c.activate(1, 'P')
+  assert.equal((await save(c, flaky, 'first')).status, 'confirmed', 'no evidence from the date: not blocked by it')
+  assert.equal((await save(c, flaky, 'second')).status, 'confirmed', 'the same session keeps saving in place')
+  // The generation witness still protects against writes this tab knows about
+  c.activate(2, 'P')
+  const other = await save(c, real, 'third')
+  assert.deepEqual([other.status, (other as { reason?: string }).reason], ['blocked', 'stale'])
+})
