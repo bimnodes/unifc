@@ -37,7 +37,9 @@ import { ViewSettingsDialog } from './projectSetup/ViewSettingsDialog'
 import { EditableTitle } from './EditableTitle'
 import { UniFCLogo } from './UniFCLogo'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
-import { canUsePickers, pickIfcFile, pickSaveTarget, writeToHandle, type IfcFileHandle } from './fileAccess'
+import { canUsePickers, pickIfcFile, pickSaveTarget, type IfcFileHandle } from './fileAccess'
+import { saveCoordinator, type Operation } from './saveCoordinator'
+import { adoptAfterSave, decideAfterWrite, groupsToCompose, makeSrc, originOf, renameAfterSave, samePlans, type Physical, type Src } from './projectSetup/saveSession'
 
 const NO_PLANS: ResolvedPlan[] = []
 // How much wider than the room itself a room is cut, in metres: enough for the walls, floor and ceiling around it
@@ -67,6 +69,8 @@ interface IFCViewerProps {
   // Background plans from the journey, each lying on its floor (not saved anywhere)
   plans?: ResolvedPlan[]
   isNewProject: boolean
+  // Identifies this editor session for the save coordinator (one per mount: App's `key`)
+  sessionId: number
   onBack: () => void
   // Opens the file saved under another name, replacing the current session
   onReopen: (file: File, handle: IfcFileHandle) => void
@@ -81,6 +85,11 @@ const buttonStyle = {
   cursor: 'pointer',
   fontSize: '14px'
 } as const
+
+// What the editor composes from at the start: the bytes and what they already hold (P1-04f-1b: the ORIGIN baseline)
+function freshSrc(bytes: Uint8Array): Src {
+  return makeSrc(bytes, { catalog: readCatalogSelection(bytes), units: readUnits(bytes), viewsKey: configKey(readViews(bytes)) })
+}
 
 /** Represents a selected IFC element with its properties */
 interface SelectedElement {
@@ -124,7 +133,7 @@ async function describeElement(viewer: IfcViewerAPI, modelID: number, id: number
  * - Manages project properties (name, custom fields) from the loaded model
  * - Supports save/download in browser and File System Access API
  */
-export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, onBack, onReopen }: IFCViewerProps) {
+export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFile, initialSetup, setupBaseline, reference = null, plans = NO_PLANS, isNewProject, sessionId, onBack, onReopen }: IFCViewerProps) {
   // Viewer and DOM references
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<IfcViewerAPI | null>(null)
@@ -143,16 +152,19 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const { t } = useLanguage()
   // The file as the editor holds it: levels added or removed in Structure change it right away, and saving writes it.
   // The 3D view keeps its own copy (viewBytes), which only changes when something that has geometry is removed.
-  const [ifcBytes, setIfcBytes] = useState(sourceBytes)
+  // `src` is what the editor composes a save FROM: the bytes, what they already hold (the origin baseline) and the bytes the last written file came from. A confirmed save
+  // adopts what it wrote as the new origin (P1-04f-1b), so the next one cannot lose what an earlier one wrote.
+  const [src, setSrc] = useState<Src>(() => freshSrc(sourceBytes))
+  const ifcBytes = src.bytes
   const [viewBytes, setViewBytes] = useState(sourceBytes)
-  const [structureDirty, setStructureDirty] = useState(false)
   const [lastSource, setLastSource] = useState(sourceBytes)
   if (lastSource !== sourceBytes) {
     setLastSource(sourceBytes)
-    setIfcBytes(sourceBytes)
+    setSrc(freshSrc(sourceBytes))
     setViewBytes(sourceBytes)
-    setStructureDirty(false)
   }
+  // Structure edits since the last written file (the bytes differ from the ones that file came from)
+  const structureDirty = src.bytes !== src.diskBytes
   // The viewer once it exists (the linked model needs its scene), and the linked model's own state
   const [viewerReady, setViewerReady] = useState<IfcViewerAPI | null>(null)
   const [referenceFile, setReferenceFile] = useState<File | null>(reference)
@@ -185,7 +197,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const [loadedPlans, setLoadedPlans] = useState<Record<string, File>>({})
   // Placements changed here (by plan id), and whether they still have to be saved
   const [planChanges, setPlanChanges] = useState<Record<string, PlanPlacement>>({})
-  const [planDirty, setPlanDirty] = useState(false)
+  // The placements the last written file holds: a placement edited since then (or during the write) is still pending
+  const [savedPlans, setSavedPlans] = useState<Record<string, PlanPlacement>>({})
+  const planDirty = !samePlans(planChanges, savedPlans)
   const [adjusting, setAdjusting] = useState<string | null>(null)
   const triedPlans = useRef(new Set<string>())
   const planFile = (planRef: PlanRef): File | undefined => plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
@@ -357,7 +371,37 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   // The title follows the "Projektname" field; it is also the name of the downloaded file
   const title = (setup.projectName ?? '').trim() || fileName || t('newProjectName')
 
+  // The save in flight (its operation in the coordinator), what the screen says about it, and the file a blocked save was aimed at
+  const opRef = useRef<Operation | null>(null)
+  const [blockedHandle, setBlockedHandle] = useState<IfcFileHandle | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [waitingBarrier, setWaitingBarrier] = useState(false)
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
+
+  // The coordinator knows which session is the current one (P7/P11: an operation of another session, or of another project, changes nothing here)
+  useEffect(() => {
+    saveCoordinator.activate(sessionId, projectId)
+    return () => saveCoordinator.deactivate(sessionId)
+  }, [sessionId, projectId])
+  useEffect(() => saveCoordinator.subscribe(() => setWaitingBarrier(saveCoordinator.isWaiting(sessionId))), [sessionId])
+
+  // The whole save, from the click to the end of what comes after the write (P1-04f-1b §4.1, §4.2, §4.5): the snapshot is taken at the click; every wait (the selector, the
+  // destination's barrier) is followed by a check that this operation is still the current one; the physical write and what comes after it are told apart.
   async function saveIfc(mode: 'overwrite' | 'saveAs' | 'download') {
+    // One save in flight per session, counted from the click: with the selector open, a second click is ignored (P2)
+    const op = saveCoordinator.begin()
+    if (!op) return
+    opRef.current = op
+    setBlockedHandle(null)
+    setSaving(true)
+    setSaveNotice(null)
+    // P1: everything this save composes from, read once, now
+    const snap = {
+      src,
+      setup,
+      groups: { catalog, units, viewConfig, planChanges },
+      originPlans: Object.fromEntries(planRefs.map(ref => [ref.id, { page: ref.page, scale: ref.scale, offset: ref.offset }])) as Record<string, PlanPlacement>,
+    }
     try {
       const fileName = `${safeFileName(title)}.ifc`
       let values = setup
@@ -367,10 +411,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         try {
           saved = await pickSaveTarget(fileName, target ?? undefined)
         } catch (error) {
+          // A selector that fails after the session changed must not download the file of a session nobody is in
+          if (!saveCoordinator.isCurrent(op)) return
           // The browser refused its save dialog: an ordinary download still saves the file
           console.error('Save dialog failed, downloading instead:', error)
           mode = 'download'
         }
+        // The selector may have stayed open while the session changed or the wait was cancelled: an old selector starts no write (P11)
+        if (!saveCoordinator.isCurrent(op)) return
         if (mode === 'saveAs' && !saved) return
       }
 
@@ -380,17 +428,17 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         if (base !== safeFileName(title)) values = { ...setup, projectName: base }
       }
 
-      // The same bytes wherever they are needed: the composition lives in projectSetup/composeIfc.ts (P1-04f-1)
+      // The same bytes wherever they are needed: the composition lives in projectSetup/composeIfc.ts (P1-04f-1). Only the groups the ORIGIN does not hold yet are composed.
       const { data, native } = composeIfcBytes({
-        ifcBytes,
+        ifcBytes: snap.src.bytes,
         values,
-        catalog: catalogChanged ? catalog : undefined,
-        plans: planDirty ? planChanges : undefined,
-        units: unitsChanged ? units : undefined,
-        views: viewsChanged ? viewConfig : undefined,
+        ...groupsToCompose(snap.groups, snap.src.origin, snap.originPlans),
         newGuid,
       })
 
+      let physical: Physical
+      let current = true
+      let handle: IfcFileHandle | null = null
       if (mode === 'download') {
         const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
         const url = URL.createObjectURL(blob)
@@ -403,30 +451,85 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         link.remove()
         // Not right away: some browsers start fetching the blob after click() returns
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        // Handed to the browser: whether it reached the disk cannot be known from here
+        physical = 'delivered'
       } else {
         // "Save as" opens in the folder of the opened file
-        const handle = saved ?? target
+        handle = saved ?? target
         if (!handle) return
-        await writeToHandle(handle, data)
-        setTarget(handle)
+        const result = await saveCoordinator.write(op, handle, data)
+        current = result.current
+        physical =
+          result.status === 'confirmed'
+            ? 'confirmed'
+            : result.status === 'unknown'
+              ? 'unknown-close'
+              : result.status === 'failed'
+                ? result.stage === 'create'
+                  ? 'failed-create'
+                  : 'failed-write'
+                : result.status === 'blocked'
+                  ? result.reason === 'stale'
+                    ? 'blocked-stale'
+                    : result.reason === 'uncertain'
+                      ? 'blocked-uncertain'
+                      : 'blocked-known'
+                  : 'cancelled'
+        if (result.status === 'failed') console.error('Could not write IFC:', result.error)
       }
 
+      const decision = decideAfterWrite({ physical, current })
+      if (!decision.clean) {
+        // Nothing is marked saved, nothing is adopted, the unsaved-work warning stays. An obsolete operation says nothing at all (it is only «written»).
+        if (current) {
+          if (decision.notice === 'saveFailed') setDownloadFailed(true)
+          else if (decision.notice) setSaveNotice(decision.notice)
+          if (decision.notice?.startsWith('blocked')) setBlockedHandle(handle)
+        }
+        return
+      }
+
+      // Confirmed (or handed over): what was written becomes the baseline of the file and the new origin; whatever was edited after the snapshot stays pending
+      if (handle) setTarget(handle)
       setDownloadFailed(false)
       setDownloadPartial(!native)
-      setSetup(values)
+      setSetup(prev => renameAfterSave(prev, snap.setup, values))
       setSavedSetup(values)
-      setSavedCatalog(catalog)
-      setSavedUnits(units)
-      setSavedViewsKey(configKey(viewConfig))
-      setPlanDirty(false)
-      setStructureDirty(false)
+      setSavedCatalog(snap.groups.catalog)
+      setSavedUnits(snap.groups.units)
+      setSavedViewsKey(configKey(snap.groups.viewConfig))
+      setSavedPlans(snap.groups.planChanges)
+      setSrc(cur => adoptAfterSave(cur, { bytes: snap.src.bytes, origin: originOf(snap.groups) }, data))
       setSavedOnce(true)
 
-      // Saved under another name or place: continue working on that file, not on the old one
-      if (saved && target) onReopen(await saved.getFile(), saved)
+      // Saved under another name or place: continue working on that file, not on the old one. A failure here does NOT make the write a write that never happened.
+      if (saved && target) {
+        try {
+          const file = await saved.getFile()
+          if (saveCoordinator.isCurrent(op)) onReopen(file, saved)
+        } catch (error) {
+          console.error('Saved, but the saved file could not be reopened:', error)
+          if (saveCoordinator.isCurrent(op)) setSaveNotice(decideAfterWrite({ physical, current, postError: true }).notice)
+        }
+      }
     } catch (error) {
       console.error('Could not write IFC:', error)
-      setDownloadFailed(true)
+      if (saveCoordinator.isCurrent(op)) setDownloadFailed(true)
+    } finally {
+      saveCoordinator.end(op)
+      if (opRef.current === op) opRef.current = null
+      setSaving(false)
+    }
+  }
+
+  // The file a blocked save was aimed at, read again: this session then holds a fresh base of it (its unsaved edits are lost, so the person is asked first)
+  async function reopenBlocked() {
+    const handle = blockedHandle
+    if (!handle || !window.confirm(t('save.reopenConfirm'))) return
+    try {
+      onReopen(await handle.getFile(), handle)
+    } catch (error) {
+      console.error('Could not reopen the file:', error)
     }
   }
 
@@ -436,8 +539,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     const unit = lengthUnitToMetre(decodeForReading(ifcBytes))
     const next = addStorey(ifcBytes, name, elevation / unit)
     if (next === ifcBytes) return
-    setIfcBytes(next)
-    setStructureDirty(true)
+    setSrc(current => ({ ...current, bytes: next }))
   }
 
   function removeLevel(node: StructureNode) {
@@ -445,9 +547,8 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     if (!window.confirm(message)) return
     const next = removeStorey(ifcBytes, node.id)
     if (next === ifcBytes) return
-    setIfcBytes(next)
+    setSrc(current => ({ ...current, bytes: next }))
     setViewBytes(next)
-    setStructureDirty(true)
     setStructureScope(scope => (scope?.node === node.id ? null : scope))
     setPlanView(null)
   }
@@ -1115,7 +1216,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     // Floor coordinates: x east, y north (the scene's -z)
     const offset = { x: a.x - (a.x - current.offset.x) * factor, y: -a.z - (-a.z - current.offset.y) * factor }
     setPlanChanges(changes => ({ ...changes, [planRef.id]: { ...current, scale, offset } }))
-    setPlanDirty(true)
     setPdf({ ...shownPdf, points: null })
     return true
   }
@@ -1595,11 +1695,38 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
               {t(downloadFailed ? 'downloadError' : 'downloadPartial')}
             </span>
           )}
-          <button onClick={downloadIfc} style={buttonStyle}>
+          {saving && (
+            <span role="status" data-testid="save-status" style={{ fontSize: '13px', color: '#6b7280' }}>
+              {t(waitingBarrier ? 'save.waitingOther' : 'save.inProgress')}
+            </span>
+          )}
+          {saving && waitingBarrier && (
+            <button data-testid="save-cancel-wait" onClick={() => opRef.current && saveCoordinator.cancel(opRef.current)} style={buttonStyle}>
+              {t('save.cancelWait')}
+            </button>
+          )}
+          {saveNotice && (
+            <span role="alert" data-testid="save-notice" data-notice={saveNotice} style={{ fontSize: '13px', color: '#b45309' }}>
+              {t(`save.notice.${saveNotice}`)}
+            </span>
+          )}
+          {saveNotice?.startsWith('blocked') && (
+            <>
+              <button data-testid="save-download-copy" onClick={() => void saveIfc('download')} style={buttonStyle}>
+                {t('save.downloadCopy')}
+              </button>
+              {blockedHandle && (
+                <button data-testid="save-reopen" onClick={() => void reopenBlocked()} style={buttonStyle}>
+                  {t('save.reopenSaved')}
+                </button>
+              )}
+            </>
+          )}
+          <button onClick={downloadIfc} disabled={saving} style={buttonStyle}>
             {t('downloadIfc')}
           </button>
           {target && !hugeFile && canUsePickers() && (
-            <button data-testid="save-as" onClick={() => void saveIfc('saveAs')} style={buttonStyle}>
+            <button data-testid="save-as" disabled={saving} onClick={() => void saveIfc('saveAs')} style={buttonStyle}>
               {t('saveAs')}
             </button>
           )}
@@ -1626,7 +1753,6 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
             onChange={patch => {
               const { levelName: _floor, ...rest } = patch
               setPlanChanges(current => ({ ...current, [planRef.id]: { ...placementOf(planRef), ...current[planRef.id], ...rest } }))
-              setPlanDirty(true)
             }}
             onClose={() => setAdjusting(null)}
           />

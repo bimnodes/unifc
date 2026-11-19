@@ -1,10 +1,12 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { HomeScreen } from './HomeScreen'
 import { LoadError, LoadErrorBoundary } from './LoadError'
 import { LoadingScreen } from './LoadingScreen'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
+import { useLanguage } from './hooks/useLanguage'
+import { saveCoordinator } from './saveCoordinator'
 import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
 import type { JourneyResult } from './newProject/NewProjectJourney'
 import type { ResolvedPlan } from './newProject/underlay/planMesh'
@@ -20,6 +22,7 @@ const NewProjectJourney = lazy(() =>
 )
 
 function App() {
+  const { t } = useLanguage()
   const [view, setView] = useState<'home' | 'journey' | 'editor'>('home')
   const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -37,9 +40,44 @@ function App() {
   // Each project opened or created is a new editor session: nothing of the last one is kept
   const [plans, setPlans] = useState<ResolvedPlan[]>([])
   const [session, setSession] = useState(0)
+  // The number of the editor session about to start: it must be known at once (the save coordinator keeps each session's bases by it)
+  const sessionCounter = useRef(0)
+  // A change of session (back, opening, reopening, a new project) waits while an IFC file is being written (P1-04f-1b §4.4: the gate). It is an AID, not the guarantee:
+  // «leave anyway» always works, and the coordinator's barrier and bases keep an old write from overwriting a newer one.
+  const held = useRef<(() => void) | null>(null)
+  const [holding, setHolding] = useState(false)
+
+  function gated(run: () => void) {
+    if (!saveCoordinator.isWriting()) {
+      run()
+      return
+    }
+    held.current = run
+    setHolding(true)
+    void saveCoordinator.whenIdle().then(() => {
+      if (held.current !== run) return
+      held.current = null
+      setHolding(false)
+      run()
+    })
+  }
+  const leaveNow = () => {
+    const run = held.current
+    held.current = null
+    setHolding(false)
+    run?.()
+  }
+  const stay = () => {
+    held.current = null
+    setHolding(false)
+  }
 
   // The editor for what the journey produced: a generated IFC and the values the user answered
   function finishJourney(result: JourneyResult) {
+    gated(() => finishJourneyNow(result))
+  }
+
+  function finishJourneyNow(result: JourneyResult) {
     setFileName(null)
     setFileHandle(null)
     setHugeFile(null)
@@ -49,7 +87,8 @@ function App() {
     setSetupBaseline({})
     setReference(result.reference)
     setPlans(result.plans)
-    setSession(n => n + 1)
+    sessionCounter.current += 1
+    setSession(sessionCounter.current)
     setView('editor')
   }
 
@@ -57,11 +96,19 @@ function App() {
     setView('journey')
   }
 
-  async function openProject(file: File, handle: IfcFileHandle | null) {
+  function openProject(file: File, handle: IfcFileHandle | null) {
+    gated(() => void openProjectNow(file, handle))
+  }
+
+  async function openProjectNow(file: File, handle: IfcFileHandle | null) {
     setSetupBaseline(undefined)
     setReference(null)
     setPlans([])
-    setSession(n => n + 1)
+    sessionCounter.current += 1
+    const sessionId = sessionCounter.current
+    setSession(sessionId)
+    // This session is about to READ the file: what it reads is the base of everything it saves there, and a write to that file in flight or finished since makes the base obsolete
+    if (handle) saveCoordinator.recordBase(sessionId, handle, file)
     setFileName(file.name.replace(/[.]ifc$/i, ''))
     setFileHandle(handle)
     setIsNewProject(false)
@@ -116,6 +163,7 @@ function App() {
     }
   }
 
+  const body = (() => {
   if (progressStage) {
     return (
       <>
@@ -167,11 +215,30 @@ function App() {
           reference={reference}
           plans={plans}
           isNewProject={isNewProject}
-          onBack={() => setView('home')}
+          sessionId={session}
+          onBack={() => gated(() => setView('home'))}
           onReopen={openProject}
         />
       </Suspense>
     </LoadErrorBoundary>
+  )
+  })()
+
+  return (
+    <>
+      {body}
+      {holding && (
+        <div role="alertdialog" aria-label={t('save.leaveWaiting')} data-testid="save-gate" style={{ position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', zIndex: 1000, display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', background: 'var(--bg, #fff)', color: 'var(--text-primary, #111)', border: '1px solid #b45309', borderRadius: '8px', boxShadow: '0 4px 16px rgba(0,0,0,.2)' }}>
+          <span>{t('save.leaveWaiting')}</span>
+          <button data-testid="save-gate-stay" onClick={stay}>
+            {t('save.leaveStay')}
+          </button>
+          <button data-testid="save-gate-leave" onClick={leaveNow}>
+            {t('save.leaveAnyway')}
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 
