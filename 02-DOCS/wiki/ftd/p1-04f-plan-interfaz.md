@@ -15,7 +15,7 @@ Dejar por escrito, antes de implementar, cómo se integran con los mínimos camb
 Solo documentación: `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f_Plan_Interfaz_v0.1.md`. Sin código, sin cambios en el guardado IFC ni en la interfaz, sin Cloudflare, sin proyectos reales, sin tocar las evidencias de P1-04e.
 
 ## Qué contiene el plan
-Estado real del código; alcance y exclusiones; flujo exacto de la interfaz al almacenamiento; cambios por archivo; contratos de datos, resultados y fases; decisiones **D19–D32** pendientes; matriz de pruebas F01–F18 (automática/manual) y criterios de aceptación; riesgos y rollback; desglose en cuatro entregas (f-1 composición compartida, f-2 puerta y aislamiento, f-3 tarjeta y guardado, f-4 E2E y sesión manual).
+Estado real del código; alcance y exclusiones; flujo exacto de la interfaz al almacenamiento; cambios por archivo; contratos de datos, resultados y fases; decisiones **D19–D35** pendientes; matriz de pruebas F01–F23 (automática/manual) y criterios de aceptación; riesgos y rollback; desglose en cuatro entregas (f-1 composición compartida, f-2 puerta y aislamiento, f-3 tarjeta y guardado, f-4 E2E y sesión manual).
 
 Hallazgo clave: el guardado IFC actual **no es determinista** (GlobalIds nuevos del conjunto de propiedades en cada composición), lo que condiciona «repetir el mismo contenido» y la línea base de cambios pendientes (D21, D22).
 
@@ -24,9 +24,10 @@ Implementar nada; historial de versiones; P1-05, P1-06, P1-07; despliegue.
 
 ## Tasks
 - [x] Revisión del código real y de los contratos (IFCViewer, ExportView, P1-03, FolderBinding, almacén, E20, `check-dist`)
-- [x] Plan P1-04f v0.1 con decisiones D19–D32, matriz de pruebas y desglose en entregas
-- [ ] Auditoría independiente del plan
-- [ ] Decisión de la persona responsable sobre D19–D32
+- [x] Plan P1-04f v0.2 (tras la primera auditoría: línea base ligada al vínculo, protocolo de intentos para `unknown`, política de IndexedDB) con decisiones D19–D35, matriz F01–F23 y desglose en entregas
+- [x] Primera auditoría independiente (PR #91, SHA `f0f5319`): arquitectura aceptada, correcciones A–D aplicadas en v0.2
+- [ ] Nueva auditoría independiente del plan v0.2
+- [ ] Decisión de la persona responsable sobre D19–D35 y confirmación del comando de Cloudflare Pages (D27, solo lectura)
 - [ ] Merge del PR documental (solo con autorización expresa)
 
 ## Next step
