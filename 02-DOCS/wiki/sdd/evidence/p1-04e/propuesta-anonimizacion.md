@@ -1,53 +1,83 @@
-# P1-04e — Propuesta de anonimización de rutas personales y referencias corporativas
+# P1-04e — Anonimización hacia delante de la evidencia M11 (preparada, NO aplicada)
 
-> **ESTADO: PROPUESTA. No se ha aplicado ningún cambio de anonimización, no se ha reescrito el historial de Git y no se ha hecho ningún force-push.** Todo lo de este documento necesita la aceptación expresa de la persona responsable (ver «Decisiones que necesitan aceptación»).
-> Hecho por Claude Code a petición de la auditoría de aceptación del 2026-11-19 (PR #90, SHA `65d40fd9161640060b7fb0fa937483736142e95b`). El repositorio es **privado** (`bimnodes/unifc`).
+> **ESTADO: PREPARADA, NO APLICADA.** Falta la **autorización expresa de la persona responsable** (ver «Decisiones»). Hasta entonces no se ha cambiado ninguna ruta de la evidencia, no se ha reescrito el historial de Git y no se ha hecho ningún `force-push`. El repositorio es **privado** (`bimnodes/unifc`).
+> Origen: tercera tarea de cierre de la cuarta auditoría (SHA `513cf3461226870835c82e396e70300c3f93991c`), que pide anonimizar **hacia delante** las evidencias M11 con `{USUARIO}` y `{ORGANIZACION}`, mantener hashes y datos técnicos y **identificar los registros derivados**, y mantener fuera de este PR los 11 `build.txt` históricos.
 
-## 1. Qué hay (medido el 2026-11-19 con `grep` sobre `02-DOCS/wiki`)
-| Dato | Dónde | Cuánto |
+## 1. Alcance
+| | Qué | Estado |
 |---|---|---|
-| Nombre de usuario de Windows en rutas (`C:\Users\alejandre\…`) | Listados y textos de **M11** (Chrome y Edge): `manual/chrome/M11.txt`, `M11-files.txt`, `M11-files-final.txt`, `manual/edge/M11.txt`, `M11-files-final.txt` | 5 archivos, 59 apariciones de `alejandre` (rutas completas) |
-| Nombre del OneDrive corporativo (`OneDrive - IBV-HD`) y «IBV-HD» | Los mismos 5 archivos más `manual-session-chrome.md` y `manual-session-edge.md`; en las plantillas aparece como «OneDrive corporativo de IBV-HD» | 7 archivos, 63 apariciones de `IBV-HD` |
-| Ruta de usuario en salidas de compilación (`c:/Users/alejandre/Desktop/dev/unifc/node_modules/…`) | `build.txt` de **entregas anteriores** (`p1-01`, `p1-02`, `p1-03`, `p1-04a`, `p1-04b`, `p1-04c`, `p1-04d-1`, `p1-04d-2`, `p1-04e-1`, `p1-04e-2`, `p1-04e-3`) | 11 archivos, 1 aparición cada uno. **No son de esta sesión**: ya estaban en el historial desde antes (p. ej. `p1-01`, 2026-11-18). |
-| Correos o cuentas | Ninguna aparición de `@ibv-hd`, `ibv-hd.de`, `@gmail` ni `@outlook` en la evidencia | 0 |
-| Iniciales del perfil de navegador («DA») y datos de la barra del navegador | Capturas **de ventana** (no solo de página): ver §3 | ver §3 |
+| **Dentro** | Las 5 evidencias de texto de **M11** (`manual/chrome/M11.txt`, `M11-files.txt`, `M11-files-final.txt`, `manual/edge/M11.txt`, `M11-files-final.txt`) y la mención de «OneDrive corporativo de IBV-HD» en `manual-session-chrome.md` y `manual-session-edge.md` | Preparado (dry-run hecho) |
+| **Fuera** | Los **11 `build.txt` históricos** (`p1-01`, `p1-02`, `p1-03`, `p1-04a`, `p1-04b`, `p1-04c`, `p1-04d-1`, `p1-04d-2`, `p1-04e-1`, `p1-04e-2`, `p1-04e-3`): llevan la ruta del equipo (`c:/Users/…/node_modules/…`) desde antes de esta sesión | **Fuera de este PR**, para una limpieza documental posterior |
+| **Aparte** | Las 51 capturas (Chrome 26, Edge 25) | Revisión visual por la persona responsable: ver [revision-visual-capturas.md](revision-visual-capturas.md) |
+| **No se toca** | Rutas sintéticas (`C:\unifc-manual\…`, `C:\unifc-manual-edge\…`), hashes, SHA, fechas, tamaños, nombres de archivos del proyecto, resultados observados | — |
 
-Otras referencias que **no** son personales y no se tocarían: el nombre de la organización propietaria del repositorio (`bimnodes`), el nombre del proyecto (UniFC) y las rutas sintéticas (`C:\unifc-manual\…`, `C:\unifc-manual-edge\…`).
+## 2. Reglas de sustitución (literales, en este orden)
+| Orden | Original | Sustituto |
+|---|---|---|
+| 1 | `C:\Users\alejandre\OneDrive - IBV-HD` | `C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}` |
+| 2 | `alejandre` (cualquier resto) | `{USUARIO}` |
+| 3 | `IBV-HD` (cualquier resto, p. ej. «OneDrive corporativo de IBV-HD») | `{ORGANIZACION}` |
 
-## 2. Propuesta para textos
-Sustituciones (solo en la evidencia de la sesión, sin tocar el significado):
-| Original | Propuesta |
-|---|---|
-| `C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync` | `C:\Users\<usuario>\OneDrive - <organización>\unifc-manual-sync` |
-| `C:\Users\alejandre\OneDrive - IBV-HD\unifc-manual-sync-edge` | `C:\Users\<usuario>\OneDrive - <organización>\unifc-manual-sync-edge` |
-| «OneDrive corporativo de IBV-HD» | «OneDrive corporativo de la organización» |
-| `c:/Users/alejandre/Desktop/dev/unifc/…` (en `build.txt`) | `c:/Users/<usuario>/…/unifc/…` |
+La tabla de equivalencias (`{USUARIO}` y `{ORGANIZACION}` reales) **la conserva la persona responsable fuera del repositorio**.
 
-Reglas: sustitución literal y reproducible; **no cambia ningún resultado observado, hash, SHA ni marca de tiempo**; se conserva una tabla de equivalencias fuera del repositorio (en poder de la persona responsable) por si hace falta reconstruir la ruta real. Los hashes de los listados de M11 no dependen de la ruta, así que no cambian.
+## 3. Resultado del dry-run (solo lectura, 2026-11-19)
+| Archivo | Ruta completa (regla 1) | `alejandre` suelto (regla 2) | `IBV-HD` suelto (regla 3) |
+|---|---|---|---|
+| `manual/chrome/M11.txt` | 1 | 0 | 1 |
+| `manual/chrome/M11-files.txt` | 3 | 0 | 0 |
+| `manual/chrome/M11-files-final.txt` | 22 | 0 | 0 |
+| `manual/edge/M11.txt` | 1 | 0 | 1 |
+| `manual/edge/M11-files-final.txt` | 32 | 0 | 0 |
+| `manual-session-chrome.md` | 0 | 0 | 1 |
+| `manual-session-edge.md` | 0 | 0 | 1 |
+| **Total** | **59** | **0** | **4** |
 
-Cómo se aplicaría (no ejecutado): un script de una sola pasada con `sed` o Python sobre los archivos de la tabla de §1, con una comprobación posterior de que `grep -rIF alejandre 02-DOCS/wiki` y `grep -rIF IBV-HD 02-DOCS/wiki` dan 0 y de que los `.md` siguen siendo coherentes.
+**63 sustituciones en 7 archivos.**
 
-## 3. Propuesta para capturas (51 en total: Chrome 26, Edge 25)
-- **Capturas solo de página** (las de Edge sacadas por el control remoto y `M1.png`/`M2.png` de Chrome): muestran únicamente el arnés (proyecto sintético, carpetas sintéticas). No contienen barra del navegador ni pestañas.
-- **Capturas de ventana** (las de Chrome tomadas con la pantalla, recortadas a la ventana del navegador, y las de Edge hechas a mano: `M4-dialogo2.png`, `M5-panel-permisos.png`): pueden mostrar **iniciales del perfil** («DA») o el icono de la cuenta, la barra de direcciones y la pestaña del arnés. Las que mostraban pestañas ajenas ya se recortaron o descartaron en su día.
-- **Propuesta:** (1) una **revisión visual manual** de las 51 capturas por la persona responsable, porque Claude Code no puede garantizar con certeza que ninguna muestre un dato ajeno al arnés; (2) en las de ventana, **recortar la barra de herramientas y del perfil** o **difuminar** las iniciales; (3) sustituir cada archivo por la versión recortada **con el mismo nombre**, conservando el original fuera del repositorio.
-- **Lo que esto no arregla:** las versiones originales de las capturas ya están en el historial (§4).
+Datos técnicos que **no** deben cambiar y se comprobarán: los 64-hexadecimales (hashes) por archivo: `M11-files-final.txt` de Chrome 12, `M11.txt` de Edge 61, `M11-files-final.txt` de Edge 20 y `manual-session-chrome.md` 1; el resto 0.
 
-## 4. Historial de Git (lo importante)
-**Un commit posterior que cambie las rutas NO elimina las originales del historial**: los commits anteriores (`29c7a04`, `65d40fd` y los de esta sesión) las conservan y siguen siendo recuperables con `git show` o desde GitHub mientras existan esas referencias.
+## 4. Registros derivados (cómo se identifican)
+Los archivos cambiados dejan de ser el original literal: son **registros derivados con rutas redactadas**. Se marcan así:
+1. **Primera línea de cada uno de los 5 archivos M11** (nueva, antes del texto actual): `REGISTRO DERIVADO — rutas redactadas: {USUARIO} y {ORGANIZACION} sustituyen el nombre de usuario de Windows y el nombre de la organización del OneDrive corporativo. Hashes, fechas, tamaños y demás datos técnicos son los originales. El texto sin redactar solo existe en el historial de Git (commits anteriores a la anonimización).`
+2. **En `README.md` de esta carpeta**, una sección «Registros derivados» con la lista de los 7 archivos cambiados y el SHA del commit de anonimización.
+3. **Mensaje de commit** dedicado («anonimización hacia delante de M11; no cambia resultados»), separado de cualquier otro cambio.
 
+## 5. Procedimiento (solo tras la autorización; no ejecutado)
+```python
+# Ejecutar desde la raíz del repositorio, en una rama de trabajo, tras la autorización expresa.
+import re
+BASE='02-DOCS/wiki/sdd/evidence/p1-04e/'
+FILES=['manual/chrome/M11.txt','manual/chrome/M11-files.txt','manual/chrome/M11-files-final.txt',
+       'manual/edge/M11.txt','manual/edge/M11-files-final.txt','manual-session-chrome.md','manual-session-edge.md']
+NOTE=('REGISTRO DERIVADO — rutas redactadas: {USUARIO} y {ORGANIZACION} sustituyen el nombre de usuario de Windows y el nombre '
+      'de la organización del OneDrive corporativo. Hashes, fechas, tamaños y demás datos técnicos son los originales. '
+      'El texto sin redactar solo existe en el historial de Git.\n\n')
+hex64=lambda s: sorted(re.findall(r'\b[0-9a-fA-F]{64}\b', s))
+for f in FILES:
+    s=open(BASE+f,encoding='utf8',newline='').read()
+    t=s.replace(r'C:\Users\alejandre\OneDrive - IBV-HD', r'C:\Users\{USUARIO}\OneDrive - {ORGANIZACION}')
+    t=t.replace('alejandre','{USUARIO}').replace('IBV-HD','{ORGANIZACION}')
+    assert hex64(s)==hex64(t), f           # los hashes no cambian
+    assert 'alejandre' not in t and 'IBV-HD' not in t, f
+    if f.startswith('manual/'): t=NOTE+t   # marca de registro derivado
+    open(BASE+f,'w',encoding='utf8',newline='').write(t)
+```
+Comprobaciones posteriores: `grep -rIF alejandre 02-DOCS/wiki/sdd/evidence/p1-04e` y `grep -rIF IBV-HD 02-DOCS/wiki/sdd/evidence/p1-04e` deben dar 0 (salvo este documento, que cita los originales a propósito y se ajustará); `git diff` solo con líneas que contienen los marcadores o la marca de registro derivado.
+
+## 6. Historial de Git (sin cambios, salvo autorización expresa)
+**Un commit posterior no elimina las rutas originales del historial:** los commits anteriores (`29c7a04`, `65d40fd`, `513cf34` y el de cierre) las conservan.
 | Opción | Efecto | Coste / riesgo |
 |---|---|---|
-| **A. Dejarlo como está** | El repositorio es privado | Quien tenga acceso ve rutas y nombre del OneDrive |
-| **B. Anonimizar solo hacia delante** (commit posterior con §2 y §3) | La rama final queda limpia; el historial conserva los originales | No elimina nada del historial; los SHA auditados se mantienen |
-| **C. Reescribir el historial** (`git filter-repo` y `push --force`) | Elimina los originales de la rama | **Cambia todos los SHA posteriores, incluido el auditado `65d40fd`**, invalida la trazabilidad de la auditoría y las referencias al PR; hay que coordinar con quien tenga clones; GitHub conserva referencias de PR y cachés durante un tiempo. **Requiere autorización expresa y no se hace sin ella.** |
-| **D. Fusión con *squash*** | El commit en `main` solo tiene el contenido final | Las ramas y `refs/pull/90/*` conservan los commits intermedios hasta que se borren y GitHub los recoja; no elimina por sí solo lo ya publicado |
+| **A. Dejarlo como está** | El repositorio es privado | Quien tenga acceso ve las rutas |
+| **B. Hacia delante (esta propuesta)** | La rama final queda redactada; el historial conserva los originales; los SHA auditados se mantienen | No elimina nada del historial |
+| **C. Reescribir el historial** (`git filter-repo` y `push --force`) | Elimina los originales de la rama | **Cambia los SHA posteriores, incluidos los auditados**; rompe la trazabilidad de la auditoría; **requiere autorización expresa y no se hace sin ella** |
+| **D. Fusión con *squash*** | `main` solo recibe el contenido final | Las ramas y `refs/pull/90/*` conservan los commits intermedios hasta que se borren |
 
-**Recomendación de Claude Code (no una decisión):** B (o B + D al fusionar), tras la revisión visual de §3; C solo si hay una razón de confidencialidad que lo justifique, porque rompe la trazabilidad de la auditoría.
+**Recomendación de Claude Code (no una decisión):** B, con D al fusionar si se desea.
 
-## 5. Decisiones que necesitan aceptación expresa de la persona responsable
-1. ¿Se aplica la sustitución de textos de §2 (opción B)? ¿Con qué marcadores (`<usuario>`, `<organización>`)?
-2. ¿Quién hace la revisión visual de las 51 capturas y se recortan o difuminan las de ventana (§3)?
-3. ¿Se acepta que el historial conserve los originales (A/B/D) o se autoriza reescribirlo y hacer `force-push` (C), con la pérdida de trazabilidad del SHA auditado?
-4. ¿Se incluyen en la anonimización los `build.txt` de entregas anteriores (11 archivos, ya en el historial desde antes de esta sesión)?
-5. ¿Se aceptan las rutas sintéticas (`C:\unifc-manual…`) como no personales?
+## 7. Decisiones que necesitan la autorización expresa de la persona responsable
+1. ¿**Se autoriza aplicar** la anonimización hacia delante de §2-§5 (63 sustituciones en 7 archivos, con los registros derivados marcados)?
+2. ¿Se mantiene la tabla de equivalencias (`{USUARIO}`, `{ORGANIZACION}`) fuera del repositorio, en poder de la persona responsable?
+3. ¿Se acepta que el historial conserve los originales (A, B o D) o **se autoriza** reescribirlo y hacer `force-push` (C)?
+4. Las capturas: ¿se revisan y, si procede, se recortan o difuminan? (ver [revision-visual-capturas.md](revision-visual-capturas.md)).
+Los 11 `build.txt` históricos **no** forman parte de este PR.
