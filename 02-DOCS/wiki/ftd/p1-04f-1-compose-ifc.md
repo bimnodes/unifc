@@ -1,6 +1,6 @@
 ---
 title: "P1-04f-1 — Composición compartida del IFC"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04f-1-compose-ifc
@@ -28,16 +28,16 @@ Botones, tarjetas, estados de interfaz experimental, integración de `FolderBind
 - [x] F02: guardado byte a byte, base frente a refactor (descarga, guardar, escritura fallida, sobrescribir, guardar como), con controles negativos
 - [x] F14: E2E existentes del recorrido (3 idiomas), de la carpeta de P1-03 y del almacenamiento de P1-04e; pruebas de fuentes
 - [x] `tsc -b`, `lint` (13 advertencias, las mismas que en la base), `npm test` (855: 852 pasan, 3 `todo` previos), `build`, `check:dist`
-- [ ] Auditoría independiente
-- [ ] Revisión y merge (solo con autorización expresa)
+- [x] Auditoría independiente: aprobado técnicamente
+- [x] Revisión y merge (PR #92, merge `ae443bc7bce41de2ed99bd07f2f821b5aa623f78`, HEAD aprobado `e380530d5a4e213cf4d2210606391813dd3725e8`, 2026-11-19)
 
 ## Hallazgos (detalle en la evidencia)
 1. **`writeCatalog` usa el generador global de GlobalId**, no el `newGuid` inyectado: para comparar bytes hay que fijar ambos. No se modificó.
 2. **No se pudo provocar `native === false`:** esa rama (dentro de `writeProject`) no tiene prueba ejecutada; `composeIfcBytes` devuelve el indicador tal cual.
-3. **Comportamiento previo, sin cambiar y fuera de alcance — requiere decisión:** el segundo guardado de una misma sesión (sobrescribir) **no vuelve a escribir** el catálogo, las vistas ni las unidades ya guardados en el primero (el editor no actualiza `ifcBytes` tras guardar y reinicia las líneas base); en el escenario del E2E el archivo pasa de 122 a 83 líneas `IFCGROUP` y de 5 a 0 de vistas. Es idéntico antes y después del refactor. **Afecta a P1-04f-3:** una segunda «versión» compuesta con este mismo estado arrastraría la misma pérdida, y el plan v0.3 no lo recoge. Propongo tratarlo antes de f-3 (decisión de la persona responsable y del auditor), sin tocarlo en f-1.
+3. **Comportamiento previo, sin cambiar y fuera de alcance — requiere decisión:** el segundo guardado de una misma sesión (sobrescribir) **no vuelve a escribir** el catálogo, las vistas ni las unidades ya guardados en el primero (el editor no actualiza `ifcBytes` tras guardar y reinicia las líneas base); en el escenario del E2E el archivo pasa de 122 a 83 líneas `IFCGROUP` y de 5 a 0 de vistas. Es idéntico antes y después del refactor. **Afecta a P1-04f-3:** una segunda «versión» compuesta con este mismo estado arrastraría la misma pérdida, y el plan v0.3 no lo recoge. **Registrado como bloqueante de P1-04f-3**; se trata en el plan `UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` (ver `p1-04f-1b-successive-saves.md`), sin tocarlo en f-1.
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04f-1/README.md` (resultados, método, hashes, controles negativos, límites). Reproducir: `npx tsc -b`; `npm run lint`; `npm test`; `npm run build && npm run check:dist`; con `npm run dev`: `node scripts/e2e/save-bytes.mjs --out <carpeta>` en el código base y en el refactor, y `node scripts/e2e/compare-save-bytes.mjs <A> <B>`; `node scripts/e2e/new-project-journey.mjs --phase all --lang en|de|es`; `node scripts/e2e/project-folder.mjs --lang de,en,es`.
 
 ## Next step
-Auditoría de este PR. Después, y con autorización expresa, P1-04f-2 (puerta experimental y aislamiento), que exige antes cerrar D27.
+P1-04f-1b (corrección de los guardados sucesivos, bloqueante de f-3): ver `p1-04f-1b-successive-saves.md`. P1-04f-2 (puerta experimental y aislamiento), con autorización expresa, exige antes cerrar D27.

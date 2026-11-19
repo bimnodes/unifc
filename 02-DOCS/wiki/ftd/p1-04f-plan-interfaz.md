@@ -33,3 +33,5 @@ Implementar nada; historial de versiones; P1-05, P1-06, P1-07; despliegue.
 
 ## Next step
 P1-04f-1 (composición compartida del IFC): ver `p1-04f-1-compose-ifc.md`.
+
+**Dependencia propuesta (pendiente de decisión y de revisión independiente; el plan v0.3 no se modifica):** P1-04f-3 no podrá guardar versiones IFC reales hasta que esté implementada y validada la corrección de los guardados sucesivos (`p1-04f-1b-successive-saves.md`, D39).
