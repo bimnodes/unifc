@@ -1,0 +1,33 @@
+---
+title: "P1-04f — Plan de la interfaz mínima del almacenamiento versionado (solo documentación)"
+status: in-review
+created: 2026-11-19
+author: bimnodes
+branch: docs/p1-04f-plan
+---
+
+# P1-04f — Plan de la interfaz mínima del almacenamiento versionado
+
+## Intent
+Dejar por escrito, antes de implementar, cómo se integran con los mínimos cambios las piezas ya aprobadas (el controlador `FolderBinding` de P1-04e) con la tarjeta de carpeta del Export y el guardado IFC real, detrás del indicador experimental de D5.
+
+## Scope
+Solo documentación: `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f_Plan_Interfaz_v0.1.md`. Sin código, sin cambios en el guardado IFC ni en la interfaz, sin Cloudflare, sin proyectos reales, sin tocar las evidencias de P1-04e.
+
+## Qué contiene el plan
+Estado real del código; alcance y exclusiones; flujo exacto de la interfaz al almacenamiento; cambios por archivo; contratos de datos, resultados y fases; decisiones **D19–D32** pendientes; matriz de pruebas F01–F18 (automática/manual) y criterios de aceptación; riesgos y rollback; desglose en cuatro entregas (f-1 composición compartida, f-2 puerta y aislamiento, f-3 tarjeta y guardado, f-4 E2E y sesión manual).
+
+Hallazgo clave: el guardado IFC actual **no es determinista** (GlobalIds nuevos del conjunto de propiedades en cada composición), lo que condiciona «repetir el mismo contenido» y la línea base de cambios pendientes (D21, D22).
+
+## Non-Goals
+Implementar nada; historial de versiones; P1-05, P1-06, P1-07; despliegue.
+
+## Tasks
+- [x] Revisión del código real y de los contratos (IFCViewer, ExportView, P1-03, FolderBinding, almacén, E20, `check-dist`)
+- [x] Plan P1-04f v0.1 con decisiones D19–D32, matriz de pruebas y desglose en entregas
+- [ ] Auditoría independiente del plan
+- [ ] Decisión de la persona responsable sobre D19–D32
+- [ ] Merge del PR documental (solo con autorización expresa)
+
+## Next step
+Auditoría del plan. Solo después, y con autorización, P1-04f-1 (composición compartida del IFC).
