@@ -1,0 +1,28 @@
+M3 · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+Reconnect pulsado por Claude Code; la persona respondio 'Zulassen' en el dialogo de permiso (texto exacto del dialogo y si salio algun dialogo en M2: pendiente de anotar). Open (Claude Code) -> connected sin dialogo.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#16 2026-11-19T14:51:52.748Z]
+14:51:52.749  > reconnect
+[#17 2026-11-19T14:51:56.943Z]
+14:51:56.944  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#18 2026-11-19T14:52:13.014Z]
+14:52:13.016  > Open (after reload or restart)
+[#19 2026-11-19T14:52:13.086Z]
+14:52:13.088  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}

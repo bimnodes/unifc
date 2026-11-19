@@ -1,0 +1,698 @@
+﻿M11b · texto del panel Log de CHROME copiado por la persona responsable (guardado en C:\unifc-manual\log-chrome-M11b.txt), sin editar, tras pulsar Recover (chain) sobre la carpeta de OneDrive con sus 3 versiones. Va cortado al final por el limite de tamano del panel (20 KB); se ven completos complete, chainVerified, head, repairBlockers, forks, ambiguous, foreignProjects y unexpected.
+
+14:39:11.554  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "official",
+    "reason": null,
+    "slot": "a",
+    "generation": 3,
+    "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "valid",
+      "size": 217,
+      "digest": "c4571312795e5bd0958da4025a2a67262d605e354c13a5f2c25a57cd6399bbb5",
+      "generation": 3,
+      "commit": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "valid",
+      "size": 217,
+      "digest": "b9d18b4ddb5b0db192035b47611e0985ef977058631b25c8b7569ea0e0bfeb34",
+      "generation": 2,
+      "commit": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    }
+  ],
+  "commits": [
+    {
+      "generation": 1,
+      "id": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 2,
+      "id": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 3,
+      "id": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "blobs": [
+    {
+      "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "versions": [
+    {
+      "generation": 1,
+      "commitId": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "recoverable": [
+    {
+      "generation": 1,
+      "commitId": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": {
+    "generation": 3,
+    "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+    "ref": {
+      "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+      "size": 100
+    },
+    "isOfficial": true,
+    "newerUnverifiable": 0
+  },
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-official",
+      "severity": "info",
+      "path": null,
+      "detail": "HEAD points at generation 3"
+    }
+  ],
+  "fingerprint": "5b3d0c27f8183c8acc1c3dfac74e496cd74ad5a94b5e5e27988b5bc7cec2adb3"
+}
+14:39:11.506  > Recover (chain)
+14:38:11.471  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "official",
+    "reason": null,
+    "slot": "a",
+    "generation": 3,
+    "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "valid",
+      "size": 217,
+      "digest": "c4571312795e5bd0958da4025a2a67262d605e354c13a5f2c25a57cd6399bbb5",
+      "generation": 3,
+      "commit": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "valid",
+      "size": 217,
+      "digest": "b9d18b4ddb5b0db192035b47611e0985ef977058631b25c8b7569ea0e0bfeb34",
+      "generation": 2,
+      "commit": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "projectId": "0HarnessSyntheticPr01",
+      "code": null
+    }
+  ],
+  "commits": [
+    {
+      "generation": 1,
+      "id": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 2,
+      "id": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "generation": 3,
+      "id": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "status": "valid",
+      "projectId": "0HarnessSyntheticPr01",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "blobs": [
+    {
+      "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    },
+    {
+      "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+      "size": 100,
+      "status": "ok",
+      "attempts": [],
+      "partial": false
+    }
+  ],
+  "versions": [
+    {
+      "generation": 1,
+      "commitId": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "recoverable": [
+    {
+      "generation": 1,
+      "commitId": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "parent": null,
+      "ifc": {
+        "hash": "9c8e47579868b14972e8edb6c1e9e81915a4fe58bacc54b194e559de8383b760",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 2,
+      "commitId": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "parent": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+      "ifc": {
+        "hash": "3b6df98a1d25c8afe8edadf45a0b45f2c0390715ff57313368c08c3d329d8aa4",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    },
+    {
+      "generation": 3,
+      "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+      "parent": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+      "ifc": {
+        "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+        "size": 100
+      },
+      "instanceId": "5b02d7fdbfbe0b1ee258da9e23bdf396",
+      "clientId": "86e9cd5139d3c2937f6e422eac0d791c",
+      "blob": "ok",
+      "chain": "intact",
+      "brokenAt": null
+    }
+  ],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": {
+    "generation": 3,
+    "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+    "ref": {
+      "hash": "f3b4a7d7d33276a1e257d807718e1664e5a5d028ec7e4fc0c13e12f81730607b",
+      "size": 100
+    },
+    "isOfficial": true,
+    "newerUnverifiable": 0
+  },
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-official",
+      "severity": "info",
+      "path": null,
+      "detail": "HEAD points at generation 3"
+    }
+  ],
+  "fingerprint": "5b3d0c27f8183c8acc1c3dfac74e496cd74ad5a94b5e5e27988b5bc7cec2adb3"
+}
+14:38:11.423  > Recover (chain)
+14:36:31.912  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 3,
+    "commitId": "200104eba9091a749a42b04dc24fba454ba5a75401261494e56d8bab3a0a8da7",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+14:36:31.838  < Save a synthetic version: {
+  "ok": false,
+  "status": "busy",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+14:36:31.838  > Save a synthetic version
+14:36:31.634  > Save a synthetic version
+14:36:31.616  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 2,
+    "commitId": "7991008ad9dbc09aaaf2a5d954dffabdd3bd588488cc94e3a842c78cf68437af",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+14:36:31.498  < Save a synthetic version: {
+  "ok": false,
+  "status": "busy",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+14:36:31.498  > Save a synthetic version
+14:36:31.352  > Save a synthetic version
+14:36:31.315  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 1,
+    "commitId": "6b6e5ea99aa307830e76b12a9aaf0270545b82088028977b01aa59e404ef88ac",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+14:36:31.184  < Save a synthetic version: {
+  "ok": false,
+  "status": "busy",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+14:36:31.183  > Save a synthetic version
+14:36:31.030  > Save a synthetic version
+14:36:26.776  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+14:36:26.755  > Confirm adoption
+14:35:37.846  < Recover (chain): {
+  "format": 1,
+  "mode": "chain",
+  "projectId": "0HarnessSyntheticPr01",
+  "complete": true,
+  "chainVerified": true,
+  "head": {
+    "state": "none",
+    "reason": null,
+    "slot": null,
+    "generation": null,
+    "commitId": null,
+    "problem": null,
+    "previous": null,
+    "pending": [],
+    "detail": null
+  },
+  "slots": [
+    {
+      "name": "a",
+      "status": "absent",
+      "size": null,
+      "digest": null,
+      "generation": null,
+      "commit": null,
+      "projectId": null,
+      "code": null
+    },
+    {
+      "name": "b",
+      "status": "absent",
+      "size": null,
+      "digest": null,
+      "generation": null,
+      "commit": null,
+      "projectId": null,
+      "code": null
+    }
+  ],
+  "commits": [],
+  "blobs": [],
+  "versions": [],
+  "recoverable": [],
+  "headObservation": null,
+  "foreignProjects": [],
+  "repairBlockers": [],
+  "forks": [],
+  "ambiguous": false,
+  "candidate": null,
+  "orphans": {
+    "blobs": [],
+    "commits": []
+  },
+  "unexpected": [],
+  "findings": [
+    {
+      "code": "head-none",
+      "severity": "info",
+      "path": null,
+      "detail": "no version has ever been saved here"
+    }
+  ],
+  "fingerprint": "39b9e1ec096ab5ce947d88039d4bb67687cf25eac31f7ae291203a27a97d3741"
+}
+14:35:37.842  > Recover (chain)
+14:35:32.501  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-adoption",
+  "message": "nothing is written while the folder is \"needs-adoption\"",
+  "data": null
+}
+14:35:32.500  > Save a synthetic version
+14:35:31.994  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-adoption",
+  "message": "nothing is written while the folder is \"needs-adoption\"",
+  "data": null
+}
+14:35:31.994  > Save a synthetic version
+14:35:31.566  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-adoption",
+  "message": "nothing is written while the folder is \"needs-adoption\"",
+  "data": null
+}
+14:35:31.566  > Save a synthetic version
+14:35:31.035  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-adoption",
+  "message": "nothing is written while the folder is \"needs-adoption\"",
+  "data": null
+}
+14:35:31.034  > Save a synthetic version
+14:35:29.756  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-adoption",
+  "message": "nothing is written while the folder is \"needs-adoption\"",
+  "data": null
+}
+14:35:29.755  > Save a synthetic version
+14:35:24.195  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+14:35:07.258  > Choose folder (real picker)
+14:29:54.455  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+14:29:54.455  > Save a synthetic version
+14:29:53.098  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+14:29:53.098  > Save a synthetic version
+14:29:51.616  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+14:29:51.616  > Save a synthetic version
+14:29:49.933  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+14:29:49.932  > Save a synthetic version
+14:29:48.416  < Save a synthetic version: {

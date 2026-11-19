@@ -1,0 +1,17 @@
+﻿M7 (intento 3, con legacy4) · estado de C:\unifc-manual\legacy4 ANTES de migrar, tomado por Claude Code (no por la persona) el 2026-11-19 tras 'legacy4 preparada'. Intentos anteriores sin interrumpir: legacy2 (M7-intento1-files.txt) y legacy3 (M7-intento2-files.txt).
+
+
+FullName                                 Length LastWriteTime      
+--------                                 ------ -------------      
+C:\unifc-manual\legacy4\unifc                   19.11.2026 14:36:15
+C:\unifc-manual\legacy4\unifc\unifc.json 79     19.11.2026 14:36:15
+
+
+
+SHA256 unifc.json: 34FD289D08D4C6E89C3E7E63D59CF4C040CA2C709A232F6CDB76B8126B47A028
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T13:36:15.299Z"
+}
+

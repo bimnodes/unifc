@@ -1,0 +1,192 @@
+M9a · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M9a (Edge). Claude Code puso Project=3HarnessSyntheticPr02 y pulso Choose folder; la persona eligio C:\unifc-manual-edge\B y concedio el permiso (se creo su manifiesto, projectId 3HarnessSyntheticPr02). Claude Code volvio Project=0HarnessSyntheticPr01, guardo el manifiesto original de A (M9a-A-unifc.json.original; hash C24C4FFA...5723), COPIO el manifiesto de B sobre el de A y pulso Open -> foreign-project. Despues Claude Code restauro el manifiesto original de A (M9a-hashes.txt). Diferencia con Chrome: la copia y la restauracion las hizo Claude Code en ambos casos; en Chrome el Open lo pulso la persona, aqui Claude Code.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#107 2026-11-19T15:05:59.867Z]
+15:05:59.866  < Preview migration: {
+  "status": "planned",
+  "migrationId": "32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb",
+  "preview": {
+    "before": {
+      "manifest": "v1",
+      "createdAt": "2026-11-19T15:04:03.592Z"
+    },
+    "after": {
+      "manifest": "v2",
+      "projectId": "0HarnessSyntheticPr01",
+      "instanceId": "f6e637d308da0b2ba020ebecaa662a17",
+      "createdAt": "2026-11-19T15:04:03.592Z"
+    },
+    "writes": [
+      {
+        "path": "unifc.json",
+        "effect": "replace"
+      },
+      {
+        "path": "unifc.json.v1",
+        "effect": "create-if-absent"
+      }
+    ],
+    "backups": [
+      {
+        "path": "recovery/manifest/{migrationId}/plan.{attempt}.json",
+        "holds": "the plan (journal)"
+      },
+      {
+        "path": "recovery/manifest/{migrationId}/manifest-v1.{attempt}.bak",
+        "holds": "the original manifest, byte for byte"
+      }
+    ],
+    "untouched": [
+      "blobs",
+      "commits",
+      "HEAD.a.json",
+      "HEAD.b.json"
+    ]
+  },
+  "refusals": []
+}
+[#108 2026-11-19T15:06:01.413Z]
+15:06:01.412  > Confirm migration (with the id of the plan shown)
+[#109 2026-11-19T15:06:01.698Z]
+15:06:01.697  < Confirm migration (with the id of the plan shown): {
+  "ok": true,
+  "status": "migrated",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "migrationId": "32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb",
+    "instanceId": "f6e637d308da0b2ba020ebecaa662a17",
+    "phase": "needs-adoption"
+  }
+}
+[#110 2026-11-19T15:06:18.695Z]
+
+### EDGE M8: re-vinculacion de A
+[#111 2026-11-19T15:06:18.730Z]
+15:06:18.729  > Choose folder (real picker)
+[#112 2026-11-19T15:06:31.198Z]
+15:06:31.197  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+[#113 2026-11-19T15:06:39.479Z]
+15:06:39.479  > Confirm adoption
+[#114 2026-11-19T15:06:39.632Z]
+15:06:39.632  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#115 2026-11-19T15:06:45.946Z]
+
+### EDGE M8 parte 1: A renombrada a A2 (PowerShell, Claude Code)
+[#116 2026-11-19T15:06:45.980Z]
+15:06:45.980  > Open (after reload or restart)
+[#117 2026-11-19T15:06:45.995Z]
+15:06:45.995  < Open (after reload or restart): {
+  "ok": true,
+  "status": "unavailable",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "unavailable"
+  }
+}
+[#118 2026-11-19T15:06:51.393Z]
+
+### EDGE M8 parte 2: A2 renombrada de nuevo a A
+[#119 2026-11-19T15:06:51.428Z]
+15:06:51.429  > Open (after reload or restart)
+[#120 2026-11-19T15:06:51.535Z]
+15:06:51.537  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#121 2026-11-19T15:06:57.600Z]
+
+### EDGE M8 parte 3: A borrada a la papelera (Claude Code)
+[#122 2026-11-19T15:06:57.628Z]
+15:06:57.629  > Open (after reload or restart)
+[#123 2026-11-19T15:06:57.644Z]
+15:06:57.645  < Open (after reload or restart): {
+  "ok": true,
+  "status": "unavailable",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "unavailable"
+  }
+}
+[#124 2026-11-19T15:07:06.415Z]
+
+### EDGE M8 parte 4: A restaurada desde la papelera (Claude Code)
+[#125 2026-11-19T15:07:06.444Z]
+15:07:06.445  > Open (after reload or restart)
+[#126 2026-11-19T15:07:06.549Z]
+15:07:06.550  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+[#127 2026-11-19T15:07:21.507Z]
+
+### EDGE M9a: Project cambiado a 3HarnessSyntheticPr02 y Choose folder B
+[#128 2026-11-19T15:07:21.577Z]
+15:07:21.579  > Choose folder (real picker)
+[#129 2026-11-19T15:07:44.086Z]
+15:07:44.088  < Choose folder (real picker): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+[#130 2026-11-19T15:07:56.354Z]
+
+### EDGE M9a: manifiesto de B copiado sobre el de A por Claude Code; Open con el proyecto original
+[#131 2026-11-19T15:07:56.395Z]
+15:07:56.395  > Open (after reload or restart)
+[#132 2026-11-19T15:07:56.416Z]
+15:07:56.416  < Open (after reload or restart): {
+  "ok": true,
+  "status": "foreign-project",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "foreign-project"
+  }
+}

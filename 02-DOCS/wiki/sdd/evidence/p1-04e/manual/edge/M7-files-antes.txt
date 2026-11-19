@@ -1,0 +1,8 @@
+﻿M7 (Edge, interrupcion TEMPRANA, legacy2) · estado ANTES de migrar, tomado por Claude Code el 2026-11-19.
+SHA256 unifc.json: E41EE1445A85C66C2DBAE0A8E2F94A47CDB262DD3AEF8CABA7C87F88C3A64862
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T15:01:29.018Z"
+}
+

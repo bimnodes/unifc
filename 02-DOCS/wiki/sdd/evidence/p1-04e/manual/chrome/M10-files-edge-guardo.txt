@@ -1,0 +1,39 @@
+﻿M10 · listado de C:\unifc-manual\A tomado por Claude Code (no por la persona) el 2026-11-19 tras 'Edge guardo' (adopcion + Confirm advance + Save en Edge).
+
+
+FullName                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                          ------ -------------      
+C:\unifc-manual\A\unifc                                                                                                                                  19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\blobs                                                                                                                            19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits                                                                                                                          19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\HEAD.a.json                                                                                                               217    19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\HEAD.b.json                                                                                                               217    19.11.2026 15:16:13
+C:\unifc-manual\A\unifc\unifc.json                                                                                                                149    19.11.2026 12:55:14
+C:\unifc-manual\A\unifc\blobs\87                                                                                                                         19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\a0                                                                                                                         19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\ae                                                                                                                         19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5                                                                                                                         19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\e8                                                                                                                         19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905                                                        19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\87\87e19c3cb9363c0d6e0ca8649a8eabee341571c860dffbd62dbc5f11f0210905\be69dabd8c2cf1fdaa948ef3759faec7.bin            99     19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\blobs\a0\a0511b2d5c274f3e3b863645a93596d45f018ab16c9bf874e7974de8472723fc                                                        19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\a0\a0511b2d5c274f3e3b863645a93596d45f018ab16c9bf874e7974de8472723fc\b96a363ce28ada6781df1882272573fa.bin            99     19.11.2026 15:16:12
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467                                                        19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\ae\ae5f32cd587301108bd82a3135ac13a43bdb51cab8aee798f351d2f316beb467\4768f85b56f038512c1adb2c11d462c3.bin            99     19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517                                                        19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\b5\b53f9f256acdbfee4839946d2ce6d4ab91c78ccc066d2fb4c0bb688098285517\785f61fd77780828421700c4a34e14d1.bin            99     19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\blobs\e8\e8a1e4f18e1d897850107482a963228825e3b5c27f61b6c73acfcfee3582ca67                                                        19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\blobs\e8\e8a1e4f18e1d897850107482a963228825e3b5c27f61b6c73acfcfee3582ca67\9fba3324c86da45dac61f8011f591d52.bin            99     19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1                                              19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e                                              19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f                                              19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits\0000000004-0da4bf22e88e56c6a5bb70aae428581715a2d9eeeb29a2d64f20b07d3e29e5e2                                              19.11.2026 15:16:13
+C:\unifc-manual\A\unifc\commits\0000000005-036ada1bf3d0921afbcc4d81a2fc44d40625a452c7f586c91475b1f1bc49f7c5                                              19.11.2026 15:18:10
+C:\unifc-manual\A\unifc\commits\0000000001-908e80565cb4d919ce29e6c2b95919e0c90c11155d2b9f0a53abc9d52a708ce1\a2297d92063e659c222f1f33ab8a10ba.json 293    19.11.2026 12:55:57
+C:\unifc-manual\A\unifc\commits\0000000002-005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e\9bc2c1c4ad76399c1193ecc53445f3e5.json 355    19.11.2026 12:55:58
+C:\unifc-manual\A\unifc\commits\0000000003-a94393fbc3f508047aa063658c9654fce1b8663beb6569ffbbcaa611ed61817f\38e5db0ab8dd85478f7e58a22e3cb978.json 355    19.11.2026 13:28:09
+C:\unifc-manual\A\unifc\commits\0000000004-0da4bf22e88e56c6a5bb70aae428581715a2d9eeeb29a2d64f20b07d3e29e5e2\f8640ab364576a7ddc8ea957cb179d53.json 355    19.11.2026 15:16:13
+C:\unifc-manual\A\unifc\commits\0000000005-036ada1bf3d0921afbcc4d81a2fc44d40625a452c7f586c91475b1f1bc49f7c5\c4b9846ef8da63b7aca92123702ca978.json 355    19.11.2026 15:18:10
+
+
+

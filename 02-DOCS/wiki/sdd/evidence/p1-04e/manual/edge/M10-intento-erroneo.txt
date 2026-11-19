@@ -1,0 +1,47 @@
+M10-intento-erroneo · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+ATENCION: INTENTO ERRONEO DE PREPARACION (error de Claude Code, no del sistema). Tras M9c el handle de la instancia 43db948f en el registro de Edge apuntaba a A-copy (adopcion de la copia). Claude Code no re-vinculo A antes de M10: el Save de Edge (generacion 5, commit c2616abe...) se escribio en C:\unifc-manual-edge\A-copy, no en A. Chrome vinculo y guardo en A (generacion 5, commit c1bd30b9..., clientId 86e9cd51...). Se repite la parte de Edge tras re-vincular A. Esta transcripcion se conserva sin tocar.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#148 2026-11-19T15:12:18.135Z]
+
+### EDGE M10: Edge (Claude Code) Save sin confirmar, Confirm advance y Save
+[#149 2026-11-19T15:12:18.173Z]
+15:12:18.178  > Save a synthetic version
+[#150 2026-11-19T15:12:18.173Z]
+15:12:18.179  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+[#151 2026-11-19T15:12:19.438Z]
+15:12:19.444  > Confirm advance (HEAD moved by another writer)
+[#152 2026-11-19T15:12:19.439Z]
+15:12:19.444  < Confirm advance (HEAD moved by another writer): {
+  "ok": true,
+  "status": "confirmed",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "commitId": "903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2"
+  }
+}
+[#153 2026-11-19T15:12:20.304Z]
+15:12:20.310  > Save a synthetic version
+[#154 2026-11-19T15:12:20.577Z]
+15:12:20.583  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 5,
+    "commitId": "c2616abe2b08c4caa3ccd711664fabd27f4591253b0fb07ebea718999cf314ba",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}

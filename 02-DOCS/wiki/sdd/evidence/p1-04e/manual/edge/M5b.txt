@@ -1,0 +1,43 @@
+M5b · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M5b (repeticion de M5 en Edge). En la 1.a revocacion (M5.txt) la persona no logro revocar la concesion de la carpeta A: el panel de permisos del sitio de Edge solo muestra 'Dateibearbeitung' con la carpeta A como fila informativa (clic sin efecto) y un interruptor (M5-panel-permisos.png). La persona APAGO ese interruptor (Dateibearbeitung = bloqueado) sin recargar y escribio 'bloqueado'. Save (Claude Code) sin recargar -> needs-permission / code prompt ('the permission was refused before anything was written'), 0 entradas nuevas en disco (M5b-files-sin-recargar.txt). Despues Claude Code recargo la pagina, Open y Save: ver el final de esta transcripcion.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#45 2026-11-19T14:59:14.429Z]
+
+### EDGE M5b: interruptor Dateibearbeitung APAGADO por la persona (sin recargar)
+[#46 2026-11-19T14:59:14.528Z]
+14:59:14.531  > Save a synthetic version
+[#47 2026-11-19T14:59:14.542Z]
+14:59:14.545  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-permission",
+  "stale": false,
+  "code": "prompt",
+  "message": "the permission was refused before anything was written",
+  "data": null
+}
+[#48 2026-11-19T14:59:25.672Z]
+
+### EDGE M5b: recarga de la pagina (Claude Code), Open y Save
+[#49 2026-11-19T14:59:27.893Z]
+14:59:27.897  > Open (after reload or restart)
+[#50 2026-11-19T14:59:27.911Z]
+14:59:27.914  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+[#51 2026-11-19T14:59:29.161Z]
+14:59:29.164  > Save a synthetic version
+[#52 2026-11-19T14:59:29.162Z]
+14:59:29.164  < Save a synthetic version: {
+  "ok": false,
+  "status": "not-ready",
+  "stale": false,
+  "code": "needs-permission",
+  "message": "nothing is written while the folder is \"needs-permission\"",
+  "data": null
+}

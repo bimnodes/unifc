@@ -1,0 +1,58 @@
+M3 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Fuente: captura M3.png (pantalla de Chrome, recortada), tomada por Claude Code tras el aviso "listo M3" de la persona responsable.
+Lo siguiente lo ha TRANSCRITO Claude Code de la captura; el panel Log solo se ve en parte (hay que desplazarlo para ver lo anterior) y no se copió el texto completo.
+
+Observaciones de la persona responsable (respuestas a la lista de pasos):
+  - punto 3 (phase pasa a connected): SI
+  - punto 4 (panel Registry: vínculo activo con lastSeen en la generación 2): SI
+  - punto 5 (Open otra vez: no sale ningún diálogo): SI
+  - En el diálogo de permiso de Chrome (en alemán) la persona preguntó entre "Dieses Mal erlauben" y "Bei jedem Besuch zulassen"; Claude Code le indicó "Dieses Mal erlauben". La persona CONFIRMÓ después que la opción elegida fue «Dieses Mal erlauben».
+
+Controller state (visible en la captura):
+  project: 0HarnessSyntheticPr01
+  state.phase: "connected"; operation: null; folderName: "unifc"
+  state.instanceId: "e218605621035128217f9f879370e3e8"; reason: null; blockers: []
+  state.head.generation: 2; commitId: 005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e
+  state.head.clientId: 86e9cd5139d3c2937f6e422eac0d791c
+
+Registry of this browser (IndexedDB) (visible en la captura):
+  [ { instanceId: e218605621035128217f9f879370e3e8, active: true, folder: "unifc",
+      boundAt: 2026-11-19T11:55:14.364Z,
+      lastSeen: { generation: 2, commitId: 005b0c85f67522fbb606b2d1fe6ba85bd8408af4f87c0096b36f6a0c4e648b0e, clientId: 86e9cd5139d3c2937f6e422eac0d791c } } ]
+
+Log (newest first), tramo visible en la captura:
+  12:12:20.286  < Open (after reload or restart): { ok: true, status: "connected", stale: false, code: null, message: null, data: { phase: "connected" } }
+  12:12:20.231  > Open (after reload or restart)
+  12:11:17.594  < reconnect: { ok: true, status: "connected", ... }   (el resto de esta entrada no se ve en la captura)
+
+--- Log COMPLETO pegado después por la persona responsable (sin editar) ---
+12:12:20.286  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+12:12:20.231  > Open (after reload or restart)
+12:11:17.594  < reconnect: {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:10:32.325  > reconnect
+12:01:00.739  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-permission",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+12:01:00.735  > Open (after reload or restart)
+12:00:45.586  harness ready; folder picker available; registry: indexeddb

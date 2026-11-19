@@ -1,0 +1,21 @@
+﻿M7b (Edge) Â· estado de C:\unifc-manual-edge\legacy3 justo DESPUES de terminar los procesos del Edge de pruebas a mitad de la migracion, tomado por el vigilante de Claude Code a las 16:04:59.055 (hora local) el 2026-11-19. Motivo del disparo: complete journal plan.bb79ab47acecfa55fdf1a8375ecae7dd.json (1382 B) and no .bak. 9 procesos terminados con Stop-Process -Force (solo los del perfil de pruebas). Navegador NO reabierto todavia.
+
+
+FullName                                                                                                                                                         Length LastWriteTime      
+--------                                                                                                                                                         ------ -------------      
+C:\unifc-manual-edge\legacy3\unifc                                                                                                                                      19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\recovery                                                                                                                             19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\unifc.json                                                                                                                    79     19.11.2026 16:04:03
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest                                                                                                                    19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\38f1b0d14cca274b31000ff85040c9bdac79de7236efe82d47c80d77c6bad7ed                                                   19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\38f1b0d14cca274b31000ff85040c9bdac79de7236efe82d47c80d77c6bad7ed\plan.bb79ab47acecfa55fdf1a8375ecae7dd.json 1382   19.11.2026 16:04:59
+
+
+
+unifc.json SHA256: C71B393BF40D3A50D158D0EF7A30A624803E1C76F535D89C515D98CC5E36F148
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T15:04:03.592Z"
+}
+

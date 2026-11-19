@@ -1,0 +1,17 @@
+﻿M7 (Edge) Â· estado de C:\unifc-manual-edge\legacy2 justo DESPUES de terminar los procesos del Edge de pruebas a mitad de la migracion, tomado por el vigilante de Claude Code a las 16:02:19.875 (hora local) el 2026-11-19. Motivo del disparo: first "about to" line seen in the harness Log (before any write of the migration). 11 procesos terminados con Stop-Process -Force (solo los del perfil de pruebas). Navegador NO reabierto todavia.
+
+
+FullName                                      Length LastWriteTime      
+--------                                      ------ -------------      
+C:\unifc-manual-edge\legacy2\unifc                   19.11.2026 16:01:29
+C:\unifc-manual-edge\legacy2\unifc\unifc.json 79     19.11.2026 16:01:29
+
+
+
+unifc.json SHA256: E41EE1445A85C66C2DBAE0A8E2F94A47CDB262DD3AEF8CABA7C87F88C3A64862
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T15:01:29.018Z"
+}
+

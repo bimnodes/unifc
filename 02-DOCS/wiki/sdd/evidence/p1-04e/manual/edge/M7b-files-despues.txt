@@ -1,0 +1,24 @@
+﻿M7b (Edge, tardia) · estado de C:\unifc-manual-edge\legacy3 DESPUES de reabrir y volver a migrar (con el diario huerfano todavia en disco), tomado por Claude Code el 2026-11-19.
+Hash original: C71B393BF40D3A50D158D0EF7A30A624803E1C76F535D89C515D98CC5E36F148
+Hash unifc.json.v1: C71B393BF40D3A50D158D0EF7A30A624803E1C76F535D89C515D98CC5E36F148 igual=True
+.bak manifest-v1.421505ffb66d048148adc7441abf8f8c.bak hash=C71B393BF40D3A50D158D0EF7A30A624803E1C76F535D89C515D98CC5E36F148 igual=True
+
+
+FullName                                                                                                                                                               Length LastWriteTime      
+--------                                                                                                                                                               ------ -------------      
+C:\unifc-manual-edge\legacy3\unifc                                                                                                                                            19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery                                                                                                                                   19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\unifc.json                                                                                                                          149    19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest                                                                                                                          19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb                                                         19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\38f1b0d14cca274b31000ff85040c9bdac79de7236efe82d47c80d77c6bad7ed                                                         19.11.2026 16:04:59
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb\manifest-v1.421505ffb66d048148adc7441abf8f8c.bak 79     19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb\plan.421505ffb66d048148adc7441abf8f8c.json       1382   19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\32642edbd40abd1295035d37cb71af4a614bfe55f2be6738946a20fea7ef6efb\result.421505ffb66d048148adc7441abf8f8c.json     429    19.11.2026 16:06:01
+C:\unifc-manual-edge\legacy3\unifc\recovery\manifest\38f1b0d14cca274b31000ff85040c9bdac79de7236efe82d47c80d77c6bad7ed\plan.bb79ab47acecfa55fdf1a8375ecae7dd.json       1382   19.11.2026 16:04:59
+
+
+
+unifc.json:
+{"app":"UniFC","createdAt":"2026-11-19T15:04:03.592Z","format":2,"instanceId":"f6e637d308da0b2ba020ebecaa662a17","projectId":"0HarnessSyntheticPr01"}

@@ -1,0 +1,18 @@
+﻿M6 · estado de C:\unifc-manual\legacy ANTES de migrar, tomado por Claude Code (no por la persona) el 2026-11-19 tras 'legacy preparada'.
+
+
+FullName                                Length LastWriteTime      
+--------                                ------ -------------      
+C:\unifc-manual\legacy\unifc                   19.11.2026 13:35:50
+C:\unifc-manual\legacy\unifc\unifc.json 79     19.11.2026 13:35:50
+
+
+
+Get-FileHash unifc\unifc.json (SHA256): 6965072898C410CDB674E7F737C1161FE3DE57DBB247162DDA3A91A63FB93242
+Contenido:
+{
+  "app": "UniFC",
+  "format": 1,
+  "createdAt": "2026-11-19T12:35:50.864Z"
+}
+

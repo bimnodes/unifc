@@ -1,0 +1,2 @@
+﻿M9c · tomado por Claude Code (no por la persona) el 2026-11-19 tras Choose folder -> A-copy, antes de confirmar. Archivos de A\unifc y A-copy\unifc distintos por hash: 0. Entradas: A 21, A-copy 21.
+

@@ -1,0 +1,12 @@
+﻿M9b · tomado por Claude Code (no por la persona) el 2026-11-19 tras 'Edge B2 preparada', ANTES de copiar.
+A\unifc\unifc.json SHA256: 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B (original: True)
+B2\unifc\unifc.json SHA256: 443635FD16AA5975E8735A9D75885709BE9237648746E47DB4377C4800AC410B
+
+B2 manifest:
+{"app":"UniFC","createdAt":"2026-11-19T14:08:22.968Z","format":2,"instanceId":"51ac3f77660f3b558d7110371d486c0a","projectId":"0HarnessSyntheticPr01"}
+
+--- Despues de que Claude Code copiara B2\unifc\unifc.json sobre A\unifc\unifc.json (Copy-Item) ---
+A SHA256: 443635FD16AA5975E8735A9D75885709BE9237648746E47DB4377C4800AC410B (igual a B2: True)
+
+--- Despues de M9b, Claude Code RESTAURO el manifiesto original de A ---
+A SHA256: 84B6C7EC63E2529C5A48A7F59055237C78ECE144000BE3BBB53F228C8290653B (igual al original: True)

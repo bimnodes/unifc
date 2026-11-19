@@ -1,0 +1,22 @@
+﻿M6 (Edge) · estado de C:\unifc-manual-edge\legacy DESPUES de migrar, tomado por Claude Code el 2026-11-19.
+Hash original: 4538F2766E78D0FCDF7C9690547B635A0559B4A8C5FF8A574BEEEC57620422E0
+Hash unifc.json.v1: 4538F2766E78D0FCDF7C9690547B635A0559B4A8C5FF8A574BEEEC57620422E0 igual=True
+.bak manifest-v1.a973161857d91e4b9e79117750d97c1e.bak hash=4538F2766E78D0FCDF7C9690547B635A0559B4A8C5FF8A574BEEEC57620422E0 igual=True
+
+
+FullName                                                                                                                                                              Length LastWriteTime      
+--------                                                                                                                                                              ------ -------------      
+C:\unifc-manual-edge\legacy\unifc                                                                                                                                            19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery                                                                                                                                   19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\unifc.json                                                                                                                          149    19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery\manifest                                                                                                                          19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery\manifest\24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95                                                         19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery\manifest\24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95\manifest-v1.a973161857d91e4b9e79117750d97c1e.bak 79     19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery\manifest\24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95\plan.a973161857d91e4b9e79117750d97c1e.json       1382   19.11.2026 16:00:58
+C:\unifc-manual-edge\legacy\unifc\recovery\manifest\24c99ae2028544796800a3edcffc4a19e8236a11df7c35d3e210e8a42ded8d95\result.a973161857d91e4b9e79117750d97c1e.json     429    19.11.2026 16:00:58
+
+
+
+unifc.json:
+{"app":"UniFC","createdAt":"2026-11-19T15:00:26.280Z","format":2,"instanceId":"192860ee1cee325c211f95c95d684764","projectId":"0HarnessSyntheticPr01"}

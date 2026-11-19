@@ -1,0 +1,85 @@
+M8 · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Mover, renombrar y borrar la carpeta vinculada (C:\unifc-manual\A) y reabrir.
+
+PREPARACIÓN (antes de M8, dirigida por Claude Code, ejecutada por la persona)
+ - Como tras M7b el vínculo activo no era A, la persona hizo Choose folder -> A (status needs-adoption) y Confirm adoption (adopted, connected) a las 13:50-13:51 (UTC en el Log). Estado de A antes de tocarla: M8-files-antes.txt (21 entradas, última escritura 13:28:09 hora local).
+
+SECUENCIA (persona responsable) Y OBSERVACIONES
+ 1. Renombrar A -> A2 en el Explorador; Open -> phase "unavailable", reason "unavailable" (la persona lo observó; captura M8-renombrada.png). Disco: A no existía, A2 tenía las 21 entradas (M8-files-renombrada.txt). El Registry seguía con el vínculo de A activo.
+    => EL HANDLE NO SIGUIÓ A LA CARPETA RENOMBRADA: Chrome 157 trató A2 como otra carpeta.
+ 2. Renombrar A2 -> A; Open -> connected (HEAD generación 3), SIN que Chrome volviera a pedir permiso (captura M8-vuelta.png; M8-files-vuelta.txt: 21 entradas, 0 nuevas).
+ 3. Borrar A (a la papelera); Open -> phase "unavailable", reason "unavailable", sin excepciones; Registry sin cambios (captura M8-borrada.png; M8-files-borrada.txt: A no existía).
+ 4. Restaurar A desde la papelera; Open -> connected, sin diálogo de permiso (captura M8.png).
+ No se escribió nada en la carpeta en todo M8: tras restaurar, A tiene 21 entradas, ninguna nueva, y todos los archivos con el mismo tamaño y fecha que antes (M8-files-despues.txt, calculado por Claude Code).
+
+Texto del panel Log pegado por la persona responsable (sin editar; más reciente primero):
+
+13:59:27.276  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+13:59:27.201  > Open (after reload or restart)
+13:57:00.240  < Open (after reload or restart): {
+  "ok": true,
+  "status": "unavailable",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "unavailable"
+  }
+}
+13:57:00.235  > Open (after reload or restart)
+13:56:05.791  < Open (after reload or restart): {
+  "ok": true,
+  "status": "connected",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+13:56:05.717  > Open (after reload or restart)
+13:53:45.549  < Open (after reload or restart): {
+  "ok": true,
+  "status": "unavailable",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "unavailable"
+  }
+}
+13:53:45.546  > Open (after reload or restart)
+13:51:05.033  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+13:51:04.904  > Confirm adoption
+13:50:47.865  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+13:50:34.887  > Choose folder (real picker)
+(a continuación, idéntico al Log de M7b.txt: 13:48:25.621 Confirm migration ... hasta 13:47:26.842 harness ready)

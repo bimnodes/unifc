@@ -1,6 +1,6 @@
 ---
 title: "P1-04e-2 — Migración del manifiesto formato 1 → 2"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04e-2-migration
@@ -107,10 +107,11 @@ Controlador, reconexión, permisos con gesto, testigos de operación, arnés man
 - [x] Pruebas E14, E15, E16 y E21 (cortes en cada frontera, permisos, pérdida de energía, dos migradores)
 - [x] Conformidad V17 y V18 en simulado, FSA y navegadores
 - [x] `tsc -b`, lint, `npm test`, build, E2E del recorrido y de carpeta; el código nuevo fuera de `dist/`
-- [ ] Revisión y merge por la persona responsable
+- [x] Auditorías independientes del PR #89 (dos): una identidad por intento, diario íntegro por copia y política ante respaldos no confiables
+- [x] Revisión y merge por la persona responsable (PR #89, merge `292ab5f`)
 
 ## Evidence
 `02-DOCS/wiki/sdd/evidence/p1-04e-2-migration/`: `tsc`, `lint`, `test`, `build`, `e2e-journey`, `e2e-project-folder`, `e2e-storage-conformance` (todos `exit=0`) y `conformance.json`/`.md`. Reproducir: `npm test`; con `npm run dev` en marcha, `node scripts/e2e/storage-conformance.mjs --url … --out …`.
 
 ## Next step
-P1-04e-3 (controlador de conexión, testigos, permisos, reapertura y arnés para la sesión manual), solo tras revisar y fusionar este PR y con autorización expresa.
+P1-04e-3 (controlador de conexión, testigos, permisos, reapertura y arnés para la sesión manual): ver `p1-04e-3-controller.md`.

@@ -1,0 +1,24 @@
+﻿M7b · estado de C:\unifc-manual\legacy5 DESPUES de reabrir y volver a migrar (con el diario huerfano de la interrupcion todavia en disco), tomado por Claude Code (no por la persona) el 2026-11-19.
+Hash original: DF4BE8AAE779CCC11A27F85D93EDE186F45A081AF6FCE2999780810D93161676
+Hash unifc.json.v1: DF4BE8AAE779CCC11A27F85D93EDE186F45A081AF6FCE2999780810D93161676 igual=True
+.bak manifest-v1.af1b6cd53e67bdc40e62c04ef337ecc3.bak hash=DF4BE8AAE779CCC11A27F85D93EDE186F45A081AF6FCE2999780810D93161676 igual=True
+
+
+FullName                                                                                                                                                          Length LastWriteTime      
+--------                                                                                                                                                          ------ -------------      
+C:\unifc-manual\legacy5\unifc                                                                                                                                            19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery                                                                                                                                   19.11.2026 14:47:01
+C:\unifc-manual\legacy5\unifc\unifc.json                                                                                                                          149    19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\unifc.json.v1                                                                                                                       79     19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery\manifest                                                                                                                          19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery\manifest\70b9dc1c0511c1bc6941e7a49be0b99426c016dde37a4743c5af4cd37474cf6f                                                         19.11.2026 14:47:01
+C:\unifc-manual\legacy5\unifc\recovery\manifest\8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0                                                         19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery\manifest\70b9dc1c0511c1bc6941e7a49be0b99426c016dde37a4743c5af4cd37474cf6f\plan.f0e722c6450e5b16d7e0a29092d3df40.json       1382   19.11.2026 14:47:01
+C:\unifc-manual\legacy5\unifc\recovery\manifest\8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0\manifest-v1.af1b6cd53e67bdc40e62c04ef337ecc3.bak 79     19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery\manifest\8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0\plan.af1b6cd53e67bdc40e62c04ef337ecc3.json       1382   19.11.2026 14:48:25
+C:\unifc-manual\legacy5\unifc\recovery\manifest\8b0c02edaa4c6e98e30202912218c955c354b9bc73c3161f017e44caf81ce0e0\result.af1b6cd53e67bdc40e62c04ef337ecc3.json     429    19.11.2026 14:48:25
+
+
+
+unifc.json:
+{"app":"UniFC","createdAt":"2026-11-19T13:45:15.970Z","format":2,"instanceId":"b5ad44994897ee0bc81aac7ce1a7e445","projectId":"0HarnessSyntheticPr01"}

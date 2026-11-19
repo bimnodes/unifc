@@ -1,6 +1,6 @@
 # UniFC P1-04e — Plan técnico: vínculo persistente, migración del manifiesto y concurrencia (v0.1, para aprobación)
 
-Estado: **decisiones D11-D18 y desglose en tres entregas aprobados; v0.2 con las cuatro precisiones de la revisión del PR #87** (copias de carpetas, verificación obligatoria antes de guardar, respaldos y carreras en la migración, operaciones interrumpidas y sesión manual). Sin código en este documento. Parte de `main` en `b292ba2` (P1-04a..d entregadas). Aplica a P1-04e las decisiones D1-D6 del plan P1-04 (en particular **D5**: el guardado en carpeta sigue siendo experimental y sin conexión a la interfaz, y **D6**: sesión manual real obligatoria antes de fusionar) y las condiciones 4, 5 y 6 de su revisión. Complementa §4.6, §4.7, §4.8 y las pruebas T1-T4, T10-T12, T16, T18, T20 y T21 del plan P1-04.
+Estado: **decisiones D11-D18 y desglose en tres entregas aprobados; v0.2 con las cuatro precisiones de la revisión del PR #87** (copias de carpetas, verificación obligatoria antes de guardar, respaldos y carreras en la migración, operaciones interrumpidas y sesión manual). Sin código en este documento. Parte de `main` en `b292ba2` (P1-04a..d entregadas). Aplica a P1-04e las decisiones D1-D6 del plan P1-04 (en particular **D5**: el guardado en carpeta sigue siendo experimental y sin conexión a la interfaz, y **D6**: sesión manual real obligatoria antes de fusionar) y las condiciones 4, 5 y 6 de su revisión. Complementa §4.6, §4.7, §4.8 y las pruebas T1-T4, T10-T12, T16, T18, T20 y T21 del plan P1-04. **v0.3 (2026-11-19): actualización tras la sesión manual M1-M11 (Chrome y Edge) y su auditoría de aceptación** — permiso concedido por la API frente a un cambio de configuración pendiente de aplicar (§6.1.1), resultados observados de M4 y M5 y expectativa corregida de M6 (§10.1), riesgos 9-11 (§13) e historial (§14). **v0.3 aprobado por la cuarta auditoría (2026-11-19, SHA `513cf34`); H1, H2 y H3 cerrados.** **Las decisiones D11-D18 y el texto de v0.2 no se modifican:** lo nuevo se añade y se marca «v0.3», y las expectativas corregidas conservan la original.
 
 ## 1. Alcance
 
@@ -68,6 +68,23 @@ Base `unifc-folder-bindings`, versión 1, dos almacenes:
 3. `requestPermission` solo se llama **dentro de un manejador de clic** («Reconectar carpeta»), lo primero que hace el manejador (la activación del usuario caduca; el registro ya está en memoria).
 4. **Revocación a mitad:** cada operación de escritura vuelve a consultar el permiso; si ya no es `granted`, devuelve `denied` estructurado, no cambia el estado oficial y el estado pasa a «necesita permiso». Una lectura (`recover`) solo necesita permiso de lectura.
 5. **Hipótesis sin probar** (plan P1-04): con una carpeta elegida por la persona, ¿vuelve el permiso a `prompt` tras reiniciar? Chrome 122+ ofrece «Permitir en cada visita». Esto lo mide la sesión manual (§10), no se asume.
+6. **(v0.3) Resuelta por la sesión manual** (2026-11-19, Chrome 157 y Edge 157, Windows 11): tras cerrar el navegador por completo, el permiso de una carpeta elegida **vuelve a `prompt`**; `Open` no abre ningún diálogo y la reconexión exige un gesto. El punto 5 queda como historial de la hipótesis. Ver §6.1.1 para lo que el controlador puede y no puede saber del permiso.
+
+#### 6.1.1 Permiso concedido por la API frente a cambio pendiente de aplicar (v0.3)
+La sesión manual mostró que **lo que la API devuelve a la pestaña y lo que la persona ve en la configuración del navegador pueden no coincidir durante un tiempo**. Se distinguen tres cosas:
+
+| Concepto | Qué es | Quién lo conoce |
+|---|---|---|
+| **Permiso efectivo** | Lo que `queryPermission({mode:'readwrite'})` devuelve a esta pestaña **ahora** (`granted`, `prompt` o `denied`) | El controlador: es la **única** fuente que consulta |
+| **Cambio pendiente de aplicar** | La persona cambió los ajustes del sitio y el navegador **todavía no los ha aplicado a la pestaña abierta** (Chrome 157 lo avisa con «Aktualisiere diese Seite, um die neuen Einstellungen auf dieser Website zu übernehmen») | Solo el navegador y la persona; **la página no puede detectarlo** |
+| **Cambio ya aplicado** | El navegador ya devuelve `prompt` o `denied` a la pestaña | El controlador, en su siguiente consulta |
+
+Reglas (v0.3):
+1. **Se mantiene la obligación** de consultar el permiso antes de **cada** operación que escribe (guardar, migrar, preparar una carpeta). Una consulta que no devuelve `granted` detiene la operación **antes** de escribir.
+2. **No se promete detectar una revocación que el navegador todavía no haya aplicado a la pestaña.** El controlador no la infiere ni la intenta adivinar. Una escritura que la API permitió en ese estado **no es un defecto del controlador**: se informa tal cual (`saved`) y la verificación posterior establece la verdad.
+3. **Los cambios de permisos pueden requerir recargar la página** para tener efecto. Observado en Chrome 157: tras recargar, el permiso estaba revocado y se bloqueó correctamente. En Edge 157 el interruptor del sitio se aplicó **de inmediato** (sin recargar). No se generaliza a otros navegadores o versiones.
+4. **`prompt` y `denied` son estados distintos y no se confunden.** `prompt` = hay que pedir el permiso con un gesto (estado `needs-permission`); `denied` = el navegador comunica un rechazo como tal (estado `denied`). **Tras rechazar el diálogo con «Nicht zulassen», Chrome 157 y Edge 157 devolvieron `prompt`, no `denied`;** `denied` solo se observó en las pruebas automatizadas con permisos simulados, **no en ningún paso real** de la sesión.
+5. Nota para P1-04f (**no adoptada ni implementada aquí**): una interfaz podría avisar de que, tras cambiar permisos del sitio, puede hacer falta recargar la página.
 
 ### 6.2 Qué se comprueba antes de permitir guardar (carpeta ya concedida)
 En este orden, y cada paso con el testigo de §7; el primero que falla fija el estado y **no se escribe nada**:
@@ -203,9 +220,9 @@ M1-M11 son obligatorias; **M12 es opcional** (ver su fila).
 | M1 | Elegir una carpeta con el selector real; vincular; guardar 2 versiones | Permiso concedido; estructura en disco; `recover` limpio |
 | M2 | **Cerrar y reiniciar el navegador por completo**; reabrir el arnés | **Estado del permiso** (`granted` o `prompt`) en Chrome y en Edge; si persiste con «Permitir en cada visita» |
 | M3 | Con `prompt`: pulsar «Reconectar» (gesto) | `requestPermission` funciona con el gesto; sin gesto no se pide |
-| M4 | Denegar el permiso en el diálogo; reintentar | `denied` sin bucle; mensaje claro |
-| M5 | **Revocar el permiso desde la configuración del sitio** con la pestaña abierta; intentar guardar | `denied` estructurado; nada se escribe; estado «necesita permiso» |
-| M6 | Migrar una carpeta formato 1 real creada con el flujo actual de P1-03 | Vista previa, confirmación, `unifc.json.v1` idéntico (comparar por hash fuera del navegador), manifiesto 2 |
+| M4 | Denegar el permiso en el diálogo; reintentar | `denied` sin bucle; mensaje claro **[v0.3: resultado permitido `prompt` o `denied`, sin confundirlos; en ambos, sin escritura ni reintento automático. Observado: `prompt` en Chrome 157 y Edge 157; `denied` no observado (ver §10.1).]** |
+| M5 | **Revocar el permiso desde la configuración del sitio** con la pestaña abierta; intentar guardar | `denied` estructurado; nada se escribe; estado «necesita permiso» **[v0.3: dos casos válidos: (a) el cambio ya está aplicado a la pestaña → Save rechazado antes de escribir; (b) el cambio está pendiente de aplicar → Save puede escribir hasta recargar y, tras recargar, debe bloquearse (ver §6.1.1 y §10.1).]** |
+| M6 | Migrar una carpeta formato 1 real creada con el flujo actual de P1-03 | Vista previa, confirmación, `unifc.json.v1` idéntico (comparar por hash fuera del navegador), manifiesto 2 **[v0.3: si el navegador ya tiene otro vínculo activo para el proyecto, tras migrar el estado es `needs-adoption` (`replaces-active`) y se llega a `connected` solo con la confirmación explícita de la adopción.]** |
 | M7 | Matar la pestaña durante la migración (Administrador de tareas) y reabrir | Uno de los estados de §8.3; se restaura |
 | M8 | Mover, renombrar y borrar la carpeta elegida y reabrir | `unavailable`; sin excepciones |
 | M9a | **Solo otro proyecto:** sustituir `unifc.json` por el de una carpeta de **otro `projectId`** (la `instanceId` da igual) y reabrir | `foreign-project`; no se escribe |
@@ -216,6 +233,20 @@ M1-M11 son obligatorias; **M12 es opcional** (ver su fila).
 | M12 | **Opcional.** Apagado brusco del equipo | Qué se perdió; L2 no prometido. **Solo en una máquina de pruebas aislada y con autorización adicional expresa; nunca en un ordenador habitual o de trabajo.** Si no se hace, se documenta como no comprobado. |
 
 La sesión la ejecuta una persona responsable; el resultado (navegador y versión, Windows, fecha, cada paso con su resultado, capturas, hallazgos y desviaciones) se guarda en `02-DOCS/wiki/sdd/evidence/p1-04e/manual-session-<navegador>.md`. **El PR de cierre de P1-04e no se fusiona sin ese documento y sin ningún hallazgo bloqueante abierto.** Un resultado inesperado (por ejemplo, el permiso que no vuelve) cambia el diseño del §6 antes de fusionar.
+
+### 10.1 Resultados observados (v0.3, 2026-11-19)
+Resumen de lo **observado** (no de lo esperado); el detalle, los Logs y las capturas están en `02-DOCS/wiki/sdd/evidence/p1-04e/manual-session-chrome.md` y `manual-session-edge.md`. **Edge se ejecutó en modo híbrido** (perfil de pruebas separado, botones pulsados por control remoto, diálogos nativos atendidos por la persona), no con el perfil real: ver sus límites en la plantilla.
+
+| Paso | Chrome 157 | Edge 157 |
+|---|---|---|
+| **M2** | Tras cerrar por completo: `needs-permission` (`prompt`), sin diálogo | Igual |
+| **M3** | Reconnect con gesto → diálogo → `connected`; `Open` no abre diálogos | Igual |
+| **M4** | Tras «Nicht zulassen»: **`prompt`** (`needs-permission`), no `denied`, dos veces; Save → `not-ready`; nada escrito; ningún reintento automático | Igual; **`denied` no se observó** |
+| **M5** | Cambio de configuración **pendiente de aplicar** (aviso de recargar): **Save guardó** (gen. 3) porque la API seguía diciendo `granted`; **tras recargar**: `needs-permission`, bloqueado | Intento 1 **no concluyente** (el panel de Edge no ofrece revocar la carpeta concreta; Save guardó con el interruptor en su valor por defecto). **M5b** (interruptor apagado): **rechazo inmediato** (`needs-permission`, `prompt`) sin recargar, 0 escrituras; tras recargar, bloqueado |
+| **M6** | Migración correcta (hashes idénticos); estado `needs-adoption` por otro vínculo activo; `connected` tras confirmar | Igual |
+
+**Los métodos de revocación de Chrome y de Edge no son equivalentes**, así que la diferencia entre sus resultados de M5 **no** se atribuye al navegador con certeza.
+
 
 ## 11. Entregas
 
@@ -251,3 +282,14 @@ Un PR por parte, cada uno desde `main`, con su FTD y evidencias, sin fusión aut
 6. **Migración concurrente desde dos navegadores**: el perdedor lo detecta al verificar, sin garantía de hacerlo a tiempo.
 7. **Versión mezclada**: una pestaña con código de P1-03 frente a un manifiesto 2 lo rechaza (seguro, mensaje poco exacto hasta P1-04f).
 8. **No comprobado:** macOS, Safari, WebKit, Firefox (sin selector), carpetas de clientes y fallos reales del sistema operativo.
+9. **(v0.3) Revocación de permisos pendiente de aplicar:** hasta que el navegador la aplica a la pestaña (Chrome 157 exige recargar), la API sigue diciendo `granted` y las escrituras se permiten; no es detectable desde la página (§6.1.1).
+10. **(v0.3) Diferencias entre navegadores en los ajustes de permisos:** Chrome 157 y Edge 157 se comportaron distinto en M5 con métodos de revocación distintos; no se generaliza a otras versiones ni navegadores.
+11. **(v0.3) Alcance real de la evidencia de la sesión manual:** Edge en modo híbrido (no perfil real); M7 sin interrupción con un archivo vacío de una escritura cortada; M10 **sin escrituras realmente simultáneas** (no se ejercitó `head-moved` ni la comparación de HEAD bajo el cerrojo entre navegadores); M11 sin otro dispositivo ni conflicto forzado.
+
+## 14. Historial de revisiones (trazabilidad)
+| Versión | Fecha | Qué cambió |
+|---|---|---|
+| v0.1 | (aprobación D11-D18) | Plan inicial: vínculo persistente, migración del manifiesto y concurrencia; D11-D18 y desglose en tres entregas. |
+| v0.2 | revisión del PR #87 | Cuatro precisiones: copias de carpetas, verificación obligatoria antes de guardar, respaldos y carreras en la migración, operaciones interrumpidas y sesión manual. |
+| v0.3 | 2026-11-19 | Tras la sesión manual M1-M11 y su auditoría de aceptación (PR #90, SHA `65d40fd`): §6.1.1 permiso efectivo frente a cambio pendiente de aplicar; §6.1 punto 6; notas «v0.3» en M4, M5 y M6; §10.1 resultados observados; riesgos 9-11. **No cambia ninguna decisión D11-D18 ni el texto de v0.2.** Documental: no modifica código. |
+| v0.3 (aprobada) | 2026-11-19 | Aprobada por la cuarta auditoría (SHA `513cf34`): H1, H2 y H3 cerrados como bloqueantes; no se requiere modificar código. Sin cambios de contenido respecto a v0.3. |

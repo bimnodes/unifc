@@ -477,9 +477,11 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
   }
   // One identity (128 random bits) for an attempt: `plan.<attempt>.json` and `manifest-v1.<attempt>.bak` are a PAIR, and the scan will ask the
   // journal of the very attempt to vouch for its backup. A name that is taken is never written over: another identity is drawn, for both.
-  async function createPair(journal: Uint8Array, original: Uint8Array): Promise<{ ok: true; journal: string; backup: string; attempt: string } | { ok: false; code: StorageErrorCode; step: 'journal' | 'backup' }> {
+  async function createPair(journal: Uint8Array, original: Uint8Array): Promise<{ ok: true; journal: string; backup: string; attempt: string } | { ok: false; code: StorageErrorCode; step: 'journal' | 'backup' | 'aborted'; journalKept?: string }> {
     let failure: { code: StorageErrorCode; step: 'journal' | 'backup' } = { code: 'io-error', step: 'journal' }
     for (let tries = 0; tries < 3; tries++) {
+      // A NEW attempt (a name was taken) is a new write: after a cancellation it does not begin
+      if (tries > 0 && options.signal?.aborted) return { ok: false, code: 'io-error', step: 'aborted' }
       const attempt = newAttemptId()
       const journalPath = `${base}/plan.${attempt}.json`
       const backupPath = `${base}/manifest-v1.${attempt}.bak`
@@ -489,6 +491,8 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
         if (first.taken) continue
         return { ok: false, ...failure }
       }
+      // The journal exists and is verified; the backup is the NEXT write. After a cancellation it does not begin, and the journal stays (it is evidence).
+      if (options.signal?.aborted) return { ok: false, code: 'io-error', step: 'aborted', journalKept: journalPath }
       const second = await createOne(backupPath, original)
       if (!second.ok) {
         failure = { code: second.code, step: 'backup' }
@@ -567,10 +571,13 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
 
     // ---- The two backups, each written and read back BEFORE the manifest is touched
     const journalBytes = canonicalBytes({ format: 1, kind: 'manifest-migration-plan', migrationId: plan.migrationId, plan })
+    if (options.signal?.aborted) return failure('aborted', 'cancelled before anything was written: the manifest was not touched')
     const pair = await createPair(journalBytes, original)
+    if (!pair.ok && pair.step === 'aborted') return failure('aborted', pair.journalKept ? 'cancelled after the journal and before the backup: no backup was started, the journal stays and the manifest was not touched' : 'cancelled before a new attempt began: the manifest was not touched')
     if (!pair.ok) return failure('backup-failed', pair.step === 'journal' ? 'the journal could not be written and verified: the manifest was not touched' : 'the backup could not be written and verified: the manifest was not touched', { code: pair.code })
     const journal = { path: pair.journal }
     const immutable = { path: pair.backup }
+    if (options.signal?.aborted) return failure('aborted', 'cancelled after the backups: the manifest was not touched (the backups stay)')
     if (!copyExists || copyEmpty) {
       // Absent: created. Empty (a cut): filled, which replaces nothing but an empty file.
       if (copyEmpty) await adapter.writeAtomic(READABLE_COPY_PATH, original)
@@ -586,7 +593,8 @@ export async function migrate(adapter: StorageAdapter, plan: MigrationPlan, opti
     if (!last.ok) return failure('unknown', 'the manifest could not be read before replacing it: it was not touched', { code: last.code })
     if (last.bytes === null || (await sha256(last.bytes)) !== plan.current.digest) return failure('stale-plan', 'the manifest changed after the check: it was not touched')
 
-    // ---- The one write
+    // ---- The one write: the point of no return. After a cancellation no new write starts; the backups already made stay.
+    if (options.signal?.aborted) return failure('aborted', 'cancelled before the manifest was replaced: it was not touched')
     const wrote = await adapter.writeAtomic(MANIFEST_PATH, expectedBytes)
 
     // ---- Read everything again. Only a manifest with exactly the planned bytes, both backups, and a folder that is still safe is "migrated".

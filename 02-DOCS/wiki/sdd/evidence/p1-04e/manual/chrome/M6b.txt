@@ -1,0 +1,25 @@
+M6b · Chrome 157.0.8103.79 · Windows 11 Pro 10.0.26300 · 2026-11-19
+Paso añadido por Claude Code para completar M6 (no está en la plantilla): confirmar la adopción de la carpeta migrada `legacy`, que M6 dejó en `needs-adoption` (replaces-active) por seguir vinculada la carpeta A.
+
+Texto del panel Log pegado por la persona responsable (sin editar). La parte nueva respecto a M6.txt son las dos primeras entradas; el resto es el Log de M6 que ya está en M6.txt.
+
+13:24:53.997  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "connected"
+  }
+}
+13:24:53.972  > Confirm adoption
+(a continuación, idéntico a M6.txt: 12:43:47.452 Confirm migration ... hasta 12:30:21.085 harness ready)
+
+OBSERVACIONES DE CLAUDE CODE (de la captura M6b.png y del disco)
+ - Resultado: status "adopted", phase "connected".
+ - Registry (captura): primer registro instanceId c1e553beb469e63b3fc4ab6d9977d707 (la carpeta legacy migrada), active true, boundAt 2026-11-19T13:24:53.988Z, lastSeen null; segundo registro instanceId e218605621035128217f9f879370e3e8 (la carpeta A), active false. Es decir, el vínculo activo se sustituyó solo tras la confirmación explícita, y el de A se conservó como inactivo.
+ - El panel Controller state está desplazado en la captura: la fase se toma del Log ("phase": "connected"), no de ese panel.
+ - Disco: C:\unifc-manual\legacy (M6b-files.txt): 9 entradas, 0 nuevas ni modificadas respecto a M6-files-despues.txt (última escritura 13:43:47 hora local, la de la migración). Adoptar no escribió nada en la carpeta.
+ - C:\unifc-manual\A: 21 entradas, sin cambios desde M5.
+ - Hash actual de legacy\unifc\unifc.json: 64507C6B3DB75DAB3FF0B23644CD66EA82D36C4FBE6EF7F6EF6DF78A5E758E7A.

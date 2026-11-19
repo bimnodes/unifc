@@ -1,0 +1,614 @@
+﻿M10 (Edge) · panel Log de CHROME (el navegador habitual de la persona) copiado por la persona (Ctrl+A/Ctrl+C, guardado en C:\unifc-manual-edge\log-chrome-M10b.txt) tras la ronda alternada, sin editar y ANTES de pulsar Recover. Va cortado por el limite de tamano del panel: conserva desde el 15:10:39 (Choose B2) en adelante. Resumen: Choose A -> needs-adoption; Confirm adoption -> adopted; Save sin confirmar -> needs-confirmation; Confirm advance + Save -> saved (gen. 5); Open -> advanced-by-other; Save sin confirmar -> needs-confirmation; Confirm advance + Save -> saved (gen. 7); ronda: 1 busy, 1 'HEAD is not the version that was confirmed: the confirmation is void and nothing was written', ~50 needs-confirmation (de 15:16:56 a 15:17:04).
+
+15:17:04.418  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:04.418  > Save a synthetic version
+15:17:04.238  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:04.238  > Save a synthetic version
+15:17:04.078  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:04.077  > Save a synthetic version
+15:17:03.925  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.925  > Save a synthetic version
+15:17:03.772  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.772  > Save a synthetic version
+15:17:03.602  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.602  > Save a synthetic version
+15:17:03.452  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.452  > Save a synthetic version
+15:17:03.292  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.292  > Save a synthetic version
+15:17:03.134  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:03.134  > Save a synthetic version
+15:17:02.986  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.986  > Save a synthetic version
+15:17:02.825  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.825  > Save a synthetic version
+15:17:02.676  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.675  > Save a synthetic version
+15:17:02.512  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.511  > Save a synthetic version
+15:17:02.344  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.344  > Save a synthetic version
+15:17:02.194  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.194  > Save a synthetic version
+15:17:02.030  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:02.030  > Save a synthetic version
+15:17:01.872  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.872  > Save a synthetic version
+15:17:01.728  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.728  > Save a synthetic version
+15:17:01.558  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.558  > Save a synthetic version
+15:17:01.406  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.406  > Save a synthetic version
+15:17:01.259  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.259  > Save a synthetic version
+15:17:01.106  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:01.106  > Save a synthetic version
+15:17:00.964  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.964  > Save a synthetic version
+15:17:00.810  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.810  > Save a synthetic version
+15:17:00.646  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.646  > Save a synthetic version
+15:17:00.498  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.497  > Save a synthetic version
+15:17:00.342  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.342  > Save a synthetic version
+15:17:00.176  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.175  > Save a synthetic version
+15:17:00.025  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:17:00.025  > Save a synthetic version
+15:16:59.878  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.878  > Save a synthetic version
+15:16:59.734  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.734  > Save a synthetic version
+15:16:59.572  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.572  > Save a synthetic version
+15:16:59.418  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.418  > Save a synthetic version
+15:16:59.276  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.275  > Save a synthetic version
+15:16:59.128  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:59.128  > Save a synthetic version
+15:16:58.966  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.966  > Save a synthetic version
+15:16:58.812  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.812  > Save a synthetic version
+15:16:58.662  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.661  > Save a synthetic version
+15:16:58.508  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.508  > Save a synthetic version
+15:16:58.368  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.368  > Save a synthetic version
+15:16:58.241  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.241  > Save a synthetic version
+15:16:58.098  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:58.097  > Save a synthetic version
+15:16:57.978  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.977  > Save a synthetic version
+15:16:57.834  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.834  > Save a synthetic version
+15:16:57.682  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.681  > Save a synthetic version
+15:16:57.564  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.564  > Save a synthetic version
+15:16:57.420  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.420  > Save a synthetic version
+15:16:57.284  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.284  > Save a synthetic version
+15:16:57.156  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.156  > Save a synthetic version
+15:16:57.009  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:57.009  > Save a synthetic version
+15:16:56.894  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:56.894  > Save a synthetic version
+15:16:56.744  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:56.744  > Save a synthetic version
+15:16:56.598  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:16:56.598  > Save a synthetic version
+15:16:56.472  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD is not the version that was confirmed: the confirmation is void and nothing was written",
+  "data": null
+}
+15:16:56.335  < Save a synthetic version: {
+  "ok": false,
+  "status": "busy",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": null
+}
+15:16:56.335  > Save a synthetic version
+15:16:56.204  > Save a synthetic version
+15:15:48.576  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 7,
+    "commitId": "2f71f9c5598450f3d3d83ff32ab235afb6b768c4dd1f6ec5772ea9367d3c58d7",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+15:15:48.211  > Save a synthetic version
+15:15:47.228  < Confirm advance (HEAD moved by another writer): {
+  "ok": true,
+  "status": "confirmed",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "commitId": "25729c02302aefc2eb94254c1f5541ddacac49c7e373cb3c37daa252714cef00"
+  }
+}
+15:15:47.228  > Confirm advance (HEAD moved by another writer)
+15:15:38.233  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:15:38.233  > Save a synthetic version
+15:15:28.551  < Open (after reload or restart): {
+  "ok": true,
+  "status": "advanced-by-other",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+15:15:28.431  > Open (after reload or restart)
+15:13:49.710  < Save a synthetic version: {
+  "ok": true,
+  "status": "saved",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "generation": 5,
+    "commitId": "c1bd30b907f3e7c9672f8ab5ab69f02a502b6b8741de80e8f22bdc89ce481d28",
+    "recoveredAfterError": false,
+    "lastSeenPersisted": true
+  }
+}
+15:13:49.383  > Save a synthetic version
+15:13:39.747  < Confirm advance (HEAD moved by another writer): {
+  "ok": true,
+  "status": "confirmed",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "commitId": "903aadc4b1025189633343f869a22a6c13f2760c58d0761bd64c441351d047e2"
+  }
+}
+15:13:39.747  > Confirm advance (HEAD moved by another writer)
+15:13:25.326  < Save a synthetic version: {
+  "ok": false,
+  "status": "needs-confirmation",
+  "stale": false,
+  "code": null,
+  "message": "HEAD moved by another writer: an explicit confirmation is needed before the first save",
+  "data": null
+}
+15:13:25.326  > Save a synthetic version
+15:12:51.782  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
+15:12:51.641  > Confirm adoption
+15:12:46.863  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": false,
+    "createdFolder": false
+  }
+}
+15:12:33.267  > Choose folder (real picker)
+15:10:39.097  < Choose folder (real picker): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption",
+    "createdNow": true,
+    "createdFolder": true
+  }
+}
+15:10:26.823  > Choose folder (real picker)
+15:10:18.764  harness ready; folder picker available; registry: indexeddb

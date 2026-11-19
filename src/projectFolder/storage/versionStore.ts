@@ -91,7 +91,7 @@ export interface ReadHeadOptions {
 
 export type SaveOutcome = 'not-saved' | 'unknown' | 'conflict'
 
-export type SaveCode = StorageErrorCode | 'invalid-input' | 'corrupt' | 'verify-failed' | 'head-blocked' | 'pending-commit' | 'slot-damaged'
+export type SaveCode = StorageErrorCode | 'invalid-input' | 'corrupt' | 'verify-failed' | 'head-blocked' | 'pending-commit' | 'slot-damaged' | 'head-moved' | 'aborted'
 
 export type SaveResult =
   | {
@@ -130,7 +130,11 @@ export interface VersionStoreOptions {
 
 export interface VersionStore {
   readHead: (options?: ReadHeadOptions) => Promise<HeadState>
-  save: (input: { projectId: string; bytes: Uint8Array; appVersion?: string }) => Promise<SaveResult>
+  // `expectedHead` (P1-04e-3): the commit this save must follow, checked UNDER THE LOCK against the official HEAD it reads (null: no official version
+  // yet). If HEAD is anything else, nothing is written (`head-moved`): it is a compare-and-swap inside this browser profile, not between browsers.
+  // `signal`: checked before each step that writes (the blob, the commit, the HEAD slot): once aborted, no new step starts (`aborted`, not-saved).
+  // What was already written stays: orphan blobs or commits are possible, never a changed official HEAD.
+  save: (input: { projectId: string; bytes: Uint8Array; appVersion?: string; expectedHead?: string | null; signal?: AbortSignal }) => Promise<SaveResult>
 }
 
 const other = (slot: SlotName): SlotName => (slot === 'a' ? 'b' : 'a')
@@ -251,7 +255,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
 
   // ---- Saving -------------------------------------------------------------------------------------------------------------
 
-  async function save(input: { projectId: string; bytes: Uint8Array; appVersion?: string }): Promise<SaveResult> {
+  async function save(input: { projectId: string; bytes: Uint8Array; appVersion?: string; expectedHead?: string | null; signal?: AbortSignal }): Promise<SaveResult> {
     const refuse = (code: SaveCode, step: number, message: string, outcome: SaveOutcome = 'not-saved', head?: HeadState): SaveResult => ({ ok: false, code, outcome, step, message, head })
 
     if (!(input.bytes instanceof Uint8Array)) return refuse('invalid-input', 0, 'bytes must be a Uint8Array')
@@ -271,6 +275,9 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
         parent = head.commitId
       } else if (head.state === 'unknown' && head.reason !== 'no-valid-head') return refuse('head-blocked', 0, `HEAD is not official (${head.reason}): nothing was written`, 'not-saved', head)
 
+      // Compare-and-swap inside the lock: this save follows exactly the commit it was meant to follow, or it does not run
+      if (input.expectedHead !== undefined && (head.state === 'official' ? head.commitId : null) !== input.expectedHead) return refuse('head-moved', 0, 'HEAD is not the version this save was meant to follow: nothing was written', 'not-saved', head)
+
       // What this save WOULD be, worked out before anything is written: the refusals up to here (step 0) happen with the disk untouched; a failure from step 1 on may leave orphan blobs or commits, though never a changed official HEAD
       const planned: BlobRef = { hash: await sha256(input.bytes), size: input.bytes.length }
 
@@ -286,6 +293,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
       if (head.state === 'official' && head.pending.some(key => key.id !== plannedId)) return refuse('pending-commit', 0, 'an interrupted save left another commit for the next generation: nothing was written (recovery is P1-04d)', 'not-saved', head)
 
       // Steps 1 and 2: the blob, written and verified by reading it back
+      if (input.signal?.aborted) return refuse('aborted', 1, 'cancelled before the first write: nothing was written', 'not-saved')
       const putBlob = await blobs.put(input.bytes)
       if (!putBlob.ok) return refuse(putBlob.code, 1, putBlob.message ?? `the blob could not be stored (${putBlob.code})`, 'not-saved')
       const ref = putBlob.ref
@@ -293,6 +301,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
       const commit: CommitV1 = { ...draft, ifc: ref }
 
       // Steps 3 and 4: the commit, written and verified by reading it back
+      if (input.signal?.aborted) return refuse('aborted', 3, 'cancelled after the blob and before the commit: the blob stays, nothing official changed', 'not-saved')
       const putCommit = await commits.put(commit)
       if (!putCommit.ok) return refuse(putCommit.code, 3, putCommit.message ?? `the commit could not be stored (${putCommit.code})`, 'not-saved')
 
@@ -303,6 +312,7 @@ export function createVersionStore(adapter: StorageAdapter, options: VersionStor
 
       // Step 5: the INACTIVE slot. Whatever it reports, step 6 decides: a failure here may still have published it.
       const slotBytes = (await encodeSlot({ projectId: input.projectId, generation, commit: putCommit.key.id })).bytes
+      if (input.signal?.aborted) return refuse('aborted', 5, 'cancelled before HEAD was written: the blob and the commit stay, nothing official changed', 'not-saved')
       const wrote = await adapter.writeAtomic(SLOT_FILES[target], slotBytes)
 
       // Step 6: read HEAD back. Only finding THIS commit official is "saved and verified".

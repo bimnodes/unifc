@@ -1,0 +1,33 @@
+M9b · Edge 157.0.4341.60 (perfil de pruebas C:\unifc-manual-edge-profile) · Windows 11 Pro 10.0.26300 · 2026-11-19
+M9b (Edge). La persona eligio C:\unifc-manual-edge\B2 en CHROME (otro navegador, otro registro; manifiesto del mismo proyecto, instanceId 149cc578e2ca68dcd2919f55b690dd29). Claude Code COPIO B2\unifc\unifc.json sobre A\unifc\unifc.json, pulso Open (-> needs-adoption, reason foreign-instance, registro sin cambios, nada escrito) y Confirm adoption. Hashes en M9b-hashes.txt; listados en M9b-files-*.txt.
+Transcripción COMPLETA y sin editar del panel Log del arnés, capturada por el control de Claude Code (MutationObserver sobre el panel; cada entrada con su marca de tiempo de captura en UTC). Los botones marcados 'Claude Code' los pulsó el control; los diálogos nativos (selector de carpetas, permisos) los atendió la persona responsable.
+
+[#133 2026-11-19T15:10:51.974Z]
+
+### EDGE M9b: manifiesto de B2 (creado en Chrome) copiado sobre el de A por Claude Code; Open
+[#134 2026-11-19T15:10:52.011Z]
+15:10:52.013  > Open (after reload or restart)
+[#135 2026-11-19T15:10:52.030Z]
+15:10:52.032  < Open (after reload or restart): {
+  "ok": true,
+  "status": "needs-adoption",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "needs-adoption"
+  }
+}
+[#136 2026-11-19T15:11:01.176Z]
+15:11:01.177  > Confirm adoption
+[#137 2026-11-19T15:11:01.321Z]
+15:11:01.323  < Confirm adoption: {
+  "ok": true,
+  "status": "adopted",
+  "stale": false,
+  "code": null,
+  "message": null,
+  "data": {
+    "phase": "advanced-by-other"
+  }
+}
