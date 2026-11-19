@@ -51,4 +51,4 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04e-3 Controlador FolderBinding, arnés y sesión manual](p1-04e-3-controller.md) | 2026-11-19 | ✅ Shipped (PR #90, merge `110d83e`) |
 | [P1-04f Plan de la interfaz mínima del almacenamiento versionado](p1-04f-plan-interfaz.md) | 2026-11-19 | ✅ Shipped (PR #91; plan v0.3 aprobado) |
 | [P1-04f-1 Composición compartida del IFC](p1-04f-1-compose-ifc.md) | 2026-11-19 | ✅ Shipped (PR #92, merge `ae443bc`) |
-| [P1-04f-1b Plan: guardados IFC sucesivos sin pérdida](p1-04f-1b-successive-saves.md) | 2026-11-19 | 🔎 In review (solo documentación; bloqueante de P1-04f-3) |
+| [P1-04f-1b Guardados IFC sucesivos sin pérdida](p1-04f-1b-successive-saves.md) | 2026-11-19 | 🔎 In review (plan aprobado en el PR #93; implementación pendiente de auditoría; bloqueante de P1-04f-3) |

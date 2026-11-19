@@ -1,38 +1,46 @@
 ---
-title: "P1-04f-1b — Plan de corrección de la pérdida de datos en guardados IFC sucesivos (solo documentación)"
+title: "P1-04f-1b — Guardados IFC sucesivos sin pérdida"
 status: in-review
 created: 2026-11-19
 author: bimnodes
-branch: docs/p1-04f-1b-plan
+branch: feat/p1-04f-1b-successive-saves
 ---
 
-# P1-04f-1b — Guardados IFC sucesivos sin pérdida (plan)
+# P1-04f-1b — Guardados IFC sucesivos sin pérdida
 
 ## Intent
-Dejar por escrito, antes de tocar código, el diagnóstico, las invariantes, la comparación de alternativas y la matriz de pruebas para corregir un defecto **de producción** descubierto en P1-04f-1: el segundo guardado IFC de una misma sesión pierde el catálogo, las unidades, las vistas o la colocación de planos ya guardados si no se vuelven a tocar. Debe resolverse **antes** de que P1-04f-3 guarde versiones IFC reales.
+Corregir un defecto **de producción** descubierto en P1-04f-1: el segundo guardado IFC de una misma sesión perdía el catálogo, las unidades, las vistas o la colocación de planos ya guardados si no se volvían a tocar, porque el editor componía cada archivo desde los bytes de origen más los grupos cambiados desde el último guardado, y tras guardar reiniciaba esa referencia sin actualizar el origen. Debe estar implementado y validado **antes** de que P1-04f-3 guarde versiones IFC reales.
+
+## Plan y autorización
+Plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` (contenido v0.5), aprobado y fusionado en el PR #93 (merge `5a7d137`). Implementación autorizada por separado; **fusión no autorizada** hasta la auditoría independiente. El presupuesto absoluto de rendimiento (D37) **no está aprobado**.
 
 ## Scope
-Solo documentación: `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f-1b_Plan_Guardados_Sucesivos_v0.1.md` y la evidencia del diagnóstico `02-DOCS/wiki/sdd/evidence/p1-04f-1b/diagnostico.md`. Sin cambios en `IFCViewer.tsx`, `composeIfc.ts`, pruebas existentes, Cloudflare ni el plan P1-04f v0.3 aprobado.
-
-## Qué contiene el plan
-Diagnóstico (causa en `IFCViewer.tsx`, datos y modos afectados, reproducido frente a deducido); invariantes I1-I9 (incluida la coherencia con ediciones concurrentes); comparación de A (rebasar tras guardar), B (componer desde el origen con diferencias) y C (reescribir siempre), con mediciones; recomendación **A con condiciones** (puertas G1-G5; B como reserva); integración con `composeIfcBytes()` y `VersionSource`; política de coherencia del guardado (P1-P10, obligaciones de prueba), escrituras físicas entre sesiones de la misma pestaña (barrera por destino + revalidación de la base con **testigo de generación interno**, sin depender del orden de `close()`; «Guardar como» no elude la protección), ciclo completo del guardado desde la pulsación (selector pendiente), lista mínima de módulos autorizables, etapas del resultado físico y excepciones posteriores, estados derivados tras el rebase, presupuesto de rendimiento y de `#id`; matriz de pruebas S01-S40 (con S33b) (la primera, roja con el código actual); entrega independiente; riesgos y decisiones D36-D49.
-
-Hallazgo que condiciona la elección: B regenera los GlobalId de todos los grupos y conjuntos de propiedades en cada guardado (medido); A los conserva.
+Alternativa A del plan (rebasar el origen con lo escrito tras un guardado confirmado) con las obligaciones P1-P11, las invariantes I1-I9 y las decisiones D36-D49: `src/saveCoordinator.ts` (nuevo), `src/projectSetup/saveSession.ts` (nuevo, puro), `src/IFCViewer.tsx`, `src/App.tsx`, `src/fileAccess.ts`, `src/locales/{de,en,es}.json`, pruebas y evidencias nuevas. `composeIfcBytes()` y el algoritmo de GlobalId **no** cambian.
 
 ## Non-Goals
-Implementar la corrección; cambiar el plan P1-04f v0.3 (solo se propone la dependencia D39); resolver los defectos de GlobalId de P1-05; P1-04f-2/3/4; D27 (sigue abierta e independiente).
+La alternativa B; un writer que preserve GlobalId (P1-05); P1-04f-2/3/4; Cloudflare; D27 (abierta e independiente); la relectura de archivos tras guardar (D45, no añadida).
 
 ## Tasks
-- [x] Diagnóstico con reproducción en la aplicación real y mediciones de composición
-- [x] Plan P1-04f-1b v0.1 (invariantes, alternativas, pruebas, entrega, riesgos)
-- [x] Primera auditoría independiente (PR #93, SHA `82e7f4d`): diagnóstico y alternativa A aceptados como dirección técnica; precisiones A-D aplicadas en v0.2
-- [x] Segunda auditoría independiente (SHA `63d8036`): correcciones A-D verificadas; alternativa A y arquitectura P1-P9 aceptadas, condicionadas a las pruebas; dos precisiones de seguridad aplicadas en v0.3
-- [x] Tercera auditoría independiente (SHA `b62846b`): fases E1-E5, errores posteriores a `close()` y D37 provisional aceptados; dos ajustes y un ajuste de alcance aplicados en v0.4
-- [x] Comprobación de la tercera auditoría: D44, D47 y D48 aceptadas como dirección técnica; dos ajustes documentales aplicados en v0.5 (testigo de generación; «Guardar como»)
-- [ ] Comprobación final de esas dos modificaciones
-- [ ] Decisión de la persona responsable sobre D36-D49 (el presupuesto absoluto de rendimiento, D37, requiere aprobación expresa y mediciones reproducibles; no se fijan cifras)
-- [ ] Autorización separada para implementar
-- [ ] Merge del PR documental (solo con autorización expresa)
+- [x] Plan v0.5 aprobado y fusionado (PR #93)
+- [x] Commit 1: S01-S05, S08 y S10 **en rojo** contra `main` (0/11), evidencia en `evidence/p1-04f-1b/red/`
+- [x] Commit 2: corrección (rebase del origen, dos líneas base, adopción condicionada, coordinador por destino, puerta de sesión, textos DE/EN/ES)
+- [x] Commits 3-4: dos ajustes hallados al ejecutar los E2E (la copia descargada no borra el bloqueo; fecha de manejador confirmada con una segunda lectura)
+- [x] Pruebas: 34 nuevas (`npm test`: 889, 886 pasan, 3 `todo` preexistentes); E2E `successive-saves.mjs` 32/32; oráculo S32; mediciones
+- [x] Batería: `tsc`, `lint` (mismas 13 advertencias que `main`), `build`, `check:dist`, E2E existentes (recorrido en/de/es, P1-03, P1-04e, `pdf-snap`)
+- [x] Primer guardado byte a byte idéntico a f-1 (`97ccf567…`)
+- [ ] Auditoría independiente
+- [ ] Aprobación del presupuesto absoluto de rendimiento (D37) tras ver las mediciones
+- [ ] Confirmación del auditor sobre la interpretación del reintento tras un fallo de `write()` y los puntos no ejecutados
+- [ ] Revisión y merge (solo con autorización expresa)
+
+## Resultados y hallazgos (detalle en `evidence/p1-04f-1b/README.md`)
+- **Pérdida corregida:** S01 rojo→verde; el escenario de f-1 conserva en `B-2` y `B-3` el catálogo, las vistas y las unidades; el oráculo suspende el código base.
+- **Rendimiento (Node, 1-200 MiB):** lo retenido es **un buffer** (≈1x el tamaño, sin acumulación) y el primer guardado no cambia; **el pico de memoria de los guardados siguientes NO cumple el presupuesto relativo provisional** (a 200 MiB: 3,5 GiB frente a 1,5 GiB; hasta 50 MiB: 939 MiB) y el tiempo sube +13 %…+20 %. No se cambia a la alternativa B: se documenta para revisión.
+- **Sin ejecutar** (con el motivo en la evidencia): S29 y los E2E de planos de S11/S22; S33b, S39, S37 (aviso de salida) y S14 en E2E; S16 en el navegador.
+- **Límites declarados:** fecha y tamaño no detectan una modificación externa que los conserve; no hay comparar-y-escribir atómico; el simulador de manejadores no es el selector real de Chrome/Edge.
+
+## Evidence
+`02-DOCS/wiki/sdd/evidence/p1-04f-1b/` (`README.md`, `red/`, `green/`, `f02-successive/`, `perf/`, `regression/`; `diagnostico.md` de la fase documental sin cambios).
 
 ## Next step
-Comprobación final del plan v0.5 (limitada a los dos ajustes). Solo después y con autorización separada, la implementación de P1-04f-1b (pruebas rojas primero).
+Auditoría independiente del PR; después, decisión sobre D37 y autorización expresa para fusionar. P1-04f-3 sigue bloqueada hasta entonces; P1-04f-2 no depende de esta entrega; D27 sigue abierta.

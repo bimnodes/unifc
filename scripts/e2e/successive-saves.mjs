@@ -33,7 +33,7 @@ const DEFAULT_UNITS = { length: 'mm', area: 'm2', volume: 'm3', angle: 'deg' }
 const installFakes = () => {
   window.__files = new Map()
   window.__log = []
-  window.__hooks = { failCreate: false, failWrite: false, failClose: false, closeDelayMs: 0, closeNever: false, closeCommitsThenFails: false, pickDelayMs: 0, pickFails: false, nextName: null, keepStat: false }
+  window.__hooks = { failCreate: false, failWrite: false, failClose: false, closeDelayMs: 0, closeNever: false, closeCommitsThenFails: false, pickDelayMs: 0, pickFails: false, nextName: null, keepStat: false, failGetFile: false, pickAbort: false, closeFailsOnce: false, failGetFileAfterCommit: false, writeDelayMs: 0 }
   window.__draws = 0
   const hooks = () => window.__hooks
   const make = name => {
@@ -43,6 +43,7 @@ const installFakes = () => {
       isSameEntry: async other => other?.__name === name,
       __name: name,
       getFile: async () => {
+        if (window.__hooks.failGetFile) throw new DOMException('cannot read', 'NotReadableError')
         const entry = window.__files.get(name)
         return new File([entry ? new Uint8Array(entry.bytes) : new Uint8Array(0)], name, { lastModified: entry ? entry.lastModified : 0 })
       },
@@ -56,6 +57,7 @@ const installFakes = () => {
         const chunks = []
         return {
           write: async data => {
+            if (hooks().writeDelayMs > 0) await new Promise(resolve => setTimeout(resolve, hooks().writeDelayMs))
             if (hooks().failWrite) {
               hooks().failWrite = false
               throw new DOMException('disk full', 'QuotaExceededError')
@@ -89,6 +91,7 @@ const installFakes = () => {
               throw new DOMException('close failed', 'InvalidStateError')
             }
             commit()
+            if (h2.failGetFileAfterCommit) window.__hooks.failGetFile = true
             window.__log.push(`close-end ${name}`)
           },
         }
@@ -102,6 +105,7 @@ const installFakes = () => {
     const h = hooks()
     window.__log.push('picker-open')
     if (h.pickDelayMs > 0) await new Promise(resolve => setTimeout(resolve, h.pickDelayMs))
+    if (h.pickAbort) throw new DOMException('user closed the dialog', 'AbortError')
     if (h.pickFails) throw new DOMException('picker broke', 'UnknownError')
     const name = h.nextName ?? options?.suggestedName ?? 'saved.ifc'
     if (!window.__files.has(name)) window.__files.set(name, { bytes: [], lastModified: Date.now() })
@@ -128,17 +132,22 @@ async function launch(browser, { pickers }) {
   const errors = []
   page.on('pageerror', error => errors.push(String(error).slice(0, 300)))
   page.on('console', item => {
-    if (item.type() === 'error' && !/Could not write IFC|Save dialog failed|Failed to load IFC|mergeBufferGeometries|Could not read the IFC/.test(item.text())) errors.push(item.text().slice(0, 300))
+    if (item.type() === 'error' && !/Could not write IFC|Save dialog failed|Saved, but the saved file could not be reopened|Failed to load IFC|mergeBufferGeometries|Could not read the IFC/.test(item.text())) errors.push(item.text().slice(0, 300))
   })
   await page.goto(url)
   return { context, page, errors }
 }
 
-async function newProject(page, name = 'Successive saves') {
+async function newProject(page, name = 'Successive saves', { leaveAnyway = false } = {}) {
   await startJourney(page)
   await page.getByTestId('journey-name').fill(name)
   await goToStep(page, 'summary', name)
   await page.getByTestId('journey-finish').click()
+  // With a write still running the gate holds the new session; «leave anyway» is the way to open it now
+  if (leaveAnyway) {
+    await page.getByTestId('save-gate').waitFor({ timeout: 10000 })
+    await page.getByTestId('save-gate-leave').click()
+  }
   await editorButton(page).waitFor({ timeout: 30000 })
   await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'the loading notice goes away', 30000)
 }
@@ -347,11 +356,519 @@ cases.S10 = async ({ browser }) => {
   return { problems, errors, files: {} }
 }
 
+// ---- more cases: the fake pickers (a save writes into memory; every stage can be delayed or broken) ------------------------------------------------------------------
+
+const NAME = 'Successive saves.ifc'
+const hook = (page, patch) => page.evaluate(patch => Object.assign(window.__hooks, patch), patch)
+const waitLog = (page, text, what = text) => eventually(async () => (await logOf(page)).some(line => line.includes(text)), what, 20000)
+const count = async (page, text) => (await logOf(page)).filter(line => line.includes(text)).length
+
+// A project in a browser with pickers, one change saved to the first file
+async function withFirstSave(browser, change) {
+  const env = await launch(browser, { pickers: true })
+  await newProject(env.page)
+  const expected = freshExpect()
+  apply(expected, await change(env.page))
+  await editorButton(env.page).click()
+  await eventually(async () => ((await bytesOf(env.page, NAME))?.length ?? 0) > 0, 'the first file is written')
+  return { ...env, expected }
+}
+
+// A copy of the editor's work through the «download a copy» action offered when a save is blocked
+const downloadCopy = async page => {
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-download-copy').click()])
+  const path = join(out ?? '.', `.dl-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`)
+  await mkdir(out ?? '.', { recursive: true })
+  await saved.saveAs(path)
+  const bytes = Uint8Array.from(await readFile(path))
+  await (await import('node:fs/promises')).rm(path)
+  return bytes
+}
+
+const fileProblems = async (page, expected, label, name = NAME) => check(await bytesOf(page, name), expected, label)
+
+// S06: save as with another name — every group the editor holds is in the new file, the reopened session shows them, and what is saved after it keeps them
+cases.S06 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  apply(expected, await edits.catalog(page, '470'))
+  await editorButton(page).click()
+  await eventually(async () => (await bytesOf(page, NAME)).length > 0 && (await count(page, 'committed')) >= 2, 'the overwrite is committed')
+  apply(expected, await edits.field(page, 'P-6'))
+  await hook(page, { nextName: 'Renamed project.ifc' })
+  await page.getByTestId('save-as').click()
+  await eventually(async () => ((await bytesOf(page, 'Renamed project.ifc'))?.length ?? 0) > 0, 'the renamed file is written')
+  const problems = await fileProblems(page, expected, 'save as (renamed)', 'Renamed project.ifc')
+  // The app reopens the saved file: the title is the new name and the groups are on screen
+  await eventually(async () => (await page.locator('header').first().innerText()).includes('Renamed project'), 'the renamed project is open')
+  await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'loaded', 30000)
+  await openSection(page, 'settings.title')
+  if ((await page.getByTestId('unit-length').count()) === 0 || !(await page.getByTestId('unit-length').isVisible())) await page.getByTestId('settings-units-head').click()
+  if ((await page.getByTestId('unit-length').inputValue()) !== 'cm') problems.push('the reopened project does not show the length unit cm')
+  apply(expected, await edits.units(page, { length: 'cm', volume: 'l' }))
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 3, 'the next save is committed')
+  problems.push(...(await fileProblems(page, expected, 'after save as, next save', 'Renamed project.ifc')))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S07: a project opened from a file, saved with the dialog, then overwritten: the file on disk keeps every group
+cases.S07 = async ({ browser }) => {
+  const { context, page, errors } = await launch(browser, { pickers: true })
+  const { makeAll } = await import('./fixtures/make.mjs')
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const files = await makeAll(await mkdtemp(join(tmpdir(), 'unifc-succ-')))
+  await page.setInputFiles('input[type=file]', files.ifc5)
+  await editorButton(page).waitFor({ timeout: 30000 })
+  await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'loaded', 60000)
+  const expected = freshExpect()
+  expected.catalog = []
+  apply(expected, await edits.units(page, { length: 'cm' }))
+  await editorButton(page).click()
+  const name = (await logOf(page)).find(line => line.startsWith('picker-resolved'))?.slice('picker-resolved '.length) ?? ''
+  await eventually(async () => ((await bytesOf(page, name))?.length ?? 0) > 0, 'first file written')
+  apply(expected, await edits.catalog(page, '430'))
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'overwrite committed')
+  const problems = (await fileProblems(page, expected, 'overwrite of a project opened from a file', name)).filter(item => !/project number/.test(item))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S09: the file saved after several saves, opened again from the same dialog flow, shows what was saved
+cases.S09 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm', area: 'ft2' }))
+  apply(expected, await edits.catalog(page, '470'))
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'second save')
+  const saved = await bytesOf(page, NAME)
+  // Home, then open the file just saved (the plain file input: the same bytes the browser holds)
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click().catch(() => {})
+  page.once('dialog', dialog => void dialog.accept())
+  await sleep(400)
+  const { mkdtemp, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const path = join(await mkdtemp(join(tmpdir(), 'unifc-succ-')), 'reopened.ifc')
+  await writeFile(path, saved)
+  await eventually(async () => (await page.locator('input[type=file]').count()) > 0, 'home is showing', 10000)
+  await page.setInputFiles('input[type=file]', path)
+  await editorButton(page).waitFor({ timeout: 30000 })
+  await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'loaded', 30000)
+  const problems = []
+  await openSection(page, 'settings.title')
+  if (!(await page.getByTestId('unit-length').isVisible().catch(() => false))) await page.getByTestId('settings-units-head').click()
+  if ((await page.getByTestId('unit-length').inputValue()) !== 'cm' || (await page.getByTestId('unit-area').inputValue()) !== 'ft2') problems.push('the reopened file does not show the saved units')
+  await openSection(page, 'structure.title')
+  await page.getByTestId('structure-tab-catalog').click()
+  if ((await page.getByTestId('structure-catalog-tree-box-470').getAttribute('aria-checked')) !== 'true') problems.push('the reopened file does not show the saved catalog group')
+  if (await pending(page)) problems.push('a file just opened must not count as unsaved work')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S12 / S20 / S21 / S23: a write delayed on purpose while the person keeps editing
+cases.S20 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  // The snapshot of the second save: units cm and the catalog group 470
+  apply(expected, await edits.catalog(page, '470'))
+  const atSnapshot = structuredClone(expected)
+  await hook(page, { closeDelayMs: 2500 })
+  await editorButton(page).click()
+  await waitLog(page, 'close-start', 'the second write started')
+  // While the file is being written: another group, a field, a new level
+  apply(expected, await edits.units(page, { length: 'cm', area: 'ft2' }))
+  apply(expected, await edits.field(page, 'P-20'))
+  apply(expected, await edits.level(page, 'Dachterrasse'))
+  await eventually(async () => (await count(page, 'close-end')) >= 1 && (await page.getByTestId('save-status').count()) === 0, 'the write ended', 20000)
+  await hook(page, { closeDelayMs: 0 })
+  // The file holds the snapshot, not the later edits; the later edits are still pending
+  problems.push(...(await fileProblems(page, { ...atSnapshot, levels: [] }, 'file written during the edits (the snapshot)')))
+  if (!(await pending(page))) problems.push('edits made during the write are not pending afterwards (the unsaved-work prompt is off)')
+  if ((await page.locator('#setup-projectNumber').inputValue().catch(() => 'P-20')) !== 'P-20') problems.push('the field typed during the write was overwritten')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 3, 'next save committed')
+  problems.push(...(await fileProblems(page, expected, 'the save after the edits made during the write')))
+  if (await pending(page)) problems.push('after the next save the prompt is still on')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S24: one save in flight: a second click while the write is pending changes nothing
+cases.S24 = async ({ browser }) => {
+  const { context, page, errors } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  await edits.catalog(page, '470')
+  await hook(page, { closeDelayMs: 1800 })
+  const before = await count(page, 'createWritable')
+  await editorButton(page).click()
+  await waitLog(page, 'close-start')
+  if (!(await editorButton(page).isDisabled())) problems.push('the save button must be disabled while a save is in flight')
+  if ((await page.getByTestId('save-status').count()) !== 1) problems.push('no «saving» status is shown')
+  await editorButton(page).click({ force: true, timeout: 500 }).catch(() => {})
+  await page.getByTestId('save-as').click({ force: true, timeout: 500 }).catch(() => {})
+  await eventually(async () => (await page.getByTestId('save-status').count()) === 0, 'the save ended', 20000)
+  if ((await count(page, 'createWritable')) - before !== 1) problems.push(`clicks during the write started ${(await count(page, 'createWritable')) - before} writes instead of one`)
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S25: leaving while a write runs: the gate waits (or «leave anyway»), the write is never cancelled and its late result changes nothing
+cases.S25 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  await hook(page, { closeDelayMs: 2200 })
+  await editorButton(page).click()
+  await waitLog(page, 'close-start')
+  page.once('dialog', dialog => void dialog.accept())
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  await page.getByTestId('save-gate').waitFor({ timeout: 5000 }).catch(() => problems.push('leaving during a write did not show the gate'))
+  if ((await page.locator('input[type=file]').count()) !== 0) problems.push('the session changed while the write was running (the gate did not hold it)')
+  // «Stay» keeps the editor; then leaving again and waiting lets the gate continue by itself when the write ends
+  await page.getByTestId('save-gate-stay').click().catch(() => {})
+  if ((await page.getByTestId('save-gate').count()) !== 0) problems.push('«stay» did not close the gate')
+  page.once('dialog', dialog => void dialog.accept())
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click().catch(() => {})
+  await eventually(async () => (await page.locator('input[type=file]').count()) > 0, 'home shows after the write ended', 20000)
+  problems.push(...(await fileProblems(page, expected, 'the write of the session that was left')))
+  if ((await count(page, 'close-end')) < 2) problems.push('the write of the left session did not finish')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S25b: «leave anyway» goes home at once and the write still finishes
+cases.S25b = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  await hook(page, { closeDelayMs: 2200 })
+  await editorButton(page).click()
+  await waitLog(page, 'close-start')
+  page.once('dialog', dialog => void dialog.accept())
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  await page.getByTestId('save-gate-leave').click()
+  await eventually(async () => (await page.locator('input[type=file]').count()) > 0, 'home shows at once', 3000)
+  await eventually(async () => (await count(page, 'close-end')) >= 2, 'the write ended after the session was left', 20000)
+  problems.push(...(await fileProblems(page, expected, 'the write was not cancelled by leaving')))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S26 / S34: a write that fails (before close) with edits made meanwhile; and createWritable refused: nothing is marked saved and the retry holds everything
+cases.S34 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  await hook(page, { failCreate: true })
+  await editorButton(page).click()
+  await eventually(async () => (await page.locator('[role=alert]').count()) > 0, 'the failure is shown')
+  if (!(await pending(page))) problems.push('createWritable refused: the unsaved-work prompt is off')
+  if ((await page.locator('[role=alert]').first().innerText()).toLowerCase().includes('intact') || /unchanged|unmodified/i.test(await page.locator('[role=alert]').first().innerText())) problems.push('the message claims the previous file is intact')
+  apply(expected, await edits.field(page, 'P-34'))
+  await hook(page, { failWrite: true })
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'abort')) >= 1, 'the writer was aborted after write() failed')
+  if (!(await pending(page))) problems.push('write() refused: the unsaved-work prompt is off')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'the retry committed')
+  problems.push(...(await fileProblems(page, expected, 'retry after both failures')))
+  if (await pending(page)) problems.push('after the retry the prompt is still on')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S35: close() fails (the content may or may not be published): not saved, not blocked silently, a reopen is the way out
+for (const [variant, commitsThenFails] of [['not-published', false], ['published', true]]) {
+  cases[`S35-${variant}`] = async ({ browser }) => {
+    const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+    const problems = []
+    apply(expected, await edits.catalog(page, '470'))
+    await hook(page, { failClose: true, closeCommitsThenFails: commitsThenFails, keepStat: true })
+    await editorButton(page).click()
+    await page.getByTestId('save-notice').waitFor({ timeout: 10000 })
+    if ((await page.getByTestId('save-notice').getAttribute('data-notice')) !== 'unconfirmed') problems.push('a failed close() must say the result could not be confirmed')
+    if (!(await pending(page))) problems.push('a close() that failed marked the changes as saved')
+    // The next save is blocked (the destination is uncertain even though size and date may match) and does not write
+    const writes = await count(page, 'createWritable')
+    await editorButton(page).click()
+    await page.getByTestId('save-notice').waitFor({ timeout: 10000 })
+    if ((await page.getByTestId('save-notice').getAttribute('data-notice')) !== 'blockedUncertain') problems.push(`the save after an unknown result was not blocked (notice ${await page.getByTestId('save-notice').getAttribute('data-notice')})`)
+    if ((await count(page, 'createWritable')) !== writes) problems.push('a blocked save opened a writer')
+    // Download a copy keeps the editor's work; reopening is the way back to a valid base
+    const copy = await downloadCopy(page)
+    problems.push(...check(copy, expected, 'copy downloaded from the blocked state'))
+    page.once('dialog', dialog => void dialog.accept())
+    await page.getByTestId('save-reopen').click()
+    await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'reopened', 30000)
+    await editorButton(page).waitFor()
+    await context.close()
+    return { problems, errors, files: {} }
+  }
+}
+
+// S36: the write completed and a LATER step failed (reading the saved file back): it is a write that happened
+cases.S36 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  // After the write is committed, reading the saved file fails (the renewal of the base and the reopen of «Save as»)
+  await hook(page, { nextName: 'Elsewhere.ifc', failGetFileAfterCommit: true })
+  await page.getByTestId('save-as').click()
+  await page.getByTestId('save-notice').waitFor({ timeout: 10000 })
+  if ((await page.getByTestId('save-notice').getAttribute('data-notice')) !== 'savedNotReopened') problems.push('an error after a completed write must say «saved, but not reopened»')
+  if ((await page.getByText(message(lang, 'downloadError'), { exact: true }).count()) !== 0) problems.push('a completed write was reported as «could not be saved»')
+  problems.push(...(await fileProblems(page, expected, 'the completed write', 'Elsewhere.ifc')))
+  if (await pending(page)) problems.push('the write was completed and confirmed but the prompt is still on')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S26: a write() that fails while the person keeps editing: nothing is cleared or adopted, the edits made during the failure stay, and the retry holds everything
+cases.S26 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  await hook(page, { writeDelayMs: 2200, failWrite: true })
+  await editorButton(page).click()
+  await waitLog(page, 'createWritable')
+  apply(expected, await edits.field(page, 'P-26'))
+  apply(expected, await edits.level(page, 'Galerie'))
+  await eventually(async () => (await page.locator('[role=alert]').count()) > 0, 'the failure is shown', 15000)
+  await hook(page, { writeDelayMs: 0 })
+  if (!(await pending(page))) problems.push('after a failed write the unsaved-work prompt is off')
+  if ((await page.locator('#setup-projectNumber').inputValue().catch(() => 'P-26')) !== 'P-26') problems.push('the field typed during the failed write was overwritten')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'the retry committed', 15000)
+  problems.push(...(await fileProblems(page, expected, 'retry after a failure with edits made during it')))
+  if (await pending(page)) problems.push('after the retry the prompt is still on')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S23: a field typed while a first save is being written, and the file name chosen in the dialog becomes the project name without giving the panel back its old values
+cases.S23 = async ({ browser }) => {
+  const { context, page, errors } = await launch(browser, { pickers: true })
+  const problems = []
+  await newProject(page, 'Successive saves')
+  const expected = freshExpect()
+  apply(expected, await edits.units(page, { length: 'cm' }))
+  await hook(page, { nextName: 'Chosen name.ifc', closeDelayMs: 2200 })
+  await editorButton(page).click()
+  await waitLog(page, 'close-start')
+  apply(expected, await edits.field(page, 'P-23'))
+  await eventually(async () => (await count(page, 'close-end')) >= 1, 'the write ended', 15000)
+  await sleep(300)
+  if ((await page.locator('#setup-projectNumber').inputValue().catch(() => '')) !== 'P-23') problems.push('the field typed during the write was given back its old value')
+  if (!(await page.locator('header').first().innerText()).includes('Chosen name')) problems.push('the file name chosen in the dialog did not become the project name')
+  if (!(await pending(page))) problems.push('the field typed during the write is not pending')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S28/S30/S31: after the origin is replaced by what was written, what is on screen does not change and the 3D view is not reloaded
+cases.S28 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.units(p, { length: 'cm', area: 'ft2' }))
+  const problems = []
+  apply(expected, await edits.catalog(page, '470'))
+  await openSection(page, 'structure.title')
+  await page.getByTestId('structure-tab-catalog').click()
+  const boxes = () => page.locator('[data-testid^="structure-catalog-tree-box-"]').evaluateAll(nodes => nodes.map(node => `${node.getAttribute('data-testid')}=${node.getAttribute('aria-checked')}`).join('|'))
+  const before = await boxes()
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    if (canvas) canvas.__mark = 'same-canvas'
+  })
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'second save')
+  await sleep(500)
+  if ((await boxes()) !== before) problems.push('the catalog tree changed on screen after a save')
+  if ((await page.locator('.progress-overlay').count()) !== 0) problems.push('a loading notice appeared after a save (the model was reloaded?)')
+  if ((await page.evaluate(() => document.querySelector('canvas')?.__mark ?? null)) !== 'same-canvas') problems.push('the 3D canvas was replaced by a save')
+  await openSection(page, 'settings.title')
+  if (!(await page.getByTestId('unit-length').isVisible().catch(() => false))) await page.getByTestId('settings-units-head').click()
+  if ((await page.getByTestId('unit-length').inputValue()) !== 'cm' || (await page.getByTestId('unit-area').inputValue()) !== 'ft2') problems.push('the units shown changed after a save')
+  // A new edit after the rebase is still seen as an edit and is saved
+  apply(expected, await edits.field(page, 'P-28'))
+  if (!(await pending(page))) problems.push('an edit after a save is not pending')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 3, 'third save')
+  problems.push(...(await fileProblems(page, expected, 'edit after the origin was replaced')))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S30: Structure after the origin is replaced: the same nodes, in the same state, and the level added before the save is still there
+cases.S30 = async ({ browser }) => {
+  const { context, page, errors, expected } = await withFirstSave(browser, p => edits.level(p, 'Galerie'))
+  const problems = []
+  await openSection(page, 'structure.title')
+  const nodes = () => page.locator('[data-testid^="structure-node-"]').evaluateAll(list => list.map(node => `${node.getAttribute('data-testid')}:${node.getAttribute('aria-expanded') ?? ''}:${(node.textContent ?? '').trim().slice(0, 40)}`))
+  const before = await nodes()
+  if (before.length === 0) problems.push('no structure nodes were found to compare')
+  apply(expected, await edits.units(page, { length: 'cm' }))
+  await openSection(page, 'structure.title')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'second save')
+  await sleep(500)
+  const after = await nodes()
+  if (JSON.stringify(after) !== JSON.stringify(before)) problems.push(`the structure changed after a save: before ${before.length} nodes, after ${after.length}`)
+  if (!(await page.locator('body').innerText()).includes('Galerie')) problems.push('the level added before the save is not on screen after it')
+  problems.push(...(await fileProblems(page, expected, 'after a structure edit and a save')))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S33 (E2E): the session that was left is still writing the file; the next session tries to save onto the SAME file: it waits, is blocked, nothing is overwritten,
+// its editable work stays, a copy can be downloaded, and after reopening the file its save keeps BOTH sessions' changes
+cases.S33 = async ({ browser }) => {
+  const { context, page, errors } = await launch(browser, { pickers: true })
+  const problems = []
+  // Session A: a new project, units cm, saved with a close() that takes a while
+  await newProject(page, 'Successive saves')
+  const expectedA = freshExpect()
+  apply(expectedA, await edits.units(page, { length: 'cm' }))
+  // Long enough for session B to be created and to try to save while A's close() is still pending
+  await hook(page, { closeDelayMs: 14000 })
+  await editorButton(page).click()
+  await waitLog(page, 'close-start')
+  await hook(page, { closeDelayMs: 0 })
+  page.once('dialog', dialog => void dialog.accept())
+  await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+  await page.getByTestId('save-gate-leave').click()
+  await eventually(async () => (await page.locator('input[type=file]').count()) > 0, 'home shows', 5000)
+  // Session B: another project, edited, saved onto the SAME file (the dialog picks it) while A's close() is still pending
+  await hook(page, { nextName: NAME })
+  await newProject(page, 'Another project', { leaveAnyway: true })
+  const expectedB = freshExpect()
+  apply(expectedB, await edits.units(page, { area: 'ft2' }))
+  await editorButton(page).click()
+  await page.getByTestId('save-status').waitFor({ timeout: 5000 })
+  if ((await count(page, 'close-end')) >= 1) problems.push('the scenario did not hold: A had already finished when B saved')
+  await eventually(async () => (await page.getByTestId('save-status').innerText()) === message(lang, 'save.waitingOther'), 'B shows that it waits for the other write', 4000).catch(() => problems.push('B did not show «waiting for another save to this file»'))
+  await eventually(async () => (await count(page, 'close-end')) >= 1, 'A finished', 30000)
+  await page.getByTestId('save-notice').waitFor({ timeout: 15000 })
+  const notice = await page.getByTestId('save-notice').getAttribute('data-notice')
+  if (notice !== 'blockedKnown') problems.push(`B should have been blocked (blockedKnown), the screen says ${notice}`)
+  // Nothing of B was written: the file is A's
+  const first = await bytesOf(page, NAME)
+  problems.push(...check(first, expectedA, 'file after B was blocked (must be A\'s)'))
+  if (readUnits(first).area !== 'm2') problems.push('B\'s units reached the file: B overwrote A')
+  if ((await count(page, 'createWritable')) !== 1) problems.push(`more than one writer was opened (${await count(page, 'createWritable')}): B wrote`)
+  // B's work is still there
+  if (!(await pending(page))) problems.push('B\'s unsaved work is no longer pending after being blocked')
+  const copy = await downloadCopy(page)
+  problems.push(...check(copy, expectedB, 'copy downloaded by B'))
+  // B reopens the file (a valid base), repeats its change and saves: both sessions' changes are in the file
+  page.once('dialog', dialog => void dialog.accept())
+  await page.getByTestId('save-reopen').click({ timeout: 5000 }).catch(() => problems.push('no «reopen» action was offered'))
+  await eventually(async () => (await page.locator('.progress-overlay').count()) === 0, 'reopened', 30000).catch(() => {})
+  await editorButton(page).waitFor({ timeout: 30000 })
+  const both = { ...expectedA, units: { ...expectedA.units, area: 'ft2' } }
+  await edits.units(page, { area: 'ft2' })
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'the reopened session saved', 20000).catch(async () => problems.push(`the reopened session did not save: notice=${await page.getByTestId('save-notice').getAttribute('data-notice').catch(() => 'none')} log=${JSON.stringify((await logOf(page)).slice(-8))}`))
+  problems.push(...check(await bytesOf(page, NAME), both, 'after B reopened and saved: A and B changes'))
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S38: a selector that stays open: a second click is ignored; changing session invalidates the pending save; a late selector (accepting, cancelling or FAILING) writes
+// nothing, downloads nothing and touches nothing of the new session
+for (const outcome of ['accept', 'abort', 'fail']) {
+  cases[`S38-${outcome}`] = async ({ browser }) => {
+    const { context, page, errors } = await launch(browser, { pickers: true })
+    const problems = []
+    const downloads = []
+    page.on('download', item => downloads.push(item.suggestedFilename()))
+    await newProject(page, 'Successive saves')
+    await edits.units(page, { length: 'cm' })
+    await hook(page, { pickDelayMs: 1800, ...(outcome === 'abort' ? { pickAbort: true } : outcome === 'fail' ? { pickFails: true } : {}) })
+    await editorButton(page).click()
+    await waitLog(page, 'picker-open')
+    if (!(await editorButton(page).isDisabled())) problems.push('the save button must be disabled while the selector is open')
+    await editorButton(page).click({ force: true, timeout: 400 }).catch(() => {})
+    if ((await count(page, 'picker-open')) !== 1) problems.push('a second click opened a second selector')
+    // Change of session while the selector is open: back home, a different project
+    page.once('dialog', dialog => void dialog.accept())
+    await page.getByRole('button', { name: message(lang, 'backHome') }).click()
+    await page.getByTestId('save-gate').waitFor({ timeout: 1500 }).then(() => problems.push('the gate must not hold the session while only a selector is open (nothing is being written)')).catch(() => {})
+    await eventually(async () => (await page.locator('input[type=file]').count()) > 0, 'home shows', 5000)
+    await newProject(page, 'Second session')
+    await edits.catalog(page, '470')
+    const writtenBefore = await page.evaluate(() => window.__files.size)
+    await sleep(2600)
+    // The late selector wrote nothing, downloaded nothing and left the new session alone
+    if ((await count(page, 'createWritable')) !== 0) problems.push('a selector of an abandoned session started a write')
+    if ((await page.evaluate(() => window.__files.size)) !== writtenBefore && outcome !== 'accept') problems.push('files changed')
+    if (downloads.length > 0) problems.push(`an abandoned session downloaded ${downloads.join(', ')}`)
+    if (!(await pending(page))) problems.push('the new session lost its pending state')
+    if ((await page.getByTestId('save-notice').count()) + (await page.locator('[role=alert]').count()) > 0) problems.push('the new session shows a message of the old save')
+    await context.close()
+    return { problems, errors, files: {} }
+  }
+}
+
+// S38 (current session): accepting writes, cancelling frees the save, failing falls back to a download as before
+cases['S38-current'] = async ({ browser }) => {
+  const { context, page, errors } = await launch(browser, { pickers: true })
+  const problems = []
+  const downloads = []
+  page.on('download', item => downloads.push(item.suggestedFilename()))
+  await newProject(page, 'Successive saves')
+  await edits.units(page, { length: 'cm' })
+  await hook(page, { pickAbort: true, pickDelayMs: 200 })
+  await editorButton(page).click()
+  await eventually(async () => !(await editorButton(page).isDisabled()), 'cancelling the dialog frees the save', 5000)
+  if ((await count(page, 'createWritable')) !== 0) problems.push('cancelling the dialog wrote something')
+  await hook(page, { pickAbort: false, pickFails: true })
+  await editorButton(page).click()
+  await eventually(async () => downloads.length > 0, 'a failing dialog falls back to a download in the current session', 8000)
+  await hook(page, { pickFails: false, pickDelayMs: 0 })
+  // The download saved what there was; a new edit is something to save with the dialog
+  await edits.catalog(page, '470')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 1, 'accepting writes', 8000)
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
+// S12: the unsaved-work prompt through a whole sequence matches what the editor holds
+cases.S12 = async ({ browser }) => {
+  const { context, page, errors } = await launch(browser, { pickers: true })
+  const problems = []
+  await newProject(page, 'Successive saves')
+  const want = async (expected, label) => {
+    if ((await pending(page)) !== expected) problems.push(`${label}: the unsaved-work prompt is ${!expected}, expected ${expected}`)
+  }
+  await want(true, 'a new project is unsaved work')
+  await edits.units(page, { length: 'cm' })
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 1, 'first save')
+  await sleep(300)
+  await want(false, 'after the first save')
+  await edits.catalog(page, '470')
+  await want(true, 'after an edit')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 2, 'second save')
+  await sleep(300)
+  await want(false, 'after the second save')
+  await edits.level(page, 'Galerie')
+  await want(true, 'after a level was added')
+  await editorButton(page).click()
+  await eventually(async () => (await count(page, 'committed')) >= 3, 'third save')
+  await sleep(300)
+  await want(false, 'after saving the level')
+  await context.close()
+  return { problems, errors, files: {} }
+}
+
 // ---- runner ---------------------------------------------------------------------------------------------------------------------------------------------
 export { cases, check, apply, freshExpect, edits, launch, newProject, openSection, download, installFakes, bytesOf, logOf, pending, editorButton, sleep, sha, lang, url, out }
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('successive-saves.mjs')) {
-  const names = Object.keys(cases).filter(name => !wanted || wanted.some(item => name === item || name.startsWith(`${item}-`)))
+  const names = Object.keys(cases).filter(name => !wanted || wanted.some(item => name.toUpperCase() === item || name.toUpperCase().startsWith(`${item}-`)))
   if (names.length === 0) {
     console.error(`successive-saves: no case matches ${wanted?.join(',')}`)
     process.exit(2)
@@ -364,7 +881,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
     try {
       result = await cases[name]({ browser })
     } catch (error) {
-      result = { problems: [`threw: ${String(error.message ?? error).split('\n')[0]}`], errors: [], files: {} }
+      result = { problems: [`threw: ${String(error.message ?? error).split('\n').slice(0, args.includes('--verbose') ? 14 : 1).join(' | ')}`], errors: [], files: {} }
     }
     const problems = [...result.problems, ...result.errors.map(item => `console error: ${item}`)]
     console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'}  ${name}`)

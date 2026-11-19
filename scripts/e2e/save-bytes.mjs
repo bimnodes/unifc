@@ -21,6 +21,9 @@ const url = option('--url', 'http://localhost:5173')
 const lang = option('--lang', 'en')
 const seed = Number(option('--seed', '20261119'))
 const out = option('--out', null)
+// A real browser's file handle reports a modification date that does not change between two reads and has isSameEntry(): the fake does the same with --realistic-handles (the
+// save coordinator of P1-04f-1b needs both). Without the flag the fake keeps its f-1 behaviour (a fresh date on every read, no isSameEntry), so the f-1 runs stay reproducible.
+const stableStat = args.includes('--realistic-handles')
 if (!out) {
   console.error('save-bytes: --out <folder> is required')
   process.exit(2)
@@ -63,10 +66,11 @@ const fakeSavePickers = () => {
   window.__failNextWrite = false
   const handleFor = name => {
     let last = new Uint8Array(0)
-    return {
+    let stat = Date.now()
+    const handle = {
       kind: 'file',
       name,
-      getFile: async () => new File([last], name),
+      getFile: async () => new File([last], name, window.__stableStat ? { lastModified: stat } : {}),
       createWritable: async () => {
         if (window.__failNextWrite) {
           window.__failNextWrite = false
@@ -83,11 +87,14 @@ const fakeSavePickers = () => {
               last.set(chunk, at)
               at += chunk.length
             }
+            stat = Date.now()
             window.__writes.push({ name, bytes: Array.from(last) })
           },
         }
       },
     }
+    if (window.__stableStat) handle.isSameEntry = async other => other?.name === name
+    return handle
   }
   window.showSaveFilePicker = async options => handleFor(window.__nextName ?? options.suggestedName ?? 'saved.ifc')
   window.showOpenFilePicker = async () => {
@@ -209,6 +216,7 @@ async function main() {
     await context.addInitScript(language => localStorage.setItem('unifc.language', language), lang)
     await context.addInitScript(fixEnvironment, { seed })
     await context.addInitScript(fakeSavePickers)
+    if (stableStat) await context.addInitScript(() => (window.__stableStat = true))
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', error => errors.push(String(error).slice(0, 300)))

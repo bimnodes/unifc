@@ -182,6 +182,11 @@ test('S14/S15 · idempotencia y GlobalId: sin cambios entre guardados no crecen 
     assert.deepEqual(psetIds(last), psetIds(first), 'units/views property sets must keep their GlobalIds')
     assert.equal(readProjectId(last), readProjectId(BASE), 'IfcProject GlobalId')
   }
+  // The GlobalIds of everything that is NOT one of the property sets or catalog groups a save writes (project, site, building, storeys and any other element) never change
+  const own = /=(IFCPROPERTYSET|IFCPROPERTYSINGLEVALUE|IFCRELDEFINESBYPROPERTIES|IFCGROUP|IFCRELASSIGNSTOGROUP)\(/
+  const modelGuids = (bytes: Uint8Array) => decodeBytes(bytes).split('\n').filter(line => /^#\d+=IFC/.test(line) && !own.test(line)).map(line => /\('([^']{22})'/.exec(line)?.[1]).filter(Boolean).sort()
+  assert.ok(modelGuids(BASE).length > 3, 'the fixture has model entities with a GlobalId')
+  assert.deepEqual(modelGuids(last), modelGuids(BASE), 'no GlobalId of the model changed after 13 saves')
   oracle(last, editor, 'after 13 saves')
 })
 

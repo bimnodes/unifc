@@ -1,0 +1,1497 @@
+[
+  {
+    "requestedMiB": 1,
+    "variants": {
+      "base": {
+        "sourceMiB": 3.9,
+        "finalMiB": 3.9,
+        "peakExtraMiB": [
+          84.69921875,
+          93.14453125,
+          92.7578125
+        ],
+        "peakFirstSaveExtraMiB": [
+          45.69921875,
+          46.14453125,
+          45.7578125
+        ],
+        "retainedAfter1MiB": [
+          0.5296554565429688,
+          0.5295944213867188,
+          0.5296554565429688
+        ],
+        "retainedAfterNMiB": [
+          0.6822891235351562,
+          0.6821441650390625,
+          0.6822509765625
+        ],
+        "msPerSave": [
+          42,
+          41,
+          41
+        ],
+        "msFirst": [
+          55,
+          55,
+          53
+        ],
+        "raw": [
+          {
+            "variant": "base",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              55,
+              42,
+              45,
+              38,
+              42
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              125,
+              143,
+              159,
+              163
+            ],
+            "baseline": {
+              "rssMiB": 78.30078125,
+              "heapMiB": 8.943099975585938,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 96.82421875,
+              "heapMiB": 9.466896057128906,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "retainedAfterN": {
+              "rssMiB": 108.25,
+              "heapMiB": 9.619529724121094,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "peakRssMiB": 163
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              55,
+              41,
+              44,
+              39,
+              37
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              124,
+              144,
+              159,
+              171
+            ],
+            "baseline": {
+              "rssMiB": 77.85546875,
+              "heapMiB": 8.943161010742188,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 96.8515625,
+              "heapMiB": 9.466896057128906,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "retainedAfterN": {
+              "rssMiB": 108.921875,
+              "heapMiB": 9.61944580078125,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "peakRssMiB": 171
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              53,
+              41,
+              45,
+              40,
+              37
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              125,
+              143,
+              159,
+              171
+            ],
+            "baseline": {
+              "rssMiB": 78.2421875,
+              "heapMiB": 8.943099975585938,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 96.8828125,
+              "heapMiB": 9.466896057128906,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "retainedAfterN": {
+              "rssMiB": 108.625,
+              "heapMiB": 9.619491577148438,
+              "arrayBuffersMiB": 4.022955894470215
+            },
+            "peakRssMiB": 171
+          }
+        ]
+      },
+      "fixed": {
+        "sourceMiB": 3.9,
+        "finalMiB": 3.9,
+        "peakExtraMiB": [
+          126.58984375,
+          126.515625,
+          130.99609375
+        ],
+        "peakFirstSaveExtraMiB": [
+          45.58984375,
+          45.515625,
+          45.99609375
+        ],
+        "retainedAfter1MiB": [
+          4.419687271118164,
+          4.419687271118164,
+          4.419755935668945
+        ],
+        "retainedAfterNMiB": [
+          4.557943344116211,
+          4.55787467956543,
+          4.557943344116211
+        ],
+        "msPerSave": [
+          49,
+          49,
+          49
+        ],
+        "msFirst": [
+          54,
+          54,
+          57
+        ],
+        "raw": [
+          {
+            "variant": "fixed",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              54,
+              49,
+              47,
+              77,
+              47
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              133,
+              163,
+              176,
+              205
+            ],
+            "baseline": {
+              "rssMiB": 78.41015625,
+              "heapMiB": 8.943161010742188,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 100.98828125,
+              "heapMiB": 9.470230102539062,
+              "arrayBuffersMiB": 7.909714698791504
+            },
+            "retainedAfterN": {
+              "rssMiB": 127.1015625,
+              "heapMiB": 9.607307434082031,
+              "arrayBuffersMiB": 7.910893440246582
+            },
+            "peakRssMiB": 205
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              54,
+              49,
+              46,
+              79,
+              46
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              133,
+              163,
+              179,
+              205
+            ],
+            "baseline": {
+              "rssMiB": 78.484375,
+              "heapMiB": 8.943161010742188,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 100.8359375,
+              "heapMiB": 9.470230102539062,
+              "arrayBuffersMiB": 7.909714698791504
+            },
+            "retainedAfterN": {
+              "rssMiB": 126.3515625,
+              "heapMiB": 9.60723876953125,
+              "arrayBuffersMiB": 7.910893440246582
+            },
+            "peakRssMiB": 205
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 1,
+            "sourceMiB": 3.9,
+            "saves": 5,
+            "finalMiB": 3.9,
+            "msPerSave": [
+              57,
+              49,
+              47,
+              77,
+              46
+            ],
+            "peakAfterSaveMiB": [
+              124,
+              133,
+              167,
+              180,
+              209
+            ],
+            "baseline": {
+              "rssMiB": 78.00390625,
+              "heapMiB": 8.943183898925781,
+              "arrayBuffersMiB": 4.017096519470215
+            },
+            "retainedAfter1": {
+              "rssMiB": 101.0703125,
+              "heapMiB": 9.470321655273438,
+              "arrayBuffersMiB": 7.909714698791504
+            },
+            "retainedAfterN": {
+              "rssMiB": 127.07421875,
+              "heapMiB": 9.607330322265625,
+              "arrayBuffersMiB": 7.910893440246582
+            },
+            "peakRssMiB": 209
+          }
+        ]
+      }
+    }
+  },
+  {
+    "requestedMiB": 10,
+    "variants": {
+      "base": {
+        "sourceMiB": 12.1,
+        "finalMiB": 12.1,
+        "peakExtraMiB": [
+          146.3125,
+          134.109375,
+          133.7890625
+        ],
+        "peakFirstSaveExtraMiB": [
+          69.3125,
+          68.109375,
+          79.7890625
+        ],
+        "retainedAfter1MiB": [
+          0.5257034301757812,
+          0.5254592895507812,
+          0.5254592895507812
+        ],
+        "retainedAfterNMiB": [
+          -3.7659988403320312,
+          -3.7659988403320312,
+          -3.7393341064453125
+        ],
+        "msPerSave": [
+          123,
+          123,
+          121
+        ],
+        "msFirst": [
+          132,
+          132,
+          133
+        ],
+        "raw": [
+          {
+            "variant": "base",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              132,
+              109,
+              130,
+              123,
+              108
+            ],
+            "peakAfterSaveMiB": [
+              163,
+              175,
+              215,
+              240,
+              240
+            ],
+            "baseline": {
+              "rssMiB": 93.6875,
+              "heapMiB": 8.958564758300781,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 114.60546875,
+              "heapMiB": 9.478408813476562,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 142.65234375,
+              "heapMiB": 5.18670654296875,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "peakRssMiB": 240
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              132,
+              112,
+              126,
+              123,
+              105
+            ],
+            "peakAfterSaveMiB": [
+              162,
+              174,
+              203,
+              227,
+              228
+            ],
+            "baseline": {
+              "rssMiB": 93.890625,
+              "heapMiB": 8.958656311035156,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 113.33203125,
+              "heapMiB": 9.478256225585938,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 142.54296875,
+              "heapMiB": 5.186798095703125,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "peakRssMiB": 228
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              133,
+              109,
+              127,
+              121,
+              109
+            ],
+            "peakAfterSaveMiB": [
+              174,
+              174,
+              203,
+              227,
+              228
+            ],
+            "baseline": {
+              "rssMiB": 94.2109375,
+              "heapMiB": 8.958656311035156,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 113.24609375,
+              "heapMiB": 9.478256225585938,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 142.6328125,
+              "heapMiB": 5.213462829589844,
+              "arrayBuffersMiB": 12.262701988220215
+            },
+            "peakRssMiB": 228
+          }
+        ]
+      },
+      "fixed": {
+        "sourceMiB": 12.1,
+        "finalMiB": 12.1,
+        "peakExtraMiB": [
+          356.59765625,
+          356.5234375,
+          355.8828125
+        ],
+        "peakFirstSaveExtraMiB": [
+          79.59765625,
+          81.5234375,
+          80.8828125
+        ],
+        "retainedAfter1MiB": [
+          12.655237197875977,
+          12.655298233032227,
+          12.655618667602539
+        ],
+        "retainedAfterNMiB": [
+          8.424459457397461,
+          8.424520492553711,
+          8.421194076538086
+        ],
+        "msPerSave": [
+          145,
+          147,
+          145
+        ],
+        "msFirst": [
+          131,
+          136,
+          137
+        ],
+        "raw": [
+          {
+            "variant": "fixed",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              131,
+              132,
+              148,
+              229,
+              145
+            ],
+            "peakAfterSaveMiB": [
+              173,
+              242,
+              279,
+              389,
+              450
+            ],
+            "baseline": {
+              "rssMiB": 93.40234375,
+              "heapMiB": 8.958625793457031,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 124.4375,
+              "heapMiB": 9.481498718261719,
+              "arrayBuffersMiB": 24.389206886291504
+            },
+            "retainedAfterN": {
+              "rssMiB": 219.43359375,
+              "heapMiB": 5.249542236328125,
+              "arrayBuffersMiB": 24.390385627746582
+            },
+            "peakRssMiB": 450
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              136,
+              131,
+              147,
+              227,
+              147
+            ],
+            "peakAfterSaveMiB": [
+              175,
+              243,
+              279,
+              389,
+              450
+            ],
+            "baseline": {
+              "rssMiB": 93.4765625,
+              "heapMiB": 8.958564758300781,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 125.890625,
+              "heapMiB": 9.481498718261719,
+              "arrayBuffersMiB": 24.389206886291504
+            },
+            "retainedAfterN": {
+              "rssMiB": 219.4140625,
+              "heapMiB": 5.249542236328125,
+              "arrayBuffersMiB": 24.390385627746582
+            },
+            "peakRssMiB": 450
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 10,
+            "sourceMiB": 12.1,
+            "saves": 5,
+            "finalMiB": 12.1,
+            "msPerSave": [
+              137,
+              129,
+              149,
+              229,
+              145
+            ],
+            "peakAfterSaveMiB": [
+              175,
+              242,
+              291,
+              401,
+              450
+            ],
+            "baseline": {
+              "rssMiB": 94.1171875,
+              "heapMiB": 8.959007263183594,
+              "arrayBuffersMiB": 12.256842613220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 126.328125,
+              "heapMiB": 9.482261657714844,
+              "arrayBuffersMiB": 24.389206886291504
+            },
+            "retainedAfterN": {
+              "rssMiB": 219.63671875,
+              "heapMiB": 5.2466583251953125,
+              "arrayBuffersMiB": 24.390385627746582
+            },
+            "peakRssMiB": 450
+          }
+        ]
+      }
+    }
+  },
+  {
+    "requestedMiB": 50,
+    "variants": {
+      "base": {
+        "sourceMiB": 52.4,
+        "finalMiB": 52.4,
+        "peakExtraMiB": [
+          467.234375,
+          466.6015625,
+          467.359375
+        ],
+        "peakFirstSaveExtraMiB": [
+          300.234375,
+          417.6015625,
+          414.359375
+        ],
+        "retainedAfter1MiB": [
+          -3.8075180053710938,
+          -3.8082122802734375,
+          -3.8191146850585938
+        ],
+        "retainedAfterNMiB": [
+          -3.8525466918945312,
+          -3.8524551391601562,
+          -3.8514938354492188
+        ],
+        "msPerSave": [
+          519,
+          519,
+          514
+        ],
+        "msFirst": [
+          525,
+          530,
+          543
+        ],
+        "raw": [
+          {
+            "variant": "base",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              525,
+              461,
+              522,
+              519,
+              455
+            ],
+            "peakAfterSaveMiB": [
+              448,
+              510,
+              615,
+              615,
+              615
+            ],
+            "baseline": {
+              "rssMiB": 147.765625,
+              "heapMiB": 8.959159851074219,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 181.94921875,
+              "heapMiB": 5.145782470703125,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 247.47265625,
+              "heapMiB": 5.1007537841796875,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "peakRssMiB": 615
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              530,
+              454,
+              519,
+              528,
+              458
+            ],
+            "peakAfterSaveMiB": [
+              565,
+              565,
+              614,
+              614,
+              614
+            ],
+            "baseline": {
+              "rssMiB": 147.3984375,
+              "heapMiB": 8.958732604980469,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 246.67578125,
+              "heapMiB": 5.144660949707031,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 247.4921875,
+              "heapMiB": 5.1004180908203125,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "peakRssMiB": 614
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              543,
+              457,
+              514,
+              521,
+              459
+            ],
+            "peakAfterSaveMiB": [
+              562,
+              562,
+              615,
+              615,
+              615
+            ],
+            "baseline": {
+              "rssMiB": 147.640625,
+              "heapMiB": 8.959075927734375,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 247.17578125,
+              "heapMiB": 5.134101867675781,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "retainedAfterN": {
+              "rssMiB": 248.0859375,
+              "heapMiB": 5.101722717285156,
+              "arrayBuffersMiB": 52.545905113220215
+            },
+            "peakRssMiB": 615
+          }
+        ]
+      },
+      "fixed": {
+        "sourceMiB": 52.4,
+        "finalMiB": 52.4,
+        "peakExtraMiB": [
+          939.34765625,
+          938.390625,
+          938.54296875
+        ],
+        "peakFirstSaveExtraMiB": [
+          300.34765625,
+          300.390625,
+          414.54296875
+        ],
+        "retainedAfter1MiB": [
+          52.93899726867676,
+          52.93899726867676,
+          48.593698501586914
+        ],
+        "retainedAfterNMiB": [
+          48.567060470581055,
+          48.567060470581055,
+          48.57612419128418
+        ],
+        "msPerSave": [
+          600,
+          598,
+          592
+        ],
+        "msFirst": [
+          529,
+          534,
+          533
+        ],
+        "raw": [
+          {
+            "variant": "fixed",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              529,
+              530,
+              600,
+              945,
+              619
+            ],
+            "peakAfterSaveMiB": [
+              448,
+              562,
+              719,
+              929,
+              1087
+            ],
+            "baseline": {
+              "rssMiB": 147.65234375,
+              "heapMiB": 8.959007263183594,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 238.24609375,
+              "heapMiB": 9.482437133789062,
+              "arrayBuffersMiB": 104.9556131362915
+            },
+            "retainedAfterN": {
+              "rssMiB": 299.828125,
+              "heapMiB": 5.109321594238281,
+              "arrayBuffersMiB": 104.95679187774658
+            },
+            "peakRssMiB": 1087
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              534,
+              525,
+              598,
+              951,
+              613
+            ],
+            "peakAfterSaveMiB": [
+              448,
+              562,
+              720,
+              930,
+              1086
+            ],
+            "baseline": {
+              "rssMiB": 147.609375,
+              "heapMiB": 8.959075927734375,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 238.14453125,
+              "heapMiB": 9.482505798339844,
+              "arrayBuffersMiB": 104.9556131362915
+            },
+            "retainedAfterN": {
+              "rssMiB": 300.09765625,
+              "heapMiB": 5.1093902587890625,
+              "arrayBuffersMiB": 104.95679187774658
+            },
+            "peakRssMiB": 1086
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 50,
+            "sourceMiB": 52.4,
+            "saves": 5,
+            "finalMiB": 52.4,
+            "msPerSave": [
+              533,
+              521,
+              592,
+              954,
+              614
+            ],
+            "peakAfterSaveMiB": [
+              562,
+              667,
+              720,
+              929,
+              1086
+            ],
+            "baseline": {
+              "rssMiB": 147.45703125,
+              "heapMiB": 8.958702087402344,
+              "arrayBuffersMiB": 52.540045738220215
+            },
+            "retainedAfter1": {
+              "rssMiB": 299.609375,
+              "heapMiB": 5.136833190917969,
+              "arrayBuffersMiB": 104.9556131362915
+            },
+            "retainedAfterN": {
+              "rssMiB": 299.765625,
+              "heapMiB": 5.118080139160156,
+              "arrayBuffersMiB": 104.95679187774658
+            },
+            "peakRssMiB": 1086
+          }
+        ]
+      }
+    }
+  },
+  {
+    "requestedMiB": 100,
+    "variants": {
+      "base": {
+        "sourceMiB": 102.8,
+        "finalMiB": 102.8,
+        "peakExtraMiB": [
+          909.0859375,
+          909.36328125,
+          909.99609375
+        ],
+        "peakFirstSaveExtraMiB": [
+          703.0859375,
+          703.36328125,
+          702.99609375
+        ],
+        "retainedAfter1MiB": [
+          0.521209716796875,
+          -3.8199844360351562,
+          -3.8199234008789062
+        ],
+        "retainedAfterNMiB": [
+          0.48290252685546875,
+          -3.8612899780273438,
+          -3.8612289428710938
+        ],
+        "msPerSave": [
+          1014,
+          1020,
+          1025
+        ],
+        "msFirst": [
+          1021,
+          1029,
+          1025
+        ],
+        "raw": [
+          {
+            "variant": "base",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1021,
+              883,
+              1026,
+              1014,
+              885
+            ],
+            "peakAfterSaveMiB": [
+              915,
+              915,
+              1121,
+              1121,
+              1121
+            ],
+            "baseline": {
+              "rssMiB": 211.9140625,
+              "heapMiB": 4.615318298339844,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 298.2890625,
+              "heapMiB": 5.130668640136719,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "retainedAfterN": {
+              "rssMiB": 298.2109375,
+              "heapMiB": 5.0923614501953125,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "peakRssMiB": 1121
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1029,
+              885,
+              1023,
+              1020,
+              894
+            ],
+            "peakAfterSaveMiB": [
+              914,
+              914,
+              1120,
+              1120,
+              1120
+            ],
+            "baseline": {
+              "rssMiB": 210.63671875,
+              "heapMiB": 8.959823608398438,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 297.45703125,
+              "heapMiB": 5.133979797363281,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "retainedAfterN": {
+              "rssMiB": 297.78125,
+              "heapMiB": 5.092674255371094,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "peakRssMiB": 1120
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1025,
+              890,
+              1055,
+              1065,
+              899
+            ],
+            "peakAfterSaveMiB": [
+              914,
+              915,
+              1120,
+              1121,
+              1121
+            ],
+            "baseline": {
+              "rssMiB": 211.00390625,
+              "heapMiB": 8.959762573242188,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 297.7265625,
+              "heapMiB": 5.133979797363281,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "retainedAfterN": {
+              "rssMiB": 297.96875,
+              "heapMiB": 5.092674255371094,
+              "arrayBuffersMiB": 102.89990901947021
+            },
+            "peakRssMiB": 1121
+          }
+        ]
+      },
+      "fixed": {
+        "sourceMiB": 102.8,
+        "finalMiB": 102.8,
+        "peakExtraMiB": [
+          1524.640625,
+          1525.21875,
+          1526.1796875
+        ],
+        "peakFirstSaveExtraMiB": [
+          702.640625,
+          702.21875,
+          703.1796875
+        ],
+        "retainedAfter1MiB": [
+          98.94712257385254,
+          98.94719123840332,
+          98.94706153869629
+        ],
+        "retainedAfterNMiB": [
+          98.91862297058105,
+          98.91818809509277,
+          98.9185619354248
+        ],
+        "msPerSave": [
+          1157,
+          1154,
+          1151
+        ],
+        "msFirst": [
+          1027,
+          1019,
+          1020
+        ],
+        "raw": [
+          {
+            "variant": "fixed",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1027,
+              1026,
+              1157,
+              1866,
+              1163
+            ],
+            "peakAfterSaveMiB": [
+              914,
+              1017,
+              1428,
+              1736,
+              1736
+            ],
+            "baseline": {
+              "rssMiB": 211.359375,
+              "heapMiB": 8.959762573242188,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 400.6328125,
+              "heapMiB": 5.1373138427734375,
+              "arrayBuffersMiB": 205.6636209487915
+            },
+            "retainedAfterN": {
+              "rssMiB": 400.8671875,
+              "heapMiB": 5.107635498046875,
+              "arrayBuffersMiB": 205.66479969024658
+            },
+            "peakRssMiB": 1736
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1019,
+              1019,
+              1154,
+              1862,
+              1190
+            ],
+            "peakAfterSaveMiB": [
+              914,
+              1018,
+              1429,
+              1737,
+              1737
+            ],
+            "baseline": {
+              "rssMiB": 211.78125,
+              "heapMiB": 8.959854125976562,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 400.70703125,
+              "heapMiB": 5.137474060058594,
+              "arrayBuffersMiB": 205.6636209487915
+            },
+            "retainedAfterN": {
+              "rssMiB": 401.51171875,
+              "heapMiB": 5.107292175292969,
+              "arrayBuffersMiB": 205.66479969024658
+            },
+            "peakRssMiB": 1737
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 100,
+            "sourceMiB": 102.8,
+            "saves": 5,
+            "finalMiB": 102.8,
+            "msPerSave": [
+              1020,
+              1021,
+              1151,
+              1865,
+              1189
+            ],
+            "peakAfterSaveMiB": [
+              914,
+              1017,
+              1428,
+              1737,
+              1737
+            ],
+            "baseline": {
+              "rssMiB": 210.8203125,
+              "heapMiB": 8.959823608398438,
+              "arrayBuffersMiB": 102.89404964447021
+            },
+            "retainedAfter1": {
+              "rssMiB": 400.42578125,
+              "heapMiB": 5.1373138427734375,
+              "arrayBuffersMiB": 205.6636209487915
+            },
+            "retainedAfterN": {
+              "rssMiB": 400.98828125,
+              "heapMiB": 5.107635498046875,
+              "arrayBuffersMiB": 205.66479969024658
+            },
+            "peakRssMiB": 1737
+          }
+        ]
+      }
+    }
+  },
+  {
+    "requestedMiB": 200,
+    "variants": {
+      "base": {
+        "sourceMiB": 202.6,
+        "finalMiB": 202.6,
+        "peakExtraMiB": [
+          1491.83984375,
+          1491.9296875,
+          1493.296875
+        ],
+        "peakFirstSaveExtraMiB": [
+          1288.83984375,
+          1288.9296875,
+          1289.296875
+        ],
+        "retainedAfter1MiB": [
+          -3.82635498046875,
+          -3.826416015625,
+          -3.8252334594726562
+        ],
+        "retainedAfterNMiB": [
+          -3.8584365844726562,
+          -3.8585433959960938,
+          -3.8575820922851562
+        ],
+        "msPerSave": [
+          1946,
+          1945,
+          1953
+        ],
+        "msFirst": [
+          1964,
+          1945,
+          1969
+        ],
+        "raw": [
+          {
+            "variant": "base",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1964,
+              1744,
+              1994,
+              1946,
+              1762
+            ],
+            "peakAfterSaveMiB": [
+              1613,
+              1613,
+              1816,
+              1816,
+              1816
+            ],
+            "baseline": {
+              "rssMiB": 324.16015625,
+              "heapMiB": 8.968421936035156,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 397.6875,
+              "heapMiB": 5.136207580566406,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "retainedAfterN": {
+              "rssMiB": 398.5078125,
+              "heapMiB": 5.1041259765625,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "peakRssMiB": 1816
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1945,
+              1705,
+              2016,
+              1967,
+              1721
+            ],
+            "peakAfterSaveMiB": [
+              1612,
+              1612,
+              1815,
+              1815,
+              1815
+            ],
+            "baseline": {
+              "rssMiB": 323.0703125,
+              "heapMiB": 8.968482971191406,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 397.01953125,
+              "heapMiB": 5.136207580566406,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "retainedAfterN": {
+              "rssMiB": 397.1640625,
+              "heapMiB": 5.1040802001953125,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "peakRssMiB": 1815
+          },
+          {
+            "variant": "base",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1969,
+              1724,
+              1974,
+              1953,
+              1770
+            ],
+            "peakAfterSaveMiB": [
+              1613,
+              1613,
+              1816,
+              1816,
+              1817
+            ],
+            "baseline": {
+              "rssMiB": 323.703125,
+              "heapMiB": 8.968421936035156,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 397.3515625,
+              "heapMiB": 5.1373291015625,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "retainedAfterN": {
+              "rssMiB": 398.56640625,
+              "heapMiB": 5.10498046875,
+              "arrayBuffersMiB": 202.69238948822021
+            },
+            "peakRssMiB": 1817
+          }
+        ]
+      },
+      "fixed": {
+        "sourceMiB": 202.6,
+        "finalMiB": 202.6,
+        "peakExtraMiB": [
+          3518.125,
+          3517.80859375,
+          3518.34375
+        ],
+        "peakFirstSaveExtraMiB": [
+          1289.125,
+          1288.80859375,
+          1288.34375
+        ],
+        "retainedAfter1MiB": [
+          198.73311042785645,
+          198.7331714630127,
+          198.7342929840088
+        ],
+        "retainedAfterNMiB": [
+          198.72076225280762,
+          198.71698570251465,
+          198.71214866638184
+        ],
+        "msPerSave": [
+          2266,
+          2227,
+          2205
+        ],
+        "msFirst": [
+          1965,
+          1948,
+          1974
+        ],
+        "raw": [
+          {
+            "variant": "fixed",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1965,
+              2035,
+              2266,
+              3648,
+              2424
+            ],
+            "peakAfterSaveMiB": [
+              1613,
+              2221,
+              2221,
+              3639,
+              3842
+            ],
+            "baseline": {
+              "rssMiB": 323.875,
+              "heapMiB": 8.968719482421875,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 600.14453125,
+              "heapMiB": 5.139778137207031,
+              "arrayBuffersMiB": 405.2485818862915
+            },
+            "retainedAfterN": {
+              "rssMiB": 600.640625,
+              "heapMiB": 5.126251220703125,
+              "arrayBuffersMiB": 405.2497606277466
+            },
+            "peakRssMiB": 3842
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1948,
+              2011,
+              2227,
+              3673,
+              2450
+            ],
+            "peakAfterSaveMiB": [
+              1613,
+              2019,
+              2019,
+              3639,
+              3842
+            ],
+            "baseline": {
+              "rssMiB": 324.19140625,
+              "heapMiB": 8.968421936035156,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 600.56640625,
+              "heapMiB": 5.1395416259765625,
+              "arrayBuffersMiB": 405.2485818862915
+            },
+            "retainedAfterN": {
+              "rssMiB": 601.33203125,
+              "heapMiB": 5.1221771240234375,
+              "arrayBuffersMiB": 405.2497606277466
+            },
+            "peakRssMiB": 3842
+          },
+          {
+            "variant": "fixed",
+            "requestedMiB": 200,
+            "sourceMiB": 202.6,
+            "saves": 5,
+            "finalMiB": 202.6,
+            "msPerSave": [
+              1974,
+              1993,
+              2205,
+              3623,
+              2441
+            ],
+            "peakAfterSaveMiB": [
+              1612,
+              2220,
+              2220,
+              3639,
+              3842
+            ],
+            "baseline": {
+              "rssMiB": 323.65625,
+              "heapMiB": 8.968421936035156,
+              "arrayBuffersMiB": 202.68653011322021
+            },
+            "retainedAfter1": {
+              "rssMiB": 599.54296875,
+              "heapMiB": 5.140663146972656,
+              "arrayBuffersMiB": 405.2485818862915
+            },
+            "retainedAfterN": {
+              "rssMiB": 600.671875,
+              "heapMiB": 5.117340087890625,
+              "arrayBuffersMiB": 405.2497606277466
+            },
+            "peakRssMiB": 3842
+          }
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,48 @@
+scenario panel  (opened file: max #id 80, 80 entities)
+  saves   fixed: maxId  entities  bytes      base(lossy): maxId  entities  bytes
+      1              83        83     6700                  83        83     6700
+      2              83        83     6701                  83        83     6700
+      5              83        83     6704                  83        83     6700
+     10              83        83     6710                  83        83     6701
+     25              83        83     6725                  83        83     6701
+     50              83        83     6750                  83        83     6701
+    100              83        83     6801                  83        83     6702
+    250              83        83     6951                  83        83     6702
+    500              83        83     7201                  83        83     6702
+  fixed: entities stay between 83 and 83 over 500 saves (they follow what the file holds, they do not accumulate), #id slope after save 10 ≈ 0.0 per save; at 10 000 saves ≈ 83 (2^31 = 2 147 483 648)
+scenario units+views  (opened file: max #id 80, 80 entities)
+  saves   fixed: maxId  entities  bytes      base(lossy): maxId  entities  bytes
+      1              92        92     7305                  92        92     7305
+      2             108       105     8090                  96        96     7467
+      5             151       108     8281                  92        92     7305
+     10             226       105     8129                  96        96     7468
+     25             446       108     8302                  92        92     7306
+     50             816       105     8169                  96        96     7468
+    100            1555       108     8427                  99        99     7621
+    250            3766       105     8417                  96        96     7469
+    500            7455       108     8827                  99        99     7621
+  fixed: entities stay between 92 and 108 over 500 saves (they follow what the file holds, they do not accumulate), #id slope after save 10 ≈ 14.8 per save; at 10 000 saves ≈ 147,609 (2^31 = 2 147 483 648)
+scenario catalog  (opened file: max #id 80, 80 entities)
+  saves   fixed: maxId  entities  bytes      base(lossy): maxId  entities  bytes
+      1              90        63     4619                  90        63     4619
+      2             105        68     5122                  95        68     5114
+      5             145        68     5146                  95        68     5114
+     10             210        63     4647                  90        63     4620
+     25             410        63     4662                  90        63     4620
+     50             745        68     5192                  95        68     5115
+    100            1410        63     4756                  90        63     4621
+    250            3410        63     4906                  90        63     4621
+    500            6745        68     5671                  95        68     5116
+  fixed: entities stay between 63 and 68 over 500 saves (they follow what the file holds, they do not accumulate), #id slope after save 10 ≈ 13.3 per save; at 10 000 saves ≈ 133,444 (2^31 = 2 147 483 648)
+scenario plans  (opened file: max #id 80, 80 entities)
+  saves   fixed: maxId  entities  bytes      base(lossy): maxId  entities  bytes
+      1              83        83     6694                  83        83     6694
+      2              83        83     6695                  83        83     6694
+      5              83        83     6698                  83        83     6694
+     10              83        83     6704                  83        83     6695
+     25              83        83     6719                  83        83     6695
+     50              83        83     6744                  83        83     6695
+    100              83        83     6795                  83        83     6696
+    250              83        83     6945                  83        83     6696
+    500              83        83     7195                  83        83     6696
+  fixed: entities stay between 83 and 83 over 500 saves (they follow what the file holds, they do not accumulate), #id slope after save 10 ≈ 0.0 per save; at 10 000 saves ≈ 83 (2^31 = 2 147 483 648)
