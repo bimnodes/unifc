@@ -7,6 +7,8 @@ import { SLOT_FILES, commitDirectory, encodeCommit } from './commitFormat.ts'
 import type { CaseResult } from './conformance.ts'
 import type { StorageAdapter } from './contract.ts'
 import { bestLocks, type LockProvider } from './locks.ts'
+import { READ_ONLY_MEMBERS, readOnly } from './readOnly.ts'
+import { recover } from './recover.ts'
 import { createVersionStore, type VersionStore } from './versionStore.ts'
 
 export interface VersionConformanceContext {
@@ -27,6 +29,22 @@ const text = (value: string) => new TextEncoder().encode(value)
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
+}
+
+// Every file of the folder with its size: what "recover changed nothing" is compared with
+async function snapshot(adapter: StorageAdapter, directory = ''): Promise<string[]> {
+  const listed = await adapter.list(directory)
+  if (!listed.ok) return listed.code === 'not-found' ? [] : [`${directory}!${listed.code}`]
+  const out: string[] = []
+  for (const entry of listed.value) {
+    const path = directory === '' ? entry.name : `${directory}/${entry.name}`
+    if (entry.kind === 'directory') out.push(...(await snapshot(adapter, path)))
+    else {
+      const sized = await adapter.size(path)
+      out.push(`${path}:${sized.ok ? sized.value : sized.code}`)
+    }
+  }
+  return out
 }
 
 const save = (store: VersionStore, content: string) => store.save({ projectId: PROJECT, bytes: text(content) })
@@ -149,6 +167,93 @@ export const VERSION_CONFORMANCE: VersionConformanceCase[] = [
       expect(!invalid.ok && invalid.code === 'invalid-input', 'invalid')
       const listed = await adapter.list('')
       expect(listed.ok && listed.value.length === 0, 'nothing was created')
+    },
+  },
+  {
+    id: 'V09',
+    title: 'recover (read-only) on a clean folder: complete, every version recoverable down to the origin, the folder untouched',
+    async run({ versions, adapter }) {
+      const store = versions()
+      for (const content of ['one', 'two', 'three']) expect((await save(store, content)).ok, 'save')
+      const before = await snapshot(adapter)
+      const result = await recover(readOnly(adapter))
+      expect(result.ok, 'recover ran')
+      const { report } = result
+      expect(report.complete && report.chainVerified && report.head.state === 'official' && report.head.generation === 3, 'complete, official 3')
+      expect(report.recoverable.map(version => version.generation).join() === '1,2,3', 'recoverable 1,2,3')
+      expect(report.candidate?.generation === 3 && report.candidate.isOfficial, 'candidate is the official version')
+      expect(JSON.stringify(await snapshot(adapter)) === JSON.stringify(before), 'recover changed nothing')
+    },
+  },
+  {
+    id: 'V10',
+    title: 'recover: a corrupt blob in the middle of the chain makes it and every later version not recoverable; the older ones are, and nothing is chosen',
+    async run({ versions, adapter }) {
+      const store = versions()
+      await save(store, 'one')
+      const two = await save(store, 'two and a bit more')
+      await save(store, 'three')
+      expect(two.ok, 'second save')
+      const dir = `blobs/${two.ref.hash.slice(0, 2)}/${two.ref.hash}`
+      const listed = await adapter.list(dir)
+      expect(listed.ok && listed.value.length === 1, 'one blob attempt')
+      const damaged = text('same length but different!')
+      expect((await adapter.writeAtomic(`${dir}/${listed.value[0].name}`, damaged.slice(0, two.ref.size))).ok, 'the test damages the blob')
+      const before = await snapshot(adapter)
+      const result = await recover(readOnly(adapter))
+      expect(result.ok, 'recover ran')
+      const { report } = result
+      expect(report.head.state === 'official' && report.head.generation === 3, 'HEAD itself still reads as official 3')
+      expect(report.recoverable.map(version => version.generation).join() === '1', 'only generation 1 is recoverable')
+      expect(report.versions[1].brokenAt?.problem === 'blob-corrupt' && report.versions[2].brokenAt?.generation === 2, 'the oldest cause is reported')
+      expect(report.candidate?.generation === 1 && !report.candidate.isOfficial && report.candidate.newerUnverifiable === 2, 'a single recoverable tip is data, not a choice')
+      expect(JSON.stringify(await snapshot(adapter)) === JSON.stringify(before), 'recover changed nothing')
+    },
+  },
+  {
+    id: 'V11',
+    title: 'recover: a fork anywhere in the history is ambiguous, with no candidate, and both branches are listed',
+    async run({ versions, adapter }) {
+      const store = versions()
+      const one = await save(store, 'one')
+      const two = await save(store, 'two')
+      expect(one.ok && two.ok, 'saves')
+      const rival = await encodeCommit({ format: 1, projectId: PROJECT, generation: 2, parent: one.commitId, ifc: two.ref, appVersion: 'rival', instanceId: null, clientId: null })
+      expect((await adapter.createIfAbsent(`${commitDirectory(2, rival.id)}/${'1'.repeat(32)}.json`, rival.bytes)).ok, 'the test writes the rival')
+      const result = await recover(readOnly(adapter))
+      expect(result.ok, 'recover ran')
+      const { report } = result
+      expect(report.ambiguous && report.candidate === null, 'ambiguous, no candidate')
+      expect(report.forks.some(fork => fork.kind === 'same-generation' && fork.commits.length === 2), 'both branches listed')
+      expect(report.head.state === 'unknown' && report.head.reason === 'fork', 'HEAD reports the fork')
+    },
+  },
+  {
+    id: 'V12',
+    title: 'recover: what a cut leaves (an empty slot, a commit never published) is reported as pending, not as a fork, and nothing is repaired',
+    async run({ versions, adapter }) {
+      const store = versions()
+      await save(store, 'one')
+      await save(store, 'two')
+      expect((await adapter.writeAtomic(SLOT_FILES.b, new Uint8Array())).ok, 'the test empties the slot')
+      const before = await snapshot(adapter)
+      const result = await recover(readOnly(adapter))
+      expect(result.ok, 'recover ran')
+      const { report } = result
+      expect(report.head.state === 'official' && report.head.generation === 1 && report.head.pending.length === 1 && report.forks.length === 0, 'official 1, one pending, no fork')
+      expect(report.findings.some(finding => finding.code === 'pending-commit') && report.findings.some(finding => finding.code === 'slot-empty'), 'findings')
+      expect(JSON.stringify(await snapshot(adapter)) === JSON.stringify(before), 'recover changed nothing')
+    },
+  },
+  {
+    id: 'V13',
+    title: 'the read-only view has exactly the five read members and no write, and recover over it works',
+    async run({ adapter }) {
+      const view = readOnly(adapter)
+      expect(Object.keys(view).sort().join() === [...READ_ONLY_MEMBERS].sort().join(), 'five members')
+      expect(Object.isFrozen(view) && !('writeAtomic' in view) && !('createIfAbsent' in view), 'frozen, no write')
+      const result = await recover(view)
+      expect(result.ok && result.report.head.state === 'none' && result.report.complete, 'an empty folder reads as none')
     },
   },
 ]

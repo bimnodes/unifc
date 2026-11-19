@@ -42,4 +42,5 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04a Contratos del almacenamiento y banco de pruebas](p1-04a-contratos-banco-pruebas.md) | 2026-11-18 | ✅ Shipped (PR #81) |
 | [P1-04b Almacén de blobs inmutables](p1-04b-almacen-blobs.md) | 2026-11-18 | ✅ Shipped (PR #82) |
 | [P1-04c Commits inmutables y puntero transaccional HEAD](p1-04c-commits-head.md) | 2026-11-19 | ✅ Shipped (PR #83) |
-| [P1-04d Plan de recuperación](p1-04d-plan-recuperacion.md) | 2026-11-19 | 🔎 In review |
+| [P1-04d Plan de recuperación](p1-04d-plan-recuperacion.md) | 2026-11-19 | ✅ Shipped (PR #84) |
+| [P1-04d-1 recover(): recuperación de solo lectura](p1-04d-1-recover.md) | 2026-11-19 | 🔎 In review |
