@@ -540,3 +540,97 @@ test('metadatos inestables: un manejador cuya fecha cambia en cada lectura no da
   const other = await save(c, real, 'third')
   assert.deepEqual([other.status, (other as { reason?: string }).reason], ['blocked', 'stale'])
 })
+
+test('metadatos: un tamaño distinto y estable con fecha inestable NO permite sobrescribir una base obsoleta (el tamaño no depende de la fecha)', async () => {
+  const fs = new FakeFs()
+  fs.put('F', ORIG)
+  const c = createSaveCoordinator()
+  const real = fs.handle('F')
+  let reads = 0
+  // Non-conforming date (new on every read) but a size that is stable and DIFFERENT from what the session read
+  const changed = new Uint8Array(ORIG.length + 7)
+  const flaky: IfcFileHandle = { ...real, getFile: async () => new File([changed], 'F', { lastModified: 7000 + ++reads }) }
+  c.recordBase(1, flaky, { size: ORIG.length, lastModified: 1010 })
+  c.activate(1, 'P')
+  const result = await save(c, flaky, 'mine')
+  assert.deepEqual([result.status, (result as { reason?: string }).reason], ['blocked', 'stale'], 'size changed twice in a row: someone else wrote it')
+  assert.equal(fs.text('F'), ORIG, 'nothing was written')
+  assert.equal(fs.log.filter(entry => entry.startsWith('create')).length, 0)
+})
+
+test('metadatos: la segunda lectura que falla o que cambia de tamaño tampoco es evidencia a favor de escribir', async () => {
+  for (const second of ['rejects', 'size-moves'] as const) {
+    const fs = new FakeFs()
+    fs.put('F', ORIG)
+    const c = createSaveCoordinator()
+    const real = fs.handle('F')
+    let reads = 0
+    const handle: IfcFileHandle = {
+      ...real,
+      getFile: async () => {
+        reads++
+        if (reads === 1) return new File([new Uint8Array(ORIG.length + 3)], 'F', { lastModified: 8001 })
+        if (second === 'rejects') throw new Error('gone')
+        return new File([new Uint8Array(ORIG.length + 9)], 'F', { lastModified: 8002 })
+      },
+    }
+    c.recordBase(1, handle, { size: ORIG.length, lastModified: 1010 })
+    reads = 0
+    c.activate(1, 'P')
+    assert.equal((await save(c, handle, 'mine')).status, 'blocked', second)
+    assert.equal(fs.text('F'), ORIG)
+  }
+})
+
+test('metadatos: la misma medida con fecha distinta y estable bloquea (la fecha inestable sola sigue sin dar evidencia: prueba anterior)', async () => {
+  const fs = new FakeFs()
+  fs.put('F', ORIG)
+  const c = createSaveCoordinator()
+  const h = await read(c, fs, 1, 'F')
+  fs.files.set('F', { bytes: new TextEncoder().encode(ORIG), lastModified: 4242 })
+  c.activate(1, 'P')
+  assert.equal((await save(c, h, 'mine')).status, 'blocked', 'same size, different and stable date')
+})
+
+test('reintento tras fallo de write(): solo con base segura; un cambio ocurrido durante el fallo, o una fecha inestable, no renuevan la base; close() fallido nunca la renueva', async () => {
+  // (a) the file changed (size) while the write failed: the retry is blocked, and nothing is overwritten
+  let fs = new FakeFs()
+  fs.put('F', ORIG)
+  let c = createSaveCoordinator()
+  let h = await read(c, fs, 1, 'F')
+  c.activate(1, 'P')
+  fs.hook('F', { write: 'fail' })
+  const real = h.createWritable.bind(h)
+  h.createWritable = async () => {
+    fs.files.set('F', { bytes: new TextEncoder().encode('someone else wrote this'), lastModified: 31337 })
+    return real()
+  }
+  assert.equal((await save(c, h, 'A')).status, 'failed')
+  fs.hook('F', { write: 'ok' })
+  assert.equal((await save(c, h, 'retry')).status, 'blocked', 'metadata no longer matches the base: not renewed')
+  assert.equal(fs.text('F'), 'someone else wrote this')
+
+  // (b) a handle with an unstable date never renews the base by a lucky match
+  fs = new FakeFs()
+  fs.put('F', ORIG)
+  c = createSaveCoordinator()
+  const plain = fs.handle('F')
+  let reads = 0
+  const flaky: IfcFileHandle = { ...plain, getFile: async () => new File([new Uint8Array(ORIG.length)], 'F', { lastModified: 1010 + (++reads % 2) }) }
+  c.recordBase(1, flaky, { size: ORIG.length, lastModified: 1011 })
+  c.activate(1, 'P')
+  fs.hook('F', { write: 'fail' })
+  assert.equal((await save(c, flaky, 'A')).status, 'failed')
+  fs.hook('F', { write: 'ok' })
+  assert.equal((await save(c, flaky, 'retry')).status, 'blocked', 'g went up and the date gave no stable confirmation')
+
+  // (c) close() failed: matching metadata proves nothing (S35 also covers it)
+  fs = new FakeFs()
+  fs.put('F', ORIG)
+  c = createSaveCoordinator()
+  h = await read(c, fs, 1, 'F')
+  c.activate(1, 'P')
+  fs.hook('F', { close: 'fail' })
+  assert.equal((await save(c, h, 'A')).status, 'unknown')
+  assert.equal((await save(c, h, 'retry')).status, 'blocked')
+})

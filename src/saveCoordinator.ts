@@ -199,14 +199,16 @@ export function createSaveCoordinator(options: CoordinatorOptions = {}): SaveCoo
         if (witness && !baseValid(record, entry)) verdict = entry.state === 'incierto' && record.stamp.epoch < entry.lastChange ? 'uncertain' : 'stale'
         else {
           const file = await handle.getFile().catch(() => null)
-          // Size and date are evidence only if the browser reports them STABLY: two reads in a row of a file nobody touched must agree. A handle whose date changes on every read
-          // (a non-conforming implementation) gives no evidence either way, and then only the generation witness protects (declared limit).
+          // The SIZE is evidence on its own: a browser has no reason to report a different size for a file nobody touched, and a non-conforming DATE (one that changes on every read)
+          // says nothing about it. A size that differs from the base blocks, whatever the date does. Only a DATE that differs from the base needs a second read to be believed:
+          // a handle whose date changes on every read gives no evidence either way, and then only the generation witness protects (declared limit).
           if (!file) verdict = 'stale'
-          else if (file.size !== record.size || file.lastModified !== record.lastModified) {
-            // It differs from what was read: believe it only if a second read, a few milliseconds later, agrees with this one
+          else if (file.size !== record.size) verdict = 'stale'
+          else if (file.lastModified !== record.lastModified) {
             await new Promise<void>(resolve => setTimeout(resolve, 3))
             const again = await handle.getFile().catch(() => null)
-            if (again && again.size === file.size && again.lastModified === file.lastModified) verdict = 'stale'
+            // Conservative: a second read that fails, or whose size moved, is not a reason to write; the date counts only if both reads agree
+            if (!again || again.size !== record.size || again.lastModified === file.lastModified) verdict = 'stale'
           }
         }
       } else if (witness && entry.g > 0) {
@@ -256,7 +258,12 @@ export function createSaveCoordinator(options: CoordinatorOptions = {}): SaveCoo
       if (stage === 'write' && ownBase && isCurrent(op)) {
         const renewed = stamp()
         const file = await handle.getFile().catch(() => null)
-        if (file && file.size === ownBase.size && file.lastModified === ownBase.lastModified) setBase(op.sessionId, handle, renewed, file)
+        if (file && file.size === ownBase.size && file.lastModified === ownBase.lastModified) {
+          // Two reads a few milliseconds apart must agree with the base: one lucky match of a handle with an unstable date is not evidence
+          await new Promise<void>(resolve => setTimeout(resolve, 3))
+          const again = await handle.getFile().catch(() => null)
+          if (again && again.size === ownBase.size && again.lastModified === ownBase.lastModified && isCurrent(op)) setBase(op.sessionId, handle, renewed, again)
+        }
       }
       return out({ status: 'failed', stage: stage === 'create' ? 'create' : 'write', error })
     }

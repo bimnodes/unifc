@@ -26,7 +26,9 @@ test('IFCViewer: cada espera de «guardar como» se revalida (la sesión vigente
   const catchAt = body.indexOf('catch (error)', picker)
   assert.ok(body.indexOf('isCurrent(op)', catchAt) < body.indexOf("mode = 'download'", catchAt), 'a late selector failure must not switch to a download')
   // One save in flight from the click, ended in `finally`
-  assert.ok(body.indexOf('saveCoordinator.begin()') < picker)
+  const begun = body.indexOf('saveCoordinator.begin(edition.current)')
+  assert.ok(begun >= 0, 'the real call begin(edition.current) exists in saveIfc')
+  assert.ok(begun < picker, 'and it happens before the selector is awaited')
   assert.match(body, /finally \{\s+saveCoordinator\.end\(op\)/)
 })
 
