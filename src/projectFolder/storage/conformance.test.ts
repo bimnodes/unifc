@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { DirHandle } from '../folderAccess.ts'
 import { FakeDir } from '../folderFakeFs.ts'
 import { BLOB_CONFORMANCE, runBlobConformance } from './blobConformance.ts'
+import { VERSION_CONFORMANCE, runVersionConformance } from './versionConformance.ts'
 import { CONFORMANCE, runConformance } from './conformance.ts'
 import type { StorageAdapter } from './contract.ts'
 import { createFsaAdapter } from './fsaAdapter.ts'
@@ -32,6 +33,20 @@ for (const [target, fresh] of TARGETS) {
     })
   }
 }
+
+for (const [target, fresh] of TARGETS) {
+  for (const testCase of VERSION_CONFORMANCE) {
+    test(`conformidad de versiones (commits y HEAD) [${target}] ${testCase.id}: ${testCase.title}`, async () => {
+      const [result] = await runVersionConformance(fresh, { only: [testCase.id], locks: sharedMemoryLocks() })
+      assert.equal(result.status, 'pass', result.detail)
+    })
+  }
+}
+
+test('conformidad de versiones: los ids son únicos y ordenados', () => {
+  const ids = VERSION_CONFORMANCE.map(testCase => testCase.id)
+  assert.deepEqual(ids, [...new Set(ids)].sort())
+})
 
 test('conformidad del almacén: una prueba que falla se informa como fallo del caso; los ids son únicos y ordenados', async () => {
   const broken = async (): Promise<StorageAdapter> => ({ ...new SimFs().adapter(), list: async () => ({ ok: true, value: [] }) })
