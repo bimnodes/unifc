@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { Suspense, lazy, useMemo } from 'react'
 import { ProjectFolderCard } from '../projectFolder/ProjectFolderCard'
 import { readProjectId } from './ifcPlans'
+import type { VersionSource } from './versionSource'
 
 // P1-04f-2 (D19, D25): the ONE bridge to the experimental folder store. In development (`npm run dev`) and in builds made with VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE=1 the card
 // of the versioned folder REPLACES the P1-03 one (never both: one source of truth per build); in production nothing changes. The condition is written INLINE, here, on purpose: the
@@ -10,7 +11,8 @@ import { readProjectId } from './ifcPlans'
 // switch on in production. `npm run check:dist` fails the production build if any of it is left.
 const VersionedFolderCard = import.meta.env.DEV || import.meta.env.VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE === '1' ? lazy(() => import('../projectFolder/experimental/VersionedFolderCard')) : null
 
-export function ExportView({ ifcBytes }: { ifcBytes: Uint8Array }): JSX.Element {
+// `versionSource` (P1-04f-3): what the editor hands over to save versions; the experimental card takes its project identifier from it and from nothing else
+export function ExportView({ ifcBytes, versionSource }: { ifcBytes: Uint8Array; versionSource?: VersionSource }): JSX.Element {
   const { t } = useLanguage()
   // The folder belongs to the project it was chosen for
   const projectId = useMemo(() => readProjectId(ifcBytes), [ifcBytes])
@@ -31,9 +33,7 @@ export function ExportView({ ifcBytes }: { ifcBytes: Uint8Array }): JSX.Element 
   return (
     <>
       {VersionedFolderCard ? (
-        <Suspense fallback={null}>
-          <VersionedFolderCard projectId={projectId} />
-        </Suspense>
+        <Suspense fallback={null}>{versionSource && <VersionedFolderCard versionSource={versionSource} />}</Suspense>
       ) : (
         <ProjectFolderCard projectId={projectId} />
       )}

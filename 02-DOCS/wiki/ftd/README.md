@@ -53,3 +53,4 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04f-1 Composición compartida del IFC](p1-04f-1-compose-ifc.md) | 2026-11-19 | ✅ Shipped (PR #92, merge `ae443bc`) |
 | [P1-04f-1b Guardados IFC sucesivos sin pérdida](p1-04f-1b-successive-saves.md) | 2026-11-19 | ✅ Shipped (PR #94, merge `d1cd9b6`; D37 cerrada por excepción documentada; comprobación con el selector nativo de Chrome/Edge pendiente) |
 | [P1-04f-2 Puerta y aislamiento de la carpeta con versiones](p1-04f-2-puerta-aislamiento.md) | 2026-11-20 | ✅ Shipped (PR #96, merge `788eda9`; D27 cerrada con la confirmación del panel de Cloudflare Pages) |
+| [P1-04f-3 Tarjeta experimental y guardado de versiones IFC](p1-04f-3-tarjeta-y-guardado-de-versiones.md) | 2026-11-20 | 🔎 In review (PR de f-3; pendiente de auditoría; sesión manual y E2E completo en f-4) |

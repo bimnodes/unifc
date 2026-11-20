@@ -5,7 +5,6 @@ import { MANIFEST_FILE, prepareProjectFolder } from '../folderAccess.ts'
 import { createMemoryBindingStore } from '../binding/bindingStore.ts'
 import { memoryLocks } from '../storage/locks.ts'
 import { createVersionedFolderController } from './controller.ts'
-import { cardModel, type MessageKey } from './messages.ts'
 import { experimentalText, experimentalTexts } from './locales/index.ts'
 
 // P1-04f-2 · F16 y las comprobaciones de la tarjeta inicial de la zona experimental. La tarjeta (VersionedFolderCard.tsx) es solo vista: lo que decide es `cardModel` y lo que dice
@@ -65,18 +64,7 @@ test('F16 · una carpeta de formato 1 creada por P1-03 abre el camino de migraci
   assert.deepEqual(snapshot(root), before, 'choosing the folder wrote nothing: the migration needs the person to confirm the plan')
 })
 
-test('la tarjeta inicial dice solo lo que sabe: sin selector, sin identificador o «elegir» (nunca un éxito) y cualquier otra fase como estado neutro', () => {
-  assert.deepEqual(cardModel({ supported: false, projectId: PROJECT, phase: 'idle' }), { key: 'folderStore.unsupported', phase: 'unsupported' })
-  assert.deepEqual(cardModel({ supported: true, projectId: '', phase: 'idle' }), { key: 'folderStore.noProject', phase: 'no-project' })
-  assert.deepEqual(cardModel({ supported: true, projectId: PROJECT, phase: 'idle' }), { key: 'folderStore.idle', phase: 'idle' })
-  for (const phase of ['working', 'connected', 'blocked', 'failed', 'needs-permission'] as const) {
-    assert.equal(cardModel({ supported: true, projectId: PROJECT, phase }).key, 'folderStore.other', phase)
-  }
-  // «unsupported» wins over the rest: a browser that cannot open folders says so before anything else
-  assert.equal(cardModel({ supported: false, projectId: '', phase: 'connected' }).key, 'folderStore.unsupported')
-})
-
-test('D26: textos propios en DE/EN/ES con las mismas claves, sin vacíos, todas con el prefijo exclusivo «folderStore.» y cada mensaje de la tarjeta tiene texto', () => {
+test('D26 · textos propios en DE/EN/ES con las mismas claves, sin vacíos y todas con el prefijo exclusivo «folderStore.»', () => {
   const [de, en, es] = [experimentalTexts.de, experimentalTexts.en, experimentalTexts.es]
   assert.deepEqual(Object.keys(de).sort(), Object.keys(en).sort())
   assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort())
@@ -86,12 +74,10 @@ test('D26: textos propios en DE/EN/ES con las mismas claves, sin vacíos, todas 
       assert.ok(value.trim().length > 0, `${language}:${key}`)
     }
   }
-  const keys: MessageKey[] = ['folderStore.unsupported', 'folderStore.noProject', 'folderStore.idle', 'folderStore.other']
-  for (const key of keys) for (const language of ['de', 'en', 'es']) assert.notEqual(experimentalText(language, key, { phase: 'x' }), key)
-  assert.equal(experimentalText('es', 'folderStore.other', { phase: 'blocked' }), 'Estado: blocked')
   // an unknown language falls back to English; a missing key shows its own name instead of failing
   assert.equal(experimentalText('fr', 'folderStore.title'), en['folderStore.title'])
   assert.equal(experimentalText('en', 'folderStore.nope'), 'folderStore.nope')
+  assert.equal(experimentalText('es', 'folderStore.phase.connected', { folder: 'obra' }), 'Carpeta vinculada: obra.')
 })
 
 test('el controlador de la zona se crea sin tocar nada: ni carpeta, ni permiso, ni selector', async () => {

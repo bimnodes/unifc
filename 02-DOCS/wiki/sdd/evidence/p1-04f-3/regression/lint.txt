@@ -1,0 +1,22 @@
+
+> unifc@0.0.0 lint
+> oxlint
+
+src/projectSetup/ifcStructureWrite.ts:55:48: warning eslint(no-unused-expressions): Expected expression to be used help: Consider using this expression or removing it
+scripts/perf/cycle-report.mjs:33:13: warning eslint(no-unused-vars): Variable 'row' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+scripts/e2e/phase2.mjs:359:46: warning eslint(no-unused-vars): Parameter 'dir' is declared but never used. Unused parameters should start with a '_'. help: Consider removing this parameter.
+scripts/perf/save-peak-profile.mjs:262:11: warning eslint(no-unused-vars): Variable 'heapKept' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+scripts/perf/save-peak-profile.mjs:268:53: warning eslint(no-useless-escape): Unnecessary escape character 'd' help: Replace `\d` with `d`.
+scripts/perf/save-peak-sweep.mjs:44:86: warning eslint(no-useless-escape): Unnecessary escape character '/' help: Replace `\/` with `/`.
+src/projectSetup/ObjectsView.tsx:22:14: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/ViewCube.tsx:164:7: warning react(immutability): This value cannot be modified help: Do not mutate component props or hook arguments. If the value should change, update it where it is owned and pass an update callback, or use local state
+src/ViewCube.tsx:117:26: warning react(use-memo): Expected the first argument to be an inline function expression help: Pass an inline function expression as the first argument
+src/newProject/NewProjectJourney.tsx:124:52: warning react-hooks(exhaustive-deps): React Hook useMemo has a missing dependency: 'state' help: Either include it or remove the dependency array.
+scripts/e2e/phase3.mjs:90:45: warning eslint(no-unused-vars): Parameter 'dir' is declared but never used. Unused parameters should start with a '_'. help: Consider removing this parameter.
+src/projectSetup/PropertiesDock.tsx:99:5: warning react(set-state-in-effect): Calling setState synchronously within an effect can trigger cascading renders help: Effects should synchronize React with external systems. Calling setState synchronously inside an effect starts another render and is usually unnecessary. Derive the value during render, initialize state directly, or update it from the event that caused the change. Use an effect only when synchronizing with an external system.
+src/projectSetup/PropertiesDock.tsx:105:24: warning react(set-state-in-effect): Calling setState synchronously within an effect can trigger cascading renders help: Effects should synchronize React with external systems. Calling setState synchronously inside an effect starts another render and is usually unnecessary. Derive the value during render, initialize state directly, or update it from the event that caused the change. Use an effect only when synchronizing with an external system.
+src/projectSetup/ViewSettingsDialog.tsx:7:14: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+src/newProject/BuildingPreview.tsx:183:5: warning react(set-state-in-effect): Calling setState synchronously within an effect can trigger cascading renders help: Effects should synchronize React with external systems. Calling setState synchronously inside an effect starts another render and is usually unnecessary. Derive the value during render, initialize state directly, or update it from the event that caused the change. Use an effect only when synchronizing with an external system.
+src/IFCViewer.tsx:816:61: warning react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'levels' help: Either include it or remove the dependency array.
+src/IFCViewer.tsx:1353:13: warning react-hooks(exhaustive-deps): React Hook useEffect has a missing dependency: 'hugeFile' help: Either include it or remove the dependency array.
+lint exit=0

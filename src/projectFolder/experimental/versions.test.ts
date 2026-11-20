@@ -1,0 +1,767 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { FakeDir, asDir, bytes, userActivation, type Faults } from '../folderFakeFs.ts'
+import type { DirHandle } from '../folderAccess.ts'
+import { createMemoryBindingStore, type BindingStore } from '../binding/bindingStore.ts'
+import { createFolderBinding, type FolderBinding } from '../binding/folderBinding.ts'
+import type { StorageAdapter } from '../storage/contract.ts'
+import { createFsaAdapter } from '../storage/fsaAdapter.ts'
+import { memoryLocks } from '../storage/locks.ts'
+import { sha256 } from '../storage/sha256.ts'
+import type { VersionSource } from '../../projectSetup/versionSource.ts'
+import { MAX_VERSION_BYTES, createVersions, judgeAttempt, noticeOfFailure, type Versions } from './versions.ts'
+import { experimentalTexts } from './locales/index.ts'
+import { cardView, noticeKeys, type ButtonId } from './messages.ts'
+
+// P1-04f-3 · F03-F11 y F19-F23 a nivel de integración: el controlador REAL (`createFolderBinding`) sobre una carpeta simulada con el mismo contrato de handle, y el módulo de
+// versiones (`versions.ts`) encima. Lo que se comprueba es lo que el plan §5 promete: qué se guarda, qué se considera guardado y qué nunca se da por guardado.
+
+const PROJECT = '0AbCdEfGhIjKlMnOpQrStU'
+const OTHER = '3x$Y9zQ8mN1pL5kJ2hG7fD'
+const CREATED = '2026-11-19T10:00:00.000Z'
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0))
+}
+
+interface Op {
+  index: number
+  name: string
+  path: string
+}
+interface Controls {
+  log: Op[]
+  hook?: (op: Op) => void | Promise<void>
+}
+function adapterFactory(controls: Controls) {
+  return (dir: DirHandle): StorageAdapter => {
+    const inner = createFsaAdapter(dir)
+    const wrap = (name: string) => async (...args: unknown[]) => {
+      const op: Op = { index: controls.log.length + 1, name, path: String(args[0]) }
+      controls.log.push(op)
+      await controls.hook?.(op)
+      return ((inner as never)[name] as (...a: unknown[]) => unknown)(...args)
+    }
+    return { capabilities: inner.capabilities, read: wrap('read'), size: wrap('size'), exists: wrap('exists'), list: wrap('list'), writeAtomic: wrap('writeAtomic'), createIfAbsent: wrap('createIfAbsent') } as unknown as StorageAdapter
+  }
+}
+
+// A registry that says whether it is durable (the resilient one is, with IndexedDB; the flag stands for «IndexedDB fails»)
+function registry(flag: { durable: boolean }, clientId: string): BindingStore {
+  const memory = createMemoryBindingStore({ newId: () => clientId })
+  return { ...memory, kind: 'resilient', durable: true, status: () => ({ kind: 'indexeddb', durable: flag.durable, degraded: !flag.durable, reason: flag.durable ? null : 'unavailable' }) } as unknown as BindingStore
+}
+
+interface World {
+  root: FakeDir
+  faults: Faults
+  controls: Controls
+  flag: { durable: boolean }
+  store: BindingStore
+  binding: FolderBinding
+  saves: number
+  versions: Versions
+  clientId: string
+}
+
+let counter = 0
+function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; store?: BindingStore; flag?: { durable: boolean }; hash?: (bytes: Uint8Array) => Promise<string>; instance?: string } = {}): World {
+  const faults = options.faults ?? {}
+  const root = options.root ?? new FakeDir('elegida', faults)
+  const controls: Controls = { log: [] }
+  const flag = options.flag ?? { durable: true }
+  const clientId = options.clientId ?? 'c1'.repeat(16)
+  const store = options.store ?? registry(flag, clientId)
+  const real = createFolderBinding({
+    store,
+    locks: memoryLocks(),
+    canPick: () => true,
+    pickFolder: async () => ({ ok: true, root: asDir(root) }),
+    createAdapter: adapterFactory(controls),
+    now: () => CREATED,
+    newInstanceId: () => options.instance ?? `a${(++counter).toString(16).padStart(31, '0')}`,
+    appVersion: 'test',
+  })
+  const w = { root, faults, controls, flag, store, saves: 0, clientId } as World
+  // The controller as the module sees it, counting the calls to `save`
+  w.binding = { ...real, save: (projectId: string, data: Uint8Array) => (w.saves++, real.save(projectId, data)) } as FolderBinding
+  w.versions = createVersions({ binding: w.binding, store, hash: options.hash })
+  return w
+}
+
+// An editor: its content, its edition, and a source that composes the CURRENT values when asked (never an old closure)
+function editor(options: { projectId?: string; sessionId?: string; canCompose?: boolean; native?: boolean } = {}) {
+  const state = { content: 'A', edition: 1, composed: 0 }
+  const source: VersionSource = {
+    sessionId: options.sessionId ?? 's1',
+    projectId: options.projectId ?? PROJECT,
+    canCompose: options.canCompose ?? true,
+    get edition() {
+      return state.edition
+    },
+    compose: () => {
+      state.composed++
+      return { data: bytes(`IFC ${state.content}`), native: options.native ?? true, edition: state.edition }
+    },
+  }
+  return {
+    source,
+    state,
+    edit(content: string) {
+      state.content = content
+      state.edition++
+    },
+  }
+}
+
+async function ready(options: Parameters<typeof world>[0] = {}, editorOptions: Parameters<typeof editor>[0] = {}) {
+  const w = world(options)
+  const e = editor(editorOptions)
+  w.versions.activate(e.source)
+  await flush()
+  return { w, e }
+}
+async function linked(options: Parameters<typeof world>[0] = {}, editorOptions: Parameters<typeof editor>[0] = {}) {
+  const made = await ready(options, editorOptions)
+  const chosen = await made.w.versions.choose(made.e.source)
+  assert.equal(chosen?.ok, true, JSON.stringify(chosen))
+  assert.equal(made.w.binding.getState(made.e.source.projectId).phase, 'connected')
+  return made
+}
+const view = (w: World, e: { source: VersionSource }) => w.versions.describe(e.source, true)
+const buttons = (w: World, e: { source: VersionSource }): ButtonId[] => view(w, e).view.buttons.map(item => item.id)
+const enabled = (w: World, e: { source: VersionSource }): ButtonId[] =>
+  view(w, e)
+    .view.buttons.filter(item => !item.disabled)
+    .map(item => item.id)
+const noticeOf = (w: World, e: { source: VersionSource }) => view(w, e).entry.notice?.key ?? null
+const attemptOf = (w: World, e: { source: VersionSource }) => view(w, e).entry.attempt
+
+// What the folder holds: every version of the chain, from the diagnosis (read only)
+async function chain(w: World, projectId = PROJECT) {
+  const diagnosed = await w.binding.diagnose(projectId, { mode: 'chain' })
+  assert.ok(diagnosed.ok && diagnosed.report, JSON.stringify(diagnosed.status))
+  return diagnosed.report
+}
+function snapshotOf(dir: FakeDir, prefix = ''): string[] {
+  const out: string[] = []
+  for (const [name, child] of [...dir.children].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (child instanceof FakeDir) out.push(`${prefix}${name}/`, ...snapshotOf(child, `${prefix}${name}/`))
+    else out.push(`${prefix}${name} = ${new TextDecoder().decode((child as { content: Uint8Array }).content)}`)
+  }
+  return out
+}
+// The HEAD is published and the permission goes away right after: the save cannot be verified (a real `unknown`)
+function makeUnknown(w: World): () => void {
+  const dir = w.root.children.get('unifc') as FakeDir
+  let flipped = false
+  const start = w.controls.log.length
+  w.controls.hook = op => {
+    if (flipped) return
+    if (w.controls.log.some(item => item.index > start && item.name === 'writeAtomic' && /HEAD\./.test(item.path) && item.index < op.index)) {
+      flipped = true
+      w.faults.denyAccess = true
+      dir.setPermission('denied', 'denied')
+    }
+  }
+  return () => {
+    w.controls.hook = undefined
+    w.faults.denyAccess = false
+    dir.setPermission('granted', 'granted')
+  }
+}
+
+// ---- F03, F04: what is saved ---------------------------------------------------------------------------------------------------------------
+
+test('F03 · «Guardar versión» guarda EXACTAMENTE los bytes que compone el editor (el hash leído de la carpeta es el del snapshot) y una sola composición por pulsación', async () => {
+  const { w, e } = await linked()
+  assert.deepEqual(enabled(w, e).includes('saveVersion'), true)
+  await w.versions.saveVersion(e.source)
+  assert.equal(e.state.composed, 1, 'one composition per click')
+  const report = await chain(w)
+  const last = report.versions[report.versions.length - 1]
+  assert.equal(last.ifc.hash, await sha256(bytes('IFC A')))
+  assert.equal(last.ifc.size, bytes('IFC A').length)
+  assert.equal(noticeOf(w, e), 'saved')
+  assert.equal(w.saves, 1)
+})
+
+test('F04 · lo que hay en el editor en el momento del clic es lo que se guarda (lecturas actuales), y lo editado DURANTE la escritura no se marca como guardado', async () => {
+  const { w, e } = await linked()
+  e.edit('B')
+  await w.versions.saveVersion(e.source)
+  let report = await chain(w)
+  assert.equal(report.versions[report.versions.length - 1].ifc.hash, await sha256(bytes('IFC B')))
+  assert.equal(view(w, e).view.lines.some(line => line.key === 'folderStore.version.saved'), true)
+
+  // an edit while the write is running: the baseline carries the edition of the SNAPSHOT, so it is still «pending»
+  const during = Promise.resolve(w.versions.saveVersion(e.source))
+  e.edit('C')
+  await during
+  report = await chain(w)
+  assert.equal(report.versions[report.versions.length - 1].ifc.hash, await sha256(bytes('IFC B')), 'what was edited after the click is not in the version')
+  assert.equal(attemptOf(w, e)?.state, 'unchanged' /* B again: the same bytes */)
+  assert.equal(view(w, e).view.lines.some(line => line.key === 'folderStore.version.pending'), true, 'C is still pending')
+  assert.equal(enabled(w, e).includes('saveVersion'), true)
+})
+
+// ---- F05: repetition ----------------------------------------------------------------------------------------------------------------------
+
+test('F05 · sin cambios en el editor el botón queda deshabilitado (D21); los mismos bytes con otra edición dan `unchanged`; con cambios, una versión nueva', async () => {
+  const { w, e } = await linked()
+  await w.versions.saveVersion(e.source)
+  assert.equal(enabled(w, e).includes('saveVersion'), false, 'nothing new: disabled')
+  assert.equal(buttons(w, e).includes('saveVersion'), true)
+  // The edition moved but the bytes are the same (deterministic composition): the version store answers `unchanged`
+  e.edit('A')
+  await w.versions.saveVersion(e.source)
+  assert.equal(noticeOf(w, e), 'unchanged')
+  assert.equal(w.saves, 2)
+  assert.equal((await chain(w)).versions.length, 1, 'no second version was created')
+  e.edit('B')
+  await w.versions.saveVersion(e.source)
+  assert.equal(noticeOf(w, e), 'saved')
+  assert.equal((await chain(w)).versions.length, 2)
+})
+
+test('F05 · reintentar los MISMOS bytes tras `unknown` no crea una versión duplicada (`unchanged` si ya se había publicado)', async () => {
+  const { w, e } = await linked()
+  const undo = makeUnknown(w)
+  await w.versions.saveVersion(e.source)
+  assert.equal(noticeOf(w, e), 'unknown')
+  undo()
+  assert.equal(attemptOf(w, e)?.state, 'unresolved')
+  // Published meanwhile: the check finds it and nothing more is written
+  await w.versions.checkAttempt(e.source)
+  assert.equal(attemptOf(w, e)?.state, 'published')
+  assert.equal((await chain(w)).versions.length, 1)
+  assert.equal(w.saves, 1, 'the check wrote nothing')
+})
+
+// ---- F06, F22: another project, session or binding while saving -------------------------------------------------------------------------
+
+test('F06 · con el SHA-256 retrasado, un cambio de proyecto descarta el intento: no se llama a `binding.save()`, no se escribe nada y los bytes se liberan', async () => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>(resolve => (release = resolve))
+  const { w, e } = await linked({ hash: async data => (await gate, sha256(data)) })
+  const before = snapshotOf(w.root)
+  const pending = w.versions.saveVersion(e.source)
+  assert.equal(attemptOf(w, e)?.state, 'running')
+  // the person moves to another project before the hash is done
+  w.versions.activate({ sessionId: 's1', projectId: OTHER })
+  release()
+  await pending
+  assert.equal(w.saves, 0, 'binding.save() was never called')
+  assert.deepEqual(snapshotOf(w.root), before, 'nothing reached the folder')
+  assert.equal(w.versions.entry(PROJECT, 's1').attempt?.state, 'discarded')
+  assert.equal(w.versions.entry(PROJECT, 's1').attempt?.bytes, null, 'the bytes were released')
+  assert.equal(w.versions.entry(PROJECT, 's1').baseline, null)
+})
+
+test('F06 · lo mismo con otra SESIÓN del editor y con otro VÍNCULO: no se llama a `binding.save()`', async () => {
+  for (const variant of ['session', 'binding'] as const) {
+    let release: () => void = () => {}
+    const gate = new Promise<void>(resolve => (release = resolve))
+    const { w, e } = await linked({ hash: async data => (await gate, sha256(data)) })
+    const pending = w.versions.saveVersion(e.source)
+    if (variant === 'session') w.versions.activate({ sessionId: 's2', projectId: PROJECT })
+    else {
+      // the binding in force is replaced by another one (a new `boundAt`)
+      const listed = await w.store.listByProject(PROJECT)
+      assert.ok(listed.ok)
+      await w.store.put({ ...listed.value[0], boundAt: '2030-01-01T00:00:00.000Z' })
+      await w.binding.open(PROJECT)
+    }
+    release()
+    await pending
+    assert.equal(w.saves, 0, variant)
+    assert.equal(w.versions.entry(PROJECT, variant === 'session' ? 's2' : 's1').baseline, null, variant)
+  }
+})
+
+test('F06 / F10 · un resultado obsoleto (`stale`) no se pinta ni mueve la línea base, aunque sea `saved`', async () => {
+  const { w, e } = await linked()
+  // The project changes while the version is being written: the controller answers `stale: true`
+  let switched = false
+  w.controls.hook = op => {
+    if (!switched && op.name === 'createIfAbsent') {
+      switched = true
+      w.binding.switchProject(OTHER)
+    }
+  }
+  await w.versions.saveVersion(e.source)
+  w.controls.hook = undefined
+  const entry = view(w, e).entry
+  assert.equal(entry.baseline, null, 'no baseline moved')
+  assert.equal(entry.notice, null, 'nothing shown')
+  assert.equal(entry.attempt?.state, 'unresolved', 'same project and binding: it is checked, never inferred')
+  assert.notEqual(entry.attempt?.bytes, null, 'the bytes stay for a possible retry')
+})
+
+test('F22 · cambiar de sección no desmonta nada; desmontar y montar de nuevo la tarjeta recupera estado e intento; salir del editor deja un intento que ninguna sesión posterior aplica', async () => {
+  const { w, e } = await linked()
+  const undo = makeUnknown(w)
+  await w.versions.saveVersion(e.source)
+  undo()
+  assert.equal(attemptOf(w, e)?.state, 'unresolved')
+  // unmount and mount again (same session): found as it was
+  const leave = w.versions.activate(e.source)
+  leave()
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(attemptOf(w, e)?.state, 'unresolved')
+  // another session of the editor: nothing of the earlier one is reused and the bytes are dropped
+  const next = editor({ sessionId: 's2' })
+  w.versions.activate(next.source)
+  assert.equal(w.versions.entry(PROJECT, 's2').attempt, null)
+  assert.equal(w.versions.entry(PROJECT, 's2').baseline, null)
+  assert.equal(w.versions.entry(PROJECT, 's1').attempt, null, 'the old session\'s entry (and its bytes) is gone')
+})
+
+// ---- F07: permissions ---------------------------------------------------------------------------------------------------------------------
+
+test('F07 · «Reconectar» conserva el gesto (sin ningún await previo) y un permiso denegado no se vuelve a pedir solo', async () => {
+  const first = await linked()
+  const dir = first.w.root.children.get('unifc') as FakeDir
+  dir.setPermission('prompt', 'granted')
+  dir.requiresGesture = true
+  // The same browser after a reload: a new controller over the same registry
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  await w.binding.open(PROJECT)
+  assert.equal(w.binding.getState(PROJECT).phase, 'needs-permission')
+  assert.deepEqual(buttons(w, e).slice(0, 1), ['reconnect'])
+  dir.permissionCalls.length = 0
+  userActivation.active = true
+  const pending = w.versions.reconnect(e.source)
+  userActivation.active = false
+  const result = await pending
+  assert.deepEqual(dir.permissionCalls.slice(0, 1), ['request'])
+  assert.equal(dir.permissionCalls.includes('request-without-gesture'), false)
+  assert.equal(result?.ok, true)
+
+  // refused: no automatic retry
+  dir.setPermission('prompt', 'denied')
+  const again = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  again.versions.activate(e.source)
+  await flush()
+  await again.binding.open(PROJECT)
+  userActivation.active = true
+  const denied = again.versions.reconnect(e.source)
+  userActivation.active = false
+  assert.equal((await denied)?.status, 'denied')
+  const requests = () => dir.permissionCalls.filter(call => call === 'request').length
+  const asked = requests()
+  for (let i = 0; i < 3; i++) await again.binding.open(PROJECT)
+  assert.equal(requests(), asked, 'nothing asks again by itself')
+  assert.equal(buttons(again, e).includes('chooseOther'), true)
+})
+
+test('F07 · un permiso revocado antes de escribir da `denied` y no se escribe nada ni se mueve la línea base', async () => {
+  const { w, e } = await linked()
+  const dir = w.root.children.get('unifc') as FakeDir
+  dir.setPermission('denied', 'denied')
+  const before = snapshotOf(w.root)
+  await w.versions.saveVersion(e.source)
+  assert.equal(noticeOf(w, e), 'permissionDenied')
+  assert.deepEqual(snapshotOf(w.root), before)
+  assert.equal(view(w, e).entry.baseline, null)
+  assert.equal(attemptOf(w, e)?.state, 'discarded')
+})
+
+// ---- F08: adoption and migration --------------------------------------------------------------------------------------------------------
+
+test('F08 · la migración exige el identificador del plan que se muestra, y sin confirmar no se escribe', async () => {
+  const faults: Faults = {}
+  const root = new FakeDir('elegida', faults)
+  // A format 1 folder, as P1-03 leaves it
+  const { prepareProjectFolder } = await import('../folderAccess.ts')
+  const prepared = await prepareProjectFolder(asDir(root))
+  assert.ok(prepared.ok)
+  const { w, e } = await ready({ root, faults })
+  const before = snapshotOf(root)
+  await w.versions.choose(e.source)
+  assert.equal(w.binding.getState(PROJECT).phase, 'needs-migration')
+  assert.deepEqual(snapshotOf(root), before, 'choosing wrote nothing')
+  assert.deepEqual(buttons(w, e).slice(0, 1), ['planMigration'])
+  await w.versions.planMigration(e.source)
+  assert.deepEqual(snapshotOf(root), before, 'the plan wrote nothing')
+  const shown = view(w, e).entry.plan
+  assert.ok(shown && shown.migrationId.length > 0)
+  assert.equal(buttons(w, e).includes('confirmMigration'), true)
+  // a different identifier is refused by the controller; the one shown is accepted
+  const wrong = await w.binding.confirmMigration(PROJECT, { confirmed: 'not-the-plan' })
+  assert.equal(wrong.ok, false)
+  assert.deepEqual(snapshotOf(root), before)
+  const done = await w.versions.confirmMigration(e.source)
+  assert.equal(done?.ok, true, JSON.stringify(done))
+  assert.equal(w.binding.getState(PROJECT).phase, 'connected')
+})
+
+test('F08 · la adopción es explícita: sin confirmar no se vincula ni se escribe', async () => {
+  const first = await linked()
+  // Another browser (another registry) finds the folder: it must be adopted explicitly
+  const other = world({ root: first.w.root, faults: first.w.faults, clientId: 'd2'.repeat(16) })
+  const e = editor()
+  other.versions.activate(e.source)
+  await flush()
+  const before = snapshotOf(first.w.root)
+  await other.versions.choose(e.source)
+  assert.equal(other.binding.getState(PROJECT).phase, 'needs-adoption', JSON.stringify(other.binding.getState(PROJECT)))
+  assert.deepEqual(snapshotOf(first.w.root), before, 'nothing written before the confirmation')
+  assert.deepEqual(buttons(other, e).slice(0, 2), ['adopt', 'chooseOther'])
+  const adopted = await other.versions.adopt(e.source)
+  assert.equal(adopted?.ok, true, JSON.stringify(adopted))
+})
+
+// ---- F09: advanced by another writer ------------------------------------------------------------------------------------------------------
+
+test('F09 · `advanced-by-other`: sin confirmar no hay «Guardar versión»; la confirmación está ligada al commit y si HEAD cambia queda anulada sin escribir', async () => {
+  const first = await linked()
+  await first.w.versions.saveVersion(first.e.source)
+  // another writer (another browser) saves a version in the same folder
+  const other = world({ root: first.w.root, faults: first.w.faults, clientId: 'd2'.repeat(16) })
+  const eo = editor()
+  other.versions.activate(eo.source)
+  await flush()
+  await other.versions.choose(eo.source)
+  await other.versions.adopt(eo.source)
+  await other.versions.confirmAdvance(eo.source)
+  eo.edit('OTRO')
+  await other.versions.saveVersion(eo.source)
+  assert.equal(noticeOf(other, eo), 'saved')
+
+  // the first browser opens again: HEAD moved by another writer
+  await first.w.versions.check(first.e.source)
+  assert.equal(first.w.binding.getState(PROJECT).phase, 'advanced-by-other')
+  assert.equal(buttons(first.w, first.e).includes('saveVersion'), false, 'no save button before the confirmation')
+  assert.equal(buttons(first.w, first.e).includes('confirmAdvance'), true)
+  first.e.edit('B')
+  const refused = await first.w.versions.saveVersion(first.e.source)
+  assert.equal(refused, null)
+  assert.equal(noticeOf(first.w, first.e), 'advancedByOther')
+
+  await first.w.versions.confirmAdvance(first.e.source)
+  assert.equal(buttons(first.w, first.e).includes('saveVersion'), true)
+  assert.equal(first.w.versions.describe(first.e.source, true).view.lines.some(line => line.key === 'folderStore.version.pending'), true, 'HEAD moved by another writer: the baseline is void (F19)')
+  // the other writer moves HEAD again after the confirmation: the confirmation is void and nothing is written
+  eo.edit('OTRO 2')
+  await other.versions.saveVersion(eo.source)
+  assert.equal(noticeOf(other, eo), 'saved')
+  const before = (await chain(first.w)).versions.length
+  await first.w.versions.saveVersion(first.e.source)
+  assert.equal(noticeOf(first.w, first.e), 'advancedByOther')
+  assert.equal((await chain(first.w)).versions.length, before, 'nothing was written')
+})
+
+// ---- F10: the table of results ------------------------------------------------------------------------------------------------------------------
+
+test('F10 · ningún resultado distinto de `saved`/`unchanged` verificado y no obsoleto muestra éxito', () => {
+  const failures = ['unknown', 'conflict', 'head-moved', 'needs-confirmation', 'denied', 'needs-permission', 'blocked', 'not-ready', 'too-large', 'aborted', 'not-saved', 'failed', 'busy', 'store-unavailable']
+  for (const status of failures) {
+    const notice = noticeOfFailure({ status, code: null })
+    assert.ok(!['saved', 'unchanged', 'savedRegistry', 'published'].includes(notice.key), status)
+    assert.notEqual(notice.tone, 'ok', status)
+  }
+})
+
+test('F10 · `unknown` deja el intento sin resolver con sus bytes, un aviso persistente y ninguna línea base; `blocked` y `failed` tampoco son éxito', async () => {
+  const { w, e } = await linked()
+  const undo = makeUnknown(w)
+  await w.versions.saveVersion(e.source)
+  undo()
+  assert.equal(noticeOf(w, e), 'unknown')
+  assert.equal(attemptOf(w, e)?.state, 'unresolved')
+  assert.notEqual(attemptOf(w, e)?.bytes, null)
+  assert.equal(view(w, e).entry.baseline, null)
+  const lines = view(w, e).view.lines
+  assert.equal(lines.some(line => line.key === 'folderStore.attempt.unresolved' && line.alert === true), true)
+  assert.equal(enabled(w, e).includes('saveVersion'), false, 'the plain save button is replaced by the recovery actions')
+  assert.equal(noticeKeys(view(w, e).entry.notice!).role, 'alert')
+})
+
+test('F10 · `ok` + `registry-not-updated`: guardada con aviso, y la línea base se mueve (la versión está verificada en la carpeta)', async () => {
+  const { w, e } = await linked()
+  // The registry refuses the update of `lastSeen` after the version was verified
+  const originalPut = w.store.put.bind(w.store)
+  w.store.put = async () => ({ ok: false, code: 'failed' })
+  await w.versions.saveVersion(e.source)
+  w.store.put = originalPut
+  assert.equal(noticeOf(w, e), 'savedRegistry')
+  assert.equal(view(w, e).entry.baseline !== null, true)
+})
+
+// ---- F11, F23: size, no project, huge files and the identifier ------------------------------------------------------------------------------
+
+test('F11 / F23 · archivo muy grande o sin GlobalId: sin botones, `compose()` no se llama y el identificador es solo el de `versionSource`', async () => {
+  for (const options of [{ projectId: '', canCompose: false }, { projectId: PROJECT, canCompose: false }]) {
+    const { w, e } = await ready({}, options)
+    const described = view(w, e)
+    assert.equal(described.view.phase, 'no-project')
+    assert.deepEqual(described.view.buttons, [])
+    assert.equal(w.versions.saveVersion(e.source), null)
+    assert.equal(e.state.composed, 0, 'never composed')
+    assert.equal(w.saves, 0)
+  }
+  // an identifier that is not a valid project id is the same
+  const invalid = await ready({}, { projectId: 'x'.repeat(200) })
+  assert.equal(view(invalid.w, invalid.e).view.phase, 'no-project')
+})
+
+test('F11 · una composición de más de 50 MiB no se guarda y se avisa (`tooLarge`); el controlador no recibe nada', async () => {
+  const { w, e } = await linked()
+  const huge = new Uint8Array(MAX_VERSION_BYTES + 1)
+  const source: VersionSource = { ...e.source, compose: () => ({ data: huge, native: true, edition: 1 }) }
+  assert.equal(w.versions.saveVersion(source), null)
+  assert.equal(noticeOf(w, e), 'tooLarge')
+  assert.equal(w.saves, 0)
+})
+
+test('F23 · `compose()` devuelve `null` y la tarjeta no ofrece guardar si el editor dice que no puede componer', async () => {
+  const { w, e } = await linked()
+  const source: VersionSource = { ...e.source, compose: () => null }
+  assert.equal(w.versions.saveVersion(source), null)
+  assert.equal(noticeOf(w, e), 'noProject')
+  assert.equal(w.saves, 0)
+})
+
+// ---- F19: baseline and effective binding ---------------------------------------------------------------------------------------------------
+
+test('F19 · primera versión, cambios del editor, otra sesión, HEAD movido: la línea base solo vale con las cuatro condiciones', async () => {
+  const { w, e } = await linked()
+  assert.equal(view(w, e).view.lines.some(line => line.key === 'folderStore.version.pending'), true, 'no baseline: pending')
+  await w.versions.saveVersion(e.source)
+  const has = (key: string) => view(w, e).view.lines.some(line => line.key === key)
+  assert.equal(has('folderStore.version.saved'), true)
+  assert.equal(view(w, e).entry.baseline?.edition, 1)
+  e.edit('B')
+  assert.equal(has('folderStore.version.pending'), true, 'the edition changed')
+  // another session: the baseline is lost
+  const next = editor({ sessionId: 's2' })
+  w.versions.activate(next.source)
+  assert.equal(w.versions.describe(next.source, true).view.lines.some(line => line.key === 'folderStore.version.pending'), true)
+  assert.equal(w.versions.entry(PROJECT, 's2').baseline, null)
+})
+
+test('F19 · carpeta A → B sin cambios en el editor: pendiente en B; volver a A solo recupera si vínculo y HEAD coinciden (nunca se trasladan líneas base)', async () => {
+  const faultsA: Faults = {}
+  const rootA = new FakeDir('A', faultsA)
+  const rootB = new FakeDir('B', faultsA)
+  let target = rootA
+  const flag = { durable: true }
+  const store = registry(flag, 'c1'.repeat(16))
+  const controls: Controls = { log: [] }
+  let n = 0
+  const real = createFolderBinding({ store, locks: memoryLocks(), canPick: () => true, pickFolder: async () => ({ ok: true, root: asDir(target) }), createAdapter: adapterFactory(controls), now: () => CREATED, newInstanceId: () => `a${(++n).toString(16).padStart(31, '0')}`, appVersion: 'test' })
+  const versions = createVersions({ binding: real, store })
+  const e = editor()
+  versions.activate(e.source)
+  await flush()
+  await versions.choose(e.source)
+  await versions.saveVersion(e.source)
+  const pending = () => versions.describe(e.source, true).view.lines.some(line => line.key === 'folderStore.version.pending')
+  assert.equal(pending(), false)
+  const baselineA = versions.entry(PROJECT, 's1').baseline
+  assert.ok(baselineA)
+  // the person chooses another folder (B): replacing the binding in force needs an explicit adoption, and the baseline of A is not valid there
+  target = rootB
+  await versions.choose(e.source)
+  assert.equal(real.getState(PROJECT).phase, 'needs-adoption', JSON.stringify(real.getState(PROJECT)))
+  await versions.adopt(e.source)
+  assert.equal(real.getState(PROJECT).phase, 'connected')
+  assert.equal(pending(), true, 'pending in B although the editor did not change')
+  // back to A: the binding in force is A's again (`boundAt` is kept for the same folder) and HEAD is still the verified commit: only then the baseline of A holds again
+  target = rootA
+  await versions.choose(e.source)
+  await versions.adopt(e.source)
+  assert.equal(real.getState(PROJECT).phase, 'connected')
+  assert.equal(pending(), false, 'same binding and same HEAD as when it was verified')
+  // ... and not when the editor changed meanwhile
+  e.edit('B')
+  assert.equal(pending(), true)
+})
+
+// ---- F20: the attempt protocol ----------------------------------------------------------------------------------------------------------------
+
+test('F20 · `unknown` sin publicación → `not-published` → «Reintentar con los mismos datos» o «Guardar una versión nueva», rotulados aparte; la composición nueva nunca es un reintento', async () => {
+  const { w, e } = await linked()
+  // The permission goes away BEFORE the commit is published: nothing reaches HEAD, the answer is unknown/stale
+  const dir = w.root.children.get('unifc') as FakeDir
+  let flipped = false
+  const start = w.controls.log.length
+  w.controls.hook = op => {
+    if (!flipped && op.index > start && op.name === 'createIfAbsent' && /commit/i.test(op.path)) {
+      flipped = true
+      w.faults.denyAccess = true
+      dir.setPermission('denied', 'denied')
+    }
+  }
+  await w.versions.saveVersion(e.source)
+  w.controls.hook = undefined
+  w.faults.denyAccess = false
+  dir.setPermission('granted', 'granted')
+  const attempt = attemptOf(w, e)
+  assert.ok(attempt)
+  if (attempt.state === 'discarded') return // the controller proved nothing was written: the attempt is over (the other branch of §5.2)
+  assert.equal(attempt.state, 'unresolved')
+  await w.versions.checkAttempt(e.source)
+  const checked = attemptOf(w, e)
+  assert.ok(checked && (checked.state === 'not-published' || checked.state === 'published' || checked.state === 'unresolved'), String(checked?.state))
+  if (checked.state === 'not-published') {
+    const ids = buttons(w, e)
+    assert.equal(ids.includes('retrySame'), true)
+    assert.equal(ids.includes('saveNew'), true)
+    const first = w.saves
+    await w.versions.retrySame(e.source)
+    assert.equal(w.saves, first + 1)
+    const report = await chain(w)
+    assert.equal(report.versions.filter(item => item.ifc.hash === attempt.snapshotHash).length, 1)
+    // the same bytes as the attempt: the retry never sends a new composition
+    assert.equal(e.state.composed, 1)
+  }
+})
+
+test('F20 · «Guardar una versión nueva» pide una confirmación aparte con su aviso y sustituye el intento anterior', async () => {
+  const { w, e } = await linked()
+  const undo = makeUnknown(w)
+  await w.versions.saveVersion(e.source)
+  undo()
+  await w.versions.check(e.source)
+  // the first version of this browser was never recorded in its registry (`unknown`): HEAD is «unseen» and the first save needs the explicit confirmation of that commit
+  assert.equal(w.binding.getState(PROJECT).phase, 'advanced-by-other')
+  await w.versions.confirmAdvance(e.source)
+  assert.equal(buttons(w, e).includes('saveNew'), true)
+  assert.equal(buttons(w, e).includes('retrySame'), false, 'retry is offered only after the check found it was not published')
+  // plain save is refused while an attempt is unresolved
+  assert.equal(w.versions.saveVersion(e.source), null)
+  assert.equal(noticeOf(w, e), 'stillUnresolved')
+  w.versions.askNew(e.source, true)
+  assert.equal(view(w, e).view.lines.some(line => line.key === 'folderStore.attempt.newWarning'), true)
+  e.edit('NUEVA')
+  await w.versions.saveNew(e.source)
+  const report = await chain(w)
+  assert.equal(report.versions[report.versions.length - 1].ifc.hash, await sha256(bytes('IFC NUEVA')))
+  assert.equal(attemptOf(w, e)?.bytes, null, 'the bytes are released')
+})
+
+test('F20 · diagnóstico incompleto, sin cadena verificada o con commits pendientes: sigue `unresolved` (no se afirma nada)', () => {
+  const attempt = { snapshotHash: 'h', snapshotSize: 1, expectedHeadCommitId: null, binding: { projectId: PROJECT, instanceId: 'i', boundAt: 't' } }
+  assert.equal(judgeAttempt(null, attempt, 'c').verdict, 'unresolved')
+  const base = { complete: true, chainVerified: true, ambiguous: false, forks: [], head: { state: 'official', commitId: 'k1', pending: [] }, versions: [{ commitId: 'k1', parent: null, generation: 1, chain: 'intact', clientId: 'c', instanceId: 'i', ifc: { hash: 'h', size: 1 } }] }
+  const judge = (patch: Record<string, unknown>) => judgeAttempt({ ...base, ...patch } as never, attempt, 'c').verdict
+  assert.equal(judge({}), 'published')
+  assert.equal(judge({ complete: false }), 'unresolved')
+  assert.equal(judge({ chainVerified: false }), 'unresolved')
+  assert.equal(judge({ head: { ...base.head, pending: [{ generation: 2, id: 'k2' }] } }), 'unresolved')
+  assert.equal(judge({ ambiguous: true }), 'unresolved')
+  assert.equal(judge({ versions: [{ ...base.versions[0], clientId: 'otro' }] }), 'not-published', 'same bytes by another writer: not ours')
+  assert.equal(judge({ versions: [{ ...base.versions[0], ifc: { hash: 'x', size: 1 } }] }), 'not-published')
+  assert.equal(judge({ versions: [{ ...base.versions[0], chain: 'broken' }] }), 'unresolved')
+  // the same bytes in a commit that is not in the official chain: unclear, not «not published»
+  assert.equal(judge({ head: { ...base.head, commitId: 'k0' }, versions: [{ ...base.versions[0], commitId: 'k0', ifc: { hash: 'z', size: 1 } }, { ...base.versions[0], commitId: 'k1', parent: null }] }), 'unresolved')
+})
+
+test('F20 · HEAD de este navegador posterior a `lastSeen` y sin intento: texto neutro y solo «versión nueva»', async () => {
+  const first = await linked()
+  await first.w.versions.saveVersion(first.e.source)
+  first.e.edit('B')
+  await first.w.versions.saveVersion(first.e.source)
+  const versionsOf = (await chain(first.w)).versions
+  assert.equal(versionsOf.length, 2)
+  // what the registry remembers is the FIRST version: the second is this browser's, newer than `lastSeen`, and the controller does not flag it
+  const listed = await first.w.store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  await first.w.store.put({ ...listed.value[0], lastSeen: { generation: 1, commitId: versionsOf[0].commitId, clientId: first.w.clientId } })
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  await w.binding.open(PROJECT)
+  assert.equal(w.binding.getState(PROJECT).phase, 'connected')
+  const lines = w.versions.describe(e.source, true).view.lines.map(line => line.key)
+  assert.equal(lines.includes('folderStore.interrupted'), true)
+  assert.equal(buttons(w, e).includes('retrySame'), false)
+  assert.equal(buttons(w, e).includes('saveVersion'), true, 'the first save is a new version')
+})
+
+// ---- F21: a registry that does not last ------------------------------------------------------------------------------------------------------
+
+test('F21 (a) · con IndexedDB ya degradado antes de empezar, no se llama al controlador y no se escribe nada', async () => {
+  const flag = { durable: false }
+  const w = world({ flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  const described = view(w, e)
+  assert.equal(described.view.phase, 'registry-not-durable')
+  assert.deepEqual(described.view.buttons, [])
+  const calls: string[] = []
+  for (const name of ['choose', 'reconnect', 'check', 'adopt', 'confirmAdvance', 'saveVersion', 'saveNew', 'retrySame'] as const) {
+    const result = (w.versions[name] as (source: VersionSource) => unknown)(e.source)
+    if (result !== null) calls.push(name)
+  }
+  assert.deepEqual(calls, [])
+  assert.equal(w.saves, 0)
+  assert.deepEqual(snapshotOf(w.root), [])
+  assert.deepEqual(w.controls.log, [])
+})
+
+test('F21 (b) · si IndexedDB falla a mitad de una escritura ya iniciada, se registra el resultado REAL del controlador y las operaciones posteriores quedan bloqueadas', async () => {
+  const { w, e } = await linked()
+  let flipped = false
+  w.controls.hook = op => {
+    if (!flipped && op.name === 'createIfAbsent') {
+      flipped = true
+      w.flag.durable = false
+    }
+  }
+  await w.versions.saveVersion(e.source)
+  w.controls.hook = undefined
+  // the write that had begun was not cancelled nor «un-done»: what the controller said is what is recorded
+  assert.equal(noticeOf(w, e), 'saved')
+  assert.equal((await chain(w)).versions.length, 1)
+  assert.equal(view(w, e).view.phase, 'registry-not-durable')
+  assert.deepEqual(view(w, e).view.buttons, [])
+  e.edit('B')
+  const before = w.saves
+  assert.equal(w.versions.saveVersion(e.source), null)
+  assert.equal(w.saves, before)
+})
+
+test('F21 (c) · con el registro disponible tras recargar, el vínculo se recupera y se ofrece «Reconectar» con gesto', async () => {
+  const first = await linked()
+  const dir = first.w.root.children.get('unifc') as FakeDir
+  dir.setPermission('prompt', 'granted')
+  dir.requiresGesture = true
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  await w.binding.open(PROJECT)
+  assert.deepEqual(buttons(w, e).slice(0, 1), ['reconnect'])
+})
+
+// ---- The texts: every state and every result has a text in the three languages (F13) ----------------------------------------------------------------
+
+test('F13 · cada fase de §5.3, cada fila de §5.2 y cada botón tienen texto en DE/EN/ES', () => {
+  const phases = ['unsupported', 'noProject', 'registryChecking', 'registryNotDurable', 'idle', 'working', 'needsPermission', 'denied', 'unavailable', 'needsAdoption', 'needsMigration', 'manifestEmpty', 'foreignProject', 'foreign', 'readOnly', 'observing', 'blocked', 'advancedByOther', 'connected', 'failed']
+  const notices = ['saved', 'unchanged', 'savedRegistry', 'unknown', 'advancedByOther', 'permissionDenied', 'permissionNeeded', 'blocked', 'tooLarge', 'failed', 'busy', 'composeFailed', 'noProject', 'notReady', 'published', 'notPublished', 'stillUnresolved', 'retryUnchanged', 'checked', 'adopted', 'migrated', 'confirmedAdvance']
+  const buttonIds: ButtonId[] = ['choose', 'chooseOther', 'reconnect', 'check', 'adopt', 'planMigration', 'confirmMigration', 'confirmAdvance', 'saveVersion', 'checkAttempt', 'retrySame', 'saveNew', 'confirmSaveNew', 'cancelSaveNew']
+  const keys = [...phases.map(name => `folderStore.phase.${name}`), ...notices.map(name => `folderStore.notice.${name}`), ...buttonIds.map(name => `folderStore.button.${name}`), 'folderStore.head', 'folderStore.version.saved', 'folderStore.version.pending', 'folderStore.interrupted', 'folderStore.attempt.unresolved', 'folderStore.attempt.notPublished', 'folderStore.attempt.newWarning', 'folderStore.migration.plan', 'folderStore.partial', 'folderStore.chromeNote', 'folderStore.note', 'folderStore.title']
+  for (const language of ['de', 'en', 'es'] as const) for (const key of keys) assert.ok((experimentalTexts[language][key] ?? '').trim().length > 0, `${language}: ${key}`)
+  // The three languages read differently (a text is not copied from another language)
+  for (const key of ['folderStore.notice.saved', 'folderStore.button.saveVersion', 'folderStore.phase.unsupported']) assert.notEqual(experimentalTexts.de[key], experimentalTexts.es[key])
+})
+
+test('F13 · cada fase del controlador produce una vista con mensaje, y el botón de guardar solo existe en `connected` o en `advanced-by-other` confirmado', () => {
+  const phases = ['idle', 'no-project', 'unsupported', 'working', 'needs-permission', 'denied', 'unavailable', 'needs-adoption', 'needs-migration', 'manifest-empty', 'foreign-project', 'foreign', 'read-only', 'observing', 'blocked', 'advanced-by-other', 'connected', 'failed'] as const
+  const empty = { sessionId: 's', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false }
+  for (const phase of phases) for (const confirmed of [false, true]) {
+    const state = { phase, operation: null, folderName: 'obra', instanceId: null, reason: null, blockers: [], head: null, advance: null, chainVerified: false, message: null }
+    const shown = cardView({ supported: true, projectId: PROJECT, canCompose: true, durable: true, state, hasConfirmation: confirmed, baselineOk: false, entry: empty, interrupted: false })
+    assert.ok(experimentalTexts.en[shown.message.key], `${phase}: ${shown.message.key}`)
+    const save = shown.buttons.some(item => item.id === 'saveVersion')
+    assert.equal(save, phase === 'connected' || (phase === 'advanced-by-other' && confirmed), `${phase} confirmed=${confirmed}`)
+  }
+})

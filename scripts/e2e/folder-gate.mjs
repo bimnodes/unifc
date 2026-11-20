@@ -5,7 +5,7 @@
 //
 // production: the P1-03 card is there, the experimental one is not, no chunk of it is ever requested, and NOTHING a person can type or store switches it on: the same page is opened again
 // with URL parameters (`?experimental=1`, `?folderStore=1`, the flag's own name) and with `localStorage`/`sessionStorage` entries, and the answer is the same.
-// experimental: the card of the versioned folder is there (never both cards), it says what the gate knows (no buttons yet), in the three languages, and the rest of the Export section is intact.
+// experimental: the card of the versioned folder is there (never both cards), it says what the controller knows (the initial state: «choose folder» only), in the three languages, and the rest of the Export section is intact.
 
 import { chromium, firefox, webkit } from 'playwright'
 import { experimentalText } from '../../src/projectFolder/experimental/locales/index.ts'
@@ -82,15 +82,18 @@ for (const name of wanted) {
       } else {
         const { card } = await toExportTab(page, lang, '[data-folder-store-phase]')
         same(await page.locator('[data-folder-phase]').count(), 0, `${name}/${lang}: never both cards`)
+        // The registry probe (IndexedDB) answers a moment after the card shows: wait for the settled state
+        if (name === 'chromium') await page.waitForFunction(() => document.querySelector('[data-folder-store-phase]')?.getAttribute('data-folder-store-phase') !== 'registry-checking', null, { timeout: 15000 })
         const phase = await card.getAttribute('data-folder-store-phase')
         same(['idle', 'unsupported'].includes(phase), true, `${name}/${lang}: initial phase (${phase})`)
-        same(await card.getByRole('button').count(), 0, `${name}/${lang}: no buttons in the gate`)
+        // P1-04f-3: with a folder picker the card offers «choose folder» and nothing else yet; without one, nothing at all
+        same(await card.getByRole('button').count(), phase === 'idle' ? 1 : 0, `${name}/${lang}: buttons of the initial state`)
         same((await card.locator('h3').textContent()).trim(), experimentalText(lang, 'folderStore.title'), `${name}/${lang}: title`)
-        same((await card.getByRole('status').textContent()).trim(), experimentalText(lang, phase === 'unsupported' ? 'folderStore.unsupported' : 'folderStore.idle'), `${name}/${lang}: message`)
+        same((await card.getByRole('status').first().textContent()).trim(), experimentalText(lang, phase === 'unsupported' ? 'folderStore.phase.unsupported' : 'folderStore.phase.idle'), `${name}/${lang}: message`)
         same(requested.some(item => /VersionedFolderCard/i.test(item)), true, `${name}/${lang}: the card arrived as its own chunk`)
         // the rest of the Export section is intact
         same(await page.locator('.ps-export-btn').count(), 5, `${name}/${lang}: the five export formats are still there`)
-        results.push(`${name}/${lang}: experimental card replaces P1-03 (phase ${phase}, no buttons, its own chunk, texts in ${lang})`)
+        results.push(`${name}/${lang}: experimental card replaces P1-03 (phase ${phase}, its own chunk, texts in ${lang})`)
       }
       // Firefox and WebKit word the known error of an empty new project (the loader finds no geometry) in a way lib.mjs does not list (same filter as project-folder.mjs)
       // `vite preview` does not serve web-ifc's .wasm from the path the app asks for (known since D37; the real deployment is another matter), so the 3D loader of a production build
