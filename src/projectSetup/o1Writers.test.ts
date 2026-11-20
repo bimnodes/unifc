@@ -370,11 +370,12 @@ function corrupt(text: string, random: () => number): string {
 }
 
 test('O1 · byte a byte sobre archivos corrompidos al azar (semilla fija): mismos textos y mismos errores', () => {
-  const random = mulberry32(20261120)
+  const extra = process.env.O1_FUZZ_N !== undefined // a longer run with another seed: compared with the frozen copy only, no golden digest
+  const random = mulberry32(extra ? Number(process.env.O1_FUZZ_SEED ?? 1) : 20261120)
   const bases = ['generated-ifc4', 'small-ifc4', 'ifc2x3-owner-history', 'small-spaced'].map(name => written(BASE_DOCS[name]()))
   const digest = createHash('sha256')
   let errors = 0
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0, total = extra ? Number(process.env.O1_FUZZ_N) : 400; i < total; i++) {
     const doc = corrupt(bases[i % bases.length], random)
     const now = runSequence(doc, EDITS, 'current')
     const before = runSequence(doc, EDITS, 'legacy')
@@ -384,6 +385,7 @@ test('O1 · byte a byte sobre archivos corrompidos al azar (semilla fija): mismo
     errors += now.steps.filter(step => step.startsWith('ERR:')).length
   }
   assert.ok(errors > 0, 'el azar debería producir también errores')
+  if (extra) return
   // el hash de todo el lote está fijado con el resto de dorados
   const golden = JSON.parse(readFileSync(GOLDEN_URL, 'utf8')) as Record<string, string[]>
   if (process.env.O1_WRITE_GOLDEN === '1') {

@@ -4,7 +4,7 @@
 // that belonged to it, so nothing is left over.
 
 import { findEntity, splitArgs } from './stepText.ts'
-import { decodeStepString, encodeStepString } from './ifcSetup.ts'
+import { Cuts, Irregular, decodeStepString, encodeStepString } from './ifcSetup.ts'
 
 export interface PsetProperty {
   name: string
@@ -65,8 +65,9 @@ export const label = (value: string) => `IFCLABEL('${encodeStepString(value)}')`
 export const real = (type: string, value: number) => `${type}(${Number.isInteger(value) ? `${value}.` : String(value)})`
 export const bool = (value: boolean) => `IFCBOOLEAN(${value ? '.T.' : '.F.'})`
 
-// Takes out every set with that name: its properties, the unit entities they reach, the set and its relation
-function removeOld(source: string, psetName: string): string {
+// Takes out every set with that name: its properties, the unit entities they reach, the set and its relation (the old chain of replacements, unchanged: one full copy
+// of the text per entity; kept as the answer for files the one-pass version below cannot promise to read the same way)
+function removeOldStepwise(source: string, psetName: string): string {
   let text = source
 
   for (const old of psetsNamed(source, psetName)) {
@@ -98,6 +99,57 @@ function removeOld(source: string, psetName: string): string {
   }
 
   return text
+}
+
+// O1: the same removal, with the result built once from ranges of the original text (see `Cuts` in ifcSetup.ts). Every search of the old chain runs on the original
+// text here; any result that touches a range already cut (shared entities, duplicate sets, odd formatting) throws `Irregular` and the old chain answers instead.
+function removeOldCut(source: string, psetName: string): string {
+  const cuts = new Cuts(source)
+
+  for (const old of psetsNamed(source, psetName)) {
+    const drop = (id: string) => {
+      const found = new RegExp(String.raw`(?<![^;\s])#${id}\s*=[^;]*;\s*`).exec(source)
+      if (found) cuts.add(found.index, found.index + found[0].length)
+    }
+
+    const unitsOf = (id: string, seen: Set<string>) => {
+      if (seen.has(id)) return
+      seen.add(id)
+      const entity = new RegExp(String.raw`(?<![^;\s])#${id}\s*=\s*(IFCSIUNIT|IFCCONVERSIONBASEDUNIT|IFCMEASUREWITHUNIT|IFCDIMENSIONALEXPONENTS)\b[^;]*;`, 'i').exec(source)
+      if (!entity) return
+      cuts.free(entity.index, entity.index + entity[0].length)
+      for (const ref of entity[0].slice(entity[0].indexOf('(')).matchAll(/#(\d+)/g)) unitsOf(ref[1], seen)
+    }
+
+    const doomed = new Set<string>()
+    for (const ref of old.properties) {
+      const entity = findEntity(source, 'IFCPROPERTYSINGLEVALUE', ref.slice(1), true)
+      if (entity) cuts.free(entity.start, entity.start + entity.statement.length)
+      const unit = entity ? /,\s*#(\d+)\s*\)\s*;\s*$/.exec(entity.statement)?.[1] : undefined
+      if (unit) unitsOf(unit, doomed)
+    }
+
+    for (const ref of old.properties) drop(ref.slice(1))
+    for (const id of doomed) drop(id)
+
+    const relation = new RegExp(String.raw`(?<![^;\s])#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\([^;]*,#${old.id}\)\s*;\s*`, 'g')
+    for (const found of source.matchAll(relation)) cuts.add(found.index, found.index + found[0].length)
+
+    const at = source.indexOf(old.statement)
+    if (at < 0) throw new Irregular()
+    cuts.add(at, at + old.statement.length)
+  }
+
+  return cuts.apply()
+}
+
+function removeOld(source: string, psetName: string): string {
+  try {
+    return removeOldCut(source, psetName)
+  } catch (error) {
+    if (error instanceof Irregular) return removeOldStepwise(source, psetName)
+    throw error
+  }
 }
 
 // Replaces the set of that name by one with these properties (none: the set is only removed)
