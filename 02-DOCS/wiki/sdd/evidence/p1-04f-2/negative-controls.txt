@@ -1,0 +1,20 @@
+== MUTACIÓN 1: import estático de la zona experimental en PropertiesDock.tsx (debe FALLAR)
+✖ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (28.0447ms)
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+✖ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (28.0447ms)
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+== MUTACIÓN 2: un segundo import() dinámico en ExportView.tsx (debe FALLAR)
+✖ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (26.0534ms)
+✔ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+✖ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (26.0534ms)
+== MUTACIÓN 3: indicador activable desde localStorage (debe FALLAR)
+✔ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (28.773ms)
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+== MUTACIÓN 4: expresión inline sustituida (debe FALLAR)
+✔ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (26.2401ms)
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+✖ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage
+== SIN MUTACIÓN (debe PASAR)
+✔ F17 · ninguna importación estática de la zona experimental fuera de ella y exactamente un import() dinámico, en ExportView.tsx (26.7106ms)
+✔ F17 · IFCViewer, main, App y PropertiesDock no mencionan la zona experimental ni el indicador, y nada que una persona pueda activar en producción (URL, localStorage

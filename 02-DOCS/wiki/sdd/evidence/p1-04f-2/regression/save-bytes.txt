@@ -1,0 +1,6 @@
+save-bytes: 4 files, 10 screen states -> 02-DOCS/wiki/sdd/evidence/p1-04f-2/regression/f02
+  A-download.ifc  23319 bytes  97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442
+  B-1-first-save.ifc  23319 bytes  97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442
+  B-2-overwrite.ifc  23481 bytes  177f2c035234016377258b6a7790dbc729a7fabea25805353788c26dc5807354
+  B-3-save-as-renamed.ifc  23388 bytes  be6a4d464a075770037fb28e2b16834d1d1d1893ea2de890ec64b5cef2127dd6
+save-bytes exit=0

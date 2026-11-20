@@ -1,8 +1,14 @@
 import { useLanguage } from '../hooks/useLanguage'
 import type { JSX } from 'react'
-import { useMemo } from 'react'
+import { Suspense, lazy, useMemo } from 'react'
 import { ProjectFolderCard } from '../projectFolder/ProjectFolderCard'
 import { readProjectId } from './ifcPlans'
+
+// P1-04f-2 (D19, D25): the ONE bridge to the experimental folder store. In development (`npm run dev`) and in builds made with VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE=1 the card
+// of the versioned folder REPLACES the P1-03 one (never both: one source of truth per build); in production nothing changes. The condition is written INLINE, here, on purpose: the
+// bundler replaces it with `false` and removes the branch together with the dynamic `import()` and its chunk. No URL parameter, no `localStorage` and nothing else a person could
+// switch on in production. `npm run check:dist` fails the production build if any of it is left.
+const VersionedFolderCard = import.meta.env.DEV || import.meta.env.VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE === '1' ? lazy(() => import('../projectFolder/experimental/VersionedFolderCard')) : null
 
 export function ExportView({ ifcBytes }: { ifcBytes: Uint8Array }): JSX.Element {
   const { t } = useLanguage()
@@ -24,7 +30,13 @@ export function ExportView({ ifcBytes }: { ifcBytes: Uint8Array }): JSX.Element 
 
   return (
     <>
-      <ProjectFolderCard projectId={projectId} />
+      {VersionedFolderCard ? (
+        <Suspense fallback={null}>
+          <VersionedFolderCard projectId={projectId} />
+        </Suspense>
+      ) : (
+        <ProjectFolderCard projectId={projectId} />
+      )}
       <div className="ps-card ps-export">
         <div className="ps-export-grid">
           {formats.map(format => (

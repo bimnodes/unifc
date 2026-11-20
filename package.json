@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run check:dist",
+    "build:experimental": "tsc -b && node scripts/build-experimental.mjs",
     "lint": "oxlint",
     "test": "node --test \"src/**/*.test.ts\"",
     "check:dist": "node scripts/check-dist.mjs dist",

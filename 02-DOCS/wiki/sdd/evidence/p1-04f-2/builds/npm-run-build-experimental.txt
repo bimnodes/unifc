@@ -1,0 +1,38 @@
+
+> unifc@0.0.0 build:experimental
+> tsc -b && node scripts/build-experimental.mjs
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+[33m[plugin rolldown:vite-resolve] Module "module" has been externalized for browser compatibility, imported by "c:/Users/alejandre/Desktop/dev/unifc/node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+✓ 274 modules transformed.
+rendering chunks...
+computing gzip size...
+dist-experimental/index.html                                      0.63 kB │ gzip:     0.35 kB
+dist-experimental/assets/pdf.worker.min-CjEcRF4W.mjs          1,264.34 kB
+dist-experimental/assets/geometryWorker-BuOznSqU.js           3,509.57 kB
+dist-experimental/assets/libredwg-web-BDr2AgOx.wasm           7,823.81 kB │ gzip: 2,050.93 kB
+dist-experimental/assets/index-CV2IOwVX.css                      13.09 kB │ gzip:     3.53 kB
+dist-experimental/assets/linkedLevels-DCp62f97.css               17.01 kB │ gzip:     3.65 kB
+dist-experimental/assets/IFCViewer-CrQqONz8.css                  22.10 kB │ gzip:     4.82 kB
+dist-experimental/assets/__vite-browser-external-CobD5bNO.js      0.10 kB │ gzip:     0.11 kB
+dist-experimental/assets/rolldown-runtime-pP25SEvz.js             0.98 kB │ gzip:     0.56 kB
+dist-experimental/assets/dwgShapes-DNtj-AiI.js                    3.28 kB │ gzip:     1.71 kB
+dist-experimental/assets/jsx-runtime-Bvim9bLL.js                  8.44 kB │ gzip:     3.20 kB
+dist-experimental/assets/NewProjectJourney-CdCRx3lU.js           57.19 kB │ gzip:    17.22 kB
+dist-experimental/assets/VersionedFolderCard-B3jhvNJ0.js         95.24 kB │ gzip:    27.05 kB
+dist-experimental/assets/libredwg-web-DRMDH32Z.js               196.28 kB │ gzip:    56.42 kB
+dist-experimental/assets/index-BkXZBNhc.js                      363.56 kB │ gzip:   112.90 kB
+dist-experimental/assets/pdf-ULJPBbF3.js                        430.16 kB │ gzip:   129.27 kB
+dist-experimental/assets/linkedLevels-YwJ2fsR7.js               607.76 kB │ gzip:   157.85 kB
+dist-experimental/assets/web-ifc-api-DRuxsu07.js              3,539.48 kB │ gzip:   391.67 kB
+dist-experimental/assets/IFCViewer-Cv4ARTYA.js                4,122.17 kB │ gzip:   719.60 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.04s[39m
+build:experimental: dist-experimental was built WITH the experimental folder store. It is for tests, never for production (check-dist must reject it).
+exit=0

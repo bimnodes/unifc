@@ -1,0 +1,44 @@
+folder chromium de: ok
+folder chromium en: ok
+folder chromium es: ok
+folder without picker (chromium, picker removed): ok
+folder firefox (real, no picker): ok
+folder webkit (real, no picker): ok
+file:///c:/Users/alejandre/Desktop/dev/unifc/scripts/e2e/project-folder.mjs:19
+  throw new Error(text)
+        ^
+
+Error: console errors:
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+Failed to load IFC: TypeError: Cannot read properties of undefined (reading 'index')
+    at lw (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2396506)
+    at pw.loadAllGeometry (http://localhost:4175/assets/IFCViewer-q3KnJ5vd.js:472:2403100)
+    at async Zw.parse (http://localhost:4175/asse
+    at fail (file:///c:/Users/alejandre/Desktop/dev/unifc/scripts/e2e/project-folder.mjs:19:9)
+    at file:///c:/Users/alejandre/Desktop/dev/unifc/scripts/e2e/project-folder.mjs:232:24
+
+Node.js v24.18.0
+exit=1
