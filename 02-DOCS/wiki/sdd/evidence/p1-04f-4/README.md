@@ -1,7 +1,7 @@
 # P1-04f-4 — E2E, regresión y sesión manual: evidencias
 
 Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionada y publicada). FTD: `02-DOCS/wiki/ftd/p1-04f-4-e2e-y-sesion-manual.md`. Plan: `UniFC_P1-04f_Plan_Interfaz_v0.1.md` (v0.3), §§7.1–7.4, D30, §9.
-**No cambia código de producción ni `folderBinding.ts`, `migration.ts`, el almacén, los escritores IFC ni Cloudflare. Solo añade `scripts/e2e/versioned-folder.mjs` y documentación.**
+**No cambia código de producción ni `folderBinding.ts`, `migration.ts`, el almacén, los escritores IFC ni Cloudflare. Añade `scripts/e2e/versioned-folder.mjs`, documentación y la corrección acotada de H1 (solo zona experimental: `versions.ts`, `messages.ts`, tarjeta y textos).**
 
 > **Estado: pruebas automáticas realizadas; sesión manual (M-F1…M-F9, D30) NO realizada. P1-04f-4 NO está validada.** Guía: `GUIA-SESION-MANUAL.md`; resultados (todo «NO EJECUTADO»): `RESULTADOS-SESION-MANUAL.md`.
 
@@ -15,11 +15,11 @@ Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionad
 | F02/F14: `save-bytes.mjs --realistic-handles` + `compare-successive-f02.mjs` | Primer guardado **idéntico** a la referencia de f-1 (`97ccf567…`) | `regression/` |
 | `tsc -b` | limpio | `regression/tsc.txt` |
 | `oxlint` | 17 advertencias, **las mismas que `main`**, ninguna nueva | `regression/lint.txt` |
-| `npm test` | 952 pruebas, 949 pasan, 0 fallan, 3 `todo` históricos | `regression/test.txt` |
+| `npm test` | 958 pruebas, 955 pasan, 0 fallan, 3 `todo` históricos (6 nuevas de H1) | `regression/test.txt` |
 | `npm run build` (encadena `check:dist`) y `check:dist` | `dist is clean (no harness, none of 18 experimental markers)` | `builds/` |
 | `build:experimental` + `check-dist` sobre él (control positivo) | contiene `VersionedFolderCard-<hash>.js` y los marcadores; `check-dist` sale con 1 (lo esperado) | `builds/` |
 
-No se repitieron benchmarks ni pruebas de archivos grandes.
+No se repitieron benchmarks ni pruebas de archivos grandes. **Tras la corrección de H1** se repitieron: `versioned-folder.mjs` (3 idiomas, 36/36), `tsc`, `oxlint` (17 = `main`), `npm test`, `npm run build` + `check:dist` y el control positivo. **No se repitieron** `folder-gate.mjs` ni F02/F14 (`save-bytes`): H1 no toca producción, y de la tarjeta solo cambia un botón que aparece únicamente en el estado `finishable`; sus resultados siguen siendo los de la primera ejecución (mismo `main`).
 
 ## Escenarios de `versioned-folder.mjs`
 
@@ -31,9 +31,9 @@ No se repitieron benchmarks ni pruebas de archivos grandes.
 | S04 | F08 F19 | Copia física: exige «Adoptar» (sin escribir antes) y luego «Confirmar y continuar» (HEAD nuevo para ese vínculo); no hereda la línea base de la otra carpeta; la original no cambia | PASS |
 | S05 | F09 | Versión de otro escritor → `advanced-by-other`, sin botón de guardar hasta confirmar; si HEAD se mueve tras confirmar, se rechaza y no se escribe; nada se pierde | PASS |
 | S06 | F10 F20 | Acceso cortado justo tras publicar HEAD → `unknown`, nunca éxito; al comprobar, `published`, una sola versión; pide confirmar esa versión antes de otro guardado | PASS |
-| S07 / S07b | F10 F20 | Acceso cortado **antes** de publicar HEAD: nunca éxito, nada publicado, la comprobación no concluye, «versión nueva» va aparte con su aviso. **Hallazgo H1** (abajo) | PASS (documenta el comportamiento actual) |
-| S07c | F20 | Evidencia de H1: el controlador **sí** publica el commit interrumpido si recibe los **mismos bytes** | PASS |
-| S08 | F18 F20 F22 | Pestaña cerrada de verdad a mitad de un guardado (escritura de HEAD retenida antes / después): al reabrir y verificar, el estado es el real — 0 o 1 versión publicada; nunca «guardado» sin que lo esté | PASS |
+| S07 / S07b | F10 F20 | **H1 corregido.** Acceso cortado **antes** de publicar HEAD con los bytes aún en la pestaña (guardado posterior / primero): nunca éxito; la comprobación **demuestra** que el commit pendiente es el propio (mismos bytes, mismo navegador y carpeta, mismo padre) y ofrece «Terminar el guardado interrumpido con los mismos datos»; al pulsarlo se publica **el mismo** commit (sin nueva composición ni blob extra) y solo entonces se da por guardado | PASS |
+| S07c | F20 | Control del controlador: publica el commit interrumpido si recibe los **mismos bytes** (en lo que se apoya «Terminar») | PASS |
+| S08 | F18 F20 F22 | Pestaña cerrada de verdad a mitad de un guardado (escritura de HEAD retenida antes / después): al reabrir y verificar, el estado es el real — 0 o 1 versión publicada; nunca «guardado» sin que lo esté. Con commit pendiente y la pestaña ya cerrada: sin «Terminar» ni «Comprobar», una composición nueva no es éxito y la carpeta no cambia (límite L1) | PASS |
 | S09 | F21 | IndexedDB inexistente: la tarjeta se bloquea (`registry-not-durable`), sin botones, nada escrito | PASS |
 | S10 | F13 F22 | La tarjeta conserva estado y línea base al cambiar de sección | PASS |
 
@@ -57,11 +57,25 @@ No se repitieron benchmarks ni pruebas de archivos grandes.
 - La capa parchea los prototipos de `FileSystemDirectoryHandle/FileHandle` en el navegador de pruebas para devolver permiso `prompt`/`denied`, cortar el acceso o retener una escritura de HEAD. No toca la aplicación.
 - No se probó concurrencia real entre dos navegadores/equipos (límite heredado).
 
-## Hallazgo H1 — guardado interrumpido antes de publicar HEAD (sin salida desde la tarjeta)
-**Qué pasa (S07, S07b, S07c, reproducido en navegador):** si un guardado se interrumpe después de escribir el commit y **antes** de publicar HEAD (cierre de pestaña, pérdida de acceso), queda un commit sin publicar de este navegador. La comprobación («Comprobar si se guardó») no puede concluir `not-published` mientras exista ese commit pendiente (queda «sin resolver»), así que **no se ofrece «Reintentar con los mismos datos»**; y «Guardar una versión nueva» envía otros bytes, que el controlador rechaza (`head-blocked` si era el primer guardado, `pending-commit` si no).
-**Qué sí funciona:** nada se da por guardado, nada se escribe de más, y el controlador **publica el commit interrumpido si recibe los mismos bytes** (S07c). La salida existe por debajo de la tarjeta, que no la ofrece.
-**Qué NO es:** un fallo de integridad ni de `folderBinding.ts`, el almacén o `migration.ts` (que se comportan según su diseño); es un hueco del protocolo de intentos de f-3 (`judgeAttempt` trata «commit pendiente propio con los mismos bytes» como `unresolved`).
-**Qué no se hizo:** no se corrige aquí (el alcance de f-4 es probar y documentar). Opciones para decidir: (1) en f-3, que `judgeAttempt` dé `not-published` cuando el commit pendiente es propio y coincide en hash y tamaño, habilitando «Reintentar con los mismos datos»; (2) dejarlo documentado como limitación de la modalidad experimental. Ninguna toca controlador, almacén ni escritores.
+## H1 — guardado interrumpido antes de publicar HEAD: corregido de forma acotada, con límites
+
+**Qué pasaba (detectado en S07/S07b/S07c de la primera entrega de f-4):** si un guardado se interrumpía después de escribir el commit y **antes** de publicar HEAD, la comprobación no podía concluir nada mientras existiera el commit pendiente (`unresolved`), no se ofrecía «Reintentar con los mismos datos» y los bytes de una composición nueva los rechaza el almacén (`head-blocked` / `pending-commit`). La tarjeta quedaba sin salida aunque el controlador sí publica ese commit con los mismos bytes.
+
+**Corrección (solo `versions.ts`, `messages.ts`, tarjeta y textos DE/EN/ES de la zona experimental; ni `folderBinding.ts`, ni el almacén, ni `migration.ts`, ni los escritores):**
+- `judgeAttempt` tiene una **tercera respuesta**, `finishable`, que **no es** `not-published`. Exige prueba positiva: informe completo y cadena verificada; sin forks ni ambigüedad; **un solo** commit pendiente; es **de este intento** (mismo hash y tamaño, mismo `clientId` y `instanceId`, cadena y blob íntegros); y HEAD sigue siendo **exactamente** lo que el intento seguía (ninguno aún en un primer guardado; el padre del commit pendiente en uno posterior). Cualquier duda: `unresolved`, con el aviso explícito «hay un guardado a medias que esta pestaña no puede demostrar que sea suyo» (`pendingBlocked`) en lugar de adivinar.
+- La tarjeta ofrece, solo en ese estado, **«Terminar el guardado interrumpido con los mismos datos»** (y «Comprobar»). No ofrece «Guardar versión nueva» (el almacén lo rechazaría) ni «Reintentar» (no es «no publicado»).
+- La acción reutiliza `retrySame`: **mismos bytes retenidos del intento, ninguna composición ni GlobalId nuevos**, el mismo `binding.save()`. Antes de llamar: revalidación de sesión, proyecto, vínculo efectivo, permisos y fase del controlador (`gate`, `startable`, `attemptIsLive`) y, además, que HEAD siga siendo lo que el intento seguía; si cambió, no se escribe nada y el intento vuelve a «sin confirmar». El almacén vuelve a comprobar y solo termina **el mismo** commit.
+- Solo se muestra éxito tras `ok` del controlador, no obsoleto (`settle`); cualquier otro resultado conserva el aviso prudente.
+
+**Pruebas (`versions.test.ts`, controlador real sobre carpeta simulada, y `versioned-folder.mjs`):** primer guardado y guardado posterior interrumpidos → `finishable` → «Terminar» publica el mismo commit (sin recomponer, sin commit extra, bytes liberados); controles negativos: otro proyecto, otra sesión, otro vínculo (no se llama a `binding.save()`), HEAD movido tras la comprobación (no se escribe, vuelve a «sin confirmar»); `judgeAttempt` con 20 variantes de información insuficiente o de otro propietario (nunca `finishable`, nunca `not-published`); tras recargar sin bytes (nada se ofrece ni se reconstruye). Con la prueba de propiedad o la comprobación de HEAD desactivadas fallan las pruebas correspondientes.
+
+### Qué puede y qué no puede recuperar la versión experimental
+| Situación | ¿Se puede? |
+|---|---|
+| Interrupción **con la pestaña abierta** y los bytes del intento en memoria; commit pendiente propio y HEAD intacto | **Sí:** «Comprobar» → «Terminar con los mismos datos» publica el mismo commit |
+| Misma situación pero el commit pendiente **no se puede demostrar propio** (otro navegador, otros bytes, otra instancia, dos pendientes, HEAD movido, informe incompleto) | **No se escribe nada;** aviso explícito; sigue sin confirmar |
+| **Pestaña cerrada o recargada** (los bytes exactos ya no existen) | **No (límite L1).** No se reconstruye con `composeIfcBytes` (los GlobalIds serían otros), ni se toca HEAD, ni se borran commits pendientes. Una composición nueva la rechaza el almacén sin escribir. Recuperar esa carpeta exige la **reparación de P1-04d** (`repair`), que **no está integrada** en el controlador ni en la tarjeta, o una ampliación del controlador: **pendiente de decisión**, sin implementar |
+| Guardado cuyo HEAD sí se publicó pero la respuesta se perdió | Sí: «Comprobar» → `published` (S06) |
 
 ## Otros comportamientos observados (no son fallos; quedan fijados por las pruebas)
 - Una versión publicada cuya respuesta se perdió (`unknown` → `published`), una carpeta recién adoptada y una carpeta reabierta con un HEAD que este vínculo no ha visto piden **«Confirmar y continuar»** antes de guardar (§6.4 de P1-04e): conservador, por diseño.

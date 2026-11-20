@@ -33,7 +33,9 @@ export interface VersionBaseline {
   commitId: string
 }
 
-export type AttemptState = 'running' | 'saved' | 'unchanged' | 'unresolved' | 'published' | 'not-published' | 'discarded'
+// `finishable` (H1): the check found, in the folder, the commit THIS attempt wrote and never published, verified to be exactly its own (same bytes, same writer, same parent). The exact bytes are
+// still held, so the SAME commit can be finished. It is NOT `not-published`: something was written, and nothing is said to be unpublished without that proof.
+export type AttemptState = 'running' | 'saved' | 'unchanged' | 'unresolved' | 'published' | 'not-published' | 'finishable' | 'discarded'
 
 export interface Attempt {
   attemptId: string
@@ -68,6 +70,8 @@ export type NoticeKey =
   | 'published'
   | 'notPublished'
   | 'stillUnresolved'
+  | 'pendingBlocked'
+  | 'finishable'
   | 'retryUnchanged'
   | 'checked'
   | 'adopted'
@@ -121,14 +125,41 @@ export function baselineValid(baseline: VersionBaseline | null, now: { sessionId
   return baseline.edition === now.edition
 }
 
-export type Verdict = 'published' | 'not-published' | 'unresolved'
+export type Verdict = 'published' | 'not-published' | 'finishable' | 'unresolved'
 
 // §5.6 step 3: was the attempt published? Only from a COMPLETE report whose chain was verified, over the OFFICIAL chain (the ancestors of the official HEAD). Anything doubtful: unresolved.
-export function judgeAttempt(report: RecoverReport | null, attempt: Pick<Attempt, 'snapshotHash' | 'snapshotSize' | 'expectedHeadCommitId' | 'binding'>, clientId: string | null): { verdict: Verdict; found: { generation: number; commitId: string } | null } {
+// H1: `finishable` is a THIRD answer, never a weaker `not-published`: it needs positive proof that the pending commit in the folder is THIS attempt's own (same bytes by hash and size,
+// same browser and folder instance, the parent this attempt followed, an intact chain and blob) and that nothing else is pending, forked or ambiguous. `pendingFound` tells the card that
+// a commit is waiting in the folder that this attempt could NOT be shown to own: the block is explained instead of guessed around.
+export function judgeAttempt(
+  report: RecoverReport | null,
+  attempt: Pick<Attempt, 'snapshotHash' | 'snapshotSize' | 'expectedHeadCommitId' | 'binding'>,
+  clientId: string | null
+): { verdict: Verdict; found: { generation: number; commitId: string } | null; pendingFound?: boolean } {
   const unresolved = { verdict: 'unresolved' as Verdict, found: null }
   if (!report || !report.complete || !report.chainVerified || clientId === null) return unresolved
-  if (report.head.state !== 'official' || report.head.commitId === null || report.ambiguous || report.forks.length > 0 || report.head.pending.length > 0) return unresolved
+  const pendingFound = report.head.pending.length > 0 || (report.head.state === 'unknown' && report.head.reason === 'no-valid-head' && report.versions.length > 0)
+  const blocked = { verdict: 'unresolved' as Verdict, found: null, pendingFound }
+  if (report.ambiguous || report.forks.length > 0) return blocked
   const byId = new Map(report.versions.map(version => [version.commitId, version]))
+  const sameBytes = (version: { ifc: { hash: string; size: number } }) => version.ifc.hash === attempt.snapshotHash && version.ifc.size === attempt.snapshotSize
+  const ours = (version: { clientId: string | null; instanceId: string | null }) => version.clientId === clientId && version.instanceId === attempt.binding.instanceId
+  const own = (version: { chain: string; blob: string; ifc: { hash: string; size: number }; clientId: string | null; instanceId: string | null }) => version.chain === 'intact' && version.blob === 'ok' && sameBytes(version) && ours(version)
+  // The interrupted FIRST save: no valid HEAD, exactly one commit, generation 1, no parent
+  if (report.head.state === 'unknown') {
+    if (attempt.expectedHeadCommitId !== null || report.head.reason !== 'no-valid-head' || report.versions.length !== 1) return blocked
+    const only = report.versions[0]
+    if (only.generation === 1 && only.parent === null && own(only)) return { verdict: 'finishable', found: null, pendingFound: true }
+    return blocked
+  }
+  // A later save: HEAD is still the version this attempt followed, and its ONE pending child is this attempt's own commit
+  if (report.head.state === 'official' && report.head.commitId !== null && report.head.pending.length > 0) {
+    if (report.head.pending.length !== 1 || attempt.expectedHeadCommitId === null || report.head.commitId !== attempt.expectedHeadCommitId) return blocked
+    const pending = byId.get(report.head.pending[0].id)
+    if (pending && report.head.generation !== null && pending.generation === report.head.generation + 1 && pending.parent === report.head.commitId && own(pending)) return { verdict: 'finishable', found: null, pendingFound: true }
+    return blocked
+  }
+  if (report.head.state !== 'official' || report.head.commitId === null) return unresolved
   const official = new Set<string>()
   for (let id: string | null = report.head.commitId; id !== null; ) {
     const version = byId.get(id)
@@ -138,9 +169,7 @@ export function judgeAttempt(report: RecoverReport | null, attempt: Pick<Attempt
   }
   const expected = attempt.expectedHeadCommitId === null ? null : byId.get(attempt.expectedHeadCommitId)
   if (attempt.expectedHeadCommitId !== null && (!expected || !official.has(expected.commitId))) return unresolved
-  const sameBytes = (version: { ifc: { hash: string; size: number } }) => version.ifc.hash === attempt.snapshotHash && version.ifc.size === attempt.snapshotSize
   const after = expected ? expected.generation : 0
-  const ours = (version: { clientId: string | null; instanceId: string | null }) => version.clientId === clientId && version.instanceId === attempt.binding.instanceId
   const hit = report.versions.find(version => official.has(version.commitId) && version.generation > after && sameBytes(version) && ours(version))
   if (hit) return { verdict: 'published', found: { generation: hit.generation, commitId: hit.commitId } }
   // Same bytes in a valid commit that is NOT in the official chain: not «not published», it is unclear
@@ -403,7 +432,7 @@ export function createVersions(options: VersionsOptions): Versions {
     if (state.phase === 'advanced-by-other' && binding.inspect(source.projectId).confirmation === null) return 'advancedByOther'
     const attempt = read(source.projectId, source.sessionId).attempt
     if (attempt?.state === 'running') return 'busy'
-    if (!allowAttempt && attempt && (attempt.state === 'unresolved' || attempt.state === 'not-published')) return 'stillUnresolved'
+    if (!allowAttempt && attempt && (attempt.state === 'unresolved' || attempt.state === 'not-published' || attempt.state === 'finishable')) return 'stillUnresolved'
     if (effectiveOf(recordOf(source.projectId)) === null) return 'notReady'
     return null
   }
@@ -468,7 +497,16 @@ export function createVersions(options: VersionsOptions): Versions {
     if (blocked) return refuse(source, blocked)
     const entry = read(source.projectId, source.sessionId)
     const old = entry.attempt
-    if (!old || old.state !== 'not-published' || old.bytes === null) return refuse(source, 'notReady')
+    if (!old || (old.state !== 'not-published' && old.state !== 'finishable') || old.bytes === null) return refuse(source, 'notReady')
+    if (old.state === 'finishable') {
+      // H1: the proof came from a check. Finishing is offered only while HEAD is still exactly what the attempt followed (none yet for a first save); otherwise nothing is written and
+      // the attempt goes back to «not confirmed». The controller and the version store repeat their own checks: only the SAME commit is ever finished.
+      const head = binding.getState(source.projectId).head
+      if ((head ? head.commitId : null) !== old.expectedHeadCommitId) {
+        setAttempt(old, { state: 'unresolved' }, { notice: { key: 'stillUnresolved', tone: 'warn' } })
+        return null
+      }
+    }
     const attempt: Attempt = { ...old, state: 'running' }
     write(source.projectId, source.sessionId, { attempt, notice: null, confirmingNew: false })
     // The same bytes, the same hash: idempotent in the version store (`unchanged` if it was already there)
@@ -484,7 +522,7 @@ export function createVersions(options: VersionsOptions): Versions {
     if (blocked) return refuse(source, blocked)
     const entry = read(source.projectId, source.sessionId)
     const attempt = entry.attempt
-    if (!attempt || (attempt.state !== 'unresolved' && attempt.state !== 'not-published') || attempt.bytes === null) return refuse(source, 'notReady')
+    if (!attempt || (attempt.state !== 'unresolved' && attempt.state !== 'not-published' && attempt.state !== 'finishable') || attempt.bytes === null) return refuse(source, 'notReady')
     if (entry.checking) return refuse(source, 'busy')
     write(source.projectId, source.sessionId, { checking: true, notice: null })
     return (async () => {
@@ -500,7 +538,11 @@ export function createVersions(options: VersionsOptions): Versions {
           return
         }
         // `open` refused or stale, or the diagnosis could not be made: nothing is concluded
-        const judged = opened.ok && !opened.stale && diagnosed.ok ? judgeAttempt(diagnosed.report, attempt, durability.clientId) : { verdict: 'unresolved' as Verdict, found: null }
+        const judged: ReturnType<typeof judgeAttempt> = opened.ok && !opened.stale && diagnosed.ok ? judgeAttempt(diagnosed.report, attempt, durability.clientId) : { verdict: 'unresolved', found: null }
+        if (judged.verdict === 'finishable') {
+          setAttempt(attempt, { state: 'finishable' }, { checking: false, notice: { key: 'finishable', tone: 'warn' } })
+          return
+        }
         if (judged.verdict === 'published' && judged.found) {
           const binding_ = effectiveOf(recordOf(attempt.projectId))
           if (binding_) {
@@ -513,7 +555,7 @@ export function createVersions(options: VersionsOptions): Versions {
           setAttempt(attempt, { state: 'not-published' }, { checking: false, notice: { key: 'notPublished', tone: 'warn' } })
           return
         }
-        setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: 'stillUnresolved', tone: 'warn' } })
+        setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: judged.pendingFound ? 'pendingBlocked' : 'stillUnresolved', tone: 'warn' } })
       } catch (error) {
         console.error('Could not check the folder:', error)
         setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: 'stillUnresolved', tone: 'warn' } })

@@ -531,7 +531,8 @@ scenario('S06', 'F10 F20', '`unknown`: the access is cut right after HEAD is wri
   noConsoleErrors(app, [/Could not|NotAllowed|cut by the test/i])
 })
 
-// Cut BEFORE HEAD is written, so the commit exists in the folder but is not published. `first`: the interrupted save is the FIRST one of the project.
+// Cut BEFORE HEAD is written, so the commit exists in the folder but is not published, while the tab still holds the exact bytes of the attempt (H1).
+// `first`: the interrupted save is the FIRST one of the project; otherwise it is the second.
 async function cutBeforeHead(first) {
   const folder = first ? 's07b' : 's07'
   const app = await linked(folder)
@@ -549,36 +550,48 @@ async function cutBeforeHead(first) {
   ok(shown !== 'saved' && shown !== 'unchanged', `never a success (${shown})`)
   same(await headGeneration(page, folder), first ? 0 : 1, 'the cut save was not published (HEAD unchanged)')
   await ctl(page, { deny: false, permission: 'granted', onHead: null })
+  if ((await c.actions()).includes('reconnect')) await c.click('reconnect')
+  await c.waitPhase('connected', 'the access is back')
   ok((await c.actions()).includes('checkAttempt'), 'the check is offered')
-  await c.click('checkAttempt')
-  // the commit without HEAD is still in the folder: the diagnosis does not allow to conclude, and the card says so instead of guessing
-  await c.waitNotice('stillUnresolved', 'nothing is concluded')
-  same(await headGeneration(page, folder), first ? 0 : 1, 'still not published')
-  same((await c.actions()).includes('retrySame'), false, 'no «retry the same» without a verified «not published»')
-  await c.click('saveNew')
-  ok(await c.says('folderStore.attempt.newWarning'), 'the warning of a new version is shown before it is saved')
-  await c.click('confirmSaveNew')
   return { app, c, page, folder }
 }
 
-scenario('S07', 'F10 F20', 'FINDING H1 — `unknown` without publication (a later generation): never a success, the check concludes nothing and «new version» is a separate action with its warning, but the new bytes are refused over the pending commit (pending-commit)', async () => {
+scenario('S07', 'F10 F20', 'H1 — a LATER save interrupted before HEAD, bytes still in the tab: the check PROVES the pending commit is its own and offers «finish with the same data»; no new composition, no «not published» by assumption', async () => {
   const { app, c, page, folder } = await cutBeforeHead(false)
-  await c.waitNotice('blocked', 'the controller refuses new bytes over the interrupted commit')
-  same(await headGeneration(page, folder), 1, 'nothing more was published')
-  same(await c.says('folderStore.version.saved'), false, 'never shown as saved')
+  await c.click('checkAttempt')
+  await c.waitNotice('finishable', 'the pending commit was shown to be this attempt\'s own')
+  same(await headGeneration(page, folder), 1, 'nothing published yet')
+  const actions = await c.actions()
+  ok(actions.includes('finishSame'), '«finish with the same data» is offered')
+  same(actions.includes('retrySame'), false, 'it is not offered as «not published»')
+  same(actions.includes('saveNew'), false, 'new bytes over the pending commit would be refused, so they are not offered')
+  same(actions.includes('saveVersion'), false, 'the plain save is not offered')
+  same(await c.says('folderStore.version.saved'), false, 'never shown as saved before the controller confirms')
+  const before = (await versionsIn(page, folder)) && Object.keys(await versionsIn(page, folder)).length
+  await c.click('finishSame')
+  await c.waitNotice('saved', 'finished')
+  same(await headGeneration(page, folder), 2, 'generation 2 is published, exactly once')
+  same(Object.keys(await versionsIn(page, folder)).length, before, 'the SAME commit was finished: no extra blob (no new composition)')
+  same(await c.says('folderStore.version.saved'), true, 'now it is saved')
   noConsoleErrors(app, [/Could not|NotAllowed|cut by the test/i])
 })
 
-scenario('S07b', 'F10 F20', 'FINDING H1 — `unknown` without publication on the FIRST save: nothing is shown as saved and nothing is falsely written, but the card offers no way to finish it (the new bytes are refused: head-blocked)', async () => {
+scenario('S07b', 'F10 F20', 'H1 — the FIRST save interrupted before HEAD, bytes still in the tab: the same safe way out', async () => {
   const { app, c, page, folder } = await cutBeforeHead(true)
-  await c.waitNotice('blocked', 'the controller refuses the new bytes over the interrupted first commit')
-  same(await headGeneration(page, folder), 0, 'nothing was published')
+  await c.click('checkAttempt')
+  await c.waitNotice('finishable', 'the pending first commit was shown to be this attempt\'s own')
+  same(await headGeneration(page, folder), 0, 'nothing published yet')
+  ok((await c.actions()).includes('finishSame'), '«finish with the same data» is offered')
   same(await c.says('folderStore.version.saved'), false, 'never shown as saved')
-  same((await c.actions()).includes('retrySame'), false, 'the card offers no «retry the same» here (finding H1)')
+  const blobs = Object.keys(await versionsIn(page, folder)).length
+  await c.click('finishSame')
+  await c.waitNotice('saved', 'finished')
+  same(await headGeneration(page, folder), 1, 'generation 1 is published, exactly once')
+  same(Object.keys(await versionsIn(page, folder)).length, blobs, 'no extra blob: the same commit was finished')
   noConsoleErrors(app, [/Could not|NotAllowed|cut by the test/i])
 })
 
-scenario('S07c', 'F20', 'FINDING H1 (evidence) — the controller DOES finish the interrupted first commit when it receives the SAME bytes: the way out exists below the card, which never offers it', async () => {
+scenario('S07c', 'F20', 'control of the controller — it finishes the interrupted first commit when it receives the SAME bytes (what «finish with the same data» relies on)', async () => {
   const app = await linked('s07c')
   const { c, page } = app
   await page.evaluate(async () => {
@@ -638,6 +651,19 @@ scenario('S08', 'F18 F20 F22', 'a tab closed in the middle of a save: on reopeni
     same(await headGeneration(again, folder), point === 'before' ? 0 : 1, `the folder holds ${point === 'before' ? 'no' : 'one'} published version (${point})`)
     same(await c2.says('folderStore.version.saved'), false, 'the new session never claims the editor is saved as a version')
     same(await c2.notice(), null, 'no success message after reopening')
+    if (point === 'before') {
+      // the exact bytes lived only in the closed tab: nothing is rebuilt, nothing is offered to «finish», and a fresh composition is refused over the pending commit
+      const offered = await c2.actions()
+      same(offered.includes('finishSame') || offered.includes('retrySame') || offered.includes('checkAttempt'), false, 'no way to finish what the tab no longer holds')
+      const folderBefore = await treeOf(again, folder)
+      if (offered.includes('saveVersion')) {
+        await c2.click('saveVersion')
+        await again.waitForFunction(() => document.querySelector('[data-folder-store-notice]') !== null, null, { timeout: 30000 })
+        ok(!['saved', 'unchanged'].includes(await c2.notice()), `a new composition is not a success over the pending commit (${await c2.notice()})`)
+        same(await headGeneration(again, folder), 0, 'nothing was published')
+        same(await treeOf(again, folder), folderBefore, 'nothing was repaired, deleted or rewritten')
+      }
+    }
     if (point === 'after') {
       same(await c2.phase(), 'advanced-by-other', 'the published HEAD is new to this session: explicit confirmation required')
       await c2.click('confirmAdvance')

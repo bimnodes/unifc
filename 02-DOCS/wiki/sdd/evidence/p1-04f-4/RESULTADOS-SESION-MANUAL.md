@@ -26,7 +26,7 @@ Valores permitidos: **PASS** · **FAIL** · **PARCIAL** · **NO EJECUTADO**.
 | M-F3 | Reiniciar el navegador: permiso y «Reconectar» con gesto real | F07 F21c | Chrome (y Edge opcional) | NO EJECUTADO | | |
 | M-F4 | Revocación real del permiso (con la limitación de recarga de Chrome) | F07 | Chrome | NO EJECUTADO | | |
 | M-F5 | Carpeta sincronizada (OneDrive), solo si hay entorno seguro | F12 | Chrome | NO EJECUTADO | | |
-| M-F6 | Cierre real de la pestaña a mitad de un guardado | F18 F20 | Chrome | NO EJECUTADO | | |
+| M-F6 | Cierre real de la pestaña a mitad de un guardado (caso a / b / c / d de la guía; un intento basta) | F18 F20 | Chrome | NO EJECUTADO | | |
 | M-F7 | Adopción de una copia física de la carpeta | F08 F19 | Chrome | NO EJECUTADO | | |
 | M-F8 | Migración de una carpeta real de formato 1 | F08 F16 | Chrome | NO EJECUTADO | | |
 | M-F9 | Tres idiomas leídos por una persona (A) e IndexedDB/almacenamiento bloqueado (B) | F13 F21 | Chrome | NO EJECUTADO | | |

@@ -143,19 +143,21 @@ Elija `C:\UniFC-prueba\carpeta-F2`. En el paso 7 use `carpeta-F2`. Anote la vers
 4. Cuando OneDrive termine, compruebe con **0.8** (cambiando la ruta) que las versiones siguen ahí.
 5. Al terminar, **borre** esa carpeta de pruebas de OneDrive.
 
-### M-F6 — Cerrar la pestaña **a mitad** de un guardado
-*Cubre: F18, F20. Navegador: Chrome.* Es la prueba más delicada: un guardado real dura menos de un segundo, así que hay que hacer **varios intentos**.
+### M-F6 — Cerrar la pestaña **a mitad** de un guardado (una comprobación real, no una estadística)
+*Cubre: F18, F20. Navegador: Chrome.*
+Los casos de interrupción (con los datos aún en la pestaña, y con la pestaña ya cerrada) **ya están probados de forma determinista** en los escenarios automáticos S06, S07, S07b y S08. Aquí **solo** se comprueba que un cierre **real** de Chrome no deja un estado falso. **No hace falta repetirlo muchas veces:** un guardado real dura menos de un segundo y es muy difícil acertar a mitad; con **un intento honesto** (o dos o tres si le resulta fácil) basta. Si no consigue interrumpirlo, anote **PARCIAL** («no se logró cortar a mitad»), no FAIL.
 
 1. Cree `C:\UniFC-prueba\carpeta-F6` y vincúlela (como en M-F1, pasos 1–5).
-2. Para que el guardado dure un poco más, en la ventana de PowerShell **donde corre `npm run dev`** no haga nada; en cambio use un IFC algo más grande: en el editor, antes de guardar, añada varias plantas o planos (cuanto más contenido, más tarda).
-3. Pulse **«Guardar versión»** e **inmediatamente** cierre la pestaña con la **X de la pestaña** (o `Ctrl + W`). Haga esto **unas 5–10 veces** en carpetas distintas si es necesario (`carpeta-F6b`, `carpeta-F6c`…).
-4. Abra de nuevo `http://localhost:5173`, abra `PRUEBA-DESECHABLE.ifc`, entre en **Exportar**.
-5. **Esperado (cualquiera de estos dos es correcto, lo que no es correcto es el tercero):**
-   - **a)** No hay versión nueva en la carpeta y la tarjeta **no** dice que esté guardada.
+2. Pulse **«Guardar versión»** e **inmediatamente** cierre la pestaña con la **X de la pestaña** (o `Ctrl + W`).
+3. Abra de nuevo `http://localhost:5173`, abra `PRUEBA-DESECHABLE.ifc`, entre en **Exportar** (si pide **«Reconectar»**, púlselo).
+4. Mire el disco con el comando de **0.8** y la tarjeta. **Esperado (cualquiera de estos tres casos es correcto; lo incorrecto es el cuarto):**
+   - **a)** No hay versión nueva en `commits` y la tarjeta **no** dice que esté guardada (el cierre llegó antes de escribir nada).
    - **b)** Sí hay versión nueva y la tarjeta pide **«Confirmar y continuar»** o avisa de «posible guardado interrumpido»; **no** dice que lo que hay en el editor esté guardado.
-   - **c) ✗ Incorrecto:** la tarjeta afirma «guardado como versión» pero el disco no tiene la versión (o al revés).
-6. Compruebe con **0.8** y anote qué ocurrió (a o b) en cada intento.
-7. Si queda una versión a medias (verá una subcarpeta de `commits` sin que haya `HEAD`), **no la borre a mano**: anote que existe. El diseño actual no tiene botón de reparación (ver «Hallazgo H1» en el FTD).
+   - **c)** Hay una subcarpeta en `commits` **sin** que `HEAD` la apunte (un guardado a medias). **Es un estado reconocido y documentado:** como la pestaña se cerró, los datos exactos ya no existen, así que la versión experimental **no** puede terminarlo ni lo reconstruye. Un «Guardar versión» nuevo debe **fallar o ser rechazado sin escribir nada** y la tarjeta **no** debe decir que está guardado. **No borre ni edite nada a mano** y anote que ocurrió (límite L1 de la evidencia de H1).
+   - **d) ✗ Incorrecto:** la tarjeta afirma «guardado como versión» pero el disco no tiene esa versión publicada (o al revés).
+5. Anote qué caso (a, b, c o d) ocurrió.
+
+> **Qué hace la versión experimental cuando la interrupción ocurre SIN cerrar la pestaña** (los datos siguen en memoria): tras recuperar el acceso, «Comprobar si se guardó» muestra «Se encontró un guardado a medias de este navegador…» y un botón **«Terminar el guardado interrumpido con los mismos datos»**, que publica **el mismo** commit (sin componer nada nuevo). Eso está probado de forma automática y no se repite a mano.
 
 ### M-F7 — Adopción de una carpeta real (copia física)
 *Cubre: F08, F19. Navegador: Chrome.*

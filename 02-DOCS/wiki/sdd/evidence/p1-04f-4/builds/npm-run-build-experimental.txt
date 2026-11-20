@@ -17,21 +17,21 @@ dist-experimental/assets/linkedLevels-DCp62f97.css               17.01 kB │ gz
 dist-experimental/assets/IFCViewer-CrQqONz8.css                  22.10 kB │ gzip:     4.82 kB
 dist-experimental/assets/__vite-browser-external-CobD5bNO.js      0.10 kB │ gzip:     0.11 kB
 dist-experimental/assets/rolldown-runtime-pP25SEvz.js             0.98 kB │ gzip:     0.56 kB
-dist-experimental/assets/dwgShapes-Esv1HSWF.js                    3.28 kB │ gzip:     1.71 kB
+dist-experimental/assets/dwgShapes-BiRcTzAd.js                    3.28 kB │ gzip:     1.71 kB
 dist-experimental/assets/jsx-runtime-Bvim9bLL.js                  8.44 kB │ gzip:     3.20 kB
-dist-experimental/assets/NewProjectJourney-v1fECA8-.js           57.19 kB │ gzip:    17.22 kB
-dist-experimental/assets/VersionedFolderCard-3RoTMN1E.js        130.00 kB │ gzip:    36.52 kB
-dist-experimental/assets/libredwg-web-14ikn9i_.js               196.28 kB │ gzip:    56.42 kB
-dist-experimental/assets/index-7kSsO0OC.js                      363.56 kB │ gzip:   112.90 kB
+dist-experimental/assets/NewProjectJourney-B--XqqOi.js           57.19 kB │ gzip:    17.22 kB
+dist-experimental/assets/VersionedFolderCard-Cg6N8dIb.js        133.68 kB │ gzip:    37.45 kB
+dist-experimental/assets/libredwg-web-BrP35-G1.js               196.28 kB │ gzip:    56.42 kB
+dist-experimental/assets/index-D2lsW57C.js                      363.56 kB │ gzip:   112.90 kB
 dist-experimental/assets/pdf-ULJPBbF3.js                        430.16 kB │ gzip:   129.27 kB
-dist-experimental/assets/linkedLevels-Cs4Evok2.js               607.76 kB │ gzip:   157.85 kB
+dist-experimental/assets/linkedLevels-tbtoQgyU.js               607.76 kB │ gzip:   157.85 kB
 dist-experimental/assets/web-ifc-api-DRuxsu07.js              3,539.48 kB │ gzip:   391.67 kB
-dist-experimental/assets/IFCViewer-BGJd0aVa.js                4,123.09 kB │ gzip:   719.88 kB
+dist-experimental/assets/IFCViewer-BKGNkjOt.js                4,123.09 kB │ gzip:   719.88 kB
 
 [33m[plugin builtin:vite-reporter] 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 1.20s[39m
+[32m✓ built in 1.08s[39m
 build:experimental: dist-experimental was built WITH the experimental folder store. It is for tests, never for production (check-dist must reject it).

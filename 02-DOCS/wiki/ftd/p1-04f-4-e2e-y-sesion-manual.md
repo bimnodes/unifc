@@ -9,13 +9,13 @@ branch: feat/p1-04f-4-e2e-and-manual
 # P1-04f-4 — E2E, regresión y sesión manual
 
 ## Intent
-Cerrar P1-04f con las pruebas de navegador pendientes y la preparación de la sesión manual (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f_Plan_Interfaz_v0.1.md` v0.3, §§7.1–7.4, D30, §9). **No cambia la funcionalidad ni el código de producción.**
+Cerrar P1-04f con las pruebas de navegador pendientes y la preparación de la sesión manual (plan `02-DOCS/wiki/sdd/p1-04/UniFC_P1-04f_Plan_Interfaz_v0.1.md` v0.3, §§7.1–7.4, D30, §9). **No cambia el código de producción** (el único cambio de código es la corrección acotada de H1 en la zona experimental).
 
 ## Scope
 - `scripts/e2e/versioned-folder.mjs`: 12 escenarios en navegador real (Chromium) con OPFS como carpeta, selector simulado y una capa de control (permiso `prompt`/`denied`, corte de acceso, escritura retenida) sobre los manejadores reales.
 - Evidencias: `02-DOCS/wiki/sdd/evidence/p1-04f-4/` (E2E ×3 idiomas, puerta en 3 navegadores, F02/F14, tsc, lint, tests, builds y control positivo).
 - Guía para la sesión manual (`GUIA-SESION-MANUAL.md`) y tabla de resultados (`RESULTADOS-SESION-MANUAL.md`, todo «NO EJECUTADO»).
-- **Sin cambios:** `folderBinding.ts`, `migration.ts`, el almacén, los escritores IFC, `composeIfc.ts`, la zona experimental, Cloudflare, PR #95, E4.
+- **Sin cambios:** `folderBinding.ts`, `migration.ts`, el almacén, los escritores IFC, `composeIfc.ts`, Cloudflare, PR #95, E4. **Cambia** (H1) solo la zona experimental: `versions.ts`, `messages.ts`, `VersionedFolderCard.tsx` y los textos.
 
 ## Tasks
 - [x] `versioned-folder.mjs`: permisos, migración, adopción, `advanced-by-other`, `unknown`, reintentos, cierre de pestaña, IndexedDB ausente, sección
@@ -23,14 +23,15 @@ Cerrar P1-04f con las pruebas de navegador pendientes y la preparación de la se
 - [x] tsc, lint (17 advertencias = `main`), 949/952 pruebas, builds y `check:dist`
 - [x] Guía M-F1…M-F9 y plantilla de resultados
 - [ ] **Sesión manual real (D30), por una persona** — pendiente
-- [ ] Decisión sobre el hallazgo H1 (guardado interrumpido antes de HEAD)
+- [x] H1 corregido de forma acotada (decisión del auditor): «Terminar el guardado interrumpido con los mismos datos» solo con prueba de propiedad; límite L1 documentado (pestaña cerrada)
+- [ ] Decisión pendiente sobre L1 (recuperar tras cerrar o recargar exige `repair` de P1-04d o ampliar el controlador; no implementado)
 - [ ] Auditoría y fusión solo con autorización expresa
 
-## Hallazgo H1
-Un guardado interrumpido antes de publicar HEAD deja la tarjeta sin salida (sin «Reintentar con los mismos datos»; los bytes nuevos los rechaza el controlador), aunque el controlador sí lo completa con los mismos bytes. Detalle y opciones en `evidence/p1-04f-4/README.md`. No se corrige en este PR.
+## H1 — corregido de forma acotada
+Un guardado interrumpido tras escribir el commit y antes de publicar HEAD dejaba la tarjeta sin salida. Ahora, con los bytes exactos aún en la pestaña, la comprobación puede demostrar que el commit pendiente es el propio (`finishable`, distinto de `not-published`) y la tarjeta ofrece «Terminar el guardado interrumpido con los mismos datos»: mismos bytes, sin recomponer, con todas las revalidaciones y solo éxito tras `ok` del controlador. Cambios en `versions.ts`, `messages.ts`, `VersionedFolderCard.tsx` y textos; **nada** en `folderBinding.ts`, el almacén, `migration.ts` ni los escritores. Si el navegador ya perdió los bytes (cierre o recarga) no se reconstruye nada: límite L1, detalle y tabla en `evidence/p1-04f-4/README.md`.
 
 ## Non-Goals
 Benchmarks, pruebas de estrés, lista de versiones/restaurar (E4), concurrencia real entre navegadores, activar la función en producción.
 
 ## Next step
-Una persona ejecuta la sesión manual con la guía; con sus resultados (y la decisión de H1) se cierra P1-04f-4. **No está validada hasta entonces.**
+Una persona ejecuta la sesión manual con la guía; con sus resultados (y la decisión sobre L1) se cierra P1-04f-4. **No está validada hasta entonces.**

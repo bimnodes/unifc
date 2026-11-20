@@ -28,6 +28,7 @@ export default function VersionedFolderCard({ versionSource }: { versionSource: 
     saveVersion: () => void versions.saveVersion(versionSource),
     checkAttempt: () => void versions.checkAttempt(versionSource),
     retrySame: () => void versions.retrySame(versionSource),
+    finishSame: () => void versions.retrySame(versionSource),
     saveNew: () => versions.askNew(versionSource, true),
     confirmSaveNew: () => void versions.saveNew(versionSource),
     cancelSaveNew: () => versions.askNew(versionSource, false),

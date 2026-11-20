@@ -714,6 +714,180 @@ test('F20 · diagnóstico incompleto, sin cadena verificada o con commits pendie
   assert.equal(judge({ head: { ...base.head, commitId: 'k0' }, versions: [{ ...base.versions[0], commitId: 'k0', ifc: { hash: 'z', size: 1 } }, { ...base.versions[0], commitId: 'k1', parent: null }] }), 'unresolved')
 })
 
+// ---- H1: an attempt interrupted AFTER the commit was written and BEFORE HEAD was published ----------------------------------------------------------
+// The exact bytes are still held by the tab: the SAME commit can be finished (never a new composition, never «not published» by assumption).
+
+// The access goes away when the save is about to write HEAD: the blob and the commit are in the folder, HEAD is not. `later`: a first version exists, so the pending commit is the child of HEAD.
+async function interrupted(later = false) {
+  const made = await linked()
+  const { w, e } = made
+  if (later) {
+    await w.versions.saveVersion(e.source)
+    e.edit('B')
+  }
+  const dir = w.root.children.get('unifc') as FakeDir
+  let cut = false
+  const start = w.controls.log.length
+  w.controls.hook = op => {
+    if (!cut && op.index > start && op.name === 'writeAtomic' && /HEAD\./i.test(op.path)) {
+      cut = true
+      w.faults.denyAccess = true
+      dir.setPermission('denied', 'denied')
+    }
+  }
+  await w.versions.saveVersion(e.source)
+  w.controls.hook = undefined
+  w.faults.denyAccess = false
+  dir.setPermission('granted', 'granted')
+  assert.equal(cut, true, 'the cut happened')
+  return { ...made, dir }
+}
+// … the access is back, and the person checks what happened
+async function checked(made: Awaited<ReturnType<typeof interrupted>>) {
+  const { w, e } = made
+  assert.equal(attemptOf(w, e)?.state, 'unresolved', 'the answer was not confirmed')
+  if (w.binding.getState(PROJECT).phase !== 'connected') await w.versions.reconnect(e.source)
+  await w.versions.checkAttempt(e.source)
+  return attemptOf(w, e)
+}
+
+for (const later of [false, true]) {
+  test(`H1 / F20 · ${later ? 'guardado posterior' : 'primer guardado'} interrumpido antes de HEAD con los bytes en memoria: «Terminar» publica EL MISMO commit, sin recomponer`, async () => {
+    const made = await interrupted(later)
+    const { w, e } = made
+    const attempt = await checked(made)
+    assert.equal(attempt?.state, 'finishable', 'proof that the pending commit is this attempt\'s own')
+    assert.equal(noticeOf(w, e), 'finishable')
+    const ids = buttons(w, e)
+    assert.equal(ids.includes('finishSame'), true)
+    assert.equal(ids.includes('saveNew'), false, 'new bytes over the pending commit are refused by the store: not offered')
+    assert.equal(ids.includes('saveVersion'), false)
+    assert.equal(ids.includes('retrySame'), false, 'it is not «not published»')
+    assert.notEqual(attempt?.bytes, null, 'the exact bytes are kept')
+    const before = await chain(w)
+    assert.equal(before.head.generation ?? 0, later ? 1 : 0, 'nothing was published by the interruption or by the check')
+    const savesBefore = w.saves
+    const composedBefore = e.state.composed
+    const hash = attempt?.snapshotHash
+    await w.versions.retrySame(e.source)
+    assert.equal(w.saves, savesBefore + 1, 'one call to the controller')
+    assert.equal(e.state.composed, composedBefore, 'no new composition')
+    assert.equal(noticeOf(w, e), 'saved', 'success only after the controller said ok')
+    const after = await chain(w)
+    assert.equal(after.head.generation, later ? 2 : 1)
+    assert.equal(after.versions.filter(item => item.ifc.hash === hash).length, 1, 'the same commit, once')
+    assert.equal(after.versions.length, later ? 2 : 1, 'no extra commit was created')
+    assert.equal(attemptOf(w, e)?.state, 'saved')
+    assert.equal(attemptOf(w, e)?.bytes, null, 'the bytes are released')
+  })
+}
+
+test('H1 · controles negativos: otro proyecto, otra sesión o otro vínculo antes de terminar → no se llama a `binding.save()` y no se escribe nada', async () => {
+  for (const variant of ['project', 'session', 'binding'] as const) {
+    const made = await interrupted(false)
+    const { w, e } = made
+    assert.equal((await checked(made))?.state, 'finishable', variant)
+    const before = JSON.stringify(await chain(w))
+    const saves = w.saves
+    if (variant === 'project') w.versions.activate({ sessionId: 's1', projectId: OTHER })
+    else if (variant === 'session') w.versions.activate({ sessionId: 's2', projectId: PROJECT })
+    else {
+      const listed = await w.store.listByProject(PROJECT)
+      assert.ok(listed.ok)
+      await w.store.put({ ...listed.value[0], boundAt: '2030-01-01T00:00:00.000Z' })
+      await w.binding.open(PROJECT)
+    }
+    await w.versions.retrySame(e.source)
+    assert.equal(w.saves, saves, `${variant}: binding.save() was not called`)
+    assert.equal(noticeOf(w, e) === 'saved', false, variant)
+    assert.equal(JSON.stringify(await chain(w)), before, `${variant}: nothing reached the folder`)
+  }
+})
+
+test('H1 · control negativo: HEAD cambió entre la comprobación y «Terminar» → no se escribe nada y el intento vuelve a «sin confirmar»', async () => {
+  const made = await interrupted(true)
+  const { w, e } = made
+  const attempt = await checked(made)
+  assert.equal(attempt?.state, 'finishable')
+  // another tab of the same browser finishes that very commit: HEAD is no longer what this attempt followed
+  const finished = await w.binding.save(PROJECT, attempt?.bytes as Uint8Array)
+  assert.equal(finished.ok, true)
+  await w.versions.check(e.source)
+  const saves = w.saves
+  const before = JSON.stringify(await chain(w))
+  await w.versions.retrySame(e.source)
+  assert.equal(w.saves, saves, 'binding.save() was not called')
+  assert.equal(attemptOf(w, e)?.state, 'unresolved')
+  assert.equal(noticeOf(w, e), 'stillUnresolved')
+  assert.equal(JSON.stringify(await chain(w)), before)
+})
+
+test('H1 · tras recargar (los bytes ya no están) NO se reconstruye nada: sin «Terminar», una composición nueva la rechaza el almacén y la carpeta no cambia', async () => {
+  const made = await interrupted(false)
+  const before = JSON.stringify(await chain(made.w))
+  // the same browser after a reload: a new module over the same folder and the same registry; the attempt (and its bytes) lived only in memory
+  const w = world({ root: made.w.root, faults: made.w.faults, store: made.w.store, flag: made.w.flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  await w.binding.open(PROJECT)
+  assert.equal(attemptOf(w, e), null, 'no attempt, no bytes')
+  assert.equal(buttons(w, e).includes('finishSame'), false)
+  assert.equal(buttons(w, e).includes('checkAttempt'), false)
+  const composedBefore = e.state.composed
+  // a fresh composition has other bytes (the real editor draws new GlobalIds every time; this test editor is deterministic, so it is edited): the store refuses to build over the pending commit
+  e.edit('B')
+  await w.versions.saveVersion(e.source)
+  await flush()
+  assert.equal(e.state.composed, composedBefore + 1, 'it is a NEW composition, never presented as a retry')
+  assert.notEqual(noticeOf(w, e), 'saved')
+  assert.equal(attemptOf(w, e)?.state === 'saved', false)
+  assert.equal(JSON.stringify(await chain(w)), before, 'nothing was published, repaired or deleted')
+})
+
+test('H1 · `judgeAttempt`: «terminable» solo con prueba completa; cualquier duda sigue `unresolved` (con el motivo) y nunca se convierte en `not-published`', () => {
+  const attempt = { snapshotHash: 'h', snapshotSize: 1, expectedHeadCommitId: 'k1', binding: { projectId: PROJECT, instanceId: 'i', boundAt: 't' } }
+  const k1 = { commitId: 'k1', parent: null, generation: 1, chain: 'intact', blob: 'ok', clientId: 'c', instanceId: 'i', ifc: { hash: 'a', size: 2 } }
+  const k2 = { commitId: 'k2', parent: 'k1', generation: 2, chain: 'intact', blob: 'ok', clientId: 'c', instanceId: 'i', ifc: { hash: 'h', size: 1 } }
+  const later = { complete: true, chainVerified: true, ambiguous: false, forks: [], head: { state: 'official', reason: null, commitId: 'k1', generation: 1, pending: [{ generation: 2, id: 'k2' }] }, versions: [k1, k2] }
+  const first = { complete: true, chainVerified: true, ambiguous: false, forks: [], head: { state: 'unknown', reason: 'no-valid-head', commitId: null, generation: null, pending: [] }, versions: [{ ...k2, commitId: 'k0', parent: null, generation: 1 }] }
+  const firstAttempt = { ...attempt, expectedHeadCommitId: null }
+  const judge = (report: unknown, patch: Partial<typeof attempt> = {}, client: string | null = 'c', base = attempt) => judgeAttempt(report as never, { ...base, ...patch }, client)
+  assert.equal(judge(later).verdict, 'finishable')
+  assert.equal(judge(first, {}, 'c', firstAttempt).verdict, 'finishable')
+  const refused = (result: ReturnType<typeof judgeAttempt>, what: string) => {
+    assert.equal(result.verdict, 'unresolved', what)
+    assert.equal(result.found, null, what)
+  }
+  // not complete / chain not verified / no identity of this browser
+  refused(judge({ ...later, complete: false }), 'incomplete')
+  refused(judge({ ...later, chainVerified: false }), 'chain not verified')
+  refused(judge(later, {}, null), 'no clientId')
+  // not this attempt's commit: another writer, another folder instance, other bytes, damaged chain or blob
+  refused(judge({ ...later, versions: [k1, { ...k2, clientId: 'other' }] }), 'another browser')
+  refused(judge({ ...later, versions: [k1, { ...k2, instanceId: 'x' }] }), 'another instance')
+  refused(judge({ ...later, versions: [k1, { ...k2, ifc: { hash: 'z', size: 1 } }] }), 'other bytes')
+  refused(judge({ ...later, versions: [k1, { ...k2, ifc: { hash: 'h', size: 9 } }] }), 'other size')
+  refused(judge({ ...later, versions: [k1, { ...k2, chain: 'broken' }] }), 'broken chain')
+  refused(judge({ ...later, versions: [k1, { ...k2, blob: 'corrupt' }] }), 'damaged blob')
+  // not the shape of an interrupted save of this attempt: HEAD is not what it followed, two pending, a wrong parent or generation, a fork, ambiguity
+  refused(judge({ ...later, head: { ...later.head, commitId: 'k9' } }), 'HEAD moved')
+  refused(judge({ ...later, head: { ...later.head, pending: [{ generation: 2, id: 'k2' }, { generation: 2, id: 'k3' }] } }), 'two pending')
+  refused(judge({ ...later, versions: [k1, { ...k2, parent: 'k9' }] }), 'wrong parent')
+  refused(judge({ ...later, versions: [k1, { ...k2, generation: 3 }] }), 'wrong generation')
+  refused(judge({ ...later, forks: [{ kind: 'same-parent' }] }), 'fork')
+  refused(judge({ ...later, ambiguous: true }), 'ambiguous')
+  refused(judge(later, { expectedHeadCommitId: null }), 'the attempt followed no HEAD but one exists')
+  refused(judge(first, {}, 'c', attempt), 'a first-save pending commit but the attempt followed a HEAD')
+  refused(judge({ ...first, versions: [first.versions[0], { ...first.versions[0], commitId: 'k5' }] }, {}, 'c', firstAttempt), 'two commits without HEAD')
+  refused(judge({ ...first, versions: [{ ...first.versions[0], parent: 'k9' }] }, {}, 'c', firstAttempt), 'first commit with a parent')
+  // the block is explained, not guessed around
+  assert.equal(judge({ ...later, versions: [k1, { ...k2, clientId: 'other' }] }).pendingFound, true)
+  // and a pending commit is never turned into «not published» by its mere existence
+  for (const report of [later, first]) assert.notEqual(judge(report, {}, 'c', report === first ? firstAttempt : attempt).verdict, 'not-published')
+  assert.notEqual(judge({ ...later, versions: [k1, { ...k2, clientId: 'other' }] }).verdict, 'not-published')
+})
+
 test('F20 · HEAD de este navegador posterior a `lastSeen` y sin intento: texto neutro y solo «versión nueva»', async () => {
   const first = await linked()
   await first.w.versions.saveVersion(first.e.source)
@@ -798,9 +972,9 @@ test('F21 (c) · con el registro disponible tras recargar, el vínculo se recupe
 
 test('F13 · cada fase de §5.3, cada fila de §5.2 y cada botón tienen texto en DE/EN/ES', () => {
   const phases = ['unsupported', 'noProject', 'registryChecking', 'registryNotDurable', 'idle', 'working', 'needsPermission', 'denied', 'unavailable', 'needsAdoption', 'needsMigration', 'manifestEmpty', 'foreignProject', 'foreign', 'readOnly', 'observing', 'blocked', 'advancedByOther', 'connected', 'failed']
-  const notices = ['saved', 'unchanged', 'savedRegistry', 'unknown', 'advancedByOther', 'permissionDenied', 'permissionNeeded', 'blocked', 'tooLarge', 'failed', 'busy', 'composeFailed', 'noProject', 'notReady', 'published', 'notPublished', 'stillUnresolved', 'retryUnchanged', 'checked', 'adopted', 'migrated', 'confirmedAdvance']
-  const buttonIds: ButtonId[] = ['choose', 'chooseOther', 'reconnect', 'check', 'adopt', 'planMigration', 'confirmMigration', 'confirmAdvance', 'saveVersion', 'checkAttempt', 'retrySame', 'saveNew', 'confirmSaveNew', 'cancelSaveNew']
-  const keys = [...phases.map(name => `folderStore.phase.${name}`), ...notices.map(name => `folderStore.notice.${name}`), ...buttonIds.map(name => `folderStore.button.${name}`), 'folderStore.head', 'folderStore.version.saved', 'folderStore.version.pending', 'folderStore.interrupted', 'folderStore.attempt.unresolved', 'folderStore.attempt.notPublished', 'folderStore.attempt.newWarning', 'folderStore.migration.plan', 'folderStore.partial', 'folderStore.chromeNote', 'folderStore.note', 'folderStore.title']
+  const notices = ['saved', 'unchanged', 'savedRegistry', 'unknown', 'advancedByOther', 'permissionDenied', 'permissionNeeded', 'blocked', 'tooLarge', 'failed', 'busy', 'composeFailed', 'noProject', 'notReady', 'published', 'notPublished', 'stillUnresolved', 'pendingBlocked', 'finishable', 'retryUnchanged', 'checked', 'adopted', 'migrated', 'confirmedAdvance']
+  const buttonIds: ButtonId[] = ['choose', 'chooseOther', 'reconnect', 'check', 'adopt', 'planMigration', 'confirmMigration', 'confirmAdvance', 'saveVersion', 'checkAttempt', 'retrySame', 'finishSame', 'saveNew', 'confirmSaveNew', 'cancelSaveNew']
+  const keys = [...phases.map(name => `folderStore.phase.${name}`), ...notices.map(name => `folderStore.notice.${name}`), ...buttonIds.map(name => `folderStore.button.${name}`), 'folderStore.head', 'folderStore.version.saved', 'folderStore.version.pending', 'folderStore.interrupted', 'folderStore.attempt.unresolved', 'folderStore.attempt.finishable', 'folderStore.attempt.notPublished', 'folderStore.attempt.newWarning', 'folderStore.migration.plan', 'folderStore.partial', 'folderStore.chromeNote', 'folderStore.note', 'folderStore.title']
   for (const language of ['de', 'en', 'es'] as const) for (const key of keys) assert.ok((experimentalTexts[language][key] ?? '').trim().length > 0, `${language}: ${key}`)
   // The three languages read differently (a text is not copied from another language)
   for (const key of ['folderStore.notice.saved', 'folderStore.button.saveVersion', 'folderStore.phase.unsupported']) assert.notEqual(experimentalTexts.de[key], experimentalTexts.es[key])
