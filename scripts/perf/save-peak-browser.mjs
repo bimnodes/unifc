@@ -84,7 +84,30 @@ const postMs = Number(option('--post-ms', '0'))
 // the bytes and re-reads them. What the post-close phase peaks at afterwards is then what adoption + the readers allocate on top of what is really alive, without the
 // compose phase's garbage. It changes timings (the collection takes time): compare memory only, and only against a run without it.
 const gcAtCommit = args.includes('--gc-at-commit')
-const installProbes = gcAtCommit => {
+// E4 measurement: --seed N replaces crypto.getRandomValues in the page with a seeded generator, so two versions of the app write the SAME bytes (GlobalIds included) and their SHA-256
+// can be compared; every TextDecoder.decode of more than 1 MiB is logged with its time (the readers' decodings of the whole file, and the writers' ones).
+const seed = args.includes('--seed') ? Number(option('--seed', '1')) : null
+const installProbes = ([gcAtCommit, seed]) => {
+  window.__dec = []
+  const decode = TextDecoder.prototype.decode
+  TextDecoder.prototype.decode = function (input, options) {
+    if (input && input.byteLength > 1048576) window.__dec.push([Date.now(), input.byteLength])
+    return decode.call(this, input, options)
+  }
+  if (seed !== null) {
+    let a = seed >>> 0
+    const next = () => {
+      a = (a + 0x6d2b79f5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    crypto.getRandomValues = array => {
+      for (let i = 0; i < array.length; i++) array[i] = Math.floor(next() * 256)
+      return array
+    }
+  }
   // The fake disk logs 'committed' when close() runs; timestamp it IN THE PAGE: Playwright only notices it once the main thread is free again, which is later whenever the app
   // keeps the main thread busy right after the write (adoption, readers), and would mix that work into the «write» phase
   window.__logT = []
@@ -138,7 +161,7 @@ const version = browser.version()
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 }, acceptDownloads: true })
 await context.addInitScript(language => localStorage.setItem('unifc.language', language), lang)
 await context.addInitScript(installFakes)
-if (postMs > 0) await context.addInitScript(installProbes, gcAtCommit)
+if (postMs > 0) await context.addInitScript(installProbes, [gcAtCommit, seed])
 const page = await context.newPage()
 const errors = []
 let navigations = 0
@@ -266,6 +289,7 @@ try {
       const writePeak = Math.max(...writePhase, rssStart)
       const postPeak = postPhase.length > 0 ? Math.max(...postPhase) : rssStart
       const probes = await page.evaluate(([start, end]) => ({ long: (window.__long ?? []).filter(([at, dur]) => at + dur >= start && at <= end), bu: window.__bu, buLog: (window.__buLog ?? []).filter(([at]) => at >= start), notices: document.querySelectorAll('[data-testid="save-notice"]').length }), [from, commitAt + postMs])
+      const decodes = await page.evaluate(([start, end]) => (window.__dec ?? []).filter(([at]) => at >= start && at <= end).map(([at, bytes]) => [at, bytes]), [from, commitAt + postMs])
       const latency = await page.evaluate(async () => {
         const t = performance.now()
         await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
@@ -298,6 +322,9 @@ try {
         msCommitToBytesAdopted: adoptedAt === null ? null : adoptedAt - commitAt,
         beforeunloadListenersBefore: buBefore,
         beforeunloadListenersAfter: probes.bu,
+        bigDecodesFromClickToEndOfWindow: decodes.length,
+        bigDecodesBeforeClose: decodes.filter(([at]) => at <= commitAt).length,
+        bigDecodesAfterClose: decodes.filter(([at]) => at > commitAt).length,
         saveNotices: probes.notices,
         animationFrameLatencyAfterMs: Math.round(latency),
         saveButtonEnabled: await saveButton.isEnabled(),
@@ -305,6 +332,12 @@ try {
       }
     }
     const written = await page.evaluate(() => [...window.__files.values()].map(entry => entry.blob.size).reduce((a, b) => Math.max(a, b), 0))
+    // SHA-256 of the bytes the fake disk holds after this save (taken AFTER the measured window)
+    const writtenSha = seed === null ? null : await page.evaluate(async () => {
+      const entry = [...window.__files.values()].sort((x, y) => y.lastModified - x.lastModified)[0]
+      const digest = await crypto.subtle.digest('SHA-256', await entry.blob.arrayBuffer())
+      return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    })
     await settle()
     report.push({
       ...(cycle ? { cycle } : {}),
@@ -318,6 +351,7 @@ try {
       jsHeapStartMiB: round(heapStart),
       jsHeapAtEndMiB: round(heapEnd),
       writtenMiB: round(written / MiB, 1),
+      writtenSha256: writtenSha,
       retainedAfterGc: { rssMiB: round(rssNow()), rssExtraOverBaselineMiB: round(rssNow() - baseline.rssMiB), jsHeapMiB: round(await jsHeapMiB()), jsHeapExtraMiB: round((await jsHeapMiB()) - baseline.jsHeapMiB) },
     })
     console.error(`${label} ${mb} MiB save ${i + 1}: ${to - from} ms, peak +${round(peak - rssStart)} MiB (start ${round(rssStart)})`)
@@ -325,7 +359,7 @@ try {
   sampler.kill()
   await execKill(sampler.pid)
   const pidAtEnd = (await browserCdp.send('SystemInfo.getProcessInfo')).processInfo.filter(item => item.type === 'renderer').sort((a, b) => b.cpuTime - a.cpuTime)[0]?.id
-  const result = { label, scenario, gcAtCommit, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, rendererPidAtEnd: pidAtEnd, navigations, crashes, longTaskApi: postMs > 0 ? await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('longtask')) : null, samplerSamples: samples.length, errors, saves: report }
+  const result = { label, scenario, gcAtCommit, seed, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, rendererPidAtEnd: pidAtEnd, navigations, crashes, longTaskApi: postMs > 0 ? await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('longtask')) : null, samplerSamples: samples.length, errors, saves: report }
   if (out) {
     await mkdir(dirname(out), { recursive: true })
     await writeFile(out, `${JSON.stringify(result, null, 2)}\n`)
