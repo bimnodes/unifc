@@ -407,6 +407,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       projectId,
       canCompose: !hugeFile && projectId !== '',
       edition: versionEdition,
+      sourceSize: () => (hugeFile ? 0 : composeLatest.current.inputs.src.bytes.length),
       compose: () => {
         // A huge file's bytes are only what the panels read: never composed, never a condensed view
         if (hugeFile) return null

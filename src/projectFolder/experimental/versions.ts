@@ -213,10 +213,16 @@ export function createVersions(options: VersionsOptions): Versions {
     const entry = entries.get(keyOf(projectId))
     return entry && entry.sessionId === sessionId ? entry : { ...EMPTY, sessionId }
   }
-  const write = (projectId: string, sessionId: string, patch: Partial<Entry>) => {
+  // The session that was last activated for each project. `entries` is keyed by project only, so a continuation of an OLDER session of the same project must never write: it would
+  // replace the entry (baseline, attempt, notice) of the session that is in force now. A write for any other session than the latest one is dropped.
+  const latestSession = new Map<string, string>()
+  const write = (projectId: string, sessionId: string, patch: Partial<Entry>): boolean => {
+    const latest = latestSession.get(keyOf(projectId))
+    if (latest !== undefined && latest !== sessionId) return false
     const next = { ...read(projectId, sessionId), ...patch, sessionId }
     entries.set(keyOf(projectId), next)
     notify()
+    return true
   }
   const durableNow = (): boolean => ('status' in store ? store.status().durable : store.durable)
   const isDurable = () => durability.durable === true && durableNow()
@@ -239,6 +245,7 @@ export function createVersions(options: VersionsOptions): Versions {
   function activate(source: Pick<VersionSource, 'sessionId' | 'projectId'>): () => void {
     const token = ++tokens
     current = { sessionId: source.sessionId, projectId: source.projectId, token }
+    latestSession.set(keyOf(source.projectId), source.sessionId)
     // Nothing of another session is reused: the entry (and its bytes) is dropped
     const existing = entries.get(keyOf(source.projectId))
     if (existing && existing.sessionId !== source.sessionId) entries.delete(keyOf(source.projectId))
@@ -404,6 +411,8 @@ export function createVersions(options: VersionsOptions): Versions {
   function saveFresh(source: VersionSource, allowAttempt: boolean): Promise<void> | null {
     const blocked = startable(source, allowAttempt)
     if (blocked) return refuse(source, blocked)
+    // D28: a source IFC over the limit is refused BEFORE composing (its real byte length, no composition, no condensed view). Only versioned storage is limited, never «Save IFC».
+    if (source.sourceSize() > MAX_VERSION_BYTES) return refuse(source, 'tooLarge')
     // ONE composition per click, taken now, synchronously
     let snapshot: Snapshot | null
     try {

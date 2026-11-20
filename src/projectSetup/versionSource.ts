@@ -21,5 +21,7 @@ export interface VersionSource {
   canCompose: boolean
   // Changes with any input of the composition
   edition: number
+  // The real byte length of the editor's source IFC right now (0 for a huge file), read without composing anything: lets the versioned save refuse an oversized source before `compose()` (D28)
+  sourceSize: () => number
   compose: () => Snapshot | null
 }

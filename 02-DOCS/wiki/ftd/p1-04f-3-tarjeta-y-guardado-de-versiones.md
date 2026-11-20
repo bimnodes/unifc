@@ -26,7 +26,7 @@ Completar la tarjeta experimental de la carpeta con versiones (la puerta de P1-0
 - **Nombre de carpeta mostrado:** el que da el controlador (la subcarpeta `unifc`), no el de la carpeta elegida.
 - **Intento fallido sin certeza** (`aborted`, `failed`, estados desconocidos) → `unresolved` (se puede comprobar); los que el controlador asegura que no publicaron nada (`denied`, `blocked`, `conflict`, `too-large`…) → `discarded`.
 - **D35:** sonda real de IndexedDB (`getClientId`) al montar; la durabilidad se vuelve a leer en cada render y antes de cada operación; si deja de ser duradera, se bloquea lo posterior sin dar por cancelada una escritura en curso.
-- **D28:** el límite de 50 MiB es solo del guardado versionado (comprobación sobre `snapshot.data.length`; el controlador la repite); no afecta al guardado tradicional.
+- **D28:** el límite de 50 MiB es solo del guardado versionado (se rechaza antes de componer si los bytes reales del IFC de origen superan el límite —`versionSource.sourceSize()`, sin composición ni vista condensada—, y después sobre `snapshot.data.length`; el controlador la repite); no afecta al guardado tradicional.
 
 ## Tasks
 - [x] `versionSource`, composición sin estado, edición y puente por `PropertiesDock` → `ExportView`

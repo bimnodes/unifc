@@ -90,7 +90,7 @@ function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; st
 
 // An editor: its content, its edition, and a source that composes the CURRENT values when asked (never an old closure)
 function editor(options: { projectId?: string; sessionId?: string; canCompose?: boolean; native?: boolean } = {}) {
-  const state = { content: 'A', edition: 1, composed: 0 }
+  const state = { content: 'A', edition: 1, composed: 0, sourceSize: 10 }
   const source: VersionSource = {
     sessionId: options.sessionId ?? 's1',
     projectId: options.projectId ?? PROJECT,
@@ -98,6 +98,7 @@ function editor(options: { projectId?: string; sessionId?: string; canCompose?: 
     get edition() {
       return state.edition
     },
+    sourceSize: () => state.sourceSize,
     compose: () => {
       state.composed++
       return { data: bytes(`IFC ${state.content}`), native: options.native ?? true, edition: state.edition }
@@ -317,6 +318,41 @@ test('F22 · cambiar de sección no desmonta nada; desmontar y montar de nuevo l
   assert.equal(w.versions.entry(PROJECT, 's1').attempt, null, 'the old session\'s entry (and its bytes) is gone')
 })
 
+test('F06 / F22 · un resultado asíncrono de la sesión A no toca la entrada de la sesión B del mismo proyecto (ni línea base, ni intento, ni estado)', async () => {
+  for (const op of ['check', 'planMigration'] as const) {
+    const { w, e } = await linked()
+    let release: () => void = () => {}
+    const gate = new Promise<void>(resolve => (release = resolve))
+    const real = { open: w.binding.open, previewMigration: w.binding.previewMigration }
+    w.binding.open = async projectId => (await gate, real.open(projectId))
+    w.binding.previewMigration = async projectId => (await gate, real.previewMigration(projectId))
+    // A starts an asynchronous operation …
+    const pending = op === 'check' ? w.versions.check(e.source) : w.versions.planMigration(e.source)
+    assert.ok(pending, op)
+    // … B (same project) becomes current and builds its own state
+    const b = editor({ sessionId: 's2' })
+    w.versions.activate(b.source)
+    await flush()
+    await w.versions.saveVersion(b.source)
+    w.versions.askNew(b.source, true)
+    const mine = w.versions.entry(PROJECT, 's2')
+    assert.ok(mine.baseline && mine.attempt, op)
+    const saves = w.saves
+    const snapshot = JSON.stringify(mine)
+    // … A completes
+    release()
+    await pending
+    await flush()
+    assert.equal(JSON.stringify(w.versions.entry(PROJECT, 's2')), snapshot, `${op}: B's baseline, attempt and state intact`)
+    assert.notEqual(noticeOf(w, b), 'checked', op)
+    assert.equal(w.versions.entry(PROJECT, 's1').notice, null, `${op}: nothing of A is shown`)
+    assert.equal(w.versions.entry(PROJECT, 's1').baseline, null, op)
+    assert.equal(w.saves, saves, op)
+    w.binding.open = real.open
+    w.binding.previewMigration = real.previewMigration
+  }
+})
+
 // ---- F07: permissions ---------------------------------------------------------------------------------------------------------------------
 
 test('F07 · «Reconectar» conserva el gesto (sin ningún await previo) y un permiso denegado no se vuelve a pedir solo', async () => {
@@ -509,13 +545,29 @@ test('F11 / F23 · archivo muy grande o sin GlobalId: sin botones, `compose()` n
   assert.equal(view(invalid.w, invalid.e).view.phase, 'no-project')
 })
 
-test('F11 · una composición de más de 50 MiB no se guarda y se avisa (`tooLarge`); el controlador no recibe nada', async () => {
+test('F11 · origen permitido cuyo snapshot resultante supera 50 MiB: se rechaza (`tooLarge`) tras componer; el controlador no recibe nada', async () => {
   const { w, e } = await linked()
   const huge = new Uint8Array(MAX_VERSION_BYTES + 1)
   const source: VersionSource = { ...e.source, compose: () => ({ data: huge, native: true, edition: 1 }) }
   assert.equal(w.versions.saveVersion(source), null)
   assert.equal(noticeOf(w, e), 'tooLarge')
   assert.equal(w.saves, 0)
+})
+
+test('F11 · D28: un IFC de origen de más de 50 MiB se rechaza ANTES de componer: `compose()` y `binding.save()` no se ejecutan y se informa del límite', async () => {
+  const { w, e } = await linked()
+  e.state.sourceSize = MAX_VERSION_BYTES + 1
+  const before = e.state.composed
+  assert.equal(w.versions.saveVersion(e.source), null)
+  assert.equal(w.versions.saveNew(e.source), null)
+  assert.equal(e.state.composed, before, 'compose() was not called')
+  assert.equal(w.saves, 0, 'binding.save() was not called')
+  assert.equal(noticeOf(w, e), 'tooLarge')
+  assert.equal(attemptOf(w, e), null)
+  // exactly at the limit is allowed
+  e.state.sourceSize = MAX_VERSION_BYTES
+  await w.versions.saveVersion(e.source)
+  assert.equal(w.saves, 1)
 })
 
 test('F23 · `compose()` devuelve `null` y la tarjeta no ofrece guardar si el editor dice que no puede componer', async () => {
