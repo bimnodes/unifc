@@ -119,7 +119,7 @@ Elija `C:\UniFC-prueba\carpeta-F2`. En el paso 7 use `carpeta-F2`. Anote la vers
 
 1. Con la carpeta de M-F1 vinculada y 2 versiones guardadas, **cierre Chrome por completo** (todas las ventanas).
 2. Abra Chrome de nuevo, vaya a `http://localhost:5173`, abra `PRUEBA-DESECHABLE.ifc` y entre en **Exportar**.
-3. **Esperado:** la tarjeta **no** vuelve a abrir el selector ni pide permiso sola. Puede mostrar «El navegador vuelve a pedir permiso para la carpeta.» con un botón **«Reconectar»**, o estar ya conectada si Chrome conservó el permiso. Anote cuál de las dos pasó.
+3. **Esperado:** la tarjeta **recupera sola el vínculo** al entrar en **Exportar**, sin que usted pulse nada: **nunca** debe volver a mostrar «Elegir carpeta» como si el proyecto no tuviera carpeta (eso fue el fallo I-1, ya corregido; si lo ve, es **FAIL**). **No** abre el selector ni pide permiso sola. Puede mostrar «El navegador vuelve a pedir permiso para la carpeta.» con un botón **«Reconectar»**, o estar ya conectada («Carpeta vinculada» y la última versión verificada) si Chrome conservó el permiso. Anote cuál de las dos pasó.
 4. Si hay **«Reconectar»**, púlselo. **Esperado:** Chrome pregunta; elija «Permitir en cada visita» o «Editar archivos»; la tarjeta pasa a «Carpeta vinculada».
 5. **Esperado (importante):** la tarjeta indica que hay una versión «que este navegador no ha visto» solo si la hay; si pide **«Confirmar y continuar»**, anótelo (no es un fallo: es la seguridad pedida por el diseño).
 6. Compruebe con **0.8** que no se creó ninguna versión nueva por reconectar.

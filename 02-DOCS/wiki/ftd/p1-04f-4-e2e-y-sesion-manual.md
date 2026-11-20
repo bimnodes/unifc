@@ -22,13 +22,17 @@ Cerrar P1-04f con las pruebas de navegador pendientes y la preparación de la se
 - [x] F12 (3 navegadores), F14 (bytes de «Guardar IFC» idénticos), aislamiento de producción verificado una vez
 - [x] tsc, lint (17 advertencias = `main`), 949/952 pruebas, builds y `check:dist`
 - [x] Guía M-F1…M-F9 y plantilla de resultados
-- [ ] **Sesión manual real (D30), por una persona** — pendiente
+- [ ] **Sesión manual real (D30), por una persona** — en curso: M-F1 y M-F2 PASS; M-F3 FAIL en la 1.ª ejecución (incidencia I-1, corregida), a repetir; M-F4…M-F9 pendientes
+- [x] I-1 corregida: al montar la tarjeta se recupera sola el vínculo registrado (`binding.open`, una vez por sesión y proyecto, tras la sonda de durabilidad, sin selector ni petición de permiso fuera de un gesto)
 - [x] H1 corregido de forma acotada (decisión del auditor): «Terminar el guardado interrumpido con los mismos datos» solo con prueba de propiedad; límite L1 documentado (pestaña cerrada)
 - [ ] Decisión pendiente sobre L1 (recuperar tras cerrar o recargar exige `repair` de P1-04d o ampliar el controlador; no implementado)
 - [ ] Auditoría y fusión solo con autorización expresa
 
 ## H1 — corregido de forma acotada
 Un guardado interrumpido tras escribir el commit y antes de publicar HEAD dejaba la tarjeta sin salida. Ahora, con los bytes exactos aún en la pestaña, la comprobación puede demostrar que el commit pendiente es el propio (`finishable`, distinto de `not-published`) y la tarjeta ofrece «Terminar el guardado interrumpido con los mismos datos»: mismos bytes, sin recomponer, con todas las revalidaciones y solo éxito tras `ok` del controlador. Cambios en `versions.ts`, `messages.ts`, `VersionedFolderCard.tsx` y textos; **nada** en `folderBinding.ts`, el almacén, `migration.ts` ni los escritores. Si el navegador ya perdió los bytes (cierre o recarga) no se reconstruye nada: límite L1, detalle y tabla en `evidence/p1-04f-4/README.md`.
+
+## I-1 — incidencia de la sesión manual (M-F3)
+Al reabrir un proyecto ya vinculado la tarjeta mostraba `idle` porque nada llamaba a `binding.open()` al montar. Corregido solo en `versions.ts` (zona experimental) con regresión de integración y E2E; sin tocar `folderBinding.ts`, el almacén ni los escritores. Las pruebas previas lo ocultaban (llamaban a `open` a mano o volvían a elegir carpeta). Detalle y límites en `evidence/p1-04f-4/README.md`: la reapertura automática es simulada y **M-F3 debe repetirse en Chrome**.
 
 ## Non-Goals
 Benchmarks, pruebas de estrés, lista de versiones/restaurar (E4), concurrencia real entre navegadores, activar la función en producción.

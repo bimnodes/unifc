@@ -43,7 +43,11 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 
 // The dialog: answers with the folder named in `window.__pick`
 const fakeDialog = () => {
-  window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(window.__pick)
+  window.__picks = 0
+  window.showDirectoryPicker = async () => {
+    window.__picks++
+    return (await navigator.storage.getDirectory()).getDirectoryHandle(window.__pick)
+  }
 }
 
 // The control layer. `ctl.bypass` lets the test read the folder while the app is cut off.
@@ -181,6 +185,11 @@ async function context({ fixed = false } = {}) {
   const app = await openApp(browser, { url, lang }, { acceptDownloads: true, noPickers: true })
   await app.context.addInitScript(fakeDialog)
   await app.context.addInitScript(controlLayer)
+  // The permission a REOPENED page starts with (a reload loses the control layer's state): read from localStorage, set by the test before the tab is closed
+  await app.context.addInitScript(() => {
+    const value = localStorage.getItem('__test_permission')
+    if (value) window.__ctl.permission = value
+  })
   if (fixed) {
     await app.context.addInitScript(() => {
       let a = 20261119
@@ -641,13 +650,9 @@ scenario('S08', 'F18 F20 F22', 'a tab closed in the middle of a save: on reopeni
     const c2 = card(again)
     await c2.root.waitFor()
     // the folder is recovered from the registry; whatever has to be looked at is looked at, never assumed
-    const phase = await c2.waitPhase(['connected', 'idle', 'needs-permission', 'advanced-by-other', 'observing', 'blocked'], `reopened (${point})`)
-    if (phase === 'idle') {
-      await pick(again, folder)
-      await c2.click('choose')
-      await c2.waitPhase(['connected', 'advanced-by-other', 'needs-adoption'], 'linked again')
-    } else if (phase === 'needs-permission') await c2.click('reconnect')
-    await c2.waitPhase(['connected', 'advanced-by-other', 'needs-adoption'], `verified after reopening (${point})`)
+    // M-F3: the link is recovered BY ITSELF — never «idle» again, never the folder dialog
+    await c2.waitPhase(['connected', 'advanced-by-other'], `the link is recovered after reopening (${point})`)
+    same(await again.evaluate(() => window.__picks), 0, 'the folder dialog was not opened')
     same(await headGeneration(again, folder), point === 'before' ? 0 : 1, `the folder holds ${point === 'before' ? 'no' : 'one'} published version (${point})`)
     same(await c2.says('folderStore.version.saved'), false, 'the new session never claims the editor is saved as a version')
     same(await c2.notice(), null, 'no success message after reopening')
@@ -673,6 +678,53 @@ scenario('S08', 'F18 F20 F22', 'a tab closed in the middle of a save: on reopeni
     }
     await app.context.close()
   }
+})
+
+scenario('S11', 'F07 F21c', 'M-F3 — reopening a project that already has a linked folder: the card recovers the link BY ITSELF; with permission «prompt» it shows «Reconectar» and asks only on the click (simulated reopening; NOT a real browser restart)', async () => {
+  for (const permission of ['granted', 'prompt']) {
+    const folder = `s11${permission}`
+    const app = await linked(folder)
+    const { page } = app
+    await saveVersion(app, 'one version')
+    const file = join(temp, `${folder}.ifc`)
+    await writeFile(file, await download(page))
+    same(await headGeneration(page, folder), 1, 'one published version before closing')
+    await page.evaluate(value => localStorage.setItem('__test_permission', value), permission)
+    await page.close()
+
+    const again = await app.context.newPage()
+    await again.goto(url)
+    await again.setInputFiles('input[type=file]', file)
+    await again.getByRole('button', { name: message(lang, 'downloadIfc') }).waitFor({ timeout: 60000 })
+    await openSection(again, 'export.title')
+    const c2 = card(again)
+    await c2.root.waitFor()
+    if (permission === 'granted') {
+      await c2.waitPhase('connected', 'the folder is connected again without any click')
+      ok(await c2.says('folderStore.head') || (await c2.text()).length > 0, 'the card shows the folder')
+      same(await again.evaluate(() => window.__ctl.calls), [], 'no permission was requested')
+    } else {
+      await c2.waitPhase('needs-permission', '«reconnect» is shown without any click')
+      same((await c2.actions())[0], 'reconnect', '«reconnect» is the first button')
+      same(await again.evaluate(() => window.__ctl.calls), [], 'nothing asked by itself')
+      await ctl(again, { request: 'granted' })
+      await c2.click('reconnect')
+      await c2.waitPhase('connected', 'reconnected with the click')
+      same(await again.evaluate(() => window.__ctl.calls), ['request'], 'asked once, inside the click')
+    }
+    same(await again.evaluate(() => window.__picks), 0, 'the folder dialog was never opened')
+    same(await headGeneration(again, folder), 1, 'nothing was written by recovering')
+    await app.context.close()
+  }
+})
+
+// No linked folder registered for the project: the initial state stays
+scenario('S11b', 'F21c', 'M-F3 — a project with no registered link keeps the initial state', async () => {
+  const app = await ready()
+  await app.page.waitForTimeout(800)
+  same(await app.c.phase(), 'idle', 'still idle')
+  same(await app.c.actions(), ['choose'], 'only «choose folder»')
+  same(await app.page.evaluate(() => window.__picks), 0, 'the folder dialog was not opened')
 })
 
 scenario('S09', 'F21', 'IndexedDB unavailable: the card blocks with its own state, never calls the controller and writes nothing', async () => {

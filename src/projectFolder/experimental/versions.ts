@@ -232,6 +232,8 @@ export function createVersions(options: VersionsOptions): Versions {
   let controllerProject: string | null = null
   const durability: Durability = { durable: null, clientId: null }
   let probing = false
+  // Mounted (session, project) pairs whose registered binding was already looked for in this page (see `recover`)
+  const recovered = new Set<string>()
 
   const notify = () => {
     tick++
@@ -257,7 +259,9 @@ export function createVersions(options: VersionsOptions): Versions {
   const isDurable = () => durability.durable === true && durableNow()
 
   // §5.7: the probe really touches IndexedDB (`getClientId`), because `status()` only degrades after a real failure
-  async function probe(): Promise<void> {
+  let probed: Promise<void> | null = null
+  const probe = (): Promise<void> => (probed ??= probeOnce())
+  async function probeOnce(): Promise<void> {
     if (probing || durability.durable !== null) return
     probing = true
     try {
@@ -284,7 +288,7 @@ export function createVersions(options: VersionsOptions): Versions {
       controllerProject = wanted
       binding.switchProject(wanted)
     }
-    void probe()
+    void recover(token, source)
     notify()
     return () => {
       // Not at once: a remount (React strict mode, a section that remounts) must find the state and the attempt as they were. Leaving the editor leaves nobody current.
@@ -294,6 +298,25 @@ export function createVersions(options: VersionsOptions): Versions {
           notify()
         }
       }, 0)
+    }
+  }
+
+  // After a reload or a restart: the binding the registry holds for this project is looked for, ONCE per mounted (session, project). `binding.open` reads the registry and only QUERIES the
+  // permission (never asks, never opens the folder dialog): «prompt» → the card says «Reconectar» and the request waits for the person's click; «granted» → the folder is verified and shown.
+  // It runs only when the registry is durable (D35: otherwise the controller is not called at all), when this activation is still the current one after the probe (another session,
+  // project or remount supersedes it), and when nothing has been done for the project yet (a click on «choose» during the probe wins). No binding registered: the initial state stays.
+  async function recover(token: number, source: Pick<VersionSource, 'sessionId' | 'projectId'>): Promise<void> {
+    await probe()
+    if (current?.token !== token || !isDurable()) return
+    if (source.projectId === '' || !validProjectId(source.projectId)) return
+    const key = `${source.sessionId}\u0000${source.projectId}`
+    if (recovered.has(key)) return
+    if (binding.getState(source.projectId).phase !== 'idle') return
+    recovered.add(key)
+    try {
+      await binding.open(source.projectId)
+    } catch (error) {
+      console.error('Could not look for the linked folder:', error)
     }
   }
   const isCurrent = (source: Pick<VersionSource, 'sessionId' | 'projectId'>) => current !== null && current.sessionId === source.sessionId && current.projectId === source.projectId

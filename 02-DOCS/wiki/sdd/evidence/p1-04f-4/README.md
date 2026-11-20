@@ -9,13 +9,13 @@ Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionad
 
 | Prueba | Resultado | Fichero |
 |---|---|---|
-| `versioned-folder.mjs`, 12 escenarios × DE/EN/ES (Chromium; OPFS como carpeta, selector simulado y capa de control sobre los manejadores reales) | **36/36 PASS** | `e2e/versioned-folder-{en,de,es}.txt/.json` |
+| `versioned-folder.mjs`, 14 escenarios × DE/EN/ES (Chromium; OPFS como carpeta, selector simulado y capa de control sobre los manejadores reales) | **42/42 PASS** (14 escenarios por idioma tras I-1) | `e2e/versioned-folder-{en,de,es}.txt/.json` |
 | `folder-gate.mjs` en desarrollo (tarjeta experimental): Chromium, Firefox, WebKit × DE/EN/ES | OK (F12) | `e2e/folder-gate-dev-experimental.txt` |
 | `folder-gate.mjs` sobre el build de producción (`vite preview`), mismos navegadores e idiomas | OK: solo la tarjeta de P1-03, también con parámetros de URL y `localStorage`; ningún chunk experimental pedido | `e2e/folder-gate-production.txt` |
 | F02/F14: `save-bytes.mjs --realistic-handles` + `compare-successive-f02.mjs` | Primer guardado **idéntico** a la referencia de f-1 (`97ccf567…`) | `regression/` |
 | `tsc -b` | limpio | `regression/tsc.txt` |
 | `oxlint` | 17 advertencias, **las mismas que `main`**, ninguna nueva | `regression/lint.txt` |
-| `npm test` | 958 pruebas, 955 pasan, 0 fallan, 3 `todo` históricos (6 nuevas de H1) | `regression/test.txt` |
+| `npm test` | 958 pruebas, 955 pasan, 0 fallan, 3 `todo` históricos (6 nuevas de H1; tras I-1 solo se repitió `src/projectFolder/**` + `src/projectSetup/*.test.ts`: 747 pruebas, 744 pasan, 0 fallan, 3 `todo`; `regression/test-projectFolder.txt`) | `regression/test.txt` |
 | `npm run build` (encadena `check:dist`) y `check:dist` | `dist is clean (no harness, none of 18 experimental markers)` | `builds/` |
 | `build:experimental` + `check-dist` sobre él (control positivo) | contiene `VersionedFolderCard-<hash>.js` y los marcadores; `check-dist` sale con 1 (lo esperado) | `builds/` |
 
@@ -50,7 +50,9 @@ No se repitieron benchmarks ni pruebas de archivos grandes. **Tras la correcció
 | F21 | **PARCIAL:** (a) realizada (S09). (b) fallo de IndexedDB a mitad de `save` solo en integración (f-3). (c) recuperación tras reabrir en S08 y `prompt` + gesto en S02, pero **sin reinicio real del navegador** (M-F3) |
 | F22 | Realizada (S10 y S08) |
 | F15 / F17 | Sin cambios respecto a f-2/f-3; verificación única de aislamiento repetida (`builds/`, puerta de producción) |
-| M-F1…M-F9 | **NO EJECUTADO** |
+| M-F1, M-F2 | PASS (comunicado por la persona que ejecuta la sesión) |
+| M-F3 | **FAIL** en la 1.ª ejecución (I-1, corregida); a repetir |
+| M-F4…M-F9 | **NO EJECUTADO** |
 
 ## Límites declarados de la capa de control
 - Los manejadores son de OPFS: mismo contrato que una carpeta del disco, pero **no** el selector de Windows, el aviso real de permiso, la revocación real ni el sistema de archivos real (OneDrive, antivirus…).
@@ -76,6 +78,21 @@ No se repitieron benchmarks ni pruebas de archivos grandes. **Tras la correcció
 | Misma situación pero el commit pendiente **no se puede demostrar propio** (otro navegador, otros bytes, otra instancia, dos pendientes, HEAD movido, informe incompleto) | **No se escribe nada;** aviso explícito; sigue sin confirmar |
 | **Pestaña cerrada o recargada** (los bytes exactos ya no existen) | **No (límite L1).** No se reconstruye con `composeIfcBytes` (los GlobalIds serían otros), ni se toca HEAD, ni se borran commits pendientes. Una composición nueva la rechaza el almacén sin escribir. Recuperar esa carpeta exige la **reparación de P1-04d** (`repair`), que **no está integrada** en el controlador ni en la tarjeta, o una ampliación del controlador: **pendiente de decisión**, sin implementar |
 | Guardado cuyo HEAD sí se publicó pero la respuesta se perdió | Sí: «Comprobar» → `published` (S06) |
+
+## Incidencia I-1 (sesión manual, M-F3): el vínculo no se recuperaba al reabrir un proyecto — corregida
+
+**Qué pasó:** en Chrome real, tras guardar dos versiones, cerrar Chrome del todo y volver a abrir el mismo proyecto IFC, la tarjeta mostraba `idle` («Elegir carpeta») en lugar de recuperar el vínculo (`connected` o `needs-permission`). M-F3 quedó en **FAIL**.
+
+**Causa (confirmada en el código):** `useVersionedFolder` solo llama a `versions.activate()`, y `activate` no llamaba a `binding.open(projectId)`. `open` es lo único que lee el registro persistente y consulta el permiso (sin pedirlo). En la zona experimental `open` solo se usaba en el botón «Comprobar carpeta», así que tras una recarga el controlador arrancaba en `idle` aunque el registro conservara el vínculo.
+
+**Por qué no lo detectaron las pruebas automáticas (reconocido):** las pruebas de integración de F21 (c) y de f-3 llamaban a `binding.open` a mano, y el escenario S08 del E2E, al ver `idle`, volvía a pulsar «Elegir carpeta» como si fuera lo normal. Ninguna comprobaba que la tarjeta se recuperara **sola**. Por eso M-F3 era necesaria (D30).
+
+**Corrección (solo `versions.ts` de la zona experimental; ni `folderBinding.ts`, ni el almacén, ni escritores):** al activarse la tarjeta, tras la sonda de durabilidad del registro, se llama **una vez por (sesión, proyecto) montados** a `binding.open(projectId)`. Condiciones: el registro es duradero (D35: si no, no se llama al controlador); la activación sigue siendo la vigente tras la sonda (otra sesión, otro proyecto o un remontaje la sustituyen); el proyecto es válido; y el controlador aún no tiene nada hecho para él (`idle`). `open` solo **consulta** el permiso: con `prompt` la tarjeta muestra «Reconectar» y el permiso se pide únicamente al pulsar (con gesto); con permiso concedido muestra la carpeta conectada y su HEAD verificado; sin vínculo registrado se mantiene el estado inicial. Nunca abre el selector.
+
+**Pruebas:**
+- Integración (`versions.test.ts`, controlador real): recarga con permiso concedido (conectada, HEAD verificado, sin selector ni petición de permiso, nada escrito); con `prompt` («Reconectar» sin pedir; se pide una vez, dentro del clic); sin vínculo (estado inicial); montajes repetidos (una sola búsqueda); cambio de proyecto o de sesión antes de la sonda (solo la activación vigente; el proyecto abandonado no se toca); registro no duradero (no se llama al controlador). Sin la corrección, 4 de ellas fallan (reproducen el incidente).
+- E2E (`versioned-folder.mjs`): S11 (reapertura con permiso concedido y con `prompt`), S11b (sin vínculo) y S08 endurecido (ya no acepta `idle` ni vuelve a elegir carpeta). Sin la corrección, S08 y S11 fallan con «the card is in "idle"», que es exactamente el incidente.
+- **Límite declarado:** son reaperturas **simuladas** (otra pestaña del mismo contexto, controlador nuevo sobre el mismo registro y la misma carpeta OPFS); **no** son el reinicio real de Chrome, el selector real ni el permiso real. M-F3 hay que **repetirla en Chrome** (sigue en FAIL hasta entonces).
 
 ## Otros comportamientos observados (no son fallos; quedan fijados por las pruebas)
 - Una versión publicada cuya respuesta se perdió (`unknown` → `published`), una carpeta recién adoptada y una carpeta reabierta con un HEAD que este vínculo no ha visto piden **«Confirmar y continuar»** antes de guardar (§6.4 de P1-04e): conservador, por diseño.

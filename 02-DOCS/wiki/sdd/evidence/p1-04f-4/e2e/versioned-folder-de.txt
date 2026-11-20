@@ -8,6 +8,8 @@ PASS S07 [F10 F20] H1 — a LATER save interrupted before HEAD, bytes still in t
 PASS S07b [F10 F20] H1 — the FIRST save interrupted before HEAD, bytes still in the tab: the same safe way out
 PASS S07c [F20] control of the controller — it finishes the interrupted first commit when it receives the SAME bytes (what «finish with the same data» relies on)
 PASS S08 [F18 F20 F22] a tab closed in the middle of a save: on reopening the state is TRUE — a published version is not taken for lost, an unpublished one is not taken for saved
+PASS S11 [F07 F21c] M-F3 — reopening a project that already has a linked folder: the card recovers the link BY ITSELF; with permission «prompt» it shows «Reconectar» and asks only on the click (simulated reopening; NOT a real browser restart)
+PASS S11b [F21c] M-F3 — a project with no registered link keeps the initial state
 PASS S09 [F21] IndexedDB unavailable: the card blocks with its own state, never calls the controller and writes nothing
 PASS S10 [F13 F22] the card keeps its state when the section changes (run once per language: --lang de|en|es)
-versioned-folder (de): 12 passed, 0 failed of 12
+versioned-folder (de): 14 passed, 0 failed of 14

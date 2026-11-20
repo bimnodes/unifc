@@ -59,6 +59,9 @@ interface World {
   store: BindingStore
   binding: FolderBinding
   saves: number
+  // Calls to `pickFolder` (the folder dialog) and to `open` (what recovers a registered binding), counted
+  picks: number
+  opens: number
   versions: Versions
   clientId: string
 }
@@ -75,15 +78,15 @@ function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; st
     store,
     locks: memoryLocks(),
     canPick: () => true,
-    pickFolder: async () => ({ ok: true, root: asDir(root) }),
+    pickFolder: async () => (w.picks++, { ok: true, root: asDir(root) }),
     createAdapter: adapterFactory(controls),
     now: () => CREATED,
     newInstanceId: () => options.instance ?? `a${(++counter).toString(16).padStart(31, '0')}`,
     appVersion: 'test',
   })
-  const w = { root, faults, controls, flag, store, saves: 0, clientId } as World
+  const w = { root, faults, controls, flag, store, saves: 0, picks: 0, opens: 0, clientId } as World
   // The controller as the module sees it, counting the calls to `save`
-  w.binding = { ...real, save: (projectId: string, data: Uint8Array) => (w.saves++, real.save(projectId, data)) } as FolderBinding
+  w.binding = { ...real, save: (projectId: string, data: Uint8Array) => (w.saves++, real.save(projectId, data)), open: (projectId: string) => (w.opens++, real.open(projectId)) } as FolderBinding
   w.versions = createVersions({ binding: w.binding, store, hash: options.hash })
   return w
 }
@@ -966,6 +969,117 @@ test('F21 (c) · con el registro disponible tras recargar, el vínculo se recupe
   await flush()
   await w.binding.open(PROJECT)
   assert.deepEqual(buttons(w, e).slice(0, 1), ['reconnect'])
+})
+
+// ---- M-F3 (real incident): reopening a project that already has a linked folder ------------------------------------------------------------------
+// A reload or a restart keeps the registry (IndexedDB) and loses the controller's state. Mounting the card must find the binding again by itself — `binding.open` only reads the registry
+// and QUERIES the permission — and must never open the folder dialog nor ask for permission outside a click. The «reload» here is a new controller over the same folder and registry,
+// as in F21 (c): it is NOT the native picker nor a real browser restart (that is M-F3 in Chrome, by a person).
+
+async function reloaded(permission: 'granted' | 'prompt', options: { gesture?: boolean } = {}) {
+  const first = await linked()
+  await first.w.versions.saveVersion(first.e.source)
+  const dir = first.w.root.children.get('unifc') as FakeDir
+  dir.setPermission(permission, 'granted')
+  if (options.gesture) dir.requiresGesture = true
+  dir.permissionCalls.length = 0
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const e = editor()
+  return { first, dir, w, e }
+}
+
+test('M-F3 · tras recargar con el permiso concedido, la tarjeta recupera sola el vínculo: carpeta conectada y su HEAD verificado, sin selector ni petición de permiso', async () => {
+  const { dir, w, e } = await reloaded('granted')
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(w.binding.getState(PROJECT).phase, 'connected')
+  assert.equal(view(w, e).view.phase, 'connected')
+  assert.equal(w.binding.getState(PROJECT).head?.generation, 1, 'HEAD verified')
+  assert.equal(view(w, e).view.lines.some(line => line.key === 'folderStore.head'), true)
+  assert.equal(w.opens, 1)
+  assert.equal(w.picks, 0, 'the folder dialog was not opened')
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), [], 'no permission was requested')
+  assert.equal(w.saves, 0, 'nothing was written')
+})
+
+test('M-F3 · con el permiso en «prompt» muestra «Reconectar» sin pedirlo; solo se pide cuando la persona pulsa (con gesto)', async () => {
+  const { dir, w, e } = await reloaded('prompt', { gesture: true })
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(view(w, e).view.phase, 'needs-permission')
+  assert.deepEqual(buttons(w, e).slice(0, 1), ['reconnect'])
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), [], 'nothing asked by itself')
+  assert.equal(w.picks, 0)
+  userActivation.active = true
+  const pending = w.versions.reconnect(e.source)
+  userActivation.active = false
+  assert.equal((await pending)?.ok, true)
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), ['request'], 'asked once, inside the click')
+  assert.equal(view(w, e).view.phase, 'connected')
+})
+
+test('M-F3 · si no hay ningún vínculo registrado se mantiene el estado inicial (solo «Elegir carpeta»)', async () => {
+  const w = world()
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(view(w, e).view.phase, 'idle')
+  assert.deepEqual(buttons(w, e), ['choose'])
+  assert.equal(w.picks, 0)
+})
+
+test('M-F3 · montajes repetidos (React strict mode, remontar la tarjeta) buscan el vínculo UNA vez; otra sesión del mismo proyecto no lo reabre si el controlador ya lo tiene', async () => {
+  const { w, e } = await reloaded('granted')
+  for (let i = 0; i < 3; i++) {
+    const leave = w.versions.activate(e.source)
+    leave()
+  }
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(w.opens, 1, 'one look for the same session and project')
+  assert.equal(view(w, e).view.phase, 'connected')
+  // the same mounts again later (a section change): nothing is looked for again
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(w.opens, 1)
+  // the editor opens another file (another session) of the same project: the controller already holds the folder (connected), so there is nothing to recover
+  const next = editor({ sessionId: 's2' })
+  w.versions.activate(next.source)
+  await flush()
+  assert.equal(w.opens, 1)
+  assert.equal(w.versions.describe(next.source, true).view.phase, 'connected')
+})
+
+test('M-F3 · cambio de proyecto o de sesión antes de que responda la sonda del registro: solo se busca para la activación vigente', async () => {
+  const { w, e } = await reloaded('granted')
+  const other = editor({ projectId: OTHER })
+  // both activations happen before the registry probe answers (it needs real async turns)
+  w.versions.activate(e.source)
+  w.versions.activate(other.source)
+  await flush()
+  assert.equal(w.opens, 1, 'only the current activation looked')
+  assert.equal(w.binding.getState(OTHER).phase, 'idle', 'the other project has no binding')
+  assert.equal(w.binding.getState(PROJECT).phase, 'idle', 'the abandoned project was not opened: its state is untouched')
+  // and with another session of the SAME project
+  const again = await reloaded('granted')
+  const s1 = editor({ sessionId: 's1' })
+  const s2 = editor({ sessionId: 's2' })
+  again.w.versions.activate(s1.source)
+  again.w.versions.activate(s2.source)
+  await flush()
+  assert.equal(again.w.opens, 1)
+  assert.equal(again.w.versions.entry(PROJECT, 's1').notice, null)
+})
+
+test('M-F3 · con el registro no duradero (IndexedDB caído) no se llama al controlador al montar', async () => {
+  const first = await linked()
+  first.w.flag.durable = false
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const e = editor()
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(w.opens, 0, 'the controller was not called')
+  assert.equal(view(w, e).view.phase, 'registry-not-durable')
 })
 
 // ---- The texts: every state and every result has a text in the three languages (F13) ----------------------------------------------------------------
