@@ -1127,7 +1127,7 @@ const click = <T>(run: () => T): T => {
     userActivation.active = false
   }
 }
-async function stalledOpen(options: { query?: boolean } = {}) {
+async function stalledOpen() {
   const time = clock()
   const made = await reloaded('granted', { gesture: true, schedule: time.schedule })
   const query = hold(made.dir, 'query')
