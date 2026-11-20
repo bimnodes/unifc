@@ -1,0 +1,6 @@
+{
+  "label": "base",
+  "requestedMiB": 100,
+  "skipped": true,
+  "reason": "estimated peak 2500 MiB > 40% of the free RAM 5599 MiB"
+}

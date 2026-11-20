@@ -1,0 +1,296 @@
+{
+  "url": "http://localhost:5199",
+  "lang": "en",
+  "report": [
+    {
+      "case": "S01",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm"
+      ],
+      "files": {
+        "S01-1.ifc": {
+          "size": 3214,
+          "sha256": "5a401403aa9c3dd38bc9d80686426ee6431877f0ef6278e31eb8dd903ac2b3d3"
+        },
+        "S01-2.ifc": {
+          "size": 8093,
+          "sha256": "0d010904226ab0b8ff1dffdf820a20f70876f5fcd63386c2e7fba381b8e96c98"
+        }
+      }
+    },
+    {
+      "case": "S02-units-catalog",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-units-views",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-units",
+      "pass": false,
+      "problems": [
+        "save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-views",
+      "pass": false,
+      "problems": [
+        "save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-views-units",
+      "pass": false,
+      "problems": [
+        "save 2: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S02-views-catalog",
+      "pass": false,
+      "problems": [
+        "save 2: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S03",
+      "pass": false,
+      "problems": [
+        "save 2: length unit is mm, the editor has cm",
+        "save 2: area unit is m2, the editor has ft2",
+        "save 3: length unit is mm, the editor has cm",
+        "save 3: area unit is m2, the editor has ft2",
+        "save 3: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 4: length unit is mm, the editor has cm",
+        "save 4: area unit is m2, the editor has ft2",
+        "save 4: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 5: length unit is mm, the editor has cm",
+        "save 5: area unit is m2, the editor has ft2",
+        "save 5: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "save 5: view settings are missing in the file"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S05",
+      "pass": false,
+      "problems": [
+        "save 2 (another group): length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S08",
+      "pass": false,
+      "problems": [
+        "download 2 (a level added): 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)",
+        "download 3: 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S10",
+      "pass": false,
+      "problems": [
+        "retry: length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S06",
+      "pass": false,
+      "problems": [
+        "save as (renamed): length unit is mm, the editor has cm",
+        "save as (renamed): 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "the reopened project does not show the length unit cm",
+        "after save as, next save: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S07",
+      "pass": false,
+      "problems": [
+        "overwrite of a project opened from a file: length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S09",
+      "pass": false,
+      "problems": [
+        "the reopened file does not show the saved units"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S20",
+      "pass": false,
+      "problems": [
+        "file written during the edits (the snapshot): 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "the save after the edits made during the write: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)",
+        "the save after the edits made during the write: project number is \"\", the editor has \"P-20\""
+      ],
+      "files": {}
+    },
+    {
+      "case": "S24",
+      "pass": false,
+      "problems": [
+        "the save button must be disabled while a save is in flight",
+        "no «saving» status is shown",
+        "clicks during the write started 3 writes instead of one"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S25",
+      "pass": false,
+      "problems": [
+        "leaving during a write did not show the gate",
+        "the session changed while the write was running (the gate did not hold it)",
+        "the write of the session that was left: length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S25b",
+      "pass": false,
+      "problems": [
+        "threw: locator.click: Timeout 30000ms exceeded."
+      ],
+      "files": {}
+    },
+    {
+      "case": "S34",
+      "pass": false,
+      "problems": [
+        "threw: Timed out waiting for: the writer was aborted after write() failed"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S35-not-published",
+      "pass": false,
+      "problems": [
+        "threw: locator.waitFor: Timeout 10000ms exceeded."
+      ],
+      "files": {}
+    },
+    {
+      "case": "S35-published",
+      "pass": false,
+      "problems": [
+        "threw: locator.waitFor: Timeout 10000ms exceeded."
+      ],
+      "files": {}
+    },
+    {
+      "case": "S36",
+      "pass": false,
+      "problems": [
+        "threw: locator.waitFor: Timeout 10000ms exceeded."
+      ],
+      "files": {}
+    },
+    {
+      "case": "S26",
+      "pass": false,
+      "problems": [
+        "retry after a failure with edits made during it: length unit is mm, the editor has cm"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S23",
+      "pass": false,
+      "problems": [
+        "the field typed during the write was given back its old value",
+        "the field typed during the write is not pending"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S28",
+      "pass": false,
+      "problems": [
+        "edit after the origin was replaced: length unit is mm, the editor has cm",
+        "edit after the origin was replaced: area unit is m2, the editor has ft2",
+        "edit after the origin was replaced: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S30",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S33",
+      "pass": false,
+      "problems": [
+        "threw: locator.click: Timeout 30000ms exceeded."
+      ],
+      "files": {}
+    },
+    {
+      "case": "S38-accept",
+      "pass": false,
+      "problems": [
+        "the save button must be disabled while the selector is open",
+        "a second click opened a second selector",
+        "a selector of an abandoned session started a write"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S38-abort",
+      "pass": false,
+      "problems": [
+        "the save button must be disabled while the selector is open",
+        "a second click opened a second selector"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S38-fail",
+      "pass": false,
+      "problems": [
+        "the save button must be disabled while the selector is open",
+        "a second click opened a second selector",
+        "an abandoned session downloaded Successive saves.ifc, Successive saves.ifc"
+      ],
+      "files": {}
+    },
+    {
+      "case": "S38-current",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S12",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    }
+  ]
+}
