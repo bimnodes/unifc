@@ -1,0 +1,107 @@
+{
+  "node": "v24.18.0",
+  "generatedAt": "2026-11-20T07:54:11.380Z",
+  "totalFiles": 130000,
+  "allPassed": true,
+  "runs": [
+    {
+      "seed": 1,
+      "n": 8000,
+      "command": "O1_FUZZ_N=8000 O1_FUZZ_SEED=1 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 9,
+      "stepsWithError": 348,
+      "digest": "11d7a7711d72d647b531ed54e197752afc23c1d3206657ed6a9b077ca75205b3"
+    },
+    {
+      "seed": 2,
+      "n": 8000,
+      "command": "O1_FUZZ_N=8000 O1_FUZZ_SEED=2 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 8,
+      "stepsWithError": 233,
+      "digest": "400faddfb94d028e39f9a68f88eeaaa9f962b52611ee0f92c3131e5b62d07b22"
+    },
+    {
+      "seed": 3,
+      "n": 8000,
+      "command": "O1_FUZZ_N=8000 O1_FUZZ_SEED=3 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 8,
+      "stepsWithError": 286,
+      "digest": "5cec77d01b20d5294fbc0c35860547b556ed4e916b329706086289cef8ba7716"
+    },
+    {
+      "seed": 4,
+      "n": 8000,
+      "command": "O1_FUZZ_N=8000 O1_FUZZ_SEED=4 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 9,
+      "stepsWithError": 304,
+      "digest": "8375730b04ed63ac200045cadaf25b2e0d69d5dc578750dd33f1dc4c509e9d96"
+    },
+    {
+      "seed": 5,
+      "n": 8000,
+      "command": "O1_FUZZ_N=8000 O1_FUZZ_SEED=5 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 9,
+      "stepsWithError": 201,
+      "digest": "2e8c71f30984693739639322927d3588433b77d2f400bc47009d86790864ad22"
+    },
+    {
+      "seed": 11,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=11 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 16,
+      "stepsWithError": 469,
+      "digest": "3ab9b3c6d8b6fa9b0c4aecf7ddaae199f1f023b0f193e0c546d2d513b1eb64f3"
+    },
+    {
+      "seed": 12,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=12 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 16,
+      "stepsWithError": 470,
+      "digest": "91b52186d56c37f8b6daddc35282f4e76ff4d388ec74e0067b0f3363b5dce5af"
+    },
+    {
+      "seed": 13,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=13 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 16,
+      "stepsWithError": 594,
+      "digest": "7f9d9ee3805d1c32ac6374060491585fa1e99d6d5c672971b0f089e860de6a82"
+    },
+    {
+      "seed": 14,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=14 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 17,
+      "stepsWithError": 415,
+      "digest": "c0007e30f35e8fffc5b6369e2911c323a1de2eceb4b63ce97c1082f9adfd0a99"
+    },
+    {
+      "seed": 15,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=15 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 18,
+      "stepsWithError": 554,
+      "digest": "d7ddb736c699506b63985485d2381f805163fb3afcbffaefd66b64b2ef8f1e30"
+    },
+    {
+      "seed": 16,
+      "n": 15000,
+      "command": "O1_FUZZ_N=15000 O1_FUZZ_SEED=16 node --test --test-name-pattern=azar src/projectSetup/o1Writers.test.ts",
+      "exitCode": 0,
+      "seconds": 16,
+      "stepsWithError": 517,
+      "digest": "945d39be0e2fd4da3ad507ba1c14f7c86110492429bcf0bc1af846e5e0385a61"
+    }
+  ]
+}

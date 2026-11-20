@@ -385,7 +385,11 @@ test('O1 · byte a byte sobre archivos corrompidos al azar (semilla fija): mismo
     errors += now.steps.filter(step => step.startsWith('ERR:')).length
   }
   assert.ok(errors > 0, 'el azar debería producir también errores')
-  if (extra) return
+  if (extra) {
+    // one line per run for scripts/o1-fuzz-trace.mjs: the digest of every outcome (equal to the frozen copy's, or the test would have failed above)
+    console.log(`O1_FUZZ_RESULT ${JSON.stringify({ seed: Number(process.env.O1_FUZZ_SEED ?? 1), n: Number(process.env.O1_FUZZ_N), stepsWithError: errors, digest: digest.digest('hex') })}`)
+    return
+  }
   // el hash de todo el lote está fijado con el resto de dorados
   const golden = JSON.parse(readFileSync(GOLDEN_URL, 'utf8')) as Record<string, string[]>
   if (process.env.O1_WRITE_GOLDEN === '1') {
