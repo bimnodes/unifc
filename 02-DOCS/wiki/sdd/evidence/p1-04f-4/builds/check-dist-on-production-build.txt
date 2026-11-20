@@ -1,0 +1,5 @@
+
+> unifc@0.0.0 check:dist
+> node scripts/check-dist.mjs dist
+
+check-dist: dist is clean (no harness, none of 18 experimental markers)

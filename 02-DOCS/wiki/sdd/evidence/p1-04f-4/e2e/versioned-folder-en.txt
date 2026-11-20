@@ -1,0 +1,13 @@
+PASS S01 [F03 F14] a saved version holds EXACTLY the bytes «Download IFC» delivers for the same editor state; the traditional save is untouched
+PASS S02 [F07] permissions: nothing asks by itself, «Reconectar» keeps the gesture, «denied» is not asked again, a permission revoked before writing writes nothing
+PASS S03 [F08 F16] migration: a format 1 folder shows the plan and writes NOTHING until the plan is confirmed
+PASS S04 [F08 F19] adoption: another physical copy of the project needs an explicit «adopt»; nothing is written before, and the baseline of the other folder is not carried over
+PASS S05 [F09] «advanced-by-other»: a version written by someone else needs an explicit confirmation; if HEAD moves again the confirmation is void and nothing is written
+PASS S06 [F10 F20] `unknown`: the access is cut right after HEAD is written — never a success; the check finds the version published and saves nothing more
+PASS S07 [F10 F20] FINDING H1 — `unknown` without publication (a later generation): never a success, the check concludes nothing and «new version» is a separate action with its warning, but the new bytes are refused over the pending commit (pending-commit)
+PASS S07b [F10 F20] FINDING H1 — `unknown` without publication on the FIRST save: nothing is shown as saved and nothing is falsely written, but the card offers no way to finish it (the new bytes are refused: head-blocked)
+PASS S07c [F20] FINDING H1 (evidence) — the controller DOES finish the interrupted first commit when it receives the SAME bytes: the way out exists below the card, which never offers it
+PASS S08 [F18 F20 F22] a tab closed in the middle of a save: on reopening the state is TRUE — a published version is not taken for lost, an unpublished one is not taken for saved
+PASS S09 [F21] IndexedDB unavailable: the card blocks with its own state, never calls the controller and writes nothing
+PASS S10 [F13 F22] the card keeps its state when the section changes (run once per language: --lang de|en|es)
+versioned-folder (en): 12 passed, 0 failed of 12

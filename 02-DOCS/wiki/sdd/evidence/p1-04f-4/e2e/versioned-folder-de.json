@@ -1,0 +1,90 @@
+{
+  "lang": "de",
+  "url": "http://localhost:5173",
+  "results": [
+    {
+      "id": "S01",
+      "covers": "F03 F14",
+      "title": "a saved version holds EXACTLY the bytes «Download IFC» delivers for the same editor state; the traditional save is untouched",
+      "status": "PASS",
+      "seconds": 2.8
+    },
+    {
+      "id": "S02",
+      "covers": "F07",
+      "title": "permissions: nothing asks by itself, «Reconectar» keeps the gesture, «denied» is not asked again, a permission revoked before writing writes nothing",
+      "status": "PASS",
+      "seconds": 3.4
+    },
+    {
+      "id": "S03",
+      "covers": "F08 F16",
+      "title": "migration: a format 1 folder shows the plan and writes NOTHING until the plan is confirmed",
+      "status": "PASS",
+      "seconds": 3.3
+    },
+    {
+      "id": "S04",
+      "covers": "F08 F19",
+      "title": "adoption: another physical copy of the project needs an explicit «adopt»; nothing is written before, and the baseline of the other folder is not carried over",
+      "status": "PASS",
+      "seconds": 2.9
+    },
+    {
+      "id": "S05",
+      "covers": "F09",
+      "title": "«advanced-by-other»: a version written by someone else needs an explicit confirmation; if HEAD moves again the confirmation is void and nothing is written",
+      "status": "PASS",
+      "seconds": 2.9
+    },
+    {
+      "id": "S06",
+      "covers": "F10 F20",
+      "title": "`unknown`: the access is cut right after HEAD is written — never a success; the check finds the version published and saves nothing more",
+      "status": "PASS",
+      "seconds": 3.2
+    },
+    {
+      "id": "S07",
+      "covers": "F10 F20",
+      "title": "FINDING H1 — `unknown` without publication (a later generation): never a success, the check concludes nothing and «new version» is a separate action with its warning, but the new bytes are refused over the pending commit (pending-commit)",
+      "status": "PASS",
+      "seconds": 4.1
+    },
+    {
+      "id": "S07b",
+      "covers": "F10 F20",
+      "title": "FINDING H1 — `unknown` without publication on the FIRST save: nothing is shown as saved and nothing is falsely written, but the card offers no way to finish it (the new bytes are refused: head-blocked)",
+      "status": "PASS",
+      "seconds": 2.7
+    },
+    {
+      "id": "S07c",
+      "covers": "F20",
+      "title": "FINDING H1 (evidence) — the controller DOES finish the interrupted first commit when it receives the SAME bytes: the way out exists below the card, which never offers it",
+      "status": "PASS",
+      "seconds": 2.6
+    },
+    {
+      "id": "S08",
+      "covers": "F18 F20 F22",
+      "title": "a tab closed in the middle of a save: on reopening the state is TRUE — a published version is not taken for lost, an unpublished one is not taken for saved",
+      "status": "PASS",
+      "seconds": 132.3
+    },
+    {
+      "id": "S09",
+      "covers": "F21",
+      "title": "IndexedDB unavailable: the card blocks with its own state, never calls the controller and writes nothing",
+      "status": "PASS",
+      "seconds": 2.8
+    },
+    {
+      "id": "S10",
+      "covers": "F13 F22",
+      "title": "the card keeps its state when the section changes (run once per language: --lang de|en|es)",
+      "status": "PASS",
+      "seconds": 3.8
+    }
+  ]
+}

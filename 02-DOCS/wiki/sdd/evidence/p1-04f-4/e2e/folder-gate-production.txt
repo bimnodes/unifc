@@ -1,0 +1,10 @@
+chromium/de: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+chromium/en: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+chromium/es: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+firefox/de: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+firefox/en: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+firefox/es: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+webkit/de: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+webkit/en: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+webkit/es: production shows the P1-03 card only (also with URL parameters and stored entries; no experimental chunk requested)
+folder-gate (production): ok

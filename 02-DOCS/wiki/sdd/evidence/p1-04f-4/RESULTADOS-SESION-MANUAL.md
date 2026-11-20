@@ -1,0 +1,44 @@
+# UniFC P1-04f-4 — Resultados de la sesión manual (D30)
+
+**Estado: la sesión manual NO se ha realizado.** Todas las filas están en **NO EJECUTADO** y solo se cambian cuando la persona que las ejecuta anota el resultado real. Ninguna fila se rellena a partir de las pruebas automáticas: estas usan carpetas simuladas y no ejercitan el selector real, el permiso real ni el sistema de archivos real.
+
+Guía de pasos: `GUIA-SESION-MANUAL.md` (misma carpeta).
+
+## Datos de la sesión (a completar por quien la ejecute; sin nombres ni rutas personales)
+
+| Dato | Valor |
+|---|---|
+| Fecha | — |
+| Windows (versión) | — |
+| Chrome (`chrome://version`, solo el número) | — |
+| Edge (`edge://version`, solo el número) | — |
+| Rama / SHA probado | — |
+| ¿Hay entorno seguro con carpeta sincronizada (OneDrive)? | — |
+
+## Resultados
+
+Valores permitidos: **PASS** · **FAIL** · **PARCIAL** · **NO EJECUTADO**.
+
+| ID | Qué se prueba | F | Navegador | Resultado | Observaciones (qué pasó, qué faltó) | Evidencia (nombre de captura / salida de 0.8) |
+|---|---|---|---|---|---|---|
+| M-F1 | Selector nativo de carpeta + primera y segunda versión + «Guardar IFC» sin cambios | F03 F07 F12 | Chrome | NO EJECUTADO | | |
+| M-F2 | Selector nativo de carpeta + versión | F03 F12 | Edge | NO EJECUTADO | | |
+| M-F3 | Reiniciar el navegador: permiso y «Reconectar» con gesto real | F07 F21c | Chrome (y Edge opcional) | NO EJECUTADO | | |
+| M-F4 | Revocación real del permiso (con la limitación de recarga de Chrome) | F07 | Chrome | NO EJECUTADO | | |
+| M-F5 | Carpeta sincronizada (OneDrive), solo si hay entorno seguro | F12 | Chrome | NO EJECUTADO | | |
+| M-F6 | Cierre real de la pestaña a mitad de un guardado | F18 F20 | Chrome | NO EJECUTADO | | |
+| M-F7 | Adopción de una copia física de la carpeta | F08 F19 | Chrome | NO EJECUTADO | | |
+| M-F8 | Migración de una carpeta real de formato 1 | F08 F16 | Chrome | NO EJECUTADO | | |
+| M-F9 | Tres idiomas leídos por una persona (A) e IndexedDB/almacenamiento bloqueado (B) | F13 F21 | Chrome | NO EJECUTADO | | |
+
+## Incidencias encontradas durante la sesión
+
+| # | Prueba | Descripción | Gravedad (bloquea / molesta / texto) |
+|---|---|---|---|
+| — | — | — | — |
+
+## Resumen
+
+- PASS: 0 · FAIL: 0 · PARCIAL: 0 · NO EJECUTADO: 9
+- **P1-04f-4 NO está validada** mientras haya filas en NO EJECUTADO que el plan exija (D30), o filas en FAIL sin resolver.
+- Cada FAIL o PARCIAL debe describirse con el paso exacto y lo que se vio, sin datos personales.
