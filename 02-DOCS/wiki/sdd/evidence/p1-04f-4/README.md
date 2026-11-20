@@ -1,7 +1,7 @@
 # P1-04f-4 — E2E, regresión y sesión manual: evidencias
 
 Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionada y publicada). FTD: `02-DOCS/wiki/ftd/p1-04f-4-e2e-y-sesion-manual.md`. Plan: `UniFC_P1-04f_Plan_Interfaz_v0.1.md` (v0.3), §§7.1–7.4, D30, §9.
-**No cambia `migration.ts`, el almacén, los escritores IFC ni Cloudflare, ni el comportamiento de producción. Añade `scripts/e2e/versioned-folder.mjs`, documentación, las correcciones acotadas de H1, I-1 e I-2 (zona experimental: `versions.ts`, `messages.ts`, tarjeta y textos) y, con autorización expresa de la auditoría de I-2, cuatro guardas `alive(token)` en `open`/`verify` de `folderBinding.ts` (I-2b).**
+**No cambia `migration.ts`, el almacén, los escritores IFC ni Cloudflare, ni el comportamiento de producción. Añade `scripts/e2e/versioned-folder.mjs`, documentación, las correcciones acotadas de H1, I-1 e I-2 (zona experimental: `versions.ts`, `messages.ts`, tarjeta y textos) y, con autorización expresa de la auditoría de I-2, cuatro guardas `alive(token)` en `open`/`verify` de `folderBinding.ts` (I-2b) y, con autorización expresa de la auditoría de I-2c, un plazo para `isSameEntry` en `bindingPolicy.ts`/`folderBinding.ts` (I-2c).**
 
 > **Estado: pruebas automáticas realizadas; sesión manual (M-F1…M-F9, D30) NO realizada. P1-04f-4 NO está validada.** Guía: `GUIA-SESION-MANUAL.md`; resultados (todo «NO EJECUTADO»): `RESULTADOS-SESION-MANUAL.md`.
 
@@ -9,7 +9,7 @@ Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionad
 
 | Prueba | Resultado | Fichero |
 |---|---|---|
-| `versioned-folder.mjs`, 15 escenarios × DE/EN/ES (Chromium; OPFS como carpeta, selector simulado y capa de control sobre los manejadores reales) | **45/45 PASS** (15 escenarios por idioma tras I-2; S12 nuevo) | `e2e/versioned-folder-{en,de,es}.txt/.json` |
+| `versioned-folder.mjs`, 16 escenarios × DE/EN/ES (Chromium; OPFS como carpeta, selector simulado y capa de control sobre los manejadores reales) | **48/48 PASS** (16 escenarios por idioma tras I-2c; S12 y S13 nuevos) | `e2e/versioned-folder-{en,de,es}.txt/.json` |
 | `folder-gate.mjs` en desarrollo (tarjeta experimental): Chromium, Firefox, WebKit × DE/EN/ES | OK (F12) | `e2e/folder-gate-dev-experimental.txt` |
 | `folder-gate.mjs` sobre el build de producción (`vite preview`), mismos navegadores e idiomas | OK: solo la tarjeta de P1-03, también con parámetros de URL y `localStorage`; ningún chunk experimental pedido | `e2e/folder-gate-production.txt` |
 | F02/F14: `save-bytes.mjs --realistic-handles` + `compare-successive-f02.mjs` | Primer guardado **idéntico** a la referencia de f-1 (`97ccf567…`) | `regression/` |
@@ -130,6 +130,36 @@ Las asignaciones de `evaluate`, `confirmAdoption` y `reconnect` ya estaban prote
 **Pruebas negativas (`folderBinding.test.ts`):** `open` antigua suspendida (a) en la consulta de permiso, (b) en la lectura del registro con una carpeta nueva adoptada después, (c) dentro de `verify` leyendo la decisión de adopción, (d) dentro de `verify` comprobando el vínculo con una adopción nueva confirmada después; en todos: liberación con `switchProject`, selección/adopción nueva, respuesta tardía; se verifica que `decision` es el mismo objeto, `record` no vuelve al vínculo anterior, la fase vigente es la nueva, no se escribe en el registro de la carpeta (ni una sola escritura del adaptador) y la carpeta queda idéntica. Y una prueba de que las aperturas normales y las adopciones legítimas siguen funcionando.
 **Controles de mutación:** quitando la guarda (2) de `open`, la (3) o la (4) falla la prueba correspondiente (3 de 4 detectadas). **Quitar la guarda de `open` tras `queryWrite` no la detecta ninguna prueba**: queda cubierta por las de `verify` y solo evita lecturas inútiles con una operación invalidada; no se presenta como protección probada de forma independiente.
 **Resultado:** sin regresiones en `folderBinding.test.ts` ni en el resto de la suite.
+
+## I-2c — `isSameEntry` del handle persistido no responde (Chrome real): identidad «no comprobable» con decisión humana
+
+**Qué pasó (tras I-2b, Chrome real):** la recuperación automática y «Reconectar» no obtenían respuesta (`queryPermission h1` y `requestPermission h1` sin respuesta; el aviso de I-2 salió bien). Al pulsar «Elegir otra carpeta» y elegir de nuevo la misma carpeta, la tarjeta quedaba en `working` sin botones. M-F3 siguió en **FAIL**.
+
+**Diagnóstico (instrumentación temporal de solo lectura, ya retirada):** tras el selector se leen entradas y archivos con normalidad y se queda sin respuesta `isSameEntry h8 vs h3`. En el código, `sameEntry(a, b)` llama a `a.isSameEntry(b)` con `a = sameInstance.handle` (el handle **registrado**, leído de IndexedDB en ese momento) y `b = selected` (la carpeta `unifc/` recién elegida, derivada con `getDirectoryHandle` del selector: h2 = carpeta elegida, h3 = su `unifc/`). Por tanto **h8 es el handle persistido** (otra copia estructurada del mismo handle que h1: cada lectura del registro devuelve un objeto nuevo) y **h3 el seleccionado**. Esta identificación sale del orden de los argumentos en el código y del orden de numeración de la instrumentación; **la causa interna de Chrome sigue siendo desconocida y no se afirma**. `choose` no tiene vigilancia propia: en cuanto se cuelga la comparación, queda en `working` sin salida (reproducido de forma simulada).
+
+**Corrección mínima (autorizada) — `bindingPolicy.ts` y `folderBinding.ts`:**
+- `sameEntry` espera la respuesta de `isSameEntry` como máximo `SAME_ENTRY_TIMEOUT_MS` (5 s). Si no responde, devuelve `{ same: false, comparable: false }`: **«identidad no comprobable»**, distinta de «otra carpeta» (`comparable: true`). Nunca devuelve `same: true` por falta de respuesta, no prueba la otra dirección (esperaría otra vez lo mismo al mismo navegador) y una respuesta tardía (o un rechazo tardío) no cambia nada.
+- Todas las comparaciones del recorrido usan la misma función acotada: `decideBinding`, la reevaluación de `adoptBinding` y `bindingHolds`. El primer plazo no traslada el bloqueo al siguiente paso.
+- **Decisión humana:** `decideBinding` ya trata una comparación no comprobable como `duplicate-instance` con `comparable: false`: nunca «misma carpeta» por compartir proyecto, instancia, nombre o manifiesto; hace falta confirmar la adopción; y **no se hereda la línea base** (`lastSeen = null`). El controlador ahora informa `reason: 'identity-not-verifiable'` (antes, `duplicate-instance`) y la tarjeta lo dice aparte de «otra copia».
+- **Reevaluación al adoptar:** la firma de la decisión incluye `comparable`. Si al adoptar la comparación contesta distinto que al decidir (o al revés, o una respuesta tardía dice «misma»), la decisión es obsoleta (`stale-decision`) y no se aplica.
+- **`bindingHolds` sigue conservador:** un handle que no se puede comparar da `handle-not-comparable`; no autoriza escribir (guardado y `open` quedan bloqueados, sin escrituras).
+- Tras adoptar: se verifican manifiesto, cadena y HEAD (`verify`); como la línea base no se hereda, el HEAD es nuevo para este vínculo y pide confirmación (`advanced-by-other`) antes de ofrecer guardar.
+- Comparar no escribe archivos ni toca HEAD ni commits. El registro solo cambia tras la confirmación y las verificaciones exigidas (`adoptBinding` bajo cerrojo, una escritura).
+- Las guardas `alive` de I-2b siguen vigentes: una operación obsoleta no modifica `record`, `dir`, `decision` ni la fase (probado también con la comparación colgada).
+
+**Pruebas:**
+- `binding.test.ts` (4 nuevas): comparación sin respuesta (sin otra dirección, respuesta y rechazo tardíos sin efecto, comparación normal igual); mismo proyecto/instancia/nombre/manifiesto no bastan y adoptar exige confirmar, sustituye el registro y no hereda `lastSeen`; cambios de respuesta entre decidir y adoptar → `stale-decision` sin tocar el registro; comparación normal → `already-bound` sin escribir.
+- `folderBinding.test.ts` (5 nuevas): elegir otra vez la misma carpeta con el handle persistido sin respuesta → `needs-adoption` con `identity-not-verifiable`, sin escrituras ni cambios del registro, sin guardar, y tras confirmar: `lastSeen` nulo, HEAD y cadena verificados, `advanced-by-other`, no se puede guardar hasta confirmar el avance y entonces sí; respuesta tardía «misma» sin efecto; `bindingHolds` conservador (`blocked`/`handle-not-comparable`, ninguna escritura); operación invalidada mientras espera (sin decisión, sin registro, `stale`); comparación normal → `connected`.
+- **Controles de mutación:** si el plazo no vence fallan 2; si el plazo devuelve «misma» fallan 6; si devuelve «comparable» (carpetas distintas) fallan 5; sin la comprobación `comparable` en `bindingHolds` falla la prueba de `bindingHolds`. **No detecta nada** quitar el paso del plazo a la reevaluación de `adoptBinding` (con el valor por defecto de 5 s el resultado es el mismo, solo más lento): no se presenta como protección probada.
+- E2E (`versioned-folder.mjs`, escenario **S13**): `isSameEntry` que no responde (las dos siguientes llamadas) al elegir de nuevo la misma carpeta → «identidad no comprobable» con la tarjeta diciéndolo, sin «Guardar versión» y sin escribir; adoptar → `advanced-by-other` (nada heredado); confirmar el avance → recién entonces se ofrece guardar; HEAD sin cambios.
+
+**Límites que permanecen:**
+- Simulado: promesas que no se resuelven y manejadores OPFS; **no** es Chrome real ni el selector nativo. **M-F3 hay que repetirla en Chrome real.**
+- En Chrome real, **tras elegir la carpeta quedan hasta ~5 s de espera por cada comparación** (decidir, y adoptar) además de las lecturas; no es una medición.
+- Si el handle persistido sigue colgado, el registro conserva ese handle hasta que la persona confirme la adopción; sin confirmar, `open`/guardado siguen bloqueados.
+- **No** se ha generalizado la liberación de `choose()` ante cualquier espera (selector, `queryPermission` del handle elegido, lecturas, escrituras de metadatos): solo se cubre el bloqueo identificado. Si `choose` se cuelga en otro punto sigue sin salida; ampliarlo exigiría distinguir si una escritura pudo empezar.
+- Cambia el comportamiento de `sameEntry` para todo consumidor del módulo (solo cuando `isSameEntry` no responde en 5 s).
+- Instrumentación temporal I-2c **retirada por completo** (`diag.ts` borrado, `controller.ts` sin cambios; sin recuadro).
 
 ## Otros comportamientos observados (no son fallos; quedan fijados por las pruebas)
 - Una versión publicada cuya respuesta se perdió (`unknown` → `published`), una carpeta recién adoptada y una carpeta reabierta con un HEAD que este vínculo no ha visto piden **«Confirmar y continuar»** antes de guardar (§6.4 de P1-04e): conservador, por diseño.

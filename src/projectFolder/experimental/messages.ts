@@ -121,6 +121,8 @@ export function cardView(input: CardInput): CardView {
       buttons.push(button('check'), button('chooseOther'))
       break
     case 'needs-adoption':
+      // I-2c: the folder could not be compared with the registered one (the browser did not answer): said apart from «another copy», and nothing is inherited
+      if (state.reason === 'identity-not-verifiable') lines.push({ key: 'folderStore.identityNotVerifiable', alert: true })
       buttons.push(button('adopt'), button('chooseOther'))
       break
     case 'needs-migration':

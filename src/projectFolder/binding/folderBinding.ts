@@ -125,6 +125,8 @@ export interface FolderBindingOptions {
   maxBytes?: number
   now?: () => string
   newInstanceId?: () => string
+  // Tests: how long a comparison of two folder handles (`isSameEntry`) may take before the identity is declared not verifiable
+  compareTimeoutMs?: number
 }
 
 export interface FolderBinding {
@@ -191,6 +193,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BLOB_BYTES
   const now = options.now ?? (() => new Date().toISOString())
   const newInstanceId = options.newInstanceId ?? newIdentity
+  const compareTimeoutMs = options.compareTimeoutMs
 
   const entries = new Map<string, Entry>()
   const listeners = new Set<() => void>()
@@ -326,7 +329,8 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     const record = got.value
     if (!record) return { ok: false, code: 'binding-removed' }
     if (!record.active) return { ok: false, code: 'binding-replaced' }
-    const compared = await sameEntry(record.handle, dir as never)
+    // Conservative: a handle that cannot be compared (unsupported, failed, or no answer in time) never authorizes anything
+    const compared = await sameEntry(record.handle, dir as never, compareTimeoutMs)
     if (!compared.comparable) return { ok: false, code: 'handle-not-comparable' }
     if (!compared.same) return { ok: false, code: 'handle-replaced' }
     return { ok: true, record }
@@ -376,7 +380,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     if (check.state === 'foreign-instance') {
       // The folder in hand says it is another instance of this project: it is adopted only if the person says so, and the decision is kept for that
       const listed = await store.listByProject(projectId)
-      const decided = await decideBinding({ projectId, manifest: read.kind, registered: listed.ok ? listed.value : [], selected: dir as never })
+      const decided = await decideBinding({ projectId, manifest: read.kind, registered: listed.ok ? listed.value : [], selected: dir as never, compareTimeoutMs })
       if (!alive(token)) return out({ phase: 'idle' })
       entry.decision = decided
     }
@@ -456,7 +460,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     }
     const listed = await store.listByProject(projectId)
     const registered = listed.ok ? listed.value : []
-    const decision = await decideBinding({ projectId, manifest: read.kind, registered, selected: dir as never })
+    const decision = await decideBinding({ projectId, manifest: read.kind, registered, selected: dir as never, compareTimeoutMs })
     if (!alive(token)) return
     entry.decision = decision
     entry.dir = dir
@@ -484,7 +488,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         show(token, entry, { phase: candidate.phase ?? 'failed', reason: candidate.code, blockers: candidate.blockers, folderName, message: candidate.message })
         return
       }
-      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now }) : Promise.resolve(null)))
+      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now, compareTimeoutMs }) : Promise.resolve(null)))
       if (adopted === null) return
       if (!adopted.ok) {
         show(token, entry, { phase: 'failed', folderName, reason: adopted.code })
@@ -497,7 +501,8 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
       return
     }
     // Everything else needs the person to say yes: another physical copy, another instance, a folder this browser does not know, a replacement
-    show(token, entry, { phase: 'needs-adoption', folderName, instanceId: decision.manifest.instanceId, reason: decision.kind })
+    // «identity-not-verifiable»: the folder could not be compared with the registered one (the browser did not answer): the person decides, nothing is inherited
+    show(token, entry, { phase: 'needs-adoption', folderName, instanceId: decision.manifest.instanceId, reason: decision.kind === 'duplicate-instance' && !decision.comparable ? 'identity-not-verifiable' : decision.kind })
   }
 
   const clientIdOf = async (): Promise<string | null> => {
@@ -741,7 +746,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         return refuse(checked.status, checked.code, checked.message, reshow, checked.blockers)
       }
       // 5. Only now the binding changes, under the registry lock, if the decision still holds against the registry as it is NOW
-      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now }) : Promise.resolve(null)))
+      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now, compareTimeoutMs }) : Promise.resolve(null)))
       if (adopted === null) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
       if (!adopted.ok) {
         // Obsolete: the registry moved on; start again from `choose` or `open`.

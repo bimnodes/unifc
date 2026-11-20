@@ -48,6 +48,7 @@ export const es: Record<string, string> = {
   'folderStore.version.saved': 'Lo que hay en el editor está guardado como versión (según la última comprobación).',
   'folderStore.version.pending': 'Versión pendiente: lo que hay en el editor no está guardado como versión en esta carpeta (según la última comprobación). Es independiente de que el archivo IFC esté guardado.',
   'folderStore.interrupted': 'La carpeta contiene una versión más reciente escrita por este navegador (posible guardado interrumpido). Un guardado nuevo creará una versión nueva.',
+  'folderStore.identityNotVerifiable': 'No se pudo comprobar si esta carpeta es la misma que se vinculó antes (el navegador no respondió). No se ha heredado nada ni se ha escrito nada. Si es la carpeta que quiere usar, confirme la adopción: se verificarán manifiesto, cadena y HEAD antes de poder guardar.',
   'folderStore.attempt.unresolved': 'El último guardado no está confirmado. No lo dé por guardado. Compruebe la carpeta para saberlo.',
   'folderStore.attempt.notPublished': 'La comprobación halló que el último guardado no se publicó. Puede reintentar con exactamente los mismos datos, o guardar una versión nueva con lo que hay ahora en el editor (otra versión, no un reintento).',
   'folderStore.attempt.finishable': "La comprobación halló en la carpeta un commit que el último guardado de este navegador escribió pero no publicó, con exactamente los datos que tenía el editor entonces. Puede terminarse con esos mismos datos (no se compone nada nuevo). Solo se da por guardado si la carpeta lo confirma.",

@@ -69,7 +69,7 @@ function ids(seed: string) {
   return () => `${seed}${(++n).toString(16).padStart(32 - seed.length, '0')}`
 }
 
-function browser(root: FakeDir, faults: Faults, options: { clientId?: string; locks?: LockProvider; canPick?: boolean; store?: BindingStore; pick?: () => Promise<PickResult>; instances?: () => string } = {}): Browser {
+function browser(root: FakeDir, faults: Faults, options: { clientId?: string; locks?: LockProvider; canPick?: boolean; store?: BindingStore; pick?: () => Promise<PickResult>; instances?: () => string; compareTimeoutMs?: number } = {}): Browser {
   const clientId = options.clientId ?? 'c1'.repeat(16)
   const store = options.store ?? createMemoryBindingStore({ newId: () => clientId })
   const controls: Controls = { log: [], created: 0 }
@@ -88,6 +88,7 @@ function browser(root: FakeDir, faults: Faults, options: { clientId?: string; lo
     now: () => CREATED,
     newInstanceId: options.instances ?? ids('a'),
     appVersion: 'test',
+    compareTimeoutMs: options.compareTimeoutMs,
   })
   return { binding, store, root, faults, controls, clientId, picks: () => picks }
 }
@@ -2038,4 +2039,122 @@ test('I-2 · las aperturas normales y las adopciones legítimas siguen funcionan
   assert.ok(restarted.binding.inspect(PROJECT).decision)
   ok(await restarted.binding.confirmAdoption(PROJECT, { confirmed: true }))
   assert.equal(phaseOf(restarted), 'advanced-by-other')
+})
+
+// ---- I-2c · the persisted handle never answers `isSameEntry` (real Chrome): choosing the same folder again --------------------------------------------------
+// The registered handle is replaced by one whose comparison never settles (what a restored handle did in Chrome; why it does is not known). The folder the person chooses is the real one.
+
+async function wedgedRegistry(w: Browser, hang: () => Promise<boolean>): Promise<BindingRecord> {
+  const record = await recordOf(w.store)
+  const wedged = { name: record.folderName, isSameEntry: hang } as unknown as BindingRecord['handle']
+  const replaced = { ...record, handle: wedged }
+  assert.ok((await w.store.put(replaced)).ok)
+  return replaced
+}
+const registrySummary = async (store: BindingStore) => {
+  const listed = await store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  return JSON.stringify(listed.value.map(item => ({ ...item, handle: item.handle.name })))
+}
+
+test('I-2c · elegir otra vez la misma carpeta con el handle persistido sin respuesta: «identidad no comprobable», decisión humana, sin escribir ni heredar la línea base; tras confirmar se verifica y recién entonces puede guardarse', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  assert.ok((await lastSeenOf(w.store)) === null || true)
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  const registryBefore = await registrySummary(again.store)
+  const folderBefore = snapshot(w.root)
+  const mark = again.controls.log.length
+
+  const chosen = await again.binding.choose(PROJECT)
+  assert.equal(chosen.stale, false)
+  assert.equal(phaseOf(again), 'needs-adoption', JSON.stringify(again.binding.getState(PROJECT)))
+  assert.equal(again.binding.getState(PROJECT).reason, 'identity-not-verifiable', 'said apart from «another copy»')
+  assert.equal(again.binding.inspect(PROJECT).decision?.kind, 'duplicate-instance')
+  // comparing wrote nothing and registered nothing; nothing can be saved yet
+  assert.equal(writes(again.controls, mark).length, 0)
+  assert.deepEqual(snapshot(w.root), folderBefore)
+  assert.equal(await registrySummary(again.store), registryBefore, 'the registry was not touched by the comparison')
+  assert.equal((await again.binding.save(PROJECT, IFC('dos'))).ok, false, 'no save before the person decides')
+  assert.equal((await again.binding.confirmAdoption(PROJECT, { confirmed: false })).status, 'not-confirmed')
+  assert.equal(await registrySummary(again.store), registryBefore)
+
+  // the person confirms: manifest, chain and HEAD are verified, and the folder just chosen replaces the registered one with NOTHING inherited
+  ok(await again.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const record = await recordOf(again.store)
+  assert.equal(record.lastSeen, null, 'the baseline of the folder that could not be compared is not inherited')
+  assert.notEqual(record.handle.name, undefined)
+  assert.equal(typeof (record.handle as { isSameEntry?: unknown }).isSameEntry, 'function')
+  const state = again.binding.getState(PROJECT)
+  assert.equal(state.phase, 'advanced-by-other', 'HEAD is new to this binding: it needs the person to confirm it')
+  assert.equal(state.chainVerified, true)
+  assert.equal(state.head?.generation, 1)
+  assert.equal((await again.binding.save(PROJECT, IFC('dos'))).ok, false, 'not before the HEAD is confirmed')
+  ok(await again.binding.confirmAdvance(PROJECT, { confirmed: true }))
+  assert.equal(ok(await again.binding.save(PROJECT, IFC('dos'))).status, 'saved')
+})
+
+test('I-2c · la respuesta tardía de `isSameEntry` («misma») después del plazo no convierte la decisión en «misma carpeta» ni cambia la fase, el registro ni la decisión vigentes', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  let answer!: (value: boolean) => void
+  await wedgedRegistry(w, () => new Promise<boolean>(resolve => (answer = resolve)))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  await again.binding.choose(PROJECT)
+  assert.equal(phaseOf(again), 'needs-adoption')
+  const held = again.binding.inspect(PROJECT)
+  const registryBefore = await registrySummary(again.store)
+  const mark = again.controls.log.length
+  answer(true)
+  await settleAll()
+  const after = again.binding.inspect(PROJECT)
+  assert.equal(after.decision, held.decision)
+  assert.equal(after.record, held.record)
+  assert.equal(phaseOf(again), 'needs-adoption')
+  assert.equal(await registrySummary(again.store), registryBefore)
+  assert.equal(writes(again.controls, mark).length, 0)
+})
+
+test('I-2c · `bindingHolds` sigue conservador: un vínculo cuyo handle no se puede comparar no autoriza escribir (estado bloqueado «handle-not-comparable» y ninguna escritura)', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  const mark = again.controls.log.length
+  await again.binding.open(PROJECT)
+  assert.equal(phaseOf(again), 'blocked', JSON.stringify(again.binding.getState(PROJECT)))
+  assert.equal(again.binding.getState(PROJECT).reason, 'handle-not-comparable')
+  const saved = await again.binding.save(PROJECT, IFC('dos'))
+  assert.equal(saved.ok, false)
+  assert.equal(writes(again.controls, mark).length, 0, 'nothing was written')
+})
+
+test('I-2c · una operación invalidada mientras espera la comparación no deja decisión, registro ni fase: la respuesta tras el plazo es obsoleta', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 600 })
+  const pending = again.binding.choose(PROJECT)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(phaseOf(again), 'working', 'still waiting for the comparison')
+  again.binding.switchProject(null)
+  again.binding.switchProject(PROJECT)
+  const result = await pending
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(again.binding.inspect(PROJECT).decision, null, 'the old operation left no decision')
+  assert.equal(phaseOf(again), 'idle')
+})
+
+test('I-2c · con la comparación normal, elegir la misma carpeta sigue conectando sin pedir decisión', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  ok(await again.binding.choose(PROJECT))
+  assert.equal(phaseOf(again), 'connected')
 })

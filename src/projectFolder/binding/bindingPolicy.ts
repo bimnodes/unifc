@@ -38,6 +38,8 @@ export interface DecideInput {
   registered: BindingRecord[]
   // The folder (`unifc/`) the person just chose or the browser just reopened
   selected: HandleLike
+  // Tests: how long `isSameEntry` may take (default `SAME_ENTRY_TIMEOUT_MS`)
+  compareTimeoutMs?: number
 }
 
 // What a decision was made from
@@ -57,15 +59,35 @@ export type BindingDecision = { readonly input: DecisionBasis } & (
   | { kind: 'duplicate-instance'; manifest: ManifestV2; record: BindingRecord; comparable: boolean; adoptable: true }
 )
 
-// Whether two handles are the same entry. Unsupported, a failure or `false` are all "not the same": the safe answer.
-export async function sameEntry(a: HandleLike, b: HandleLike): Promise<{ same: boolean; comparable: boolean }> {
+// I-2c: how long the browser is given to answer `isSameEntry`. In Chrome the persisted handle of a restored project may never answer (nor its permission query). A comparison that does not
+// answer in time ends as «identity NOT verifiable»: `{ same: false, comparable: false }`. It is never `same: true` and it is not «different folders» either: the policy treats it as a copy
+// with the same identity that needs the person's explicit decision, and nothing is inherited from the folder that could not be compared.
+export const SAME_ENTRY_TIMEOUT_MS = 5000
+const NO_ANSWER = Symbol('no-answer')
+function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | typeof NO_ANSWER> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(NO_ANSWER), ms)
+    // An answer that arrives after the deadline finds the promise already settled: it changes nothing (and a late rejection is handled here, not left loose)
+    Promise.resolve(promise).then(
+      value => (clearTimeout(timer), resolve(value)),
+      error => (clearTimeout(timer), reject(error))
+    )
+  })
+}
+
+// Whether two handles are the same entry. Unsupported, a failure, no answer in time or `false` are all "not the same": the safe answer. `comparable` says whether the browser really answered:
+// `{ same: false, comparable: true }` is «another folder»; `{ same: false, comparable: false }` is «could not be compared».
+export async function sameEntry(a: HandleLike, b: HandleLike, timeoutMs: number = SAME_ENTRY_TIMEOUT_MS): Promise<{ same: boolean; comparable: boolean }> {
   for (const [x, y] of [
     [a, b],
     [b, a],
   ] as const) {
     if (typeof x.isSameEntry !== 'function') continue
     try {
-      return { same: await x.isSameEntry(y), comparable: true }
+      const answer = await withDeadline(x.isSameEntry(y), timeoutMs)
+      // No answer: not tried the other way round (it would wait as long again for the same browser): identity not verifiable
+      if (answer === NO_ANSWER) return { same: false, comparable: false }
+      return { same: answer, comparable: true }
     } catch {
       // try the other direction, then give up
     }
@@ -132,7 +154,7 @@ function signature(decision: BindingDecision): string {
 // ---- Deciding --------------------------------------------------------------------------------------------------------------------
 
 // The evaluation itself, on data that is already ours
-async function evaluate(input: DecisionBasis, registered: BindingRecord[]): Promise<BindingDecision> {
+async function evaluate(input: DecisionBasis, registered: BindingRecord[], compareTimeoutMs?: number): Promise<BindingDecision> {
   const mine = registered.filter(record => record.projectId === input.projectId)
   const active = mine.find(record => record.active) ?? null
   // The instance is compared below with the registered handles, not here: here only the project
@@ -142,7 +164,7 @@ async function evaluate(input: DecisionBasis, registered: BindingRecord[]): Prom
 
   const sameInstance = mine.find(record => record.instanceId === manifest.instanceId)
   if (sameInstance) {
-    const compared = await sameEntry(sameInstance.handle, input.selected)
+    const compared = await sameEntry(sameInstance.handle, input.selected, compareTimeoutMs)
     if (!compared.same) return { input, kind: 'duplicate-instance', manifest, record: sameInstance, comparable: compared.comparable, adoptable: true }
     // The same folder: if it is already the active one there is nothing to decide; if not, activating it changes the active folder
     if (sameInstance.active) return { input, kind: 'already-bound', record: sameInstance, manifest }
@@ -160,7 +182,8 @@ export async function decideBinding(input: DecideInput): Promise<BindingDecision
   const basis: DecisionBasis = { projectId: input.projectId, manifest: copyKind(input.manifest), selected: input.selected }
   const draft = await evaluate(
     basis,
-    input.registered.map(copyRecord)
+    input.registered.map(copyRecord),
+    input.compareTimeoutMs
   )
   // What is handed out is another copy, frozen; what is kept is `draft`, which nobody else holds
   const view = deepFreeze(copyDecision(draft))
@@ -173,7 +196,7 @@ export type AdoptResult = { ok: true; record: BindingRecord; written: boolean } 
 // Registers THE FOLDER THE DECISION WAS MADE FOR as the active binding of the project, after an explicit confirmation, if the decision still holds.
 // `lastSeen` is kept only when it is the same physical folder (`reactivates`) and nothing about it changed since the person saw it; a copy
 // (`duplicate-instance`), a new instance or a replacement start with `null`: nothing is known of a folder this browser has not seen.
-export async function adoptBinding(store: BindingStore, decision: BindingDecision, options: { confirmed: boolean; now?: () => string }): Promise<AdoptResult> {
+export async function adoptBinding(store: BindingStore, decision: BindingDecision, options: { confirmed: boolean; now?: () => string; compareTimeoutMs?: number }): Promise<AdoptResult> {
   // Only a decision `decideBinding` issued, untouched: not a copy, not one made by hand. What it says is NOT read: the private snapshot is.
   const snapshot = typeof decision === 'object' && decision !== null ? snapshots.get(decision) : undefined
   if (!snapshot) return { ok: false, code: 'stale-decision' }
@@ -184,7 +207,9 @@ export async function adoptBinding(store: BindingStore, decision: BindingDecisio
   // Evaluate the same snapshot again against the bindings as they are now, and compare everything that was shown
   const listed = await store.listByProject(draft.input.projectId)
   if (!listed.ok) return { ok: false, code: listed.code }
-  const current = await evaluate(draft.input, listed.value.map(copyRecord))
+  // The same bounded comparison as when the person was shown the decision: a comparison that does not answer now either gives the same signature (`comparable: false`); one that answers
+  // now when it did not before (or the opposite) changes the signature and the decision is refused as stale, never applied.
+  const current = await evaluate(draft.input, listed.value.map(copyRecord), options.compareTimeoutMs)
   if (signature(current) !== snapshot.signature) return { ok: false, code: 'stale-decision' }
 
   // Already the active binding of this very folder: nothing to write; what is returned is the record as it is NOW

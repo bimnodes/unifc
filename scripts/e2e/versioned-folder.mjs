@@ -52,7 +52,7 @@ const fakeDialog = () => {
 
 // The control layer. `ctl.bypass` lets the test read the folder while the app is cut off.
 const controlLayer = () => {
-  const ctl = (window.__ctl = { permission: 'granted', request: 'granted', calls: [], deny: false, bypass: false, onHead: null, hold: null, heads: 0, hangQuery: false, hangRequest: false })
+  const ctl = (window.__ctl = { permission: 'granted', request: 'granted', calls: [], deny: false, bypass: false, onHead: null, hold: null, heads: 0, hangQuery: false, hangRequest: false, hangSame: 0 })
   const cut = () => new DOMException('cut by the test', 'NotAllowedError')
   const blocked = () => ctl.deny && !ctl.bypass
   const D = FileSystemDirectoryHandle.prototype
@@ -64,6 +64,15 @@ const controlLayer = () => {
     if (ctl.hangRequest) return new Promise(() => {})
     ctl.permission = ctl.request
     return ctl.request
+  }
+  // `hangSame`: the next N `isSameEntry` calls never settle (the comparison of the persisted handle in real Chrome, I-2c)
+  const realSame = D.isSameEntry
+  D.isSameEntry = function (...a) {
+    if (ctl.hangSame > 0) {
+      ctl.hangSame--
+      return new Promise(() => {})
+    }
+    return realSame.apply(this, a)
   }
   for (const name of ['getDirectoryHandle', 'getFileHandle']) {
     const real = D[name]
@@ -786,6 +795,46 @@ scenario('S12', 'I-2', 'I-2 — the browser never answers the permission query: 
   await b.c2.waitPhase(['connected', 'advanced-by-other', 'needs-adoption'], 'the other folder was chosen')
   same(await b.again.evaluate(() => window.__picks), 1, 'the dialog opened once, from the click')
   same(await headGeneration(b.again, folder), 1, 'nothing was written')
+  await app.context.close()
+})
+
+scenario('S13', 'I-2c', 'I-2c — the comparison of the persisted handle never answers (isSameEntry): choosing the same folder again ends as «identity not verifiable», needs the person, inherits nothing, and saving waits for the verification (simulated hanging promise; NOT the real Chrome)', async () => {
+  const folder = 's13'
+  const app = await linked(folder)
+  const { page } = app
+  await saveVersion(app, 'one version')
+  const file = join(temp, `${folder}.ifc`)
+  await writeFile(file, await download(page))
+  await page.close()
+
+  const again = await app.context.newPage()
+  await again.goto(url)
+  await again.setInputFiles('input[type=file]', file)
+  await again.getByRole('button', { name: message(lang, 'downloadIfc') }).waitFor({ timeout: 60000 })
+  await openSection(again, 'export.title')
+  const c = card(again)
+  await c.root.waitFor()
+  await c.waitPhase('connected', 'the link is recovered')
+  same(await headGeneration(again, folder), 1, 'one published version')
+
+  // from now on the next comparison of two folders never answers; the person chooses the same folder again
+  await again.evaluate(() => { window.__ctl.hangSame = 2 })
+  await pick(again, folder)
+  await c.click('chooseOther')
+  await c.waitPhase('needs-adoption', 'the identity could not be verified: the person must decide')
+  ok(await c.says('folderStore.identityNotVerifiable'), 'it says the identity could not be verified (apart from «another copy»)')
+  ok(!(await c.actions()).includes('saveVersion'), 'nothing can be saved yet')
+  same(await headGeneration(again, folder), 1, 'nothing was written by comparing')
+
+  // the person confirms: the folder is verified (manifest, chain, HEAD) and the baseline of the old binding is NOT inherited, so the HEAD needs the person's confirmation
+  await c.click('adopt')
+  await c.waitPhase('advanced-by-other', 'adopted: HEAD is new to this binding (nothing inherited)')
+  ok(!(await c.actions()).includes('saveVersion'), 'still nothing can be saved: the HEAD is not confirmed')
+  same(await headGeneration(again, folder), 1, 'nothing was written by adopting')
+  await c.click('confirmAdvance')
+  await again.waitForFunction(() => document.querySelectorAll('[data-folder-store-action="saveVersion"]').length === 1, null, { timeout: 15000 })
+  ok((await c.actions()).includes('saveVersion'), 'saving is offered only after the confirmation')
+  same(await headGeneration(again, folder), 1, 'still nothing written')
   await app.context.close()
 })
 

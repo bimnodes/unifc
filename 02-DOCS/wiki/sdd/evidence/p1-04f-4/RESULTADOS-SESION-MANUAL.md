@@ -37,6 +37,7 @@ Valores permitidos: **PASS** · **FAIL** · **PARCIAL** · **NO EJECUTADO**.
 |---|---|---|---|
 | I-1 | M-F3 | La tarjeta no recuperaba el vínculo registrado al reabrir un proyecto (nada llamaba a `binding.open()` al montar). Corregido en el PR #98 (ver `README.md`, «Incidencia I-1»); **pendiente de repetir M-F3 en Chrome** | bloquea |
 | I-2 | M-F3 (repetición, SHA `dc99c86`) | En Chrome real, tras reabrir el proyecto, la tarjeta quedaba en `working` sin fin: el diagnóstico (3 comprobaciones manuales) localizó el bloqueo en `dir.queryPermission({mode:'readwrite'})` sobre el handle persistido, que **no responde** (ni recién abierto Chrome, ni tras clic y foco, ni con DevTools cerrado). **La causa interna de Chrome es desconocida y no se afirma.** Corregido solo en la zona experimental con una salida segura (ver `README.md`, «Incidencia I-2»); **pendiente de repetir M-F3 en Chrome real** | bloquea |
+| I-2c | M-F3 (repetición, SHA `99bdc71`) | En Chrome real, `queryPermission` y `requestPermission` del handle persistido siguen sin responder (aviso de I-2 correcto) y, al elegir de nuevo `carpeta-A`, `isSameEntry` (handle registrado vs. seleccionado) tampoco responde: la tarjeta quedaba en `working` sin botones. Corregido con un plazo para la comparación: «identidad no comprobable» exige decisión humana, no hereda la línea base y verifica antes de guardar (ver `README.md`, «Incidencia I-2c»). **Causa interna de Chrome desconocida. Pendiente de repetir M-F3 en Chrome real** | bloquea |
 
 ## Resumen
 

@@ -48,6 +48,7 @@ export const en: Record<string, string> = {
   'folderStore.version.saved': 'What is in the editor is saved as a version (as of the last check).',
   'folderStore.version.pending': 'Version pending: what is in the editor is not saved as a version in this folder (as of the last check). This is separate from the IFC file being saved.',
   'folderStore.interrupted': 'The folder holds a more recent version written by this browser (possibly an interrupted save). A new save will create a new version.',
+  'folderStore.identityNotVerifiable': 'It could not be checked whether this folder is the same one linked before (the browser did not answer). Nothing was inherited and nothing was written. If this is the folder you want to use, confirm the adoption: manifest, chain and HEAD are verified before anything can be saved.',
   'folderStore.attempt.unresolved': 'The last save is not confirmed. Do not consider it saved. Check the folder to find out.',
   'folderStore.attempt.notPublished': 'The check found that the last save was not published. You can retry with exactly the same data, or save a new version with what is in the editor now (a different version, not a retry).',
   'folderStore.attempt.finishable': "The check found, in the folder, a commit that the last save of this browser wrote but did not publish, with exactly the data the editor held then. It can be finished with those same data (nothing new is composed). It is saved only if the folder confirms it.",
