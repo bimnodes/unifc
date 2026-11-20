@@ -1,0 +1,476 @@
+{
+  "baseFile": {
+    "maxId": 80,
+    "entities": 80,
+    "bytes": 6482
+  },
+  "checkpoints": [
+    1,
+    2,
+    5,
+    10,
+    25,
+    50,
+    100,
+    250,
+    500
+  ],
+  "scenarios": {
+    "panel": {
+      "base": [
+        {
+          "saves": 1,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6700
+        },
+        {
+          "saves": 2,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6700
+        },
+        {
+          "saves": 5,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6700
+        },
+        {
+          "saves": 10,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6701
+        },
+        {
+          "saves": 25,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6701
+        },
+        {
+          "saves": 50,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6701
+        },
+        {
+          "saves": 100,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6702
+        },
+        {
+          "saves": 250,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6702
+        },
+        {
+          "saves": 500,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6702
+        }
+      ],
+      "fixed": [
+        {
+          "saves": 1,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6700
+        },
+        {
+          "saves": 2,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6701
+        },
+        {
+          "saves": 5,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6704
+        },
+        {
+          "saves": 10,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6710
+        },
+        {
+          "saves": 25,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6725
+        },
+        {
+          "saves": 50,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6750
+        },
+        {
+          "saves": 100,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6801
+        },
+        {
+          "saves": 250,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6951
+        },
+        {
+          "saves": 500,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 7201
+        }
+      ]
+    },
+    "units+views": {
+      "base": [
+        {
+          "saves": 1,
+          "maxId": 92,
+          "entities": 92,
+          "bytes": 7305
+        },
+        {
+          "saves": 2,
+          "maxId": 96,
+          "entities": 96,
+          "bytes": 7467
+        },
+        {
+          "saves": 5,
+          "maxId": 92,
+          "entities": 92,
+          "bytes": 7305
+        },
+        {
+          "saves": 10,
+          "maxId": 96,
+          "entities": 96,
+          "bytes": 7468
+        },
+        {
+          "saves": 25,
+          "maxId": 92,
+          "entities": 92,
+          "bytes": 7306
+        },
+        {
+          "saves": 50,
+          "maxId": 96,
+          "entities": 96,
+          "bytes": 7468
+        },
+        {
+          "saves": 100,
+          "maxId": 99,
+          "entities": 99,
+          "bytes": 7621
+        },
+        {
+          "saves": 250,
+          "maxId": 96,
+          "entities": 96,
+          "bytes": 7469
+        },
+        {
+          "saves": 500,
+          "maxId": 99,
+          "entities": 99,
+          "bytes": 7621
+        }
+      ],
+      "fixed": [
+        {
+          "saves": 1,
+          "maxId": 92,
+          "entities": 92,
+          "bytes": 7305
+        },
+        {
+          "saves": 2,
+          "maxId": 108,
+          "entities": 105,
+          "bytes": 8090
+        },
+        {
+          "saves": 5,
+          "maxId": 151,
+          "entities": 108,
+          "bytes": 8281
+        },
+        {
+          "saves": 10,
+          "maxId": 226,
+          "entities": 105,
+          "bytes": 8129
+        },
+        {
+          "saves": 25,
+          "maxId": 446,
+          "entities": 108,
+          "bytes": 8302
+        },
+        {
+          "saves": 50,
+          "maxId": 816,
+          "entities": 105,
+          "bytes": 8169
+        },
+        {
+          "saves": 100,
+          "maxId": 1555,
+          "entities": 108,
+          "bytes": 8427
+        },
+        {
+          "saves": 250,
+          "maxId": 3766,
+          "entities": 105,
+          "bytes": 8417
+        },
+        {
+          "saves": 500,
+          "maxId": 7455,
+          "entities": 108,
+          "bytes": 8827
+        }
+      ]
+    },
+    "catalog": {
+      "base": [
+        {
+          "saves": 1,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4619
+        },
+        {
+          "saves": 2,
+          "maxId": 95,
+          "entities": 68,
+          "bytes": 5114
+        },
+        {
+          "saves": 5,
+          "maxId": 95,
+          "entities": 68,
+          "bytes": 5114
+        },
+        {
+          "saves": 10,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4620
+        },
+        {
+          "saves": 25,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4620
+        },
+        {
+          "saves": 50,
+          "maxId": 95,
+          "entities": 68,
+          "bytes": 5115
+        },
+        {
+          "saves": 100,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4621
+        },
+        {
+          "saves": 250,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4621
+        },
+        {
+          "saves": 500,
+          "maxId": 95,
+          "entities": 68,
+          "bytes": 5116
+        }
+      ],
+      "fixed": [
+        {
+          "saves": 1,
+          "maxId": 90,
+          "entities": 63,
+          "bytes": 4619
+        },
+        {
+          "saves": 2,
+          "maxId": 105,
+          "entities": 68,
+          "bytes": 5122
+        },
+        {
+          "saves": 5,
+          "maxId": 145,
+          "entities": 68,
+          "bytes": 5146
+        },
+        {
+          "saves": 10,
+          "maxId": 210,
+          "entities": 63,
+          "bytes": 4647
+        },
+        {
+          "saves": 25,
+          "maxId": 410,
+          "entities": 63,
+          "bytes": 4662
+        },
+        {
+          "saves": 50,
+          "maxId": 745,
+          "entities": 68,
+          "bytes": 5192
+        },
+        {
+          "saves": 100,
+          "maxId": 1410,
+          "entities": 63,
+          "bytes": 4756
+        },
+        {
+          "saves": 250,
+          "maxId": 3410,
+          "entities": 63,
+          "bytes": 4906
+        },
+        {
+          "saves": 500,
+          "maxId": 6745,
+          "entities": 68,
+          "bytes": 5671
+        }
+      ]
+    },
+    "plans": {
+      "base": [
+        {
+          "saves": 1,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6694
+        },
+        {
+          "saves": 2,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6694
+        },
+        {
+          "saves": 5,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6694
+        },
+        {
+          "saves": 10,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6695
+        },
+        {
+          "saves": 25,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6695
+        },
+        {
+          "saves": 50,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6695
+        },
+        {
+          "saves": 100,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6696
+        },
+        {
+          "saves": 250,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6696
+        },
+        {
+          "saves": 500,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6696
+        }
+      ],
+      "fixed": [
+        {
+          "saves": 1,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6694
+        },
+        {
+          "saves": 2,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6695
+        },
+        {
+          "saves": 5,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6698
+        },
+        {
+          "saves": 10,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6704
+        },
+        {
+          "saves": 25,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6719
+        },
+        {
+          "saves": 50,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6744
+        },
+        {
+          "saves": 100,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6795
+        },
+        {
+          "saves": 250,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 6945
+        },
+        {
+          "saves": 500,
+          "maxId": 83,
+          "entities": 83,
+          "bytes": 7195
+        }
+      ]
+    }
+  }
+}

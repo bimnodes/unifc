@@ -1,0 +1,288 @@
+{
+  "variant": "fixed",
+  "chain": "production",
+  "requestedMiB": 10,
+  "openedMiB": 12.1,
+  "baselineRssMiB": 108,
+  "baseline": {
+    "heapMiB": 9,
+    "arrayBuffersMiB": 12
+  },
+  "samplerSamples": 388,
+  "maxRssProcessMiB": 347,
+  "heapLimitMiB": 12480,
+  "primitives": [
+    {
+      "name": "decodeBytes (TextDecoder windows-1252 + REMAPPED test), text kept",
+      "ms": 12,
+      "peakExtraOverStartMiB": 12,
+      "peakExtraInFileSizes": 1
+    },
+    {
+      "name": "encodeText (charCodeAt loop), result dropped",
+      "ms": 20,
+      "peakExtraOverStartMiB": 12,
+      "peakExtraInFileSizes": 1.02
+    },
+    {
+      "name": "scan of the highest #id (matchAll /^#(d+)=/gm)",
+      "ms": 19,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    },
+    {
+      "name": "one text.replace that removes one statement (a full copy)",
+      "ms": 12,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    },
+    {
+      "name": "text.slice + insert before the last ENDSEC (what each writer ends with)",
+      "ms": 0,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    }
+  ],
+  "saves": [
+    {
+      "save": 1,
+      "requestedMiB": 10,
+      "openedMiB": 12.1,
+      "inputMiB": 12.1,
+      "outputMiB": 12.1,
+      "groupsWritten": [
+        "units"
+      ],
+      "rssStartMiB": 144,
+      "rssStartExtraOverBaselineMiB": 36,
+      "peakRssMiB": 188,
+      "peakExtraOverStartMiB": 44,
+      "peakExtraOverStartInFileSizes": 3.65,
+      "msTotal": 136,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 75,
+          "peakRssMiB": 176,
+          "peakExtraOverStartMiB": 32,
+          "heapDeltaMiB": 39,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeUnits",
+          "ms": 61,
+          "peakRssMiB": 188,
+          "peakExtraOverStartMiB": 44,
+          "heapDeltaMiB": -22,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 11,
+        "ms": 8,
+        "major": 3,
+        "minor": 5
+      },
+      "rssAfterSaveBeforeGcMiB": 152,
+      "retainedAfterGc": {
+        "rssExtraMiB": 32,
+        "heapExtraMiB": 0,
+        "arrayBuffersExtraMiB": 12
+      }
+    },
+    {
+      "save": 2,
+      "requestedMiB": 10,
+      "openedMiB": 12.1,
+      "inputMiB": 12.1,
+      "outputMiB": 12.1,
+      "groupsWritten": [
+        "catalog"
+      ],
+      "rssStartMiB": 140,
+      "rssStartExtraOverBaselineMiB": 32,
+      "peakRssMiB": 254,
+      "peakExtraOverStartMiB": 114,
+      "peakExtraOverStartInFileSizes": 9.37,
+      "msTotal": 131,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 86,
+          "peakRssMiB": 215,
+          "peakExtraOverStartMiB": 74,
+          "heapDeltaMiB": 62,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeCatalog",
+          "ms": 45,
+          "peakRssMiB": 254,
+          "peakExtraOverStartMiB": 114,
+          "heapDeltaMiB": -12,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 8,
+        "ms": 5,
+        "major": 2,
+        "minor": 4
+      },
+      "rssAfterSaveBeforeGcMiB": 193,
+      "retainedAfterGc": {
+        "rssExtraMiB": 73,
+        "heapExtraMiB": -4,
+        "arrayBuffersExtraMiB": 24
+      }
+    },
+    {
+      "save": 3,
+      "requestedMiB": 10,
+      "openedMiB": 12.1,
+      "inputMiB": 12.1,
+      "outputMiB": 12.1,
+      "groupsWritten": [
+        "views"
+      ],
+      "rssStartMiB": 181,
+      "rssStartExtraOverBaselineMiB": 73,
+      "peakRssMiB": 292,
+      "peakExtraOverStartMiB": 111,
+      "peakExtraOverStartInFileSizes": 9.14,
+      "msTotal": 154,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 93,
+          "peakRssMiB": 242,
+          "peakExtraOverStartMiB": 61,
+          "heapDeltaMiB": 42,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeViews",
+          "ms": 61,
+          "peakRssMiB": 292,
+          "peakExtraOverStartMiB": 111,
+          "heapDeltaMiB": 64,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 5,
+        "ms": 5,
+        "major": 1,
+        "minor": 3
+      },
+      "rssAfterSaveBeforeGcMiB": 280,
+      "retainedAfterGc": {
+        "rssExtraMiB": 99,
+        "heapExtraMiB": -4,
+        "arrayBuffersExtraMiB": 24
+      }
+    },
+    {
+      "save": 4,
+      "requestedMiB": 10,
+      "openedMiB": 12.1,
+      "inputMiB": 12.1,
+      "outputMiB": 12.1,
+      "groupsWritten": [
+        "units"
+      ],
+      "rssStartMiB": 207,
+      "rssStartExtraOverBaselineMiB": 99,
+      "peakRssMiB": 335,
+      "peakExtraOverStartMiB": 128,
+      "peakExtraOverStartInFileSizes": 10.53,
+      "msTotal": 238,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 91,
+          "peakRssMiB": 311,
+          "peakExtraOverStartMiB": 103,
+          "heapDeltaMiB": 112,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeUnits",
+          "ms": 147,
+          "peakRssMiB": 335,
+          "peakExtraOverStartMiB": 128,
+          "heapDeltaMiB": -24,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 7,
+        "ms": 9,
+        "major": 1,
+        "minor": 5
+      },
+      "rssAfterSaveBeforeGcMiB": 286,
+      "retainedAfterGc": {
+        "rssExtraMiB": 118,
+        "heapExtraMiB": -4,
+        "arrayBuffersExtraMiB": 24
+      }
+    },
+    {
+      "save": 5,
+      "requestedMiB": 10,
+      "openedMiB": 12.1,
+      "inputMiB": 12.1,
+      "outputMiB": 12.1,
+      "groupsWritten": [
+        "catalog"
+      ],
+      "rssStartMiB": 226,
+      "rssStartExtraOverBaselineMiB": 118,
+      "peakRssMiB": 323,
+      "peakExtraOverStartMiB": 97,
+      "peakExtraOverStartInFileSizes": 7.99,
+      "msTotal": 156,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 88,
+          "peakRssMiB": 311,
+          "peakExtraOverStartMiB": 85,
+          "heapDeltaMiB": 112,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeCatalog",
+          "ms": 68,
+          "peakRssMiB": 323,
+          "peakExtraOverStartMiB": 97,
+          "heapDeltaMiB": -24,
+          "arrayBuffersDeltaMiB": 12,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 4,
+        "ms": 4,
+        "major": 1,
+        "minor": 2
+      },
+      "rssAfterSaveBeforeGcMiB": 238,
+      "retainedAfterGc": {
+        "rssExtraMiB": 118,
+        "heapExtraMiB": -4,
+        "arrayBuffersExtraMiB": 24
+      }
+    }
+  ]
+}

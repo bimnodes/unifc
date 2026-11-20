@@ -1,0 +1,8 @@
+folder chromium de: ok
+folder chromium en: ok
+folder chromium es: ok
+folder without picker (chromium, picker removed): ok
+folder firefox (real, no picker): ok
+folder webkit (real, no picker): ok
+OK
+exit=0

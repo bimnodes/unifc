@@ -1,0 +1,37 @@
+REGISTRO DERIVADO: la ruta absoluta del repositorio en el equipo de la persona que lo ejecutó aparece redactada como {REPO} (1 sustitución) y se quitaron los códigos de color ANSI; el resto es la salida original de `npm run build`.
+
+
+> unifc@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "module" has been externalized for browser compatibility, imported by "{REPO}/node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 249 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                      0.55 kB │ gzip:     0.33 kB
+dist/assets/pdf.worker.min-CjEcRF4W.mjs          1,264.34 kB
+dist/assets/geometryWorker-BuOznSqU.js           3,509.57 kB
+dist/assets/libredwg-web-BDr2AgOx.wasm           7,823.81 kB │ gzip: 2,050.93 kB
+dist/assets/index-CV2IOwVX.css                      13.09 kB │ gzip:     3.53 kB
+dist/assets/linkedLevels-DCp62f97.css               17.01 kB │ gzip:     3.65 kB
+dist/assets/IFCViewer-CrQqONz8.css                  22.10 kB │ gzip:     4.82 kB
+dist/assets/__vite-browser-external-CobD5bNO.js      0.10 kB │ gzip:     0.11 kB
+dist/assets/rolldown-runtime-pP25SEvz.js             0.98 kB │ gzip:     0.56 kB
+dist/assets/dwgShapes-BUEynnJY.js                    3.24 kB │ gzip:     1.69 kB
+dist/assets/NewProjectJourney-Bjpkax0N.js           57.15 kB │ gzip:    17.21 kB
+dist/assets/libredwg-web-BNqXFjah.js               196.28 kB │ gzip:    56.42 kB
+dist/assets/index-GRdnD4CI.js                      369.72 kB │ gzip:   114.86 kB
+dist/assets/pdf-ULJPBbF3.js                        430.16 kB │ gzip:   129.27 kB
+dist/assets/linkedLevels-jQ1w6y1Y.js               607.69 kB │ gzip:   157.83 kB
+dist/assets/web-ifc-api-DRuxsu07.js              3,539.48 kB │ gzip:   391.67 kB
+dist/assets/IFCViewer-Bqax-_37.js                4,120.58 kB │ gzip:   719.22 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.03s
+exit=0

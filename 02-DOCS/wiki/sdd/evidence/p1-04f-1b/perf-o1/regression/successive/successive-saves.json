@@ -1,0 +1,207 @@
+{
+  "url": "http://localhost:5173",
+  "lang": "en",
+  "report": [
+    {
+      "case": "S01",
+      "pass": true,
+      "problems": [],
+      "files": {
+        "S01-1.ifc": {
+          "size": 3214,
+          "sha256": "4e4f8a89fb0a56b294f35f08bda48fb61932d0903de8c00822ccdb7cfd5a0cf0"
+        },
+        "S01-2.ifc": {
+          "size": 8873,
+          "sha256": "50c437fd86b62f8275235265c045e8a7d4954193376df986c3f9582fd32e636f"
+        }
+      }
+    },
+    {
+      "case": "S02-units-catalog",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S02-units-views",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-units",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S02-catalog-views",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S02-views-units",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S02-views-catalog",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S03",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S05",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S08",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S10",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S06",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S07",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S09",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S20",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S24",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S25",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S25b",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S34",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S35-not-published",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S35-published",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S36",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S26",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S23",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S28",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S30",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S33",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S38-accept",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S38-abort",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S38-fail",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S38-current",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    },
+    {
+      "case": "S12",
+      "pass": true,
+      "problems": [],
+      "files": {}
+    }
+  ]
+}

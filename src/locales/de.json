@@ -691,5 +691,19 @@
   "folder.error.name-taken": "In diesem Ordner existiert eine Datei namens „unifc“. Sie wurde nicht verändert. Benennen Sie sie um oder wählen Sie einen anderen Ordner.",
   "folder.error.foreign-manifest": "Der Ordner „unifc“ enthält eine Datei „unifc.json“, die nicht von dieser UniFC-Version stammt. Sie wurde nicht verändert. Wählen Sie einen anderen Ordner.",
   "folder.error.write-failed": "Im Ordner konnte nicht geschrieben werden (Platte voll, schreibgeschützt oder Ordner nicht mehr erreichbar). Es wurde nichts gelöscht. Prüfen Sie den Ordner und versuchen Sie es erneut.",
-  "folder.error.no-project": "Für dieses Projekt kann kein Ordner verknüpft werden, weil es keine stabile Projektkennung hat (zum Beispiel eine sehr große Datei). Es wurde nichts geschrieben."
+  "folder.error.no-project": "Für dieses Projekt kann kein Ordner verknüpft werden, weil es keine stabile Projektkennung hat (zum Beispiel eine sehr große Datei). Es wurde nichts geschrieben.",
+  "save.inProgress": "Wird gespeichert…",
+  "save.waitingOther": "Warte, bis ein anderer Speichervorgang dieser Datei abgeschlossen ist…",
+  "save.cancelWait": "Abbrechen",
+  "save.leaveWaiting": "Eine Datei wird noch gespeichert. Es geht weiter, sobald das abgeschlossen ist…",
+  "save.leaveStay": "Bleiben",
+  "save.leaveAnyway": "Trotzdem verlassen",
+  "save.notice.unconfirmed": "Das Speichern konnte nicht bestätigt werden: Die Datei kann sich geändert haben oder nicht. Speichern Sie erneut oder laden Sie eine Kopie herunter.",
+  "save.notice.savedNotReopened": "Gespeichert, aber die gespeicherte Datei konnte nicht erneut geöffnet werden.",
+  "save.notice.blockedStale": "Diese Datei wurde durch einen früheren Speichervorgang in diesem Tab geändert und wurde deshalb nicht überschrieben. Öffnen Sie sie erneut, speichern Sie unter einer anderen Datei oder laden Sie eine Kopie herunter.",
+  "save.notice.blockedUncertain": "Ein früherer Speichervorgang dieser Datei konnte nicht bestätigt werden, daher wurde sie nicht überschrieben. Öffnen Sie sie erneut, speichern Sie unter einer anderen Datei oder laden Sie eine Kopie herunter.",
+  "save.notice.blockedKnown": "Dieser Tab hat diese Datei bereits aus einer anderen Sitzung gespeichert, daher wurde sie nicht überschrieben. Wählen Sie eine andere Datei, öffnen Sie sie erneut oder laden Sie eine Kopie herunter.",
+  "save.downloadCopy": "Kopie herunterladen",
+  "save.reopenSaved": "Gespeicherte Datei erneut öffnen",
+  "save.reopenConfirm": "Beim erneuten Öffnen gehen die nicht gespeicherten Änderungen dieser Sitzung verloren. Laden Sie vorher eine Kopie herunter, wenn Sie sie brauchen. Trotzdem erneut öffnen?"
 }

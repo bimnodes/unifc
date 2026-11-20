@@ -1,0 +1,31 @@
+size 1 MiB (opened 3.9 MiB, written 3.9 MiB)
+  peak RSS extra, first save MiB       base 46 [46..46]   fixed 46 [46..46]   ratio to the opened size: base 11.73x, fixed 11.69x
+  peak RSS extra, all saves MiB        base 93 [85..93]   fixed 127 [127..131]   ratio to the opened size: base 23.78x, fixed 32.46x
+  retained after save 1 MiB            base 1 [1..1]   fixed 4 [4..4]   ratio to the opened size: base 0.14x, fixed 1.13x
+  retained after save 5 MiB            base 1 [1..1]   fixed 5 [5..5]   ratio to the opened size: base 0.17x, fixed 1.17x
+  ms per save (median of the saves)    base 41 [41..42]   fixed 49 [49..49]   ratio to the opened size: base 10.51x, fixed 12.56x
+size 10 MiB (opened 12.1 MiB, written 12.1 MiB)
+  peak RSS extra, first save MiB       base 69 [68..80]   fixed 81 [80..82]   ratio to the opened size: base 5.73x, fixed 6.68x
+  peak RSS extra, all saves MiB        base 134 [134..146]   fixed 357 [356..357]   ratio to the opened size: base 11.08x, fixed 29.46x
+  retained after save 1 MiB            base 1 [1..1]   fixed 13 [13..13]   ratio to the opened size: base 0.04x, fixed 1.05x
+  retained after save 5 MiB            base -4 [-4..-4]   fixed 8 [8..8]   ratio to the opened size: base -0.31x, fixed 0.70x
+  ms per save (median of the saves)    base 123 [121..123]   fixed 145 [145..147]   ratio to the opened size: base 10.17x, fixed 11.98x
+size 50 MiB (opened 52.4 MiB, written 52.4 MiB)
+  peak RSS extra, first save MiB       base 414 [300..418]   fixed 300 [300..415]   ratio to the opened size: base 7.91x, fixed 5.73x
+  peak RSS extra, all saves MiB        base 467 [467..467]   fixed 939 [938..939]   ratio to the opened size: base 8.92x, fixed 17.91x
+  retained after save 1 MiB            base -4 [-4..-4]   fixed 53 [49..53]   ratio to the opened size: base -0.07x, fixed 1.01x
+  retained after save 5 MiB            base -4 [-4..-4]   fixed 49 [49..49]   ratio to the opened size: base -0.07x, fixed 0.93x
+  ms per save (median of the saves)    base 519 [514..519]   fixed 598 [592..600]   ratio to the opened size: base 9.90x, fixed 11.41x
+size 100 MiB (opened 102.8 MiB, written 102.8 MiB)
+  peak RSS extra, first save MiB       base 703 [703..703]   fixed 703 [702..703]   ratio to the opened size: base 6.84x, fixed 6.84x
+  peak RSS extra, all saves MiB        base 909 [909..910]   fixed 1525 [1525..1526]   ratio to the opened size: base 8.85x, fixed 14.84x
+  retained after save 1 MiB            base -4 [-4..1]   fixed 99 [99..99]   ratio to the opened size: base -0.04x, fixed 0.96x
+  retained after save 5 MiB            base -4 [-4..0]   fixed 99 [99..99]   ratio to the opened size: base -0.04x, fixed 0.96x
+  ms per save (median of the saves)    base 1020 [1014..1025]   fixed 1154 [1151..1157]   ratio to the opened size: base 9.92x, fixed 11.23x
+size 200 MiB (opened 202.6 MiB, written 202.6 MiB)
+  peak RSS extra, first save MiB       base 1289 [1289..1289]   fixed 1289 [1288..1289]   ratio to the opened size: base 6.36x, fixed 6.36x
+  peak RSS extra, all saves MiB        base 1492 [1492..1493]   fixed 3518 [3518..3518]   ratio to the opened size: base 7.36x, fixed 17.36x
+  retained after save 1 MiB            base -4 [-4..-4]   fixed 199 [199..199]   ratio to the opened size: base -0.02x, fixed 0.98x
+  retained after save 5 MiB            base -4 [-4..-4]   fixed 199 [199..199]   ratio to the opened size: base -0.02x, fixed 0.98x
+  ms per save (median of the saves)    base 1946 [1945..1953]   fixed 2227 [2205..2266]   ratio to the opened size: base 9.61x, fixed 10.99x
+exit=0

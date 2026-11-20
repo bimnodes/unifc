@@ -1,0 +1,32 @@
+{
+  "platform": "win32 10.0.26300",
+  "cpu": "Intel(R) Core(TM) i7-14700",
+  "logicalCpus": 28,
+  "node": "v24.18.0",
+  "totalRamMiB": 32549,
+  "freeRamAtStartMiB": 8675,
+  "reps": 3,
+  "saves": 5,
+  "ramFraction": 0.4,
+  "runs": [
+    {
+      "requestedMiB": 100,
+      "config": "fixed",
+      "rep": 0,
+      "file": "C:\\Users\\alejandre\\Desktop\\dev\\unifc\\02-DOCS\\wiki\\sdd\\evidence\\p1-04f-1b\\perf-o1c\\node\\o1\\semicolon\\s100\\profile-100-fixed-0.json"
+    },
+    {
+      "requestedMiB": 100,
+      "config": "fixed",
+      "rep": 1,
+      "file": "C:\\Users\\alejandre\\Desktop\\dev\\unifc\\02-DOCS\\wiki\\sdd\\evidence\\p1-04f-1b\\perf-o1c\\node\\o1\\semicolon\\s100\\profile-100-fixed-1.json"
+    },
+    {
+      "requestedMiB": 100,
+      "config": "fixed",
+      "rep": 2,
+      "file": "C:\\Users\\alejandre\\Desktop\\dev\\unifc\\02-DOCS\\wiki\\sdd\\evidence\\p1-04f-1b\\perf-o1c\\node\\o1\\semicolon\\s100\\profile-100-fixed-2.json"
+    }
+  ],
+  "skipped": []
+}

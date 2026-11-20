@@ -1,0 +1,15 @@
+IDENTICAL  A-download.ifc  23319 bytes  97ccf56779f7367f  (f-1 reference 97ccf56779f7367f, untouched)
+IDENTICAL  B-1-first-save.ifc  23319 bytes  97ccf56779f7367f  (f-1 reference 97ccf56779f7367f, untouched)
+
+Oracle (every group the editor holds is in each file):
+  B-1 (first save): {"size":23319,"units":{"length":"m","area":"ft2","volume":"m3","angle":"deg"},"catalogLines":99,"groupEntities":122,"viewsDefaults":["400"],"projectNumber":"P-2026/77 ö","levelDachterrasse":true,"projectName":"Straße Ärzte Ñandú"}
+  B-2 (overwrite): {"size":23481,"units":{"length":"m","area":"ft2","volume":"l","angle":"deg"},"catalogLines":99,"groupEntities":122,"viewsDefaults":["400"],"projectNumber":"P-2026/77 ö","levelDachterrasse":true,"projectName":"Straße Ärzte Ñandú"}
+  B-3 (save as, renamed): {"size":23388,"units":{"length":"m","area":"ft2","volume":"l","angle":"deg"},"catalogLines":99,"groupEntities":122,"viewsDefaults":["400"],"projectNumber":"P-2026/77 ö","levelDachterrasse":true,"projectName":"Renamed Project"}
+
+Intentional differences from f-1 (where the later files LOST data; f-1 hashes of B-2 and B-3 are not used here):
+  B-2: catalog 99 lines / 122 IFCGROUP and 1 view default(s) are now kept (f-1: 83 IFCGROUP lines and no views)
+  B-3: the units property set is kept as well (f-1: none)
+  Entity numbering (#id) of the entities written after the first save differs (the origin was replaced by what was written)
+
+compare-successive-f02: first saves identical to the f-1 reference; later saves hold every group (oracle)
+exit=0

@@ -691,5 +691,19 @@
   "folder.error.name-taken": "Esta carpeta contiene un archivo llamado «unifc». No se modificó. Renómbrelo o elija otra carpeta.",
   "folder.error.foreign-manifest": "La carpeta «unifc» tiene un archivo «unifc.json» que no procede de esta versión de UniFC. No se modificó. Elija otra carpeta.",
   "folder.error.write-failed": "No se pudo escribir en la carpeta (disco lleno, solo lectura o carpeta inaccesible). No se borró nada. Compruebe la carpeta e inténtelo de nuevo.",
-  "folder.error.no-project": "No se puede vincular una carpeta a este proyecto porque no tiene un identificador estable (por ejemplo, un archivo muy grande). No se escribió nada."
+  "folder.error.no-project": "No se puede vincular una carpeta a este proyecto porque no tiene un identificador estable (por ejemplo, un archivo muy grande). No se escribió nada.",
+  "save.inProgress": "Guardando…",
+  "save.waitingOther": "Esperando a que termine otro guardado de este archivo…",
+  "save.cancelWait": "Cancelar",
+  "save.leaveWaiting": "Todavía se está guardando un archivo. Se continuará en cuanto termine…",
+  "save.leaveStay": "Quedarse",
+  "save.leaveAnyway": "Salir de todos modos",
+  "save.notice.unconfirmed": "No se pudo confirmar el guardado: el archivo puede haber cambiado o no. Vuelve a guardar o descarga una copia.",
+  "save.notice.savedNotReopened": "Guardado, pero no se pudo reabrir el archivo guardado.",
+  "save.notice.blockedStale": "Este archivo fue cambiado por un guardado anterior de esta pestaña, así que no se sobrescribió. Reábrelo, guarda en otro archivo o descarga una copia.",
+  "save.notice.blockedUncertain": "Un guardado anterior de este archivo no se pudo confirmar, así que no se sobrescribió. Reábrelo, guarda en otro archivo o descarga una copia.",
+  "save.notice.blockedKnown": "Esta pestaña ya guardó este archivo desde otra sesión, así que no se sobrescribió. Elige otro archivo, reábrelo o descarga una copia.",
+  "save.downloadCopy": "Descargar una copia",
+  "save.reopenSaved": "Reabrir el archivo guardado",
+  "save.reopenConfirm": "Al reabrir se descartan los cambios sin guardar de esta sesión. Descarga antes una copia si los necesitas. ¿Reabrir de todos modos?"
 }

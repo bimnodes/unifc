@@ -1,0 +1,17 @@
+PASS  Chromium: the harness page loads with its controls — 18 buttons
+PASS  Chromium: the controller answers (registry on IndexedDB, nothing bound yet) — "phase": "idle"
+PASS  Chromium: a clientId of 128 bits is created in IndexedDB
+PASS  Chromium: the registry is the real IndexedDB (durable)
+PASS  Chromium: the picker is available and the state says so
+PASS  Chromium: a project without GlobalId is "no-project"
+PASS  Chromium: no console or page errors
+PASS  Firefox: the harness page loads with its controls — 18 buttons
+PASS  Firefox: the controller answers (registry on IndexedDB, nothing bound yet) — "phase": "unsupported"
+PASS  Firefox: a clientId of 128 bits is created in IndexedDB
+PASS  Firefox: the registry is the real IndexedDB (durable)
+PASS  Firefox: the picker is absent and the state says so
+PASS  Firefox: choosing without a picker is refused ("unsupported")
+PASS  Firefox: a project without GlobalId is "no-project"
+PASS  Firefox: no console or page errors
+OK
+exit=0

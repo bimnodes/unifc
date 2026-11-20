@@ -1,0 +1,79 @@
+{
+  "node": "v24.18.0",
+  "generatedAt": "2026-11-20T08:10:23.750Z",
+  "fuzz": {
+    "totalFiles": 0,
+    "allPassed": true,
+    "runs": []
+  },
+  "interleaved": {
+    "totalDocuments": 480000,
+    "allPassed": true,
+    "runs": [
+      {
+        "seed": 1,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=1 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 2,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=2 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 3,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=3 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 4,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=4 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 5,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=5 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 6,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=6 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 7,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=7 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      },
+      {
+        "seed": 8,
+        "perFamily": 20000,
+        "command": "O1_INTERLEAVE_SEED=8 O1_INTERLEAVE_N=20000 node --test --test-name-pattern=intercalados src/projectSetup/o1Boundary.test.ts",
+        "exitCode": 0,
+        "seconds": 7,
+        "documents": 60000
+      }
+    ]
+  }
+}

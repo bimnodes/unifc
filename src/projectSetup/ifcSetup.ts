@@ -220,8 +220,104 @@ export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>)
   return result
 }
 
+// O1 — Removing an earlier set used to be a chain of `text.replace(...)`, each one a full copy of the (up to hundreds of MB) text. `Cuts` collects the ranges to remove
+// from the ORIGINAL text and `apply()` builds the result once. A search that ran on the already-shortened text of the old chain gives the same answer on the original
+// text as long as nothing it looks at touches a range already cut; every place where that cannot be promised throws `Irregular` and the caller runs the old chain
+// unchanged (kept below as `...Stepwise`), so the bytes are the same either way. What is checked, per range added:
+//  - it does not overlap a range already cut (a second look at something already removed: shared entities, duplicate sets);
+//  - the text before it, white space aside, ends with ';' (or it is the start of the file): it begins a statement, so cutting it cannot join the two halves of another one
+//    and no later `(?<![^;\s])` test changes its answer once the range is gone;
+//  - it holds an even number of quotes, so the string state of any later scan across that point does not change;
+//  - it does not end where a chain of touching ranges begins that is followed by white space (a `\s*` that kept going in the shortened text).
+export class Irregular extends Error {}
+
+export class Cuts {
+  private readonly ranges: Array<[number, number]> = []
+  private readonly source: string
+
+  constructor(source: string) {
+    this.source = source
+  }
+
+  // The range [start, end) of the original text must not touch anything already cut
+  free(start: number, end: number): void {
+    for (const [from, to] of this.ranges) {
+      if (start < to && from < end) throw new Irregular()
+    }
+  }
+
+  add(start: number, end: number): void {
+    this.free(start, end)
+    // The text before the range, white space aside, must end a statement (';') or be the start of the file: a range that begins in the middle of a statement would join
+    // its two halves once cut (`#104 ` + `=IFCSIUNIT(...)` is a new statement), and a search of the old chain on the shortened text would find what the original does not have
+    let before = start
+    while (before > 0 && /\s/.test(this.source[before - 1])) before--
+    if (before > 0 && this.source[before - 1] !== ';') throw new Irregular()
+
+    let quotes = 0
+    for (let at = this.source.indexOf("'", start); at >= 0 && at < end; at = this.source.indexOf("'", at + 1)) quotes++
+    if (quotes % 2 !== 0) throw new Irregular()
+
+    // A `\s*` that ended where cut ranges begin would have run on through them in the shortened text: follow the ranges that touch one after another
+    let reach = end
+    for (let next = this.ranges.find(([from]) => from === reach); next; next = this.ranges.find(([from]) => from === reach)) reach = next[1]
+    if (reach !== end && reach < this.source.length && /\s/.test(this.source[reach])) throw new Irregular()
+    this.ranges.push([start, end])
+  }
+
+  apply(): string {
+    if (this.ranges.length === 0) return this.source
+
+    const parts: string[] = []
+    let at = 0
+    for (const [from, to] of [...this.ranges].sort((a, b) => a[0] - b[0])) {
+      parts.push(this.source.slice(at, from))
+      at = to
+    }
+    parts.push(this.source.slice(at))
+    return parts.join('')
+  }
+}
+
+// The same removal as `removeRelationStepwise`, as ranges of the original text added to `cuts`
+function cutRelation(source: string, cuts: Cuts, psetId: string): void {
+  const needle = `,#${psetId});`
+  let broke = false
+
+  for (let limit = source.length; limit >= 0; ) {
+    const at = source.lastIndexOf(needle, limit)
+    if (at < 0) break
+    cuts.free(at, at + needle.length)
+
+    const type = source.lastIndexOf('IFCRELDEFINESBYPROPERTIES(', at)
+    const head = type < 0 ? null : /#\d+\s*=\s*$/.exec(source.slice(Math.max(0, type - 24), type))
+    const end = head ? statementEnd(source, type + 26) : -1
+
+    if (!head || end !== at + needle.length) {
+      if (head) cuts.free(type - head[0].length, end < 0 ? source.length : Math.max(end, at + needle.length))
+      broke = true
+      break
+    }
+
+    let next = at + needle.length
+    while (next < source.length && /\s/.test(source[next])) next++
+    cuts.add(type - head[0].length, next)
+    limit = at - 1
+  }
+
+  if (!broke) return
+
+  // Unusual formatting: scan every relation
+  const relation = new RegExp(AT_START + String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+  const pointsAtOld = new RegExp(`#${psetId}(?![0-9])`)
+  for (const match of source.matchAll(relation)) {
+    cuts.free(match.index, match.index + match[0].length)
+    if (pointsAtOld.test(match[0])) cuts.add(match.index, match.index + match[0].length)
+  }
+}
+
 // Removes every IFCRELDEFINESBYPROPERTIES that ends with `,#<psetId>);` (our relation)
-function removeRelation(text: string, psetId: string): string {
+function removeRelationStepwise(text: string, psetId: string): string {
   const needle = `,#${psetId});`
   let out = text
 
@@ -243,6 +339,54 @@ function removeRelation(text: string, psetId: string): string {
   const relation = new RegExp(AT_START + String.raw`#\d+\s*=\s*IFCRELDEFINESBYPROPERTIES\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
   const pointsAtOld = new RegExp(`#${psetId}(?![0-9])`)
   return out.replace(relation, rel => (pointsAtOld.test(rel) ? '' : rel))
+}
+
+type OldSet = { id: string; statement: string }
+
+// The previous set of the project setup: its properties, the set and the relation pointing at it (the old chain of replacements, unchanged)
+function removeSetupStepwise(source: string, old: OldSet): string {
+  let text = source
+  const ids = propertyIds(old.statement).map(ref => ref.slice(1))
+
+  // One scan removes every property (a scan per property would be hundreds of passes)
+  if (ids.length > 0) {
+    const properties = new RegExp(String.raw`#(?:${ids.join('|')})\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+    const whole = text
+    text = whole.replace(properties, (match, offset: number) =>
+      offset === 0 || /[\s;]/.test(whole[offset - 1]) ? '' : match
+    )
+  }
+
+  text = text.replace(old.statement, '')
+  return removeRelationStepwise(text, old.id)
+}
+
+// O1: the same removal, with the result built once from ranges of the original text
+function removeSetupCut(source: string, old: OldSet): string {
+  const cuts = new Cuts(source)
+  const ids = propertyIds(old.statement).map(ref => ref.slice(1))
+
+  if (ids.length > 0) {
+    const properties = new RegExp(String.raw`#(?:${ids.join('|')})\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
+    for (const match of source.matchAll(properties)) {
+      if (match.index === 0 || /[\s;]/.test(source[match.index - 1])) cuts.add(match.index, match.index + match[0].length)
+    }
+  }
+
+  const at = source.indexOf(old.statement)
+  if (at < 0) throw new Irregular()
+  cuts.add(at, at + old.statement.length)
+  cutRelation(source, cuts, old.id)
+  return cuts.apply()
+}
+
+function removeSetup(source: string, old: OldSet): string {
+  try {
+    return removeSetupCut(source, old)
+  } catch (error) {
+    if (error instanceof Irregular) return removeSetupStepwise(source, old)
+    throw error
+  }
 }
 
 export function writeSetup(
@@ -268,21 +412,7 @@ export function writeSetupText(source: string, values: SetupValues, newGuid: () 
   // Replace a previous set entirely: its properties, the set and the relation pointing at it
   const old = findPset(text)
 
-  if (old) {
-    const ids = propertyIds(old.statement).map(ref => ref.slice(1))
-
-    // One scan removes every property (a scan per property would be hundreds of passes)
-    if (ids.length > 0) {
-      const properties = new RegExp(String.raw`#(?:${ids.join('|')})\s*=\s*IFCPROPERTYSINGLEVALUE\s*\(` + STATEMENT + String.raw`\s*`, 'gi')
-      const whole = text
-      text = whole.replace(properties, (match, offset: number) =>
-        offset === 0 || /[\s;]/.test(whole[offset - 1]) ? '' : match
-      )
-    }
-
-    text = text.replace(old.statement, '')
-    text = removeRelation(text, old.id)
-  }
+  if (old) text = removeSetup(text, old)
 
   const entries = Object.entries(values).filter(([, value]) => value.trim() !== '')
   if (entries.length === 0) return text

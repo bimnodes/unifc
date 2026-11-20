@@ -691,5 +691,19 @@
   "folder.error.name-taken": "This folder contains a file called “unifc”. It was not changed. Rename it or choose another folder.",
   "folder.error.foreign-manifest": "The “unifc” folder has a “unifc.json” file that does not come from this UniFC version. It was not changed. Choose another folder.",
   "folder.error.write-failed": "Could not write in the folder (disk full, read-only or folder no longer reachable). Nothing was deleted. Check the folder and try again.",
-  "folder.error.no-project": "A folder cannot be linked to this project because it has no stable project identifier (for example a very large file). Nothing was written."
+  "folder.error.no-project": "A folder cannot be linked to this project because it has no stable project identifier (for example a very large file). Nothing was written.",
+  "save.inProgress": "Saving…",
+  "save.waitingOther": "Waiting for another save to this file to finish…",
+  "save.cancelWait": "Cancel",
+  "save.leaveWaiting": "A file is still being saved. Continuing as soon as it finishes…",
+  "save.leaveStay": "Stay",
+  "save.leaveAnyway": "Leave anyway",
+  "save.notice.unconfirmed": "The save could not be confirmed: the file may or may not have changed. Save again, or download a copy.",
+  "save.notice.savedNotReopened": "Saved, but the saved file could not be reopened.",
+  "save.notice.blockedStale": "This file was changed by an earlier save in this tab, so it was not overwritten. Reopen it, save under another file, or download a copy.",
+  "save.notice.blockedUncertain": "An earlier save to this file could not be confirmed, so it was not overwritten. Reopen it, save under another file, or download a copy.",
+  "save.notice.blockedKnown": "This tab already saved this file from another session, so it was not overwritten. Choose another file, reopen it, or download a copy.",
+  "save.downloadCopy": "Download a copy",
+  "save.reopenSaved": "Reopen saved file",
+  "save.reopenConfirm": "Reopening discards the unsaved changes of this session. Download a copy first if you need them. Reopen anyway?"
 }

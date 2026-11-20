@@ -1,0 +1,17 @@
+✔ O1 frontera · todas las permutaciones de los trozos de un conjunto y varios separadores: mismos bytes que la copia congelada (5728.1039ms)
+✖ O1 frontera · 12 000 intercalados al azar (semilla fija): una sentencia partida en un espacio, también dentro de cadenas con `;`, con otra entidad dentro (72.6496ms)
+✖ O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=IFCSIUNIT(…)» (la cadena antigua une `#104 =IFCSIUNIT` y lo borra como unidad de la propiedad) (0.3594ms)
+✖ O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCRELDEFINESBYPROPERTIES(…)» (la cadena antigua une la relación y la borra) (0.3379ms)
+✔ O1 frontera · casos a mano: sentencia del conjunto partida por un intervalo que se corta, aguja `,#id);` y relación recortada (3.5612ms)
+✔ O1 integridad · la eliminación de una unidad compartida con el proyecto es PREEXISTENTE (main la tiene) y O1 no la agrava (1.8768ms)
+✔ O1 frontera · `;` dentro de cadenas STEP: todas las permutaciones, con el `;` en el valor, en el nombre, en el GlobalId del conjunto y de la relación (374.9053ms)
+✔ O1 frontera · fronteras entre rangos contiguos: bloques de 2 a 6 sentencias del conjunto seguidas, con y sin espacio entre ellas y un cuerpo ajeno (58.004ms)
+✖ O1 control · los dos mínimos usan el respaldo (la cadena antigua) y un IFC normal usa la ruta rápida, sin ninguna sustitución (0.3294ms)
+ℹ pass 5
+ℹ fail 4
+ℹ todo 0
+✖ failing tests:
+✖ O1 frontera · 12 000 intercalados al azar (semilla fija): una sentencia partida en un espacio, también dentro de cadenas con `;`, con otra entidad dentro (72.6496ms)
+✖ O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=IFCSIUNIT(…)» (la cadena antigua une `#104 =IFCSIUNIT` y lo borra como unidad de la propiedad) (0.3594ms)
+✖ O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCRELDEFINESBYPROPERTIES(…)» (la cadena antigua une la relación y la borra) (0.3379ms)
+✖ O1 control · los dos mínimos usan el respaldo (la cadena antigua) y un IFC normal usa la ruta rápida, sin ninguna sustitución (0.3294ms)

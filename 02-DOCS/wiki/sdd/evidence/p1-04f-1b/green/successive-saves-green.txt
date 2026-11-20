@@ -1,0 +1,35 @@
+# Ejecución con la corrección, código funcional final (f1cf3fd + pruebas/evidencias del commit siguiente)
+PASS  S01
+PASS  S02-units-catalog
+PASS  S02-units-views
+PASS  S02-catalog-units
+PASS  S02-catalog-views
+PASS  S02-views-units
+PASS  S02-views-catalog
+PASS  S03
+PASS  S05
+PASS  S08
+PASS  S10
+PASS  S06
+PASS  S07
+PASS  S09
+PASS  S20
+PASS  S24
+PASS  S25
+PASS  S25b
+PASS  S34
+PASS  S35-not-published
+PASS  S35-published
+PASS  S36
+PASS  S26
+PASS  S23
+PASS  S28
+PASS  S30
+PASS  S33
+PASS  S38-accept
+PASS  S38-abort
+PASS  S38-fail
+PASS  S38-current
+PASS  S12
+successive-saves: 32/32 passed
+exit=0

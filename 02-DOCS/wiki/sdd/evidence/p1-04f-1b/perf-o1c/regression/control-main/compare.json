@@ -1,0 +1,59 @@
+{
+  "reference": "02-DOCS/wiki/sdd/evidence/p1-04f-1/f02/refactored/manifest.json",
+  "firstSaves": {
+    "A-download.ifc": {
+      "sha256": "97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442",
+      "size": 23319,
+      "sameAsReference": true
+    },
+    "B-1-first-save.ifc": {
+      "sha256": "97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442",
+      "size": 23319,
+      "sameAsReference": true
+    }
+  },
+  "later": {
+    "B-2-overwrite.ifc": {
+      "sha256": "5a8acaad357847e065b203b02f0c1a5e6a5bef3144f498aa2c7deec6d5749ba1",
+      "size": 17152,
+      "units": {
+        "length": "m",
+        "area": "ft2",
+        "volume": "l",
+        "angle": "deg"
+      },
+      "catalogLines": 67,
+      "groupEntities": 83,
+      "viewsDefaults": [],
+      "projectNumber": "P-2026/77 ö",
+      "levelDachterrasse": true,
+      "projectName": "Straße Ärzte Ñandú"
+    },
+    "B-3-save-as-renamed.ifc": {
+      "sha256": "7cba4d5f34c7cfad7b3b47fc0ce53b7891756533bde929d9769260ce75d72f33",
+      "size": 15937,
+      "units": {
+        "length": "mm",
+        "area": "m2",
+        "volume": "m3",
+        "angle": "deg"
+      },
+      "catalogLines": 67,
+      "groupEntities": 83,
+      "viewsDefaults": [],
+      "projectNumber": "P-2026/77 ö",
+      "levelDachterrasse": true,
+      "projectName": "Renamed Project"
+    }
+  },
+  "run": {
+    "seed": 20261119,
+    "lang": "en"
+  },
+  "problems": [
+    "B-2: the catalog of the first save (99 lines, 122 groups) is 67 lines, 83 groups",
+    "B-2: view defaults [] instead of [\"400\"]",
+    "B-3: units are {\"length\":\"mm\",\"area\":\"m2\",\"volume\":\"m3\",\"angle\":\"deg\"}, expected {\"length\":\"m\",\"area\":\"ft2\",\"volume\":\"l\",\"angle\":\"deg\"} (the units set was lost in f-1's B-3)",
+    "B-3: catalog or views lost"
+  ]
+}
