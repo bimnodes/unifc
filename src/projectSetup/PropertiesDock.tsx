@@ -3,6 +3,7 @@ import { useLanguage } from '../hooks/useLanguage'
 import { ComingSoonView } from './ComingSoonView'
 import { DocumentationView } from './DocumentationView'
 import { ExportView } from './ExportView'
+import type { VersionSource } from './versionSource'
 import type { SetupValues } from './ifcSetup'
 import { findObject, readObjects } from './ifcObjects'
 import { EMPTY_OBJECTS_UI, ObjectsView, type ObjectsUi } from './ObjectsView'
@@ -22,6 +23,8 @@ type SectionId = 'setup' | 'structure' | 'docs' | 'objects' | 'plans' | 'present
 
 interface PropertiesDockProps {
   ifcBytes: Uint8Array
+  // What the editor hands over to save versions of the project in a folder (P1-04f-3); only handed on to the Export section
+  versionSource?: VersionSource
   values: SetupValues
   onChange: (id: string, value: string) => void
   isNewProject: boolean
@@ -70,7 +73,7 @@ interface Section {
 // One column next to the viewer: Project setup, and below it the Structure and Documentation
 // windows, each its own section with its own button. Opening a section closes the one that was
 // open; the whole column can shrink to an icon strip.
-export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView, onConfigureView, structureBytes, structureView, onStructureView, onAddLevel, onRemoveLevel, lockedViews, units, onUnitChange, onUnitsReset, viewDefaults, onConfigureDefaults }: PropertiesDockProps) {
+export function PropertiesDock({ ifcBytes, versionSource, values, onChange, isNewProject, catalog, onCatalogToggle, onSelectObjects, reveal, hasSelection, planView, onPlanView, onConfigureView, structureBytes, structureView, onStructureView, onAddLevel, onRemoveLevel, lockedViews, units, onUnitChange, onUnitsReset, viewDefaults, onConfigureDefaults }: PropertiesDockProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(true)
   // Accordion: at most one section is open, whichever sections the dock has
@@ -226,7 +229,7 @@ export function PropertiesDock({ ifcBytes, values, onChange, isNewProject, catal
       title: t('export.title'),
       icon: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5M12 15V3'],
       accent: ['#06b6d4', '#0891b2'],
-      content: <ExportView ifcBytes={ifcBytes} />,
+      content: <ExportView ifcBytes={ifcBytes} versionSource={versionSource} />,
     },
     {
       id: 'connect',

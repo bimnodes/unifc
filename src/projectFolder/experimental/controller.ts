@@ -8,6 +8,7 @@
 import { canPickFolder, pickProjectFolder } from '../folderAccess.ts'
 import { createResilientBindingStore, type BindingStore, type ResilientBindingStore } from '../binding/bindingStore.ts'
 import { createFolderBinding, type FolderBinding, type FolderBindingOptions } from '../binding/folderBinding.ts'
+import { createVersions, type Versions } from './versions.ts'
 
 export interface VersionedFolderController {
   binding: FolderBinding
@@ -28,3 +29,7 @@ export function createVersionedFolderController(overrides: Partial<FolderBinding
 }
 
 export const controller: VersionedFolderController = createVersionedFolderController()
+
+// P1-04f-3: the version module over that same controller and registry (baselines, attempts, the registry policy). One for the whole page, like the controller, so what a card
+// leaves behind (an attempt waiting for a decision) is found again if the card is mounted again.
+export const versions: Versions = createVersions({ binding: controller.binding, store: controller.store })

@@ -150,7 +150,11 @@ test('F01 · los errores son los de los escritores: un IFC sin IfcProject lanza 
 test('F14 · IFCViewer.tsx llama a composeIfcBytes y ya no importa ni llama a los escritores (no hay una segunda copia de la cadena)', () => {
   const source = readFileSync(new URL('../IFCViewer.tsx', import.meta.url), 'utf8')
   assert.match(source, /import \{ composeIfcBytes \} from '\.\/projectSetup\/composeIfc'/)
-  assert.equal((source.match(/composeIfcBytes\(/g) ?? []).length, 1)
+  // P1-04f-3: exactly TWO callers, both the same function: «Save IFC» (`saveIfc`) and the version source the folder's «Save version» reads (`compose`, which changes no state of the editor)
+  assert.equal((source.match(/composeIfcBytes\(/g) ?? []).length, 2)
+  const versionSource = source.slice(source.indexOf('const versionSource = useMemo'), source.indexOf('async function saveIfc'))
+  assert.match(versionSource, /composeIfcBytes\(/)
+  assert.equal(/set[A-Z]\w*\(/.test(versionSource.slice(versionSource.indexOf('compose: () =>'))), false, 'composing a version sets no state of the editor (nothing adopted, nothing marked saved)')
   for (const writer of ['writeProject', 'writeCatalog', 'writePlanPlacements', 'writeUnits', 'writeViews']) assert.equal(source.includes(writer), false, writer)
   // The guard for huge files stays in the caller, before anything is composed
   assert.match(source, /if \(hugeFile\) \{\s+setDownloadFailed\(true\)\s+return\s+\}/)

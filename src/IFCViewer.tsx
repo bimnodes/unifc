@@ -28,6 +28,7 @@ import { nearestVertex, SnapIndex } from './newProject/underlay/snap'
 import { getPdfSnapGeometry } from './newProject/underlay/pdfSnapGeometry'
 import { isPdf } from './newProject/underlay/planRender'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
+import type { VersionSource } from './projectSetup/versionSource'
 import { levelsOf, type PlanView } from './projectSetup/planSets'
 import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
 import { addStorey, removeStorey } from './projectSetup/ifcStructureWrite'
@@ -389,6 +390,40 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     return () => saveCoordinator.deactivate(sessionId)
   }, [sessionId, projectId])
   useEffect(() => saveCoordinator.subscribe(() => setWaitingBarrier(saveCoordinator.isWaiting(sessionId))), [sessionId])
+
+  // P1-04f-3: what the editor hands over to save VERSIONS of the project in a folder (experimental card; plan §5.1). `compose()` reads the values of the LAST render through a reference (never
+  // a stale closure), composes with the same function «Save IFC» uses, and changes nothing here: nothing is adopted, nothing is marked saved, `hasUnsaved` is not touched (D22). The edition goes up
+  // with any input of the composition, so a version saved from an earlier edition is told apart from one saved from this edition.
+  const composeInputs = { src, setup, catalog, units, viewConfig, planChanges }
+  const composeLatest = useRef({ inputs: composeInputs, edition: 0 })
+  const lastInputs = composeLatest.current.inputs
+  if (lastInputs.src !== src || lastInputs.setup !== setup || lastInputs.catalog !== catalog || lastInputs.units !== units || lastInputs.viewConfig !== viewConfig || lastInputs.planChanges !== planChanges) {
+    composeLatest.current = { inputs: composeInputs, edition: composeLatest.current.edition + 1 }
+  }
+  const versionEdition = composeLatest.current.edition
+  const versionSource = useMemo<VersionSource>(
+    () => ({
+      sessionId: String(sessionId),
+      projectId,
+      canCompose: !hugeFile && projectId !== '',
+      edition: versionEdition,
+      sourceSize: () => (hugeFile ? 0 : composeLatest.current.inputs.src.bytes.length),
+      compose: () => {
+        // A huge file's bytes are only what the panels read: never composed, never a condensed view
+        if (hugeFile) return null
+        const { inputs, edition } = composeLatest.current
+        const originPlans = Object.fromEntries(planRefs.map(ref => [ref.id, { page: ref.page, scale: ref.scale, offset: ref.offset }])) as Record<string, PlanPlacement>
+        const { data, native } = composeIfcBytes({
+          ifcBytes: inputs.src.bytes,
+          values: inputs.setup,
+          ...groupsToCompose({ catalog: inputs.catalog, units: inputs.units, viewConfig: inputs.viewConfig, planChanges: inputs.planChanges }, inputs.src.origin, originPlans),
+          newGuid,
+        })
+        return { data, native, edition }
+      },
+    }),
+    [sessionId, projectId, hugeFile, versionEdition, planRefs]
+  )
 
   // The whole save, from the click to the end of what comes after the write (P1-04f-1b §4.1, §4.2, §4.5): the snapshot is taken at the click; every wait (the selector, the
   // destination's barrier) is followed by a check that this operation is still the current one; the physical write and what comes after it are told apart.
@@ -1770,6 +1805,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       <div style={{ display: 'flex', flex: 1, minHeight: 0, position: 'relative' }}>
         <PropertiesDock
           ifcBytes={ifcBytes}
+          versionSource={versionSource}
           values={setup}
           onChange={(id, value) => setSetup(prev => ({ ...prev, [id]: value }))}
           isNewProject={isNewProject}
