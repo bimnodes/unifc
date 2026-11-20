@@ -1,0 +1,8 @@
+plain             before  0/2/2/18/4
+plain             o1      0/0/0/0/2
+semicolon         before  19/2/2/18/4
+semicolon         o1      19/0/0/0/2
+existing-regular  before  10/2/2/18/4
+existing-regular  o1      0/0/0/0/2
+existing-shared   before  12/2/2/18/4
+existing-shared   o1      12/0/0/0/2

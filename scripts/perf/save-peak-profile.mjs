@@ -29,6 +29,7 @@ import { readUnits } from '../../src/projectSetup/ifcUnits.ts'
 import { readViews } from '../../src/projectSetup/ifcViews.ts'
 import { configKey, EMPTY_VIEW_CONFIG } from '../../src/projectSetup/viewSettings.ts'
 import { bigIfc } from '../e2e/fixtures/make.mjs'
+import { applyScenario, setupValue } from './o1-scenarios.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
@@ -37,6 +38,8 @@ const mb = Number(option('--mb', '10'))
 const saves = Number(option('--saves', '5'))
 const out = option('--out', null)
 const countReplace = args.includes('--count-replace')
+// O1: --scenario plain|semicolon|existing-regular|existing-shared (see o1-scenarios.mjs); default plain = as in D37
+const scenario = option('--scenario', 'plain')
 // `chain`: «production» = the real chain (decode + encode inside EVERY writer). «text-once» = EXPERIMENT ONLY, not an implementation: the same edits through the writers' *Text
 // variants over ONE decoded string, encoded once (writeNative places are skipped, the catalog keeps its bytes writer): an estimate of what removing the repeated decode/encode could save.
 const chain = option('--chain', 'production')
@@ -108,7 +111,7 @@ const snapshot = async () => {
 
 const path = join(tmpdir(), `unifc-peak-${process.pid}-${mb}.ifc`)
 await bigIfc(path, mb)
-const source = new Uint8Array(await readFile(path))
+const source = applyScenario(new Uint8Array(await readFile(path)), scenario)
 await rm(path)
 const openedMiB = source.length / MiB
 const baseline = await snapshot()
@@ -163,7 +166,7 @@ for (let i = 0; i < saves; i++) {
   let data
   if (chain === 'text-once') {
     let text = stage('decodeBytes', () => decodeBytes(inputBytes))
-    text = stage('writeSetupText', () => writeSetupText(text, { projectNumber: `P-${i}` }, newGuid))
+    text = stage('writeSetupText', () => writeSetupText(text, { projectNumber: setupValue(scenario, i) }, newGuid))
     if (input.catalog !== undefined) {
       const bytesIn = stage('encodeText(before catalog)', () => encodeText(text))
       data = stage('writeCatalog', () => writeCatalog(bytesIn, input.catalog))
@@ -174,7 +177,7 @@ for (let i = 0; i < saves; i++) {
     data = stage('encodeText', () => encodeText(text))
     text = null
   } else {
-    data = stage('writeProject', () => writeProject(inputBytes, { projectNumber: `P-${i}` }, newGuid).data)
+    data = stage('writeProject', () => writeProject(inputBytes, { projectNumber: setupValue(scenario, i) }, newGuid).data)
     if (input.catalog !== undefined) data = stage('writeCatalog', () => writeCatalog(data, input.catalog))
     if (input.units !== undefined) data = stage('writeUnits', () => writeUnits(data, input.units, newGuid))
     if (input.views !== undefined) data = stage('writeViews', () => writeViews(data, input.views, newGuid))
@@ -249,6 +252,7 @@ const heap = v8.getHeapStatistics()
 const result = {
   variant,
   chain,
+  scenario,
   requestedMiB: mb,
   openedMiB: round(openedMiB, 1),
   baselineRssMiB: round(baseline.rssMiB),

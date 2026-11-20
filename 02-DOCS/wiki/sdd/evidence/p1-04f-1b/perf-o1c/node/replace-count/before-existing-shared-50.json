@@ -1,0 +1,657 @@
+{
+  "variant": "fixed",
+  "chain": "production",
+  "scenario": "existing-shared",
+  "requestedMiB": 50,
+  "openedMiB": 52.4,
+  "baselineRssMiB": 162,
+  "baseline": {
+    "heapMiB": 9,
+    "arrayBuffersMiB": 53
+  },
+  "samplerSamples": 566,
+  "maxRssProcessMiB": 1145,
+  "heapLimitMiB": 12480,
+  "primitives": [
+    {
+      "name": "decodeBytes (TextDecoder windows-1252 + REMAPPED test), text kept",
+      "ms": 29,
+      "peakExtraOverStartMiB": 52,
+      "peakExtraInFileSizes": 1
+    },
+    {
+      "name": "encodeText (charCodeAt loop), result dropped",
+      "ms": 72,
+      "peakExtraOverStartMiB": 53,
+      "peakExtraInFileSizes": 1.01
+    },
+    {
+      "name": "scan of the highest #id (matchAll /^#(d+)=/gm)",
+      "ms": 86,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    },
+    {
+      "name": "one text.replace that removes one statement (a full copy)",
+      "ms": 39,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    },
+    {
+      "name": "text.slice + insert before the last ENDSEC (what each writer ends with)",
+      "ms": 0,
+      "peakExtraOverStartMiB": 0,
+      "peakExtraInFileSizes": 0
+    }
+  ],
+  "saves": [
+    {
+      "save": 1,
+      "requestedMiB": 50,
+      "openedMiB": 52.4,
+      "inputMiB": 52.4,
+      "outputMiB": 52.4,
+      "groupsWritten": [
+        "units"
+      ],
+      "rssStartMiB": 319,
+      "rssStartExtraOverBaselineMiB": 157,
+      "peakRssMiB": 732,
+      "peakOverBaselineMiB": 570,
+      "peakExtraOverStartMiB": 413,
+      "peakExtraOverStartInFileSizes": 7.88,
+      "msTotal": 963,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 275,
+          "peakRssMiB": 568,
+          "peakExtraOverStartMiB": 248,
+          "heapDeltaMiB": 135,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeUnits",
+          "ms": 688,
+          "peakRssMiB": 732,
+          "peakExtraOverStartMiB": 413,
+          "heapDeltaMiB": 209,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 19,
+        "ms": 26,
+        "major": 3,
+        "minor": 13
+      },
+      "replace": {
+        "calls": 16,
+        "copiesOfTheText": 12,
+        "MiBWrittenByReplace": 629,
+        "patterns": {
+          "(?<![^;\\s])#N\\s*=[^;]*;\\s*": 12,
+          "(?<![^;\\s])#\\d+\\s*=\\s*IFCRELDEFINESBYPROPERTIES\\s*\\([^;]*,#N": 2,
+          "#2100008=IFCPROPERTYSET('S00000000000000 (string)": 1,
+          "#2100010=IFCPROPERTYSET('0dddddddddddddd (string)": 1
+        },
+        "detail": [
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 3.5,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.8,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.8,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.1,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.6,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.7,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.1,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 19.7,
+            "matched": true,
+            "rssDeltaMiB": -262,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#\\d+\\s*=\\s*IFCRELDEFINESBYPROPERTIES\\",
+            "ms": 49.2,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100008=IFCPROPERTYSET('S000000000000000000001'",
+            "ms": 11.1,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 3.7,
+            "matched": false,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 3.7,
+            "matched": false,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 4.5,
+            "matched": false,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 3.7,
+            "matched": false,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#\\d+\\s*=\\s*IFCRELDEFINESBYPROPERTIES\\",
+            "ms": 43.8,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100010=IFCPROPERTYSET('0dddddddddddddddddddd1'",
+            "ms": 9.5,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          }
+        ]
+      },
+      "rssAfterSaveBeforeGcMiB": 725,
+      "retainedAfterGc": {
+        "rssExtraMiB": 196,
+        "heapExtraMiB": -4,
+        "arrayBuffersExtraMiB": 52
+      }
+    },
+    {
+      "save": 2,
+      "requestedMiB": 50,
+      "openedMiB": 52.4,
+      "inputMiB": 52.4,
+      "outputMiB": 52.4,
+      "groupsWritten": [
+        "catalog"
+      ],
+      "rssStartMiB": 358,
+      "rssStartExtraOverBaselineMiB": 196,
+      "peakRssMiB": 725,
+      "peakOverBaselineMiB": 563,
+      "peakExtraOverStartMiB": 367,
+      "peakExtraOverStartInFileSizes": 7,
+      "msTotal": 515,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 326,
+          "peakRssMiB": 673,
+          "peakExtraOverStartMiB": 315,
+          "heapDeltaMiB": 296,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeCatalog",
+          "ms": 189,
+          "peakRssMiB": 725,
+          "peakExtraOverStartMiB": 367,
+          "heapDeltaMiB": -105,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 12,
+        "ms": 8,
+        "major": 2,
+        "minor": 8
+      },
+      "replace": {
+        "calls": 2,
+        "copiesOfTheText": 2,
+        "MiBWrittenByReplace": 105,
+        "patterns": {
+          "#(?:2100012)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?:[^;']|'(?:[": 1,
+          "#2100013=IFCPROPERTYSET('3GKeEX9hknuX0H0 (string)": 1
+        },
+        "detail": [
+          {
+            "pattern": "#(?:2100012)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?",
+            "ms": 10.8,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100013=IFCPROPERTYSET('3GKeEX9hknuX0H0wpcNpFS'",
+            "ms": 4.6,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          }
+        ]
+      },
+      "rssAfterSaveBeforeGcMiB": 673,
+      "retainedAfterGc": {
+        "rssExtraMiB": 249,
+        "heapExtraMiB": 48,
+        "arrayBuffersExtraMiB": 52
+      }
+    },
+    {
+      "save": 3,
+      "requestedMiB": 50,
+      "openedMiB": 52.4,
+      "inputMiB": 52.4,
+      "outputMiB": 52.4,
+      "groupsWritten": [
+        "views"
+      ],
+      "rssStartMiB": 411,
+      "rssStartExtraOverBaselineMiB": 249,
+      "peakRssMiB": 778,
+      "peakOverBaselineMiB": 616,
+      "peakExtraOverStartMiB": 367,
+      "peakExtraOverStartInFileSizes": 7,
+      "msTotal": 584,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 337,
+          "peakRssMiB": 725,
+          "peakExtraOverStartMiB": 314,
+          "heapDeltaMiB": 296,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeViews",
+          "ms": 247,
+          "peakRssMiB": 778,
+          "peakExtraOverStartMiB": 367,
+          "heapDeltaMiB": -105,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 12,
+        "ms": 8,
+        "major": 2,
+        "minor": 8
+      },
+      "replace": {
+        "calls": 2,
+        "copiesOfTheText": 2,
+        "MiBWrittenByReplace": 105,
+        "patterns": {
+          "#(?:2100031)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?:[^;']|'(?:[": 1,
+          "#2100032=IFCPROPERTYSET('21ck1$7J82bPqHA (string)": 1
+        },
+        "detail": [
+          {
+            "pattern": "#(?:2100031)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?",
+            "ms": 10.9,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100032=IFCPROPERTYSET('21ck1$7J82bPqHApVqyT1t'",
+            "ms": 5.7,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          }
+        ]
+      },
+      "rssAfterSaveBeforeGcMiB": 725,
+      "retainedAfterGc": {
+        "rssExtraMiB": 301,
+        "heapExtraMiB": 101,
+        "arrayBuffersExtraMiB": 52
+      }
+    },
+    {
+      "save": 4,
+      "requestedMiB": 50,
+      "openedMiB": 52.4,
+      "inputMiB": 52.4,
+      "outputMiB": 52.4,
+      "groupsWritten": [
+        "units"
+      ],
+      "rssStartMiB": 463,
+      "rssStartExtraOverBaselineMiB": 301,
+      "peakRssMiB": 1145,
+      "peakOverBaselineMiB": 983,
+      "peakExtraOverStartMiB": 682,
+      "peakExtraOverStartInFileSizes": 13.01,
+      "msTotal": 895,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 325,
+          "peakRssMiB": 725,
+          "peakExtraOverStartMiB": 263,
+          "heapDeltaMiB": 244,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeUnits",
+          "ms": 570,
+          "peakRssMiB": 1145,
+          "peakExtraOverStartMiB": 682,
+          "heapDeltaMiB": 315,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 17,
+        "ms": 38,
+        "major": 3,
+        "minor": 11
+      },
+      "replace": {
+        "calls": 18,
+        "copiesOfTheText": 18,
+        "MiBWrittenByReplace": 943,
+        "patterns": {
+          "#(?:2100046)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?:[^;']|'(?:[": 1,
+          "#2100047=IFCPROPERTYSET('0unGYp8M7nJ4jsu (string)": 1,
+          "(?<![^;\\s])#N\\s*=[^;]*;\\s*": 14,
+          "(?<![^;\\s])#\\d+\\s*=\\s*IFCRELDEFINESBYPROPERTIES\\s*\\([^;]*,#N": 1,
+          "#2100029=IFCPROPERTYSET('0MHHHWXBl0NV$Tw (string)": 1
+        },
+        "detail": [
+          {
+            "pattern": "#(?:2100046)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?",
+            "ms": 11.4,
+            "matched": true,
+            "rssDeltaMiB": 53,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100047=IFCPROPERTYSET('0unGYp8M7nJ4jsuOLiXMpE'",
+            "ms": 5.1,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 3.8,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.5,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 15.2,
+            "matched": true,
+            "rssDeltaMiB": -52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.2,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.6,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 15,
+            "matched": true,
+            "rssDeltaMiB": -52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.1,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 11.8,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 15.1,
+            "matched": true,
+            "rssDeltaMiB": -52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.4,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.6,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 13.1,
+            "matched": true,
+            "rssDeltaMiB": -52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#N\\s*=[^;]*;\\s*",
+            "ms": 10.5,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "(?<![^;\\s])#\\d+\\s*=\\s*IFCRELDEFINESBYPROPERTIES\\",
+            "ms": 48,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100029=IFCPROPERTYSET('0MHHHWXBl0NV$TwsR_1C0E'",
+            "ms": 15.6,
+            "matched": true,
+            "rssDeltaMiB": -52,
+            "textMiB": 52.4
+          }
+        ]
+      },
+      "rssAfterSaveBeforeGcMiB": 621,
+      "retainedAfterGc": {
+        "rssExtraMiB": 406,
+        "heapExtraMiB": 153,
+        "arrayBuffersExtraMiB": 52
+      }
+    },
+    {
+      "save": 5,
+      "requestedMiB": 50,
+      "openedMiB": 52.4,
+      "inputMiB": 52.4,
+      "outputMiB": 52.4,
+      "groupsWritten": [
+        "catalog"
+      ],
+      "rssStartMiB": 568,
+      "rssStartExtraOverBaselineMiB": 406,
+      "peakRssMiB": 987,
+      "peakOverBaselineMiB": 826,
+      "peakExtraOverStartMiB": 419,
+      "peakExtraOverStartInFileSizes": 8,
+      "msTotal": 615,
+      "stages": [
+        {
+          "name": "writeProject",
+          "ms": 340,
+          "peakRssMiB": 778,
+          "peakExtraOverStartMiB": 210,
+          "heapDeltaMiB": 191,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        },
+        {
+          "name": "writeCatalog",
+          "ms": 275,
+          "peakRssMiB": 987,
+          "peakExtraOverStartMiB": 419,
+          "heapDeltaMiB": 105,
+          "arrayBuffersDeltaMiB": 52,
+          "gcDuring": 0
+        }
+      ],
+      "gc": {
+        "count": 11,
+        "ms": 10,
+        "major": 2,
+        "minor": 7
+      },
+      "replace": {
+        "calls": 4,
+        "copiesOfTheText": 4,
+        "MiBWrittenByReplace": 210,
+        "patterns": {
+          "#(?:2100058)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?:[^;']|'(?:[": 1,
+          "#2100059=IFCPROPERTYSET('19jtNu2V8xG$cQX (string)": 1,
+          "#(\\d+)=IFCGROUP\\([^;]*'unifc:hlsk'\\);\\r?\\n?": 1,
+          "#\\d+=IFCRELASSIGNSTOGROUP\\([^;]*\\);\\r?\\n?": 1
+        },
+        "detail": [
+          {
+            "pattern": "#(?:2100058)\\s*=\\s*IFCPROPERTYSINGLEVALUE\\s*\\((?",
+            "ms": 12.4,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#2100059=IFCPROPERTYSET('19jtNu2V8xG$cQX5Qz3wZo'",
+            "ms": 4.9,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#(\\d+)=IFCGROUP\\([^;]*'unifc:hlsk'\\);\\r?\\n?",
+            "ms": 43.6,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#\\d+=IFCRELASSIGNSTOGROUP\\([^;]*\\);\\r?\\n?",
+            "ms": 40.3,
+            "matched": true,
+            "rssDeltaMiB": 52,
+            "textMiB": 52.4
+          },
+          {
+            "pattern": "#\\d+=IFCPROPERTYSET\\([^;]*;\\s*",
+            "ms": 39.1,
+            "matched": true,
+            "rssDeltaMiB": 0,
+            "textMiB": 52.4
+          }
+        ]
+      },
+      "rssAfterSaveBeforeGcMiB": 987,
+      "retainedAfterGc": {
+        "rssExtraMiB": 459,
+        "heapExtraMiB": 206,
+        "arrayBuffersExtraMiB": 52
+      }
+    }
+  ]
+}

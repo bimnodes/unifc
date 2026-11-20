@@ -39,7 +39,7 @@ for (const mb of sizes) {
     for (let rep = 0; rep < reps; rep++) {
       const file = join(out, `profile-${mb}-${config.name.split(' ')[0]}-${rep}.json`)
       const t0 = Date.now()
-      await run(process.execPath, ['--expose-gc', '--max-old-space-size=12288', 'scripts/perf/save-peak-profile.mjs', '--mb', String(mb), '--saves', String(saves), '--variant', config.variant, '--chain', config.chain, '--out', file], { maxBuffer: 1 << 26, timeout: 900000 })
+      await run(process.execPath, ['--expose-gc', '--max-old-space-size=12288', 'scripts/perf/save-peak-profile.mjs', '--mb', String(mb), '--saves', String(saves), '--variant', config.variant, '--chain', config.chain, '--scenario', option('--scenario', 'plain'), '--out', file], { maxBuffer: 1 << 26, timeout: 900000 })
       all.runs.push({ requestedMiB: mb, config: config.name, rep, file: file.split(/[\/]/).pop() })
       console.log(`${mb} MiB ${config.name} rep ${rep} done in ${Math.round((Date.now() - t0) / 1000)} s (free RAM ${Math.round(os.freemem() / MiB)} MiB)`)
     }

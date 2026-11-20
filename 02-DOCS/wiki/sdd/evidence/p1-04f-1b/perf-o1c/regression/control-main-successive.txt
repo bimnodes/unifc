@@ -1,0 +1,94 @@
+FAIL  S01
+      - save 2: length unit is mm, the editor has cm
+FAIL  S02-units-catalog
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+FAIL  S02-units-views
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+FAIL  S02-catalog-units
+      - save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+FAIL  S02-catalog-views
+      - save 2: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+FAIL  S02-views-units
+      - save 2: view settings are missing in the file
+FAIL  S02-views-catalog
+      - save 2: view settings are missing in the file
+FAIL  S03
+      - save 2: length unit is mm, the editor has cm
+      - save 2: area unit is m2, the editor has ft2
+      - save 3: length unit is mm, the editor has cm
+      - save 3: area unit is m2, the editor has ft2
+      - save 3: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 4: length unit is mm, the editor has cm
+      - save 4: area unit is m2, the editor has ft2
+      - save 4: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 5: length unit is mm, the editor has cm
+      - save 5: area unit is m2, the editor has ft2
+      - save 5: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - save 5: view settings are missing in the file
+FAIL  S05
+      - save 2 (another group): length unit is mm, the editor has cm
+FAIL  S08
+      - download 2 (a level added): 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)
+      - download 3: 56 catalog lines of the editor are missing in the file (430.0.0, 430.0.1, 430.0.2…)
+FAIL  S10
+      - retry: length unit is mm, the editor has cm
+FAIL  S06
+      - save as (renamed): length unit is mm, the editor has cm
+      - save as (renamed): 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - the reopened project does not show the length unit cm
+      - after save as, next save: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+FAIL  S07
+      - overwrite of a project opened from a file: length unit is mm, the editor has cm
+FAIL  S09
+      - the reopened file does not show the saved units
+FAIL  S20
+      - file written during the edits (the snapshot): 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - the save after the edits made during the write: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+      - the save after the edits made during the write: project number is "", the editor has "P-20"
+FAIL  S24
+      - the save button must be disabled while a save is in flight
+      - no «saving» status is shown
+      - clicks during the write started 3 writes instead of one
+FAIL  S25
+      - leaving during a write did not show the gate
+      - the session changed while the write was running (the gate did not hold it)
+      - the write of the session that was left: length unit is mm, the editor has cm
+FAIL  S25b
+      - threw: locator.click: Timeout 30000ms exceeded.
+FAIL  S34
+      - threw: Timed out waiting for: the writer was aborted after write() failed
+FAIL  S35-not-published
+      - threw: locator.waitFor: Timeout 10000ms exceeded.
+FAIL  S35-published
+      - threw: locator.waitFor: Timeout 10000ms exceeded.
+FAIL  S36
+      - threw: locator.waitFor: Timeout 10000ms exceeded.
+FAIL  S26
+      - retry after a failure with edits made during it: length unit is mm, the editor has cm
+FAIL  S23
+      - the field typed during the write was given back its old value
+      - the field typed during the write is not pending
+FAIL  S28
+      - edit after the origin was replaced: length unit is mm, the editor has cm
+      - edit after the origin was replaced: area unit is m2, the editor has ft2
+      - edit after the origin was replaced: 32 catalog lines of the editor are missing in the file (470.0.0, 470.0.1, 470.1.0…)
+PASS  S30
+FAIL  S33
+      - threw: locator.click: Timeout 30000ms exceeded.
+FAIL  S38-accept
+      - the save button must be disabled while the selector is open
+      - a second click opened a second selector
+      - a selector of an abandoned session started a write
+FAIL  S38-abort
+      - the save button must be disabled while the selector is open
+      - a second click opened a second selector
+FAIL  S38-fail
+      - the save button must be disabled while the selector is open
+      - a second click opened a second selector
+      - an abandoned session downloaded Successive saves.ifc, Successive saves.ifc
+PASS  S38-current
+PASS  S12
+successive-saves: 3/32 passed
+exit=1

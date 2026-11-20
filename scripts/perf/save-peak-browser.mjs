@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { chromium } from 'playwright'
 import { eventually, message } from '../e2e/lib.mjs'
 import { bigIfc } from '../e2e/fixtures/make.mjs'
+import { applyScenario } from './o1-scenarios.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
@@ -76,6 +77,9 @@ const installFakes = () => {
 
 const file = join(os.tmpdir(), `unifc-peak-browser-${process.pid}-${mb}.ifc`)
 await bigIfc(file, mb, 200)
+// O1: --scenario plain|existing-regular|existing-shared (see o1-scenarios.mjs; 'semicolon' needs the setup panel and is Node-only): the file the page opens
+const scenario = option('--scenario', 'plain')
+if (scenario !== 'plain') await (await import('node:fs/promises')).writeFile(file, applyScenario(new Uint8Array(await (await import('node:fs/promises')).readFile(file)), scenario))
 const openedBytes = (await import('node:fs')).statSync(file).size
 
 const browser = await chromium.launch({ args: [...(process.env.PEAK_GL_ARGS ? process.env.PEAK_GL_ARGS.split(' ') : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']), '--js-flags=--expose-gc', '--enable-precise-memory-info'] })
@@ -208,7 +212,7 @@ try {
   }
   sampler.kill()
   await execKill(sampler.pid)
-  const result = { label, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, samplerSamples: samples.length, errors, saves: report }
+  const result = { label, scenario, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, samplerSamples: samples.length, errors, saves: report }
   if (out) {
     await mkdir(dirname(out), { recursive: true })
     await writeFile(out, `${JSON.stringify(result, null, 2)}\n`)

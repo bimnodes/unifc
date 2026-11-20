@@ -1,0 +1,12 @@
+semicolon         50 before G1 983/1022 G4 916/926 | o1 G1 1103/1124 G4 743/870
+semicolon         100 before G1 1897/1901 G4 1811/1813 | o1 G1 2141/2189 G4 1435/1458
+semicolon         200 before G1 3837/3879 G4 3653/3673 | o1 G1 4313/4386 G4 2933/2946
+existing-shared   50 before G1 970/976 G4 909/912 | o1 G1 1116/1128 G4 738/748
+existing-shared   100 before G1 1886/1887 G4 1760/1785 | o1 G1 2162/2204 G4 1430/1470
+existing-shared   200 before G1 3783/3796 G4 3625/3642 | o1 G1 4408/4421 G4 2957/2967
+existing-regular  50 before G1 752/789 G4 923/942 | o1 G1 692/756 G4 733/771
+existing-regular  100 before G1 1500/1500 G4 1792/1798 | o1 G1 1334/1350 G4 1437/1448
+existing-regular  200 before G1 2921/2947 G4 3684/3719 | o1 G1 2619/2621 G4 2942/2977
+plain             50 before G1 529/531 G4 953/966 | o1 G1 527/536 G4 759/771
+plain             100 before G1 1017/1045 G4 1803/1824 | o1 G1 1018/1021 G4 1419/1434
+plain             200 before G1 1996/2021 G4 3618/3642 | o1 G1 1999/2000 G4 2908/2910

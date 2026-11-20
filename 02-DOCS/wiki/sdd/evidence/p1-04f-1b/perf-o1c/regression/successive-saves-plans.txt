@@ -1,0 +1,9 @@
+  S29a: after the first save the plan file was read 0 more times, data-plans changed 0 times, the L keeps 157px (was 157px) at the same place; saved scale 0.01
+  S29b: a measurement in progress (first point picked) survived a save; finishing it and saving again gave scale 0.005; the units of the second save are still there
+S29: ok
+  S11: scale 0.01 after a units-only save and 0.01 after adding a level; units and the level are in the file; ids of plan references: 29
+S11: ok
+  S22a: file after the slow write holds scale 0.01 (the placement changed during the write is not in it, as it must not be)
+  S22b: the placement changed while writing stayed pending (the next save wrote it): scale 0.005, units kept
+S22: ok
+exit=0
