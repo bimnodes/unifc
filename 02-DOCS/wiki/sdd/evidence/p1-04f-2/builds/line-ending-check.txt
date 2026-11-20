@@ -1,0 +1,2 @@
+index.html normalised (CRLF removed): main=a4bbc224d8b2395b branch=a4bbc224d8b2395b IDENTICAL
+icons.svg normalised (CRLF removed): main=b45fa506195cfcde branch=b45fa506195cfcde IDENTICAL

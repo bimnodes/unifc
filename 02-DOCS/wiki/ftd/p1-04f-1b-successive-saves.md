@@ -1,6 +1,6 @@
 ---
 title: "P1-04f-1b — Guardados IFC sucesivos sin pérdida de datos"
-status: in-review
+status: shipped
 created: 2026-11-19
 author: bimnodes
 branch: feat/p1-04f-1b-successive-saves
@@ -42,7 +42,7 @@ La alternativa B; un writer que preserve GlobalId (P1-05); P1-04f-2/3/4; Cloudfl
 - [x] D37 cerrada por excepción documentada (P1, P2, P3)
 - [x] Confirmación del auditor sobre el reintento tras un fallo de `write()` y la cobertura unitaria de S33b/S39/S37/S14
 - [ ] Comprobación funcional con el selector de archivos **nativo** de Chrome/Edge (un guardado sobre un archivo físico, otro cambio, segundo guardado sobre el mismo archivo y reapertura desde disco): **no realizada** (ver «Resultados»)
-- [ ] Revisión y merge (solo con autorización expresa)
+- [x] Revisión y merge: **fusionado el PR #94 (merge `d1cd9b6`, 2026-11-20)** con autorización expresa; Cloudflare Pages publicó la versión en producción (la fusión a `main` despliega automáticamente)
 
 ## Resultados y hallazgos (detalle en `evidence/p1-04f-1b/README.md` y `decision-d37.md`)
 - **Pérdida corregida:** S01 rojo→verde; el escenario de f-1 conserva en `B-2` y `B-3` el catálogo, las vistas y las unidades; el oráculo suspende el código base.
@@ -56,4 +56,4 @@ La alternativa B; un writer que preserve GlobalId (P1-05); P1-04f-2/3/4; Cloudfl
 `02-DOCS/wiki/sdd/evidence/p1-04f-1b/` (`README.md`, `red/`, `green/`, `f02-successive/`, `perf/`, `regression/`, `ui-plans/`, `perf-d37/`, `perf-o1/`, `perf-o1b/`, `perf-o1c/`, `perf-o1d/`, `perf-o1e/`, `decision-d37.md`; `diagnostico.md` de la fase documental sin cambios). La evidencia del experimento E4 está solo en el PR #95 (`perf-e4/`), fuera de esta entrega.
 
 ## Next step
-Autorización final de fusión del PR #94 (tras la comprobación con el selector real o su aceptación como limitación por escrito). P1-04f-3 sigue bloqueada hasta entonces; P1-04f-2 no depende de esta entrega; D27 sigue abierta.
+Entregada. **Pendiente de verificar:** la comprobación funcional con el selector nativo de Chrome/Edge (aceptada por escrito como limitación para fusionar, no como verificada), con un archivo IFC desechable. P1-04f-2 (puerta y aislamiento) está en revisión (PR #96); P1-04f-3 sigue sin empezar; D27 sigue abierta.

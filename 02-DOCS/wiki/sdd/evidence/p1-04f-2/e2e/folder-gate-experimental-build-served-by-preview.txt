@@ -1,0 +1,3 @@
+chromium/en: experimental card replaces P1-03 (phase idle, no buttons, its own chunk, texts in en)
+folder-gate (experimental): ok
+exit=0

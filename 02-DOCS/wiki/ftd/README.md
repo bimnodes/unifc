@@ -51,4 +51,5 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-04e-3 Controlador FolderBinding, arnés y sesión manual](p1-04e-3-controller.md) | 2026-11-19 | ✅ Shipped (PR #90, merge `110d83e`) |
 | [P1-04f Plan de la interfaz mínima del almacenamiento versionado](p1-04f-plan-interfaz.md) | 2026-11-19 | ✅ Shipped (PR #91; plan v0.3 aprobado) |
 | [P1-04f-1 Composición compartida del IFC](p1-04f-1-compose-ifc.md) | 2026-11-19 | ✅ Shipped (PR #92, merge `ae443bc`) |
-| [P1-04f-1b Guardados IFC sucesivos sin pérdida](p1-04f-1b-successive-saves.md) | 2026-11-19 | 🔎 In review (plan aprobado en el PR #93; implementación en el PR #94, pendiente de auditoría; bloqueante de P1-04f-3) |
+| [P1-04f-1b Guardados IFC sucesivos sin pérdida](p1-04f-1b-successive-saves.md) | 2026-11-19 | ✅ Shipped (PR #94, merge `d1cd9b6`; D37 cerrada por excepción documentada; comprobación con el selector nativo de Chrome/Edge pendiente) |
+| [P1-04f-2 Puerta y aislamiento de la carpeta con versiones](p1-04f-2-puerta-aislamiento.md) | 2026-11-20 | 🔎 In review (PR #96; pendiente de auditoría y de la confirmación de D27 en Cloudflare Pages) |
