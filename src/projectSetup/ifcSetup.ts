@@ -225,7 +225,8 @@ export function readSetupFromText(text: string, allowedIds: ReadonlySet<string>)
 // text as long as nothing it looks at touches a range already cut; every place where that cannot be promised throws `Irregular` and the caller runs the old chain
 // unchanged (kept below as `...Stepwise`), so the bytes are the same either way. What is checked, per range added:
 //  - it does not overlap a range already cut (a second look at something already removed: shared entities, duplicate sets);
-//  - the character before it is a space or ';' (or the start), so no later `(?<![^;\s])` test changes its answer once the range is gone;
+//  - the text before it, white space aside, ends with ';' (or it is the start of the file): it begins a statement, so cutting it cannot join the two halves of another one
+//    and no later `(?<![^;\s])` test changes its answer once the range is gone;
 //  - it holds an even number of quotes, so the string state of any later scan across that point does not change;
 //  - it does not end where a chain of touching ranges begins that is followed by white space (a `\s*` that kept going in the shortened text).
 export class Irregular extends Error {}
@@ -247,7 +248,11 @@ export class Cuts {
 
   add(start: number, end: number): void {
     this.free(start, end)
-    if (start > 0 && !/[;\s]/.test(this.source[start - 1])) throw new Irregular()
+    // The text before the range, white space aside, must end a statement (';') or be the start of the file: a range that begins in the middle of a statement would join
+    // its two halves once cut (`#104 ` + `=IFCSIUNIT(...)` is a new statement), and a search of the old chain on the shortened text would find what the original does not have
+    let before = start
+    while (before > 0 && /\s/.test(this.source[before - 1])) before--
+    if (before > 0 && this.source[before - 1] !== ';') throw new Irregular()
 
     let quotes = 0
     for (let at = this.source.indexOf("'", start); at >= 0 && at < end; at = this.source.indexOf("'", at + 1)) quotes++

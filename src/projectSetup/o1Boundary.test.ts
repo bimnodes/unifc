@@ -159,19 +159,24 @@ function mulberry32(seed: number) {
 // Las mismas sentencias con espacios entre sus partes, para que se puedan partir sin cambiar lo que son
 const spaced = (statement: string) => statement.replace(/([(),=])/g, ' $1 ').replace(/\s+;$/, ' ;')
 
-// DIFERENCIA REAL ENCONTRADA (seguimiento de la auditoría): estas dos pruebas fallan hoy y se dejan como `todo` (no rompen `npm test`) hasta que haya una decisión.
-// Causa: al cortar un intervalo que estaba ENTRE el número de una entidad y su `=` (o entre el `#n` de una relación y `=IFCRELDEFINESBYPROPERTIES(`), el texto acortado de la cadena
-// antigua une las dos mitades en una sentencia nueva, que una búsqueda posterior (`drop` de una unidad, la cabecera de la relación) reconoce y borra; O1 busca en el texto original,
-// donde esa sentencia no existe, y la deja. Ocurre solo con archivos malformados (una sentencia partida por otra entidad), nunca con archivos escritos por UniFC.
-const DIVERGENCE = 'O1 difiere de la cadena antigua cuando un corte une las dos mitades de una sentencia partida (ver o1Boundary.test.ts y el informe)'
+// Lo mismo con un `;` y espacios dentro de las cadenas STEP (un corte colocado dentro de una cadena, o un `;` que no termina la sentencia)
+const stringy = (statement: string) =>
+  statement.replace(/IFC(LABEL|TEXT)\('([^']*)'/, "IFC$1('$2 ; x y'").replace(/'(LengthUnit|AreaUnit|projectNumber|street|Default\.400\.[A-Za-z]+)'/, "'$1 ; n'")
 
-test('O1 frontera · intercalados al azar (semilla fija): una sentencia partida en un espacio con otra entidad dentro', { todo: DIVERGENCE }, () => {
-  const random = mulberry32(20261121)
+// HISTORIA: este generador (y los dos mínimos de más abajo) encontró en e48d0ec una diferencia real: al cortar un intervalo que estaba ENTRE el número de una entidad y su `=` (o entre
+// el `#n` de una relación y `=IFCRELDEFINESBYPROPERTIES(`), el texto acortado de la cadena antigua unía las dos mitades en una sentencia nueva que una búsqueda posterior reconocía y
+// borraba, y O1 (que busca en el texto original) no. Se corrigió con una guarda en `Cuts.add()`: el texto anterior al intervalo debe terminar en `;`; un intervalo que empieza a media
+// sentencia manda el caso a la cadena antigua. Estas tres pruebas estaban en `todo` y ahora son activas.
+
+test('O1 frontera · 12 000 intercalados al azar (semilla fija): una sentencia partida en un espacio, también dentro de cadenas con `;`, con otra entidad dentro', () => {
+  const extra = process.env.O1_INTERLEAVE_SEED !== undefined // a longer run with another seed (scripts/o1-fuzz-trace.mjs --interleave)
+  const per = extra ? Number(process.env.O1_INTERLEAVE_N ?? 4000) : 4000
+  const random = mulberry32(extra ? Number(process.env.O1_INTERLEAVE_SEED) : 20261121)
   let docs = 0
   for (const family of ['units', 'views', 'setup'] as Family[]) {
-    for (let i = 0; i < 4000; i++) {
+    for (let i = 0; i < per; i++) {
       const base = random() < 0.5 ? tokens(family) : { ...tokens(family), ...(family === 'units' ? chainTokens(family) : {}) }
-      let pieces = Object.values(base).map(token => (random() < 0.5 ? spaced(token) : token))
+      let pieces = Object.values(base).map(token => (random() < 0.3 ? stringy(spaced(token)) : random() < 0.5 ? spaced(token) : token))
       // pieces may repeat (duplicate sentences) or be dropped
       if (random() < 0.3) pieces = [...pieces, pieces[Math.floor(random() * pieces.length)]]
       if (random() < 0.3) pieces.splice(Math.floor(random() * pieces.length), 1)
@@ -181,7 +186,8 @@ test('O1 frontera · intercalados al azar (semilla fija): una sentencia partida 
         const host = Math.floor(random() * pieces.length)
         const guest = pieces.splice(Math.floor(random() * pieces.length), 1)[0]
         const at = Math.min(host, pieces.length - 1)
-        const spaces = [...pieces[at].matchAll(/ /g)].map(match => match.index as number)
+        // one in three: split anywhere in the statement (mid-token), not only at a space
+        const spaces = [...pieces[at].matchAll(random() < 0.33 ? /(?=.)/gs : / /g)].map(match => match.index as number)
         if (spaces.length === 0) {
           pieces.push(guest)
           continue
@@ -194,7 +200,8 @@ test('O1 frontera · intercalados al azar (semilla fija): una sentencia partida 
       docs++
     }
   }
-  assert.equal(docs, 12000)
+  assert.equal(docs, 3 * per)
+  if (extra) console.log(`O1_INTERLEAVE_RESULT ${JSON.stringify({ seed: Number(process.env.O1_INTERLEAVE_SEED), perFamily: per, documents: docs })}`)
 })
 
 // Los dos casos mínimos de la diferencia (uno por escritor). `legacy` = copia congelada de 8e081e7.
@@ -204,7 +211,7 @@ ${body}ENDSEC;
 END-ISO-10303-21;
 `
 
-test('O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=IFCSIUNIT(…)» (la cadena antigua une `#104 =IFCSIUNIT` y lo borra como unidad de la propiedad)', { todo: DIVERGENCE }, () => {
+test('O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=IFCSIUNIT(…)» (la cadena antigua une `#104 =IFCSIUNIT` y lo borra como unidad de la propiedad)', () => {
   const text = wrapMinimal(`#104 #107=IFCPROPERTYSINGLEVALUE('AreaUnit',$,IFCLABEL('b'),#104);
 =IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
 #110=IFCPROPERTYSET('G',$,'Pset_UniFC_ProjectUnits',$,(#107));
@@ -212,7 +219,7 @@ test('O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=I
   assert.equal(run('current', 'units', text), run('legacy', 'units', text))
 })
 
-test('O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCRELDEFINESBYPROPERTIES(…)» (la cadena antigua une la relación y la borra)', { todo: DIVERGENCE }, () => {
+test('O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCRELDEFINESBYPROPERTIES(…)» (la cadena antigua une la relación y la borra)', () => {
   const text = wrapMinimal(`#201=IFCPROPERTYSINGLEVALUE('projectNumber',$,IFCTEXT('x'),$);
 #210=IFCPROPERTYSET('G',$,'Pset_UniFC_ProjectSetup',$,(#201));
 #211 #201=IFCPROPERTYSINGLEVALUE('projectNumber',$,IFCTEXT('y'),$);
@@ -259,4 +266,64 @@ test('O1 integridad · la eliminación de una unidad compartida con el proyecto 
   assert.deepEqual(dangling(now), dangling(before))
   assert.deepEqual(dangling(shared), [])
   assert.ok(dangling(now).includes('5'), 'the IfcUnitAssignment now points at a missing entity (pre-existing defect, documented, not fixed here)')
+})
+
+test('O1 frontera · `;` dentro de cadenas STEP: todas las permutaciones, con el `;` en el valor, en el nombre, en el GlobalId del conjunto y de la relación', () => {
+  let docs = 0
+  for (const family of ['units', 'setup'] as Family[]) {
+    const base = tokens(family)
+    const set = {
+      P1: base.P1.replace(/IFC(LABEL|TEXT)\('a'\)/, "IFC$1('a;b ; c')"),
+      P2: base.P2.replace(/'(AreaUnit|street)'/, "'$1;x'"),
+      U: base.U2,
+      S: base.S.replace("'0bbbbbbbbbbbbbbbbbbbbb'", "'0b;bbbbbbbbbbbbbbbbbbb'"),
+      R: base.R.replace("'0ccccccccccccccccccccc'", "'0c ; ccccccccccccccccccc'"),
+      F: `#120=IFCLABEL('x;y;z');`,
+    }
+    for (const order of permutations(Object.values(set))) {
+      for (const separator of ['\n', '', ' ; ']) {
+        const text = doc(order, separator)
+        assert.equal(outcome('current', family, text), outcome('legacy', family, text), `${family} ${JSON.stringify(order.map(token => token.slice(0, 5)))} sep=${JSON.stringify(separator)}`)
+        docs++
+      }
+    }
+  }
+  assert.equal(docs, 2 * 720 * 3)
+})
+
+test('O1 frontera · fronteras entre rangos contiguos: bloques de 2 a 6 sentencias del conjunto seguidas, con y sin espacio entre ellas y un cuerpo ajeno', () => {
+  let docs = 0
+  for (const family of ['units', 'views', 'setup'] as Family[]) {
+    const t = tokens(family)
+    const block = [t.P1, t.U1, t.P2, t.U2, t.S, t.R]
+    for (let size = 2; size <= 6; size++) {
+      for (let from = 0; from + size <= block.length; from++) {
+        for (const glue of ['', '\n', '\n\n', ' ', '\r\n']) {
+          for (const around of [[], [t.F], [`#121=IFCLABEL('a;b');`, t.F]]) {
+            const rest = block.filter((_, i) => i < from || i >= from + size)
+            const text = doc([...around, ...block.slice(from, from + size), ...rest, ...around], glue)
+            assert.equal(outcome('current', family, text), outcome('legacy', family, text), `${family} block ${from}+${size} glue=${JSON.stringify(glue)}`)
+            docs++
+          }
+        }
+      }
+    }
+  }
+  assert.ok(docs > 400)
+})
+
+test('O1 control · los dos mínimos usan el respaldo (la cadena antigua) y un IFC normal usa la ruta rápida, sin ninguna sustitución', () => {
+  const minimalUnits = wrapMinimal(`#104 #107=IFCPROPERTYSINGLEVALUE('AreaUnit',$,IFCLABEL('b'),#104);\n=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n#110=IFCPROPERTYSET('G',$,'Pset_UniFC_ProjectUnits',$,(#107));\n`)
+  const minimalSetup = wrapMinimal(`#201=IFCPROPERTYSINGLEVALUE('projectNumber',$,IFCTEXT('x'),$);\n#210=IFCPROPERTYSET('G',$,'Pset_UniFC_ProjectSetup',$,(#201));\n#211 #201=IFCPROPERTYSINGLEVALUE('projectNumber',$,IFCTEXT('y'),$);\n=IFCRELDEFINESBYPROPERTIES('H',$,$,$,(#1),#210);\n`)
+  assert.ok(usedStepwise(() => run('current', 'units', minimalUnits)), 'units minimal: el respaldo debe atender el caso')
+  assert.ok(usedStepwise(() => run('current', 'setup', minimalSetup)), 'setup minimal: el respaldo debe atender el caso')
+
+  for (const family of ['units', 'views', 'setup'] as Family[]) {
+    const t = tokens(family)
+    const normal = doc([t.P1, t.U1, t.P2, t.U2, t.S, t.R, t.F], '\n')
+    assert.ok(!usedStepwise(() => run('current', family, normal)), `${family}: un archivo normal debe usar la ruta rápida`)
+    for (const variant of [normal.replace(/\n/g, '\r\n'), normal.replace(/\n(?=#)/g, ''), normal.replace(/\n(?=#)/g, '\n\n')]) {
+      assert.ok(!usedStepwise(() => run('current', family, variant)), `${family}: CRLF, una línea o líneas en blanco siguen en la ruta rápida`)
+    }
+  }
 })

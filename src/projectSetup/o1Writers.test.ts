@@ -407,3 +407,44 @@ test('O1 · replacePset y su copia congelada: sin propiedades solo quita, y los 
   assert.throws(() => replacePset('DATA;\nENDSEC;', UNITS_PSET, unitProps(DEFAULT_UNITS), guid), /No IfcProject found/)
   assert.throws(() => legacyReplacePset('DATA;\nENDSEC;', UNITS_PSET, unitProps(DEFAULT_UNITS), counter('Z')), /No IfcProject found/)
 })
+
+// Cuántos documentos del corpus necesitan el respaldo (la cadena antigua, que no ahorra memoria): una llamada a `replace` durante el guardado la delata. El corpus es deliberadamente
+// hostil (muchos casos malformados): no es la frecuencia en archivos reales, que es 0 con los escritos por UniFC. O1_FALLBACK_REPORT=1 imprime el desglose.
+test('O1 · frecuencia del respaldo en el corpus (y 0 en los documentos bien formados)', () => {
+  const original = String.prototype.replace
+  let calls = 0
+  String.prototype.replace = function (this: string, ...args: Parameters<typeof original>) {
+    calls++
+    return original.apply(this, args)
+  } as typeof original
+  const rows: Record<string, { documents: number; fallback: number }> = {}
+  try {
+    for (const entry of corpus()) {
+      const kind = entry.name.split('/').slice(entry.name.startsWith('base/') ? 0 : 2).join('/')
+      for (const sequence of entry.sequences) {
+        const ops = sequence === 'edits' ? EDITS : SEQUENCES[sequence]
+        const guid = counter('F')
+        let text = entry.doc
+        for (const op of ops) {
+          const before = calls
+          try {
+            text = apply(text, op, 'current', guid)
+          } catch {
+            // errors are compared elsewhere
+          }
+          const row = (rows[kind] ??= { documents: 0, fallback: 0 })
+          row.documents++
+          if (calls > before) row.fallback++
+        }
+      }
+    }
+  } finally {
+    String.prototype.replace = original
+  }
+  if (process.env.O1_FALLBACK_REPORT === '1') console.log(`O1_FALLBACK ${JSON.stringify(rows)}`)
+  // the well-formed saved documents (no variant) and the plain base documents never need the fallback, except the one-line base file (it has no line breaks)
+  for (const kind of ['none', 'base/generated-ifc4', 'base/small-ifc4', 'base/ifc2x3-owner-history', 'base/ifc2x3-project-without-owner', 'base/small-crlf', 'base/small-spaced', 'base/small-tabbed', 'base/small-blank-lines']) {
+    assert.equal(rows[kind]?.fallback ?? 0, 0, kind)
+  }
+  assert.ok(Object.values(rows).some(row => row.fallback > 0), 'some malformed variants must use the fallback')
+})
