@@ -12,6 +12,7 @@ const out = option('--out', '.')
 const sizes = option('--sizes', '10,50,100,200').split(',').map(Number)
 const reps = Number(option('--reps', '3'))
 const saves = option('--saves', '5')
+const fraction = option('--free-ram-fraction', '0.4') // O1: forwarded to every run (default as in D37)
 const targets = [['base', option('--base', 'http://localhost:5199')], ['fixed', option('--fixed', 'http://localhost:5174')]]
 await mkdir(out, { recursive: true })
 sizes: for (const mb of sizes) {
@@ -21,7 +22,7 @@ sizes: for (const mb of sizes) {
       const file = join(out, `browser-${mb}-${label}-${rep}.json`)
       const t0 = Date.now()
       try {
-        await run(process.execPath, ['scripts/perf/save-peak-browser.mjs', '--url', url, '--label', label, '--mb', String(mb), '--saves', saves, '--out', file], { maxBuffer: 1 << 26, timeout: 1500000 })
+        await run(process.execPath, ['scripts/perf/save-peak-browser.mjs', '--url', url, '--label', label, '--mb', String(mb), '--saves', saves, '--free-ram-fraction', fraction, '--out', file], { maxBuffer: 1 << 26, timeout: 1500000 })
         console.log(`${mb} MiB ${label} rep ${rep} ok in ${Math.round((Date.now() - t0) / 1000)} s`)
       } catch (error) {
         console.log(`${mb} MiB ${label} rep ${rep} FAILED: ${String(error.message).split('\n').slice(0, 3).join(' | ').slice(0, 300)}; larger sizes not attempted`)

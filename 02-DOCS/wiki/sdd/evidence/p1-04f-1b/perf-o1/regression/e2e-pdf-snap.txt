@@ -1,0 +1,6 @@
+  on screen: 1.57 px per PDF unit; corner {"x":204,"y":539}
+  saved scale 0.01 (expected 0.01)
+pdf-snap editor: ok
+pdf-snap scanned: ok
+pdf-snap dxf: ok
+exit=0

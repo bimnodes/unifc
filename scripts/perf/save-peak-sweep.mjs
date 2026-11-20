@@ -17,11 +17,14 @@ const reps = Number(option('--reps', '3'))
 const saves = Number(option('--saves', '5'))
 const ramFraction = Number(option('--ram-fraction', '0.4'))
 const MiB = 1024 * 1024
-const configs = [
+const allConfigs = [
   { name: 'base', variant: 'base', chain: 'production' },
   { name: 'fixed', variant: 'fixed', chain: 'production' },
   { name: 'fixed-text-once (experiment)', variant: 'fixed', chain: 'text-once' },
 ]
+// O1: --configs base,fixed runs only those (default: all three, as in D37). Run it from the root of the tree to measure: it starts that tree's own save-peak-profile.mjs.
+const wanted = option('--configs', null)
+const configs = wanted === null ? allConfigs : allConfigs.filter(config => wanted.split(',').includes(config.name.split(' ')[0]))
 await mkdir(out, { recursive: true })
 const all = { platform: `${os.platform()} ${os.release()}`, cpu: os.cpus()[0].model, logicalCpus: os.cpus().length, node: process.version, totalRamMiB: Math.round(os.totalmem() / MiB), freeRamAtStartMiB: Math.round(os.freemem() / MiB), reps, saves, ramFraction, runs: [], skipped: [] }
 for (const mb of sizes) {

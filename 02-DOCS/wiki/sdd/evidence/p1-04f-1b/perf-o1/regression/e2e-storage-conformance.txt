@@ -1,0 +1,11 @@
+Simulated file system (Node): 53/53 pass (contract 18, blob store 12, versions 18, bindings 5)
+FSA adapter on fake handles (Node): 53/53 pass (contract 18, blob store 12, versions 18, bindings 5)
+OPFS in Chromium (158.0.8127.18): 53/53 pass (contract 18, blob store 12, versions 18, bindings 5), cross-tab lock overlap=false
+  vectors: {"empty":true,"abc":true,"millionA":true,"canonical":true}
+  IndexedDB test databases: 5/5 deleted and gone
+OPFS in Firefox (159.0): 53/53 pass (contract 18, blob store 12, versions 18, bindings 5), cross-tab lock overlap=false
+  vectors: {"empty":true,"abc":true,"millionA":true,"canonical":true}
+  IndexedDB test databases: 5/5 deleted and gone
+OPFS in WebKit (27.2): UNAVAILABLE (Error: page.evaluate: UnknownError: The operation failed for an unknown transient reason (e.g. out of memory).)
+OK
+exit=0
