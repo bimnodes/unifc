@@ -1,6 +1,6 @@
 ---
 title: "P1-04f-2 — Puerta y aislamiento de la carpeta con versiones"
-status: in-review
+status: shipped
 created: 2026-11-20
 author: bimnodes
 branch: feat/p1-04f-2-gate
@@ -14,7 +14,7 @@ Dejar preparada, **sin que nadie la vea en producción**, la entrada de la inter
 PR: **#96** (`feat/p1-04f-2-gate`, desde `main` @ `d1cd9b6`, tras el merge del PR #94). El PR #95 (E4) es un experimento ajeno y **no** se incorpora.
 
 ## Plan y autorización
-Implementación autorizada aparte, **exclusivamente** P1-04f-2. **No** se implementan los botones, el guardado de versiones, `versionSource` ni la sesión manual (P1-04f-3 y P1-04f-4). **D27 sigue abierta** (ver abajo). La fusión no está autorizada.
+Implementación autorizada aparte, **exclusivamente** P1-04f-2. **No** se implementan los botones, el guardado de versiones, `versionSource` ni la sesión manual (P1-04f-3 y P1-04f-4). **D27 sigue abierta** (ver abajo). Fusionado con autorización expresa: PR #96, merge `788eda9` (2026-11-20); Cloudflare Pages publicó en producción.
 
 ## Scope
 - `src/projectSetup/ExportView.tsx`: el puente. `const VersionedFolderCard = import.meta.env.DEV || import.meta.env.VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE === '1' ? lazy(() => import('../projectFolder/experimental/VersionedFolderCard')) : null`, **escrito en línea** (D25): en producción el empaquetador lo pliega a `null` y elimina la rama, el `import()` y el chunk. Con la tarjeta experimental no se monta la de P1-03 (una sola fuente de verdad por compilación, D19). Ni parámetro de URL, ni `localStorage`, ni nada activable por una persona.
@@ -38,8 +38,8 @@ Los botones, los flujos de guardado de versiones y `versionSource` (f-3); el E2E
 - [x] F16 (formato 2 rechazado por P1-03; formato 1 abre la migración en la experimental sin escribir)
 - [x] F17 y controles negativos de F17 por mutación; E2E de la puerta en Chromium, Firefox y WebKit (DE/EN/ES)
 - [x] Regresión proporcionada (ver Resultados)
-- [ ] **D27: confirmación escrita de la persona responsable** del comando y el directorio de salida reales de Cloudflare Pages (solo lectura en el panel) y de que la variable del indicador no está definida allí
-- [ ] Auditoría independiente; fusión solo con autorización expresa
+- [x] **D27 cerrada**: confirmación directa de la persona responsable en el panel de Cloudflare Pages (2026-11-20): comando `npm run build`, directorio de salida `dist`, sin variables en Production ni en Preview
+- [x] Auditoría independiente (F15, F16 y F17 aceptadas) y fusión autorizada: merge `788eda9`; el paquete publicado (`index-BpgrW7mz.js`, `rolldown-runtime-pP25SEvz.js`) no contiene `VersionedFolderCard` ni marcadores experimentales
 
 ## Resultados (evidencia en `evidence/p1-04f-2/`)
 - **F15 (compilaciones reales):** `npm run build` de producción en limpio → `check:dist` verde (18 marcadores, ninguno encontrado), sin ningún chunk `VersionedFolderCard`. **Comparación con el build de `main`:** mismos 20 archivos, con los mismos nombres **con hash incluido**, y **todos los `.js` y `.css` idénticos byte a byte**; solo `index.html` e `icons.svg` difieren por los finales de línea CRLF de este árbol de trabajo de Windows (normalizados, idénticos). El build de producción **es idéntico al de `main`**. **Control positivo:** `npm run build:experimental` **sí** contiene el chunk `VersionedFolderCard-<hash>.js` y los marcadores, y `check:dist` lo rechaza (salida 1, lista de hallazgos). Sin parámetro de URL ni almacenamiento que lo active: comprobado en ejecución (abajo).
@@ -49,7 +49,9 @@ Los botones, los flujos de guardado de versiones y `versionSource` (f-3); el E2E
 - **Regresión:** `tsc -b` limpio; `npm test` 921 pruebas, 918 pasan, 0 fallan, 3 `todo` históricos; `lint`: las mismas 17 advertencias que `main`, ninguna nueva; `project-folder.mjs` (tarjeta de P1-03) sobre el build de producción: los 6 casos en verde (Chromium DE/EN/ES, sin selector, Firefox, WebKit); el recorrido en inglés y la comparación de bytes del guardado (F02: primer guardado idéntico a `97ccf567…`) sobre el servidor de desarrollo, ver `evidence/p1-04f-2/regression/`.
 - **Limitaciones declaradas:** `vite preview` no sirve el `.wasm` de web-ifc desde la ruta que pide la aplicación (conocido desde D37): las pruebas sobre una vista previa lo ignoran de forma explícita (`--preview`) y la regresión de P1-03 usa una copia del build con el `.wasm` correcto; `project-folder.mjs` sobre un build minificado señala el error conocido del proyecto nuevo vacío porque su filtro solo reconoce los nombres sin minificar (preexistente, el bundle es el mismo que el de `main`). No se probó el selector nativo.
 
-## D27 (abierta): qué falta y qué necesita la persona responsable
+## D27 (CERRADA el 2026-11-20): confirmación recibida
+Confirmado por la persona responsable en el panel de Cloudflare Pages: comando de compilación `npm run build`, directorio de salida `dist`, sin variables definidas en Production ni en Preview. Lo que sigue es el análisis previo a esa confirmación, conservado como historial.
+
 **Lo que se ha implementado y verificado en la rama:** `npm run build` encadena `check:dist`, de modo que **si el despliegue ejecuta `npm run build`, no puede publicar código experimental** (el comando falla); el producto de ese build es idéntico al de `main`; `build:experimental` es aparte y nunca escribe en `dist/`.
 **Lo que no se ha podido ni se ha intentado verificar (no se leyó ni se tocó la configuración de Cloudflare):** el **comando de compilación** y el **directorio de salida** reales del proyecto Cloudflare Pages. Referencias indirectas: la FTD `fix-cloudflare-build-three-types` dice que `npm clean-install` + `npm run build` son los mismos comandos que Cloudflare (2026-11, no es una comprobación actual); y el sitio de producción sirve exactamente el resultado de compilar cada commit de `main` (comprobado al publicar el PR #94).
 **Confirmación que hace falta, por escrito, en el panel de Cloudflare Pages (solo lectura) antes de aprobar la fusión:**
@@ -62,4 +64,4 @@ D27 **no se da por cerrada** hasta esa confirmación (criterio de cierre del pla
 `02-DOCS/wiki/sdd/evidence/p1-04f-2/` (`README.md`, `builds/`, `e2e/`, `regression/`, `negative-controls.txt`).
 
 ## Next step
-Auditoría independiente de este PR y confirmación de D27 en el panel de Cloudflare; después P1-04f-3 (tarjeta y guardado de versiones), que sigue sin empezar.
+Entregada (merge `788eda9`). Siguiente: P1-04f-3 (tarjeta y guardado de versiones), que sigue sin empezar.
