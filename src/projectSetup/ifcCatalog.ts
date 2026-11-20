@@ -46,5 +46,9 @@ export function readCatalogFromText(text: string): CatalogGroup[] {
 
 // The ticked service lines of a file: the ids of the catalog that its groups stand for
 export function readCatalogSelection(bytes: Uint8Array): string[] {
-  return matchCatalog(readCatalog(bytes))
+  return readCatalogSelectionFromText(decodeForReading(bytes))
+}
+
+export function readCatalogSelectionFromText(text: string): string[] {
+  return matchCatalog(readCatalogFromText(text))
 }

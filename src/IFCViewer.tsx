@@ -10,13 +10,11 @@ import { ViewCube } from './ViewCube'
 import { newGuid } from './ifcGuid'
 import { condenseForReading, decodeForReading, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { composeIfcBytes } from './projectSetup/composeIfc'
-import { readCatalogSelection } from './projectSetup/ifcCatalog'
-import { readPlanRefs, readProjectId, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
+import { type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
 import { PlanDialog } from './newProject/underlay/PlanDialog'
 import { askLinked, noteHandle, recallLinked, recallPlan, rememberLinked, rememberPlan, type PlanHandle } from './newProject/underlay/planStore'
 import './newProject/new-project-journey.css'
-import { readUnits } from './projectSetup/ifcUnits'
-import { readViews } from './projectSetup/ifcViews'
+import { readFreshSrcInputs, readStructureSummary, readViewerReads } from './projectSetup/viewerReads'
 import { DEFAULT_UNITS, sameUnits, type ProjectUnits } from './projectSetup/units'
 import { CATALOG_TREE, catalogLabel, catalogNode, toggleCatalogNode } from './newProject/catalog/hlsk'
 import { readLinkedReference } from './newProject/linkedReference'
@@ -28,8 +26,8 @@ import { nearestVertex, SnapIndex } from './newProject/underlay/snap'
 import { getPdfSnapGeometry } from './newProject/underlay/pdfSnapGeometry'
 import { isPdf } from './newProject/underlay/planRender'
 import { PropertiesDock } from './projectSetup/PropertiesDock'
-import { levelsOf, type PlanView } from './projectSetup/planSets'
-import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
+import { type PlanView } from './projectSetup/planSets'
+import { type StructureNode } from './projectSetup/ifcStructure'
 import { addStorey, removeStorey } from './projectSetup/ifcStructureWrite'
 import { lengthUnitToMetre } from './newProject/linkedLevels'
 import { DEFAULT_VIEW_SETTINGS, configKey, defaultsFor, effectiveSettings, sameDefaults, sameSettings, settingsFromDefaults, viewRange, type ViewConfig } from './projectSetup/viewSettings'
@@ -88,7 +86,8 @@ const buttonStyle = {
 
 // What the editor composes from at the start: the bytes and what they already hold (P1-04f-1b: the ORIGIN baseline)
 function freshSrc(bytes: Uint8Array): Src {
-  return makeSrc(bytes, { catalog: readCatalogSelection(bytes), units: readUnits(bytes), viewsKey: configKey(readViews(bytes)) })
+  // E4: the catalog, the units and the views come from ONE decoding of the bytes
+  return makeSrc(bytes, readFreshSrcInputs(bytes))
 }
 
 /** Represents a selected IFC element with its properties */
@@ -192,8 +191,10 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   // The background plans the file remembers: the floor and where each one lies, never the file itself. The
   // files come back by themselves (the ones in hand from the journey, or the ones the browser remembers for this
   // project); the ones it cannot find get a notice to point at them. Scale and position are set here, afterwards.
-  const projectId = useMemo(() => (hugeFile ? '' : readProjectId(ifcBytes)), [ifcBytes, hugeFile])
-  const planRefs = useMemo(() => (hugeFile ? [] : readPlanRefs(ifcBytes)), [ifcBytes, hugeFile])
+  // E4: everything the viewer reads back from the bytes of the main file (project id, plan references, views, levels, structure summary, catalog, units) comes from ONE decoding, done
+  // whenever the bytes change identity and dropped right away: only the derived values are kept (before E4 each of them decoded the whole file on its own)
+  const reads = useMemo(() => readViewerReads(ifcBytes, hugeFile !== null), [ifcBytes, hugeFile])
+  const { projectId, planRefs } = reads
   const [loadedPlans, setLoadedPlans] = useState<Record<string, File>>({})
   // Placements changed here (by plan id), and whether they still have to be saved
   const [planChanges, setPlanChanges] = useState<Record<string, PlanPlacement>>({})
@@ -208,7 +209,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const [planView, setPlanView] = useState<PlanView | null>(null)
   // Cut height and scale chosen for each view, and the view whose settings window is open
   // What every set of views starts with, and the views the user changed: a view not changed follows its set
-  const fileViews = useMemo(() => readViews(ifcBytes), [ifcBytes])
+  const { fileViews } = reads
   const [viewConfig, setViewConfig] = useState<ViewConfig>(fileViews)
   const [savedViewsKey, setSavedViewsKey] = useState(() => configKey(fileViews))
   const viewsChanged = configKey(viewConfig) !== savedViewsKey
@@ -220,18 +221,11 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const [structureScope, setStructureScope] = useState<{ node: string; kind: 'all' | 'level' | 'room'; id: number; range: [number, number | null]; n: number } | null>(null)
   // The cost group whose starting settings for views are being edited (Settings > Views)
   const [configuringGroup, setConfiguringGroup] = useState<string | null>(null)
-  const levels = useMemo(() => levelsOf(readStructure(ifcBytes)), [ifcBytes])
+  const { levels } = reads
   // The levels of the structure on show, in metres, lowest first: a level reaches up to the next one
-  const structureLevels = useMemo(() => {
-    const unit = lengthUnitToMetre(decodeForReading(structureBytes))
-    const found: number[] = []
-    const walk = (node: StructureNode) => {
-      if (node.type === 'IFCBUILDINGSTOREY' && node.elevation !== null) found.push(node.elevation * unit)
-      node.children.forEach(walk)
-    }
-    readStructure(structureBytes).forEach(walk)
-    return { unit, elevations: found.sort((a, b) => a - b) }
-  }, [structureBytes])
+  // The linked model keeps its own identity and processing (its own bytes, decoded once for its unit and its levels); without one, the editor's own structure comes from the shared reading
+  const linkedLevels = useMemo(() => (linkedStructure ? readStructureSummary(linkedStructure) : null), [linkedStructure])
+  const structureLevels = linkedLevels ?? reads.structureLevels
   // A plan (PDF, DXF) clicked in a floor plan view: its id, the view it was clicked in and, while it is being
   // scaled, the points picked so far (null: not scaling; two points: waiting for the real distance)
   const [pdf, setPdf] = useState<{ id: string; name: string; view: string; points: Vector3[] | null } | null>(null)
@@ -330,12 +324,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   // What the last downloaded (or opened) file contains: anything else is unsaved work
   const [savedSetup, setSavedSetup] = useState<SetupValues>(setupBaseline ?? initialSetup)
   // The HLSK catalog choice (service lines of newProject/catalog/hlsk.ts): what the file holds and what is saved
-  const fileCatalog = useMemo(() => readCatalogSelection(ifcBytes), [ifcBytes])
+  const { fileCatalog } = reads
   const [catalog, setCatalog] = useState<string[]>(fileCatalog)
   const [savedCatalog, setSavedCatalog] = useState<string[]>(fileCatalog)
 
   // The project units (Projekteinheiten): what the file holds and what is saved
-  const fileUnits = useMemo(() => readUnits(ifcBytes), [ifcBytes])
+  const { fileUnits } = reads
   const [units, setUnits] = useState<ProjectUnits>(fileUnits)
   const [savedUnits, setSavedUnits] = useState<ProjectUnits>(fileUnits)
   const unitsChanged = !sameUnits(units, savedUnits)

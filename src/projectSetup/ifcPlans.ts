@@ -78,7 +78,10 @@ export function readPlanRefsFromText(text: string): PlanRef[] {
 
 // GlobalId of the project: the same through every save, so it tells which project a plan file belongs to
 export function readProjectId(bytes: Uint8Array): string {
-  const text = decodeForReading(bytes)
+  return readProjectIdFromText(decodeForReading(bytes))
+}
+
+export function readProjectIdFromText(text: string): string {
   const at = text.indexOf('=IFCPROJECT(')
   return at < 0 ? '' : (/^'([^']*)'/.exec(text.slice(at + '=IFCPROJECT('.length, at + 80))?.[1] ?? '')
 }

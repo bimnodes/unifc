@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { corpus, legacyFreshSrcInputs, legacyViewerReads, sha } from './viewerReadsLegacyFixture.ts'
+import { corpus, countDecodes, legacyFreshSrcInputs, legacyViewerReads, sha } from './viewerReadsLegacyFixture.ts'
 import { condenseForReading } from './ifcSetup.ts'
 import { legacyProject } from './ifcIdentityFixture.ts'
 
@@ -11,21 +11,6 @@ import { legacyProject } from './ifcIdentityFixture.ts'
 
 const GOLDEN_URL = new URL('./viewerReadsGolden.json', import.meta.url)
 const WRITE = process.env.E4_WRITE_GOLDEN === '1'
-
-// Cuenta las decodificaciones REALES de más de 1 KiB (el decodificador de lectura es `TextDecoder('windows-1252')`; las de 1 byte son el remapeo de 0x80-0x9F)
-export function countDecodes<T>(run: () => T): { result: T; decodes: number } {
-  const original = TextDecoder.prototype.decode
-  let decodes = 0
-  TextDecoder.prototype.decode = function (this: TextDecoder, input?: AllowSharedBufferSource, options?: TextDecodeOptions) {
-    if (input && (input as ArrayBufferView).byteLength > 1024) decodes++
-    return original.call(this, input, options)
-  }
-  try {
-    return { result: run(), decodes }
-  } finally {
-    TextDecoder.prototype.decode = original
-  }
-}
 
 async function goldenValues(): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
