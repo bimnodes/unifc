@@ -30,6 +30,7 @@ import { readViews } from '../../src/projectSetup/ifcViews.ts'
 import { configKey, EMPTY_VIEW_CONFIG } from '../../src/projectSetup/viewSettings.ts'
 import { bigIfc } from '../e2e/fixtures/make.mjs'
 import { applyScenario, setupValue } from './o1-scenarios.mjs'
+import { CATALOG_MARK, addCatalogGroups } from '../../src/newProject/catalog/catalogIfc.ts'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
@@ -109,6 +110,26 @@ const snapshot = async () => {
   return memory()
 }
 
+// O2 ESTIMATE ONLY (not an implementation, equivalence is not claimed): the catalog writer's logic (ifcCatalogWrite.ts) over a text instead of bytes, so a `--chain text-all` run
+// decodes ONCE and encodes ONCE for every group. The bytes it would write are not compared with anything: it exists to measure memory and time of the idea.
+function catalogText(text, selected) {
+  const removed = new Set()
+  if (text.includes(CATALOG_MARK)) {
+    text = text.replace(/#(\d+)=IFCGROUP\([^;]*'unifc:hlsk'\);\r?\n?/g, (_all, id) => (removed.add(id), ''))
+    text = text.replace(/#\d+=IFCRELASSIGNSTOGROUP\([^;]*\);\r?\n?/g, statement => ([...statement.matchAll(/#(\d+)/g)].slice(1).some(match => removed.has(match[1])) ? '' : statement))
+  }
+  let last = 0
+  for (const match of text.matchAll(/^#(\d+)=/gm)) last = Math.max(last, Number(match[1]))
+  const added = []
+  addCatalogGroups(entity => {
+    last++
+    added.push(`#${last}=${entity};`)
+    return last
+  }, selected)
+  const end = text.lastIndexOf('ENDSEC;')
+  return `${text.slice(0, end)}${added.join('\n')}\n${text.slice(end)}`
+}
+
 const path = join(tmpdir(), `unifc-peak-${process.pid}-${mb}.ifc`)
 await bigIfc(path, mb)
 const source = applyScenario(new Uint8Array(await readFile(path)), scenario)
@@ -164,7 +185,16 @@ for (let i = 0; i < saves; i++) {
   const t0 = performance.now()
   // The same chain as composeIfcBytes
   let data
-  if (chain === 'text-once') {
+  if (chain === 'text-all') {
+    // O2 estimate: one decode, every group through its text variant, one encode (the native places of writeProject are not applied: a small part of the work)
+    let text = stage('decodeBytes', () => decodeBytes(inputBytes))
+    text = stage('writeSetupText', () => writeSetupText(text, { projectNumber: setupValue(scenario, i) }, newGuid))
+    if (input.catalog !== undefined) text = stage('catalogText', () => catalogText(text, input.catalog))
+    if (input.units !== undefined) text = stage('writeUnitsText', () => writeUnitsText(text, input.units, newGuid))
+    if (input.views !== undefined) text = stage('writeViewsText', () => writeViewsText(text, input.views, newGuid))
+    data = stage('encodeText', () => encodeText(text))
+    text = null
+  } else if (chain === 'text-once') {
     let text = stage('decodeBytes', () => decodeBytes(inputBytes))
     text = stage('writeSetupText', () => writeSetupText(text, { projectNumber: setupValue(scenario, i) }, newGuid))
     if (input.catalog !== undefined) {

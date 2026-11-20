@@ -1,0 +1,41 @@
+{
+  "requestedMiB": 100,
+  "openedMiB": 102.8,
+  "each": [
+    {
+      "name": "readProjectId",
+      "ms": 43,
+      "peakExtraMiB": 103
+    },
+    {
+      "name": "readPlanRefs",
+      "ms": 46,
+      "peakExtraMiB": 103
+    },
+    {
+      "name": "readViews",
+      "ms": 55,
+      "peakExtraMiB": 103
+    },
+    {
+      "name": "readStructure",
+      "ms": 325,
+      "peakExtraMiB": 206
+    },
+    {
+      "name": "readCatalogSelection",
+      "ms": 49,
+      "peakExtraMiB": 103
+    },
+    {
+      "name": "readUnits",
+      "ms": 56,
+      "peakExtraMiB": 103
+    }
+  ],
+  "together": {
+    "ms": 588,
+    "peakExtraMiB": 562,
+    "peakExtraInFileSizes": 5.47
+  }
+}

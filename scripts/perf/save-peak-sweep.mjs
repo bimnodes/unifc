@@ -21,6 +21,7 @@ const allConfigs = [
   { name: 'base', variant: 'base', chain: 'production' },
   { name: 'fixed', variant: 'fixed', chain: 'production' },
   { name: 'fixed-text-once (experiment)', variant: 'fixed', chain: 'text-once' },
+  { name: 'fixed-text-all (O2 estimate)', variant: 'fixed', chain: 'text-all' },
 ]
 // O1: --configs base,fixed runs only those (default: all three, as in D37). Run it from the root of the tree to measure: it starts that tree's own save-peak-profile.mjs.
 const wanted = option('--configs', null)
