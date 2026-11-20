@@ -1,6 +1,6 @@
 # P1-04f-1b — Documento de decisión para cerrar D37 (PR #94)
 
-Base: `ecaf587` (rama del PR #94). Solo reúne evidencias ya existentes: no hay mediciones ni pruebas nuevas, no cambia código y **no declara D37 aprobada**: formula una propuesta para que la decida la persona responsable. El PR #95 (E4) queda como borrador experimental detenido, fuera de esta decisión. Fecha: 2026-11-20.
+Base: `ecaf587` (rama del PR #94); decisiones de la auditoría registradas sobre `fcef18f`. Solo reúne evidencias ya existentes: no hay mediciones ni pruebas nuevas y no cambia código. **Estado: D37 cerrada por excepción documentada para la primera entrega (§4); el presupuesto provisional NO se considera cumplido y las cifras no son garantías.** El PR #95 (E4) queda como borrador experimental detenido, fuera de la entrega. La fusión del PR #94 sigue sin autorizar. Fecha: 2026-11-20.
 
 ## 1. Estado de la funcionalidad y pruebas superadas
 **Defecto corregido:** el segundo guardado de una sesión perdía catálogo, unidades, vistas o planos ya guardados. Tras un guardado confirmado, lo escrito pasa a ser el origen del editor (rebase), con coordinador de guardados por destino (`README.md` §1).
@@ -37,24 +37,23 @@ Medido en un equipo de 31,8 GiB (5-10 GiB libres), Node 24 y Chromium 158 **head
 3. **Evidencia de la ruta real incompleta:** todos los E2E usan un simulador de manejadores de archivo, no el selector real de Chrome/Edge (guardar «en el sitio» sobre un archivo real).
 **Limitaciones que pueden documentarse sin bloquear:** fecha y tamaño no detectan una modificación externa que los conserve y no hay comparar-y-escribir atómico (`README.md` §9); la generación de escrituras solo ve esta pestaña; un archivo > 256 MiB (`WHOLE_FILE_LIMIT`) se abre de forma limitada y **no se guarda** (guardia previa, S17); medidas solo en Chromium y con archivos sintéticos; el pico y la duración crecen con el tamaño y con el uso del respaldo; **el defecto preexistente de eliminación de unidades compartidas** (viene de `main`, PR #69) sigue abierto y aparte.
 
-## 4. Propuesta para aprobar D37 en una primera entrega (a decidir por la persona responsable)
-El presupuesto relativo provisional del plan §4.3 (retenida ≤ base + 1,1 ×; pico ≤ base + 1,5 ×; tiempo ≤ base + 15 %) **no se cumple**, salvo en memoria viva medida como heap + buffers (≈ 1 ×; esa medida **no incluye** los textos externos que retienen los lectores, ver §2), y no es un criterio cerrado. Propuesta proporcionada:
-1. **Cerrar D37 para la primera entrega como un presupuesto de referencia medido, no como garantía**: aceptar el consumo de la §2 como el comportamiento conocido de O1, con la redacción explícita de que **no es un tope garantizado** y que se midió hasta 100 MiB en Chromium (200 MiB solo en Node).
-2. **Dispensar (waiver) por escrito los tres criterios relativos provisionales**, con sus cifras reales, y fijar como criterio de aceptación solo lo que ya se cumple: **sin pérdida de datos, memoria viva (heap + buffers) ≈ 1 × sin acumulación en guardados sucesivos, equivalencia byte a byte y primer guardado idéntico**; la RSS retenida (≈ 5 ×, medida tras el último guardado) se documenta como limitación conocida, no como criterio.
-3. **Documentar** (en la FTD y en las notas de producto) las limitaciones de la §3 y el comportamiento por tamaño.
-4. **No fijar un tope absoluto de pico**: no hay mediciones en equipos pequeños que lo sustenten.
-5. Las optimizaciones adicionales (E4, E1, E2-E3) quedan **fuera de esta entrega**, como seguimiento posible; el PR #95 permanece como borrador.
-**Decisión de producto que requiere autorización expresa** (no la puedo tomar yo):
-- **P1. ¿Se acepta la regresión frente a `main` (≈ 3,4 s por guardado a 100 MiB, interfaz bloqueada ≈ 2,4 s, picos de 8-10 ×) como coste de la corrección?** Sí/No.
-- **P2. ¿Cómo se informa el tamaño recomendado?** (A) solo documentación («probado hasta 100 MiB; sin garantía por encima»), sin cambios en la aplicación —**opción propuesta**—; (B) aviso suave en la aplicación a partir de un tamaño que fije producto, en un PR aparte con textos DE/EN/ES; (C) límite duro (no recomendado: nada lo sustenta, y cambia el alcance de edición).
-- **P3. ¿Se programa un seguimiento de rendimiento?** Si sí, qué etapa y con qué criterio de éxito (E4 no cumplió el objetivo de pico; E1/E2-E3 siguen sin probarse).
-**Sobre los 50 MiB:** el límite de 50 MiB es el límite **provisional por blob del almacén versionado** (P1-04b/c, decisión D2) y afecta a las versiones de P1-04f-3 (`too-large`); **no es el límite de edición ni de guardado de este PR** y esta propuesta no lo toma como tal. Cómo se combinan ambos límites es una decisión de P1-04f-3.
+## 4. D37: cerrada por excepción documentada para la primera entrega
+**Decisión de auditoría independiente sobre `fcef18f` (2026-11-20):** favorable al cierre de D37 **por excepción documentada**. **No se considera cumplido el presupuesto provisional** (el relativo del plan §4.3: retenida ≤ base + 1,1 ×, pico ≤ base + 1,5 ×, tiempo ≤ base + 15 %); **se acepta el rendimiento medido y el riesgo residual, sin convertir las medidas en garantías**. No se fija un tope absoluto de pico: no hay mediciones en equipos pequeños que lo sustenten.
+**Criterio de aceptación efectivo de esta entrega:** sin pérdida de datos; memoria viva (heap + buffers) ≈ 1 × sin acumulación en guardados sucesivos; equivalencia byte a byte; primer guardado idéntico a f-1. La RSS retenida (≈ 5 ×, medida tras el último guardado) y los picos de la §2 son **limitaciones conocidas**, no criterios.
+**Decisiones de producto adoptadas:**
+- **P1 — aceptada:** el coste de rendimiento de la corrección (≈ 3,4 s por guardado a 100 MiB con la interfaz ocupada ≈ 2,4 s, picos de ≈ 8-10 × en la ruta normal y hasta ≈ 18 × con el respaldo), con las limitaciones de la §3 documentadas.
+- **P2 — opción A:** informar en la documentación de las mediciones hasta 100 MiB en Chromium (200 MiB solo en Node), **sin aviso nuevo en la aplicación ni límite artificial**. No se presupone que los 50 MiB del almacén versionado (límite provisional por blob de P1-04b/c, D2) sean el límite general de edición: cómo se combinan ambos es una decisión de P1-04f-3.
+- **P3:** E1-E4 (y O2) quedan como posibles trabajos futuros; **no se inicia ninguno ahora**. El PR #95 (E4) es un experimento en borrador, detenido por no alcanzar su objetivo de pico, y queda fuera de la entrega.
+**Confirmaciones de la auditoría:** (1) aceptada la interpretación del reintento tras un `write()` fallido: doble comprobación de metadatos, protección de generaciones y `close()` incierto siempre bloqueante; (2) aceptadas las coberturas unitarias de S33b, S39, S37 y S14. Los E2E de planos S11/S22/S29 ya se ejecutaron (`ui-plans/`, y de nuevo en la regresión de `perf-o1c`).
+**Texto a mantener en la documentación de producto (P2-A):** «Probado en Chrome (Chromium) con archivos IFC de hasta 100 MiB; el guardado necesita varias veces el tamaño del archivo en memoria durante el guardado y la interfaz puede quedar ocupada unos segundos con archivos grandes. No hay garantía de memoria por encima de 100 MiB ni en equipos con poca RAM.»
 
-## 5. Comprobaciones mínimas que faltan antes de fusionar el PR #94
-(No se repite nada ya acreditado: la matriz, F01/F02, los E2E, la equivalencia de O1 y las mediciones están hechas.)
-1. **Decisión escrita de D37** (§4: P1, P2 y, si procede, P3) y su registro en la FTD.
-2. **Confirmación del auditor** sobre los dos puntos que el PR dejó pendientes: la interpretación del reintento tras un fallo de `write()` (`README.md` §9.2) y la aceptación como limitaciones de lo no ejecutado en E2E (S33b, S39, S37 y S14 solo unitarias).
-3. **Una comprobación manual con el selector real de Chrome/Edge** (abrir un IFC, editar, «Guardar», editar otro grupo, guardar de nuevo y reabrir el archivo): el único camino cuya evidencia es solo simulada. Diez minutos, no una prueba de estrés; si no se hace, debe quedar aceptada como limitación por escrito.
-4. **Actualizar la FTD** (`02-DOCS/wiki/ftd/p1-04f-1b-successive-saves.md`): las cifras de rendimiento del apartado «Resultados» son las anteriores a O1 (sustituir por las de la §2), añadir O1, el hallazgo de la relectura y el PR #95, y marcar las tareas hechas. Solo documentación.
-5. **Antes del merge, la comprobación habitual:** que la rama siga sin commits detrás de `main` (hoy 0) y la comprobación de Cloudflare Pages en verde; repetir solo las pruebas afectadas si `main` cambia.
-6. **Higiene del repositorio (regla de cierre del FTD):** el árbol local tiene una modificación de `ifcopenshell.txt` ajena a este trabajo, que no se ha tocado ni se incluye en ningún commit; hay que decidir qué hacer con ella antes de cerrar la FTD.
+## 5. Estado de las comprobaciones previas al merge del PR #94
+| # | Comprobación | Estado |
+|---|---|---|
+| 1 | Decisión escrita de D37 (P1, P2, P3) y su registro en la FTD | **Hecha** (§4 y FTD) |
+| 2 | Confirmación del auditor: reintento tras `write()` fallido y coberturas unitarias S33b/S39/S37/S14 | **Hecha** (§4) |
+| 3 | Comprobación funcional con el selector **nativo** de Chrome/Edge (abrir una copia de prueba, modificar, guardar en un archivo físico, modificar otro grupo, guardar sobre el mismo archivo, reabrir desde disco) | **No realizada.** El selector de archivos del sistema es un diálogo del sistema operativo que Playwright no puede operar; accionarlo con pulsaciones de teclado sobre un escritorio en uso, con otras aplicaciones abiertas, no es seguro, y sustituirlo por el simulador no es la comprobación pedida. Pendiente de una persona con acceso interactivo, o aceptación por escrito como limitación |
+| 4 | FTD actualizada (decisiones, excepción de D37, cifras finales de O1, apartados históricos corregidos, PR #95 fuera de la entrega) | **Hecha** |
+| 5 | Sin commits por detrás de `main` y checks del PR | **Comprobado** (ver el estado efectivo en la entrega): 0 detrás de `origin/main`, `MERGEABLE`, `CLEAN`, única comprobación (Cloudflare Pages) en verde |
+| 6 | Modificación local de `ifcopenshell.txt`, ajena a este trabajo | Sin tocar y fuera de todo commit; hay que decidir qué hacer con ella antes de cerrar la FTD |
+**Estado:** la fusión del PR #94 **no está autorizada todavía**; queda la autorización final tras la comprobación 3 o su aceptación por escrito.
