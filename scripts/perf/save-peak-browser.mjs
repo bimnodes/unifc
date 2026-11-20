@@ -75,6 +75,57 @@ const installFakes = () => {
   window.showOpenFilePicker = async () => [make('opened.ifc')]
 }
 
+// O1e (full cycle): --post-ms N keeps sampling for N ms after the write is confirmed, WITHOUT forcing a GC, and records what the page does in that time. The window is a FIXED
+// length, not the end of React's render (that cannot be told from outside without touching src/): it is declared as a window, never as an exact render measurement.
+// Passive probes injected into the page (they change nothing of the product): long tasks of the main thread (`PerformanceObserver`) and the number of `beforeunload` listeners
+// the app has registered (the app registers one while it has unsaved work and removes it when the written bytes are adopted and nothing else is pending).
+const postMs = Number(option('--post-ms', '0'))
+// ATTRIBUTION EXPERIMENT (never used for the benchmark numbers): --gc-at-commit forces a garbage collection in the page at the very instant close() runs, before the app adopts
+// the bytes and re-reads them. What the post-close phase peaks at afterwards is then what adoption + the readers allocate on top of what is really alive, without the
+// compose phase's garbage. It changes timings (the collection takes time): compare memory only, and only against a run without it.
+const gcAtCommit = args.includes('--gc-at-commit')
+const installProbes = gcAtCommit => {
+  // The fake disk logs 'committed' when close() runs; timestamp it IN THE PAGE: Playwright only notices it once the main thread is free again, which is later whenever the app
+  // keeps the main thread busy right after the write (adoption, readers), and would mix that work into the «write» phase
+  window.__logT = []
+  const log = window.__log
+  const pushed = log.push.bind(log)
+  log.push = (...lines) => {
+    for (const line of lines) window.__logT.push([Date.now(), line])
+    const result = pushed(...lines)
+    if (gcAtCommit && lines.includes('committed') && typeof window.gc === 'function') window.gc()
+    return result
+  }
+  window.__long = []
+  try {
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) window.__long.push([performance.timeOrigin + entry.startTime, entry.duration])
+    }).observe({ entryTypes: ['longtask'] })
+  } catch {
+    // longtask not supported: the report says so
+  }
+  window.__bu = 0
+  window.__buLog = []
+  const add = window.addEventListener.bind(window)
+  const remove = window.removeEventListener.bind(window)
+  const registered = new Set()
+  window.addEventListener = (type, listener, options) => {
+    if (type === 'beforeunload' && !registered.has(listener)) {
+      registered.add(listener)
+      window.__bu = registered.size
+      window.__buLog.push([Date.now(), window.__bu])
+    }
+    return add(type, listener, options)
+  }
+  window.removeEventListener = (type, listener, options) => {
+    if (type === 'beforeunload' && registered.delete(listener)) {
+      window.__bu = registered.size
+      window.__buLog.push([Date.now(), window.__bu])
+    }
+    return remove(type, listener, options)
+  }
+}
+
 const file = join(os.tmpdir(), `unifc-peak-browser-${process.pid}-${mb}.ifc`)
 await bigIfc(file, mb, 200)
 // O1: --scenario plain|existing-regular|existing-shared (see o1-scenarios.mjs; 'semicolon' needs the setup panel and is Node-only): the file the page opens
@@ -87,8 +138,15 @@ const version = browser.version()
 const context = await browser.newContext({ viewport: { width: 1400, height: 850 }, acceptDownloads: true })
 await context.addInitScript(language => localStorage.setItem('unifc.language', language), lang)
 await context.addInitScript(installFakes)
+if (postMs > 0) await context.addInitScript(installProbes, gcAtCommit)
 const page = await context.newPage()
 const errors = []
+let navigations = 0
+let crashes = 0
+page.on('framenavigated', frame => {
+  if (frame === page.mainFrame()) navigations++
+})
+page.on('crash', () => crashes++)
 page.on('pageerror', error => errors.push(String(error).slice(0, 200)))
 if (process.env.PEAK_DEBUG) page.on('console', item => console.error(`[page ${item.type()}] ${item.text().slice(0, 300)}`))
 page.on('crash', () => console.error('[page CRASHED]'))
@@ -185,17 +243,71 @@ try {
     const rssStart = rssNow()
     const heapStart = await jsHeapMiB()
     const before = await page.evaluate(() => window.__log.filter(line => line === 'committed').length)
+    const buBefore = postMs > 0 ? await page.evaluate(() => window.__bu) : 0
+    const navigationsBefore = navigations
     const from = Date.now()
     await saveButton.click()
     await page.waitForFunction(count => window.__log.filter(line => line === 'committed').length > count, before, { timeout: 600000 })
     const to = Date.now()
-    await sleep(200)
+    let commitAt = to
+    if (postMs > 0) {
+      commitAt = await page.evaluate(count => window.__logT.filter(([, line]) => line === 'committed')[count]?.[0] ?? null, before)
+      if (commitAt === null) throw new Error('no commit timestamp in the page')
+      await sleep(Math.max(0, commitAt + postMs - Date.now()))
+    } else await sleep(200)
     const during = window_(from - 20, to + 200)
     const peak = Math.max(...during, rssStart)
     const heapEnd = await jsHeapMiB()
+    // Full cycle: three phases of the SAME run (never summed from different runs): click → confirmation, confirmation → +postMs (no GC), and both together
+    let cycle
+    if (postMs > 0) {
+      const writePhase = window_(from - 20, commitAt)
+      const postPhase = window_(commitAt, commitAt + postMs)
+      const writePeak = Math.max(...writePhase, rssStart)
+      const postPeak = postPhase.length > 0 ? Math.max(...postPhase) : rssStart
+      const probes = await page.evaluate(([start, end]) => ({ long: (window.__long ?? []).filter(([at, dur]) => at + dur >= start && at <= end), bu: window.__bu, buLog: (window.__buLog ?? []).filter(([at]) => at >= start), notices: document.querySelectorAll('[data-testid="save-notice"]').length }), [from, commitAt + postMs])
+      const latency = await page.evaluate(async () => {
+        const t = performance.now()
+        await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+        return performance.now() - t
+      })
+      const lastLong = probes.long.length > 0 ? Math.max(...probes.long.map(([at, dur]) => at + dur)) : null
+      const adoptedAt = probes.buLog.find(([, count]) => count === 0)?.[0] ?? null
+      cycle = {
+        postWindowMs: postMs,
+        windowKind: 'fixed window after the confirmation instant taken IN THE PAGE (close() of the fake disk); not the end of the React render',
+        msClickToCommitInPage: commitAt - from,
+        msCommitToPlaywrightNoticed: to - commitAt,
+        writePhasePeakRssMiB: round(writePeak),
+        writePhasePeakExtraMiB: round(writePeak - rssStart),
+        postPhasePeakRssMiB: round(postPeak),
+        postPhasePeakExtraOverStartMiB: round(postPeak - rssStart),
+        jointPeakRssMiB: round(Math.max(writePeak, postPeak)),
+        jointPeakExtraMiB: round(Math.max(writePeak, postPeak) - rssStart),
+        postPeakAbovePhaseOfWrite: postPeak > writePeak,
+        rssAtEndOfWindowMiB: round(rssNow()),
+        postSamples: postPhase.length,
+        msClickToConfirmation: commitAt - from,
+        msClickToLastLongTask: lastLong === null ? null : Math.round(lastLong - from),
+        msCommitToLastLongTaskEnd: lastLong === null ? null : Math.round(lastLong - commitAt),
+        // A long task that was already running when close() ran counts for the part after it: the app finishes its save (adoption, re-reading) in the same task
+        longTasksAfterConfirmation: probes.long.filter(([at, dur]) => at + dur > commitAt).length,
+        longTaskBusyMsAfterConfirmation: Math.round(probes.long.filter(([at, dur]) => at + dur > commitAt).reduce((sum, [at, dur]) => sum + (at + dur - Math.max(at, commitAt)), 0)),
+        longestTaskAfterConfirmationMs: Math.round(Math.max(0, ...probes.long.filter(([at, dur]) => at + dur > commitAt).map(([at, dur]) => at + dur - Math.max(at, commitAt)))),
+        msClickToBytesAdopted: adoptedAt === null ? null : adoptedAt - from,
+        msCommitToBytesAdopted: adoptedAt === null ? null : adoptedAt - commitAt,
+        beforeunloadListenersBefore: buBefore,
+        beforeunloadListenersAfter: probes.bu,
+        saveNotices: probes.notices,
+        animationFrameLatencyAfterMs: Math.round(latency),
+        saveButtonEnabled: await saveButton.isEnabled(),
+        navigationsDuringSave: navigations - navigationsBefore,
+      }
+    }
     const written = await page.evaluate(() => [...window.__files.values()].map(entry => entry.blob.size).reduce((a, b) => Math.max(a, b), 0))
     await settle()
     report.push({
+      ...(cycle ? { cycle } : {}),
       save: i + 1,
       msClickToCommit: to - from,
       samplesInWindow: during.length,
@@ -212,7 +324,8 @@ try {
   }
   sampler.kill()
   await execKill(sampler.pid)
-  const result = { label, scenario, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, samplerSamples: samples.length, errors, saves: report }
+  const pidAtEnd = (await browserCdp.send('SystemInfo.getProcessInfo')).processInfo.filter(item => item.type === 'renderer').sort((a, b) => b.cpuTime - a.cpuTime)[0]?.id
+  const result = { label, scenario, gcAtCommit, url, browser: `Chromium ${version}`, headless: true, requestedMiB: mb, openedMiB: round(openedBytes / MiB, 1), openMs, baseline, rendererPid: pid, rendererPidAtEnd: pidAtEnd, navigations, crashes, longTaskApi: postMs > 0 ? await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('longtask')) : null, samplerSamples: samples.length, errors, saves: report }
   if (out) {
     await mkdir(dirname(out), { recursive: true })
     await writeFile(out, `${JSON.stringify(result, null, 2)}\n`)

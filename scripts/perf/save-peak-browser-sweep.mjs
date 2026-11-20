@@ -22,7 +22,7 @@ sizes: for (const mb of sizes) {
       const file = join(out, `browser-${mb}-${label}-${rep}.json`)
       const t0 = Date.now()
       try {
-        await run(process.execPath, ['scripts/perf/save-peak-browser.mjs', '--url', url, '--label', label, '--mb', String(mb), '--saves', saves, '--free-ram-fraction', fraction, '--scenario', option('--scenario', 'plain'), '--out', file], { maxBuffer: 1 << 26, timeout: 1500000 })
+        await run(process.execPath, ['scripts/perf/save-peak-browser.mjs', '--url', url, '--label', label, '--mb', String(mb), '--saves', saves, '--free-ram-fraction', fraction, '--scenario', option('--scenario', 'plain'), '--post-ms', option('--post-ms', '0'), ...(args.includes('--gc-at-commit') ? ['--gc-at-commit'] : []), '--out', file], { maxBuffer: 1 << 26, timeout: 1500000 })
         console.log(`${mb} MiB ${label} rep ${rep} ok in ${Math.round((Date.now() - t0) / 1000)} s`)
       } catch (error) {
         console.log(`${mb} MiB ${label} rep ${rep} FAILED: ${String(error.message).split('\n').slice(0, 3).join(' | ').slice(0, 300)}; larger sizes not attempted`)
