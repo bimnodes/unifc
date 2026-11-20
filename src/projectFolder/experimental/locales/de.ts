@@ -11,6 +11,8 @@ export const de: Record<string, string> = {
   'folderStore.phase.registryNotDurable': 'Dieser Browser erlaubt es nicht, die Ordnerverknüpfung zu behalten (privater Modus oder gesperrter Speicher). Das Speichern im experimentellen Ordner ist abgeschaltet. Verwenden Sie IFC speichern.',
   'folderStore.phase.idle': 'Wählen Sie den Ordner dieses Projekts, um darin Versionen der IFC-Datei abzulegen.',
   'folderStore.phase.working': 'Wird bearbeitet…',
+  'folderStore.phase.permissionStalled': 'Die Berechtigungsabfrage des Browsers antwortet nicht. Es ist nichts über die Berechtigung bekannt und es wird nichts gespeichert. Sie können neu verbinden oder einen anderen Ordner wählen.',
+  'folderStore.phase.permissionAsking': 'Der Browser wird um die Berechtigung gebeten. Wenn er nicht antwortet, können Sie einen anderen Ordner wählen.',
   'folderStore.phase.needsPermission': 'Der Browser fragt erneut nach der Berechtigung für den Ordner.',
   'folderStore.phase.denied': 'Die Berechtigung für den Ordner wurde verweigert.',
   'folderStore.phase.unavailable': 'Der Ordner ist nicht verfügbar (verschoben, gelöscht oder getrennt).',

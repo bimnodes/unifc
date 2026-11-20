@@ -11,6 +11,8 @@ export const es: Record<string, string> = {
   'folderStore.phase.registryNotDurable': 'Este navegador no permite conservar el vínculo de la carpeta (modo privado o almacenamiento bloqueado). El guardado en la carpeta experimental está desactivado. Use Guardar IFC.',
   'folderStore.phase.idle': 'Elija la carpeta de este proyecto para guardar en ella versiones del archivo IFC.',
   'folderStore.phase.working': 'Trabajando…',
+  'folderStore.phase.permissionStalled': 'La consulta de permisos del navegador no responde. No se sabe nada del permiso y no se guardará nada. Puede reconectar o elegir otra carpeta.',
+  'folderStore.phase.permissionAsking': 'Esperando la respuesta del navegador a la petición de permiso. Si no responde, puede elegir otra carpeta.',
   'folderStore.phase.needsPermission': 'El navegador vuelve a pedir permiso para la carpeta.',
   'folderStore.phase.denied': 'Se rechazó el permiso para la carpeta.',
   'folderStore.phase.unavailable': 'La carpeta no está disponible (movida, borrada o desmontada).',

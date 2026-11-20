@@ -17,6 +17,11 @@ import type { Snapshot, VersionSource } from '../../projectSetup/versionSource.t
 
 export const MAX_VERSION_BYTES = DEFAULT_MAX_BLOB_BYTES
 
+// I-2: how long the card waits for the browser's permission query (`open`) or request (`reconnect`) before it SAYS it does not answer. The time only changes what is shown: it never turns
+// into a permission, a verification or a result.
+export const STALL_OPEN_MS = 8000
+export const STALL_ASK_MS = 20000
+
 // The binding the controller holds in force for a project. NOT a unique identifier of a folder (physical copies can share `instanceId`): only «the one this browser had».
 export interface EffectiveBinding {
   projectId: string
@@ -101,9 +106,12 @@ export interface Entry {
   confirmingNew: boolean
   // A local, read-only check (open + diagnose) is running
   checking: boolean
+  // I-2: `stalled` — the browser did not answer the permission query/request in time (nothing is known about the permission; saving is not offered); `asking` — «Reconectar» was pressed after that
+  // and the request is waiting for the browser
+  recovery: 'stalled' | 'asking' | null
 }
 
-const EMPTY: Entry = { sessionId: '', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false }
+const EMPTY: Entry = { sessionId: '', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false, recovery: null }
 
 export interface Durability {
   // null: the probe has not answered yet
@@ -185,6 +193,9 @@ export interface VersionsOptions {
   // Tests: a slower hash, a fixed attempt id
   hash?: (bytes: Uint8Array) => Promise<string>
   newAttemptId?: () => string
+  // Tests: the clock of the «the browser does not answer» notice (returns what cancels it)
+  schedule?: (run: () => void, ms: number) => () => void
+  stallMs?: { open: number; ask: number }
 }
 
 export interface VersionedFolder {
@@ -221,6 +232,13 @@ export interface Versions {
 export function createVersions(options: VersionsOptions): Versions {
   const { binding, store } = options
   const hash = options.hash ?? sha256
+  const schedule =
+    options.schedule ??
+    ((run: () => void, ms: number) => {
+      const timer = setTimeout(run, ms)
+      return () => clearTimeout(timer)
+    })
+  const stallMs = options.stallMs ?? { open: STALL_OPEN_MS, ask: STALL_ASK_MS }
   let counter = 0
   const newAttemptId = options.newAttemptId ?? (() => `attempt-${++counter}`)
   const entries = new Map<string, Entry>()
@@ -234,6 +252,16 @@ export function createVersions(options: VersionsOptions): Versions {
   let probing = false
   // Mounted (session, project) pairs whose registered binding was already looked for in this page (see `recover`)
   const recovered = new Set<string>()
+  // I-2: the permission query (`open`) or request (`reconnect`) this module started for a project and that has not answered yet. The browser gives no way to cancel it: «released»
+  // means the controller was freed through its public API (`switchProject`) and the module no longer treats the promise as the project's operation. Whatever such a promise
+  // answers later is forced `stale`, so it can show nothing, clear nothing and start nothing.
+  interface Waiting {
+    id: number
+    kind: 'open' | 'reconnect'
+    cancels: Set<() => void>
+  }
+  const waiting = new Map<string, Waiting>()
+  let operations = 0
 
   const notify = () => {
     tick++
@@ -311,13 +339,71 @@ export function createVersions(options: VersionsOptions): Versions {
     if (source.projectId === '' || !validProjectId(source.projectId)) return
     const key = `${source.sessionId}\u0000${source.projectId}`
     if (recovered.has(key)) return
-    if (binding.getState(source.projectId).phase !== 'idle') return
+    const phase = binding.getState(source.projectId).phase
+    if (phase !== 'idle') {
+      // Another session of this project found the earlier `open` still waiting for the browser: this session watches the same wait, it starts nothing
+      const earlier = waiting.get(source.projectId)
+      if (phase === 'working' && earlier?.kind === 'open') {
+        recovered.add(key)
+        armStall(source.projectId, source.sessionId, earlier)
+      }
+      return
+    }
     recovered.add(key)
     try {
-      await binding.open(source.projectId)
+      await watch(source, 'open', () => binding.open(source.projectId))
     } catch (error) {
       console.error('Could not look for the linked folder:', error)
     }
+  }
+
+  // ---- I-2: a permission query that never answers ----
+
+  // After `ms` without an answer the card says so. It decides NOTHING: the permission stays unknown (not granted, not denied, not connected) and nothing is written.
+  function armStall(projectId: string, sessionId: string, wait: Waiting): void {
+    const cancel = schedule(
+      () => {
+        if (waiting.get(projectId) !== wait || !isCurrent({ sessionId, projectId })) return
+        write(projectId, sessionId, { recovery: 'stalled' })
+      },
+      wait.kind === 'open' ? stallMs.open : stallMs.ask
+    )
+    wait.cancels.add(cancel)
+  }
+  // Starts the controller call and watches it. `run` is called HERE, synchronously (the user's gesture reaches `requestPermission`).
+  function watch(source: Pick<VersionSource, 'sessionId' | 'projectId'>, kind: Waiting['kind'], run: () => Promise<OpResult>): Promise<OpResult> {
+    const wait: Waiting = { id: ++operations, kind, cancels: new Set() }
+    waiting.set(source.projectId, wait)
+    armStall(source.projectId, source.sessionId, wait)
+    return run()
+      .then(result => (waiting.get(source.projectId) === wait ? result : { ...result, stale: true }))
+      .finally(() => {
+        for (const cancel of wait.cancels) cancel()
+        wait.cancels.clear()
+        // Only the operation that still owns the project clears the notice: a released one (or one that was replaced) changes nothing
+        if (waiting.get(source.projectId) !== wait) return
+        waiting.delete(source.projectId)
+        const entry = entries.get(keyOf(source.projectId))
+        if (entry?.recovery) write(source.projectId, entry.sessionId, { recovery: null })
+      })
+  }
+  // Frees the controller of the wait that did not answer, through its PUBLIC API only (`switchProject` away and back: the project's epoch changes, so every late answer of the old
+  // operation is `stale`, and its `busy` mark is cleared). It never waits for the promise that does not settle. Refused while a save or a check of this module is running: a write
+  // that may have started is never cancelled nor declared failed (`switchProject` aborts every in-flight token).
+  function release(source: VersionSource): boolean {
+    const entry = read(source.projectId, source.sessionId)
+    if (entry.checking || entry.attempt?.state === 'running') return false
+    const wait = waiting.get(source.projectId)
+    if (wait) {
+      waiting.delete(source.projectId)
+      for (const cancel of wait.cancels) cancel()
+      wait.cancels.clear()
+    }
+    binding.switchProject(null)
+    controllerProject = null
+    binding.switchProject(source.projectId)
+    controllerProject = source.projectId
+    return true
   }
   const isCurrent = (source: Pick<VersionSource, 'sessionId' | 'projectId'>) => current !== null && current.sessionId === source.sessionId && current.projectId === source.projectId
   const recordOf = (projectId: string) => binding.inspect(projectId).record
@@ -342,6 +428,32 @@ export function createVersions(options: VersionsOptions): Versions {
     if (result.ok) write(source.projectId, source.sessionId, { notice: success ? { key: success, tone: 'ok' } : null, plan: null })
     else write(source.projectId, source.sessionId, { notice: noticeOfFailure(result), plan: null })
     return result
+  }
+
+  // «Reconectar» and «Elegir otra carpeta» are the two ways out of a permission wait that did not answer. Each frees the controller first (synchronously, in the same click) and then calls
+  // `requestPermission` / the folder dialog, so the gesture is still the person's.
+  function reconnect(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    if (read(source.projectId, source.sessionId).recovery !== null) {
+      if (!release(source)) return refuse(source, 'busy')
+      write(source.projectId, source.sessionId, { recovery: 'asking', notice: null })
+    }
+    return watch(source, 'reconnect', () => binding.reconnect(source.projectId)).then(result => show(source, result))
+  }
+  function choose(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    if (read(source.projectId, source.sessionId).recovery !== null) {
+      if (!release(source)) return refuse(source, 'busy')
+      write(source.projectId, source.sessionId, { recovery: null, notice: null })
+    }
+    return binding.choose(source.projectId).then(result => show(source, result))
+  }
+  function check(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    return watch(source, 'open', () => binding.open(source.projectId)).then(result => show(source, result, 'checked'))
   }
 
   function simple(run: (projectId: string) => Promise<OpResult>, success?: NoticeKey) {
@@ -449,6 +561,8 @@ export function createVersions(options: VersionsOptions): Versions {
   const startable = (source: VersionSource, allowAttempt: boolean): NoticeKey | null => {
     const blocked = gate(source)
     if (blocked) return blocked
+    // I-2: nothing is saved while the browser has not answered the permission
+    if (read(source.projectId, source.sessionId).recovery !== null) return 'notReady'
     const state: FolderState = binding.getState(source.projectId)
     if (state.phase === 'working') return 'busy'
     if (state.phase !== 'connected' && state.phase !== 'advanced-by-other') return 'notReady'
@@ -608,9 +722,9 @@ export function createVersions(options: VersionsOptions): Versions {
     durability: () => durability,
     activate,
     isCurrent,
-    choose: simple(projectId => binding.choose(projectId)),
-    reconnect: simple(projectId => binding.reconnect(projectId)),
-    check: simple(projectId => binding.open(projectId), 'checked'),
+    choose,
+    reconnect,
+    check,
     adopt: simple(projectId => binding.confirmAdoption(projectId, { confirmed: true }), 'adopted'),
     planMigration,
     confirmMigration,

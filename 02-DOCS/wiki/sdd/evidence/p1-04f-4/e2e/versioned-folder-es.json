@@ -7,77 +7,77 @@
       "covers": "F03 F14",
       "title": "a saved version holds EXACTLY the bytes «Download IFC» delivers for the same editor state; the traditional save is untouched",
       "status": "PASS",
-      "seconds": 3.3
+      "seconds": 2.7
     },
     {
       "id": "S02",
       "covers": "F07",
       "title": "permissions: nothing asks by itself, «Reconectar» keeps the gesture, «denied» is not asked again, a permission revoked before writing writes nothing",
       "status": "PASS",
-      "seconds": 3.4
+      "seconds": 4
     },
     {
       "id": "S03",
       "covers": "F08 F16",
       "title": "migration: a format 1 folder shows the plan and writes NOTHING until the plan is confirmed",
       "status": "PASS",
-      "seconds": 3.1
+      "seconds": 2.8
     },
     {
       "id": "S04",
       "covers": "F08 F19",
       "title": "adoption: another physical copy of the project needs an explicit «adopt»; nothing is written before, and the baseline of the other folder is not carried over",
       "status": "PASS",
-      "seconds": 2.9
+      "seconds": 2.8
     },
     {
       "id": "S05",
       "covers": "F09",
       "title": "«advanced-by-other»: a version written by someone else needs an explicit confirmation; if HEAD moves again the confirmation is void and nothing is written",
       "status": "PASS",
-      "seconds": 3.5
+      "seconds": 3.1
     },
     {
       "id": "S06",
       "covers": "F10 F20",
       "title": "`unknown`: the access is cut right after HEAD is written — never a success; the check finds the version published and saves nothing more",
       "status": "PASS",
-      "seconds": 3.2
+      "seconds": 3.3
     },
     {
       "id": "S07",
       "covers": "F10 F20",
       "title": "H1 — a LATER save interrupted before HEAD, bytes still in the tab: the check PROVES the pending commit is its own and offers «finish with the same data»; no new composition, no «not published» by assumption",
       "status": "PASS",
-      "seconds": 4.9
+      "seconds": 4.3
     },
     {
       "id": "S07b",
       "covers": "F10 F20",
       "title": "H1 — the FIRST save interrupted before HEAD, bytes still in the tab: the same safe way out",
       "status": "PASS",
-      "seconds": 2.8
+      "seconds": 2.9
     },
     {
       "id": "S07c",
       "covers": "F20",
       "title": "control of the controller — it finishes the interrupted first commit when it receives the SAME bytes (what «finish with the same data» relies on)",
       "status": "PASS",
-      "seconds": 3.1
+      "seconds": 2.6
     },
     {
       "id": "S08",
       "covers": "F18 F20 F22",
       "title": "a tab closed in the middle of a save: on reopening the state is TRUE — a published version is not taken for lost, an unpublished one is not taken for saved",
       "status": "PASS",
-      "seconds": 132.3
+      "seconds": 131.8
     },
     {
       "id": "S11",
       "covers": "F07 F21c",
       "title": "M-F3 — reopening a project that already has a linked folder: the card recovers the link BY ITSELF; with permission «prompt» it shows «Reconectar» and asks only on the click (simulated reopening; NOT a real browser restart)",
       "status": "PASS",
-      "seconds": 9.2
+      "seconds": 8.9
     },
     {
       "id": "S11b",
@@ -85,6 +85,13 @@
       "title": "M-F3 — a project with no registered link keeps the initial state",
       "status": "PASS",
       "seconds": 3
+    },
+    {
+      "id": "S12",
+      "covers": "I-2",
+      "title": "I-2 — the browser never answers the permission query: the card says so, saves nothing, and both ways out work (simulated hanging promises; NOT the real Chrome)",
+      "status": "PASS",
+      "seconds": 22
     },
     {
       "id": "S09",
@@ -98,7 +105,7 @@
       "covers": "F13 F22",
       "title": "the card keeps its state when the section changes (run once per language: --lang de|en|es)",
       "status": "PASS",
-      "seconds": 3.6
+      "seconds": 4.1
     }
   ]
 }

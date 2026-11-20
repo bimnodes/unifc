@@ -11,6 +11,8 @@ export const en: Record<string, string> = {
   'folderStore.phase.registryNotDurable': 'This browser does not allow keeping the folder link (private mode or blocked storage). Saving to the experimental folder is switched off. Use Save IFC.',
   'folderStore.phase.idle': 'Choose the folder of this project to keep versions of the IFC file in it.',
   'folderStore.phase.working': 'Working…',
+  'folderStore.phase.permissionStalled': 'The permission check of the browser is not answering. Nothing is known about the permission and nothing will be saved. You can reconnect or choose another folder.',
+  'folderStore.phase.permissionAsking': 'Waiting for the browser to answer the permission request. If it does not answer, you can choose another folder.',
   'folderStore.phase.needsPermission': 'The browser asks for permission to the folder again.',
   'folderStore.phase.denied': 'The permission to the folder was refused.',
   'folderStore.phase.unavailable': 'The folder is not available (moved, deleted or unmounted).',

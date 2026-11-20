@@ -34,6 +34,9 @@ Un guardado interrumpido tras escribir el commit y antes de publicar HEAD dejaba
 ## I-1 — incidencia de la sesión manual (M-F3)
 Al reabrir un proyecto ya vinculado la tarjeta mostraba `idle` porque nada llamaba a `binding.open()` al montar. Corregido solo en `versions.ts` (zona experimental) con regresión de integración y E2E; sin tocar `folderBinding.ts`, el almacén ni los escritores. Las pruebas previas lo ocultaban (llamaban a `open` a mano o volvían a elegir carpeta). Detalle y límites en `evidence/p1-04f-4/README.md`: la reapertura automática es simulada y **M-F3 debe repetirse en Chrome**.
 
+## I-2 — `queryPermission` no responde en Chrome real (M-F3 repetida)
+Tras I-1, en Chrome real `binding.open()` se quedaba en `dir.queryPermission({mode:'readwrite'})` del handle persistido, que no responde (3 comprobaciones manuales). La causa interna de Chrome es desconocida. Salida segura solo en la zona experimental: tras un plazo (solo visual) la tarjeta dice que el navegador no responde, no permite guardar y ofrece «Reconectar» y «Elegir otra carpeta»; cada uno libera el controlador con su API pública (`switchProject`) antes de actuar y conserva el gesto; las respuestas tardías quedan `stale`. Pruebas de integración y E2E S12 con promesas que nunca se resuelven (simulado). **M-F3 debe repetirse en Chrome real.** Hallazgo sin corregir: `verify` no comprueba `alive` al asignar `entry.record`/`entry.decision` (requiere autorización para tocar `folderBinding.ts`). Detalle en `evidence/p1-04f-4/README.md`.
+
 ## Non-Goals
 Benchmarks, pruebas de estrés, lista de versiones/restaurar (E4), concurrencia real entre navegadores, activar la función en producción.
 

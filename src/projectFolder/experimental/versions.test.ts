@@ -67,7 +67,7 @@ interface World {
 }
 
 let counter = 0
-function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; store?: BindingStore; flag?: { durable: boolean }; hash?: (bytes: Uint8Array) => Promise<string>; instance?: string } = {}): World {
+function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; store?: BindingStore; flag?: { durable: boolean }; hash?: (bytes: Uint8Array) => Promise<string>; instance?: string; schedule?: (run: () => void, ms: number) => () => void } = {}): World {
   const faults = options.faults ?? {}
   const root = options.root ?? new FakeDir('elegida', faults)
   const controls: Controls = { log: [] }
@@ -87,7 +87,7 @@ function world(options: { root?: FakeDir; faults?: Faults; clientId?: string; st
   const w = { root, faults, controls, flag, store, saves: 0, picks: 0, opens: 0, clientId } as World
   // The controller as the module sees it, counting the calls to `save`
   w.binding = { ...real, save: (projectId: string, data: Uint8Array) => (w.saves++, real.save(projectId, data)), open: (projectId: string) => (w.opens++, real.open(projectId)) } as FolderBinding
-  w.versions = createVersions({ binding: w.binding, store, hash: options.hash })
+  w.versions = createVersions({ binding: w.binding, store, hash: options.hash, schedule: options.schedule })
   return w
 }
 
@@ -976,14 +976,14 @@ test('F21 (c) · con el registro disponible tras recargar, el vínculo se recupe
 // and QUERIES the permission — and must never open the folder dialog nor ask for permission outside a click. The «reload» here is a new controller over the same folder and registry,
 // as in F21 (c): it is NOT the native picker nor a real browser restart (that is M-F3 in Chrome, by a person).
 
-async function reloaded(permission: 'granted' | 'prompt', options: { gesture?: boolean } = {}) {
+async function reloaded(permission: 'granted' | 'prompt', options: { gesture?: boolean; schedule?: (run: () => void, ms: number) => () => void } = {}) {
   const first = await linked()
   await first.w.versions.saveVersion(first.e.source)
   const dir = first.w.root.children.get('unifc') as FakeDir
   dir.setPermission(permission, 'granted')
   if (options.gesture) dir.requiresGesture = true
   dir.permissionCalls.length = 0
-  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag })
+  const w = world({ root: first.w.root, faults: first.w.faults, store: first.w.store, flag: first.w.flag, schedule: options.schedule })
   const e = editor()
   return { first, dir, w, e }
 }
@@ -1082,10 +1082,244 @@ test('M-F3 · con el registro no duradero (IndexedDB caído) no se llama al cont
   assert.equal(view(w, e).view.phase, 'registry-not-durable')
 })
 
+// ---- I-2 (real incident): the browser never answers the permission query ------------------------------------------------------------------------------
+// In Chrome, after a restart, `queryPermission` on the persisted handle may never settle. The card then says so (it decides nothing), saves nothing, and offers «Reconectar» and «Elegir otra carpeta»,
+// each of which frees the controller through its public API before it acts. The promise that never settles is simulated here; WHY Chrome does it is not known and is not claimed.
+
+// A clock the test fires by hand: the time only changes what is shown
+function clock() {
+  const jobs = new Set<{ run: () => void; ms: number }>()
+  return {
+    schedule: (run: () => void, ms: number) => {
+      const job = { run, ms }
+      jobs.add(job)
+      return () => void jobs.delete(job)
+    },
+    fire() {
+      for (const job of [...jobs]) {
+        jobs.delete(job)
+        job.run()
+      }
+    },
+    pending: () => jobs.size,
+  }
+}
+// A permission call that stays pending until the test answers it (its `resolve` is what a late answer of the browser would be)
+function hold(dir: FakeDir, which: 'query' | 'request') {
+  const answers: ((state: PermissionState) => void)[] = []
+  const call = () => {
+    if (which === 'request') dir.permissionCalls.push(userActivation.active ? 'request' : 'request-without-gesture')
+    return new Promise<PermissionState>(resolve => answers.push(resolve))
+  }
+  if (which === 'query') dir.queryPermission = call
+  else dir.requestPermission = call
+  return {
+    answers,
+    answer: (state: PermissionState, index = 0) => answers[index](state),
+    restore: () => void delete (dir as unknown as Record<string, unknown>)[which === 'query' ? 'queryPermission' : 'requestPermission'],
+  }
+}
+const click = <T>(run: () => T): T => {
+  userActivation.active = true
+  try {
+    return run()
+  } finally {
+    userActivation.active = false
+  }
+}
+async function stalledOpen(options: { query?: boolean } = {}) {
+  const time = clock()
+  const made = await reloaded('granted', { gesture: true, schedule: time.schedule })
+  const query = hold(made.dir, 'query')
+  made.w.versions.activate(made.e.source)
+  await flush()
+  return { ...made, time, query }
+}
+
+test('I-2 · si `open` no recibe respuesta del navegador, tras el plazo la tarjeta lo dice, no decide nada y no ofrece guardar; antes del plazo sigue «trabajando»', async () => {
+  const { w, e, time, dir } = await stalledOpen()
+  assert.equal(view(w, e).view.phase, 'working', 'before the deadline: still working')
+  assert.equal(w.binding.getState(PROJECT).phase, 'working')
+  time.fire()
+  const shown = view(w, e)
+  assert.equal(shown.view.phase, 'permission-stalled')
+  assert.equal(shown.view.message.key, 'folderStore.phase.permissionStalled')
+  assert.deepEqual(enabled(w, e), ['reconnect', 'chooseOther'])
+  assert.equal(shown.entry.notice, null, 'no result was invented')
+  assert.equal(w.binding.getState(PROJECT).phase, 'working', 'the controller was not told anything: not granted, not denied, not connected')
+  assert.equal(w.binding.getState(PROJECT).head, null, 'no HEAD was verified')
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), [], 'nothing was requested')
+  // saving is not offered and is refused
+  assert.equal(buttons(w, e).some(id => id === 'saveVersion' || id === 'saveNew' || id === 'retrySame' || id === 'finishSame'), false)
+  assert.equal(w.versions.saveVersion(e.source), null)
+  assert.equal(noticeOf(w, e), 'notReady')
+  assert.equal(w.saves, 0)
+})
+
+test('I-2 · «Reconectar» tras el bloqueo: libera el controlador, pide el permiso DENTRO del clic, verifica manifiesto, cadena y HEAD y solo entonces permite guardar', async () => {
+  const { w, e, time, dir, query } = await stalledOpen()
+  time.fire()
+  dir.setPermission('prompt', 'granted')
+  let switched = 0
+  const real = w.binding.switchProject
+  w.binding.switchProject = (id: string | null) => (switched++, real(id))
+  const pending = click(() => w.versions.reconnect(e.source))
+  // synchronous: the request was made inside the click, before any await
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), ['request'])
+  assert.equal(switched, 2, 'freed through the public API only: away and back')
+  assert.equal(view(w, e).view.phase, 'permission-asking')
+  assert.equal((await pending)?.ok, true)
+  assert.equal(w.binding.getState(PROJECT).phase, 'connected')
+  assert.equal(w.binding.getState(PROJECT).head?.generation, 1, 'HEAD verified by the controller')
+  assert.equal(view(w, e).entry.recovery, null)
+  assert.equal(view(w, e).view.phase, 'connected')
+  assert.equal(enabled(w, e).includes('saveVersion'), true, 'saving is offered only after the verification')
+  // the query that never answered answers now, with the opposite result: nothing moves
+  const before = JSON.stringify({ state: w.binding.getState(PROJECT), entry: view(w, e).entry.notice, record: w.binding.inspect(PROJECT).record?.instanceId })
+  query.answer('denied')
+  await flush()
+  assert.equal(JSON.stringify({ state: w.binding.getState(PROJECT), entry: view(w, e).entry.notice, record: w.binding.inspect(PROJECT).record?.instanceId }), before, 'a late answer changes nothing')
+  assert.equal(w.saves, 0)
+})
+
+test('I-2 · una respuesta tardía de `open` (concedida) después de liberar no cambia el estado de la operación nueva ni escribe nada', async () => {
+  const { w, e, time, dir, query } = await stalledOpen()
+  time.fire()
+  dir.setPermission('prompt', 'granted')
+  const request = hold(dir, 'request')
+  const pending = click(() => w.versions.reconnect(e.source))
+  assert.equal(view(w, e).view.phase, 'permission-asking')
+  const record = w.binding.inspect(PROJECT).record
+  // the OLD query answers «granted» while the new request is still waiting: the old open goes on reading, and shows nothing
+  query.answer('granted')
+  await flush()
+  assert.equal(w.binding.getState(PROJECT).phase, 'idle', 'the controller state belongs to the new operation, which has not answered')
+  assert.equal(view(w, e).view.phase, 'permission-asking')
+  assert.equal(w.binding.inspect(PROJECT).record?.instanceId, record?.instanceId)
+  assert.equal(w.saves, 0)
+  // and the new request answers: THAT is what connects
+  dir.setPermission('granted', 'granted')
+  request.answer('granted')
+  assert.equal((await pending)?.ok, true)
+  assert.equal(view(w, e).view.phase, 'connected')
+  assert.equal(w.binding.getState(PROJECT).head?.generation, 1)
+})
+
+test('I-2 · si `requestPermission` tampoco responde, tras el plazo vuelve el aviso y «Elegir otra carpeta» sigue accesible; el selector se abre dentro del clic y una respuesta tardía no pisa nada', async () => {
+  const { w, e, time, dir } = await stalledOpen()
+  time.fire()
+  const request = hold(dir, 'request')
+  click(() => void w.versions.reconnect(e.source))
+  assert.equal(view(w, e).view.phase, 'permission-asking')
+  assert.deepEqual(enabled(w, e), ['chooseOther'], 'while asking, the way out is already there')
+  time.fire()
+  assert.equal(view(w, e).view.phase, 'permission-stalled')
+  assert.deepEqual(enabled(w, e), ['reconnect', 'chooseOther'])
+  // «Elegir otra carpeta»: the dialog is called inside the click
+  const pending = click(() => w.versions.choose(e.source))
+  assert.equal(w.picks, 1, 'the folder dialog was opened synchronously, inside the click')
+  assert.equal((await pending)?.ok, true)
+  assert.notEqual(w.binding.getState(PROJECT).phase, 'working')
+  assert.equal(view(w, e).entry.recovery, null)
+  const phase = w.binding.getState(PROJECT).phase
+  const instance = w.binding.inspect(PROJECT).record?.instanceId
+  // the request that never answered answers now: the old reconnect finds its operation gone
+  request.answer('granted')
+  await flush()
+  assert.equal(w.binding.getState(PROJECT).phase, phase)
+  assert.equal(w.binding.inspect(PROJECT).record?.instanceId, instance)
+  assert.equal(view(w, e).entry.notice === null || view(w, e).entry.notice?.key !== 'permissionNeeded', true)
+  assert.equal(w.saves, 0)
+})
+
+test('I-2 · «Reconectar» se puede pulsar otra vez tras un segundo bloqueo: cada clic libera el controlador y pide con gesto; sin gesto no se pide', async () => {
+  const { w, e, time, dir } = await stalledOpen()
+  time.fire()
+  hold(dir, 'request')
+  click(() => void w.versions.reconnect(e.source))
+  time.fire()
+  assert.equal(view(w, e).view.phase, 'permission-stalled')
+  const second = hold(dir, 'request')
+  click(() => void w.versions.reconnect(e.source))
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), ['request', 'request'], 'two clicks, two requests, both inside a gesture')
+  assert.equal(second.answers.length, 1)
+  dir.setPermission('granted', 'granted')
+  second.answer('granted')
+  await flush()
+  assert.equal(view(w, e).view.phase, 'connected')
+  assert.equal(dir.permissionCalls.includes('request-without-gesture'), false)
+})
+
+test('I-2 · si la respuesta del navegador llega ANTES de que la persona actúe, el controlador termina la verificación y el aviso desaparece', async () => {
+  const { w, e, time, query } = await stalledOpen()
+  time.fire()
+  assert.equal(view(w, e).view.phase, 'permission-stalled')
+  query.answer('granted')
+  await flush()
+  assert.equal(w.binding.getState(PROJECT).phase, 'connected')
+  assert.equal(view(w, e).entry.recovery, null)
+  assert.equal(view(w, e).view.phase, 'connected')
+  assert.equal(w.binding.getState(PROJECT).head?.generation, 1)
+})
+
+test('I-2 · otra sesión del mismo proyecto que encuentra el `open` colgado no lanza otro, vigila la misma espera, y lo que responda después no toca su entrada', async () => {
+  const { w, time, query } = await stalledOpen()
+  const next = editor({ sessionId: 's2' })
+  w.versions.activate(next.source)
+  await flush()
+  assert.equal(w.opens, 1, 'no second open')
+  assert.equal(view(w, next).view.phase, 'working')
+  time.fire()
+  assert.equal(view(w, next).view.phase, 'permission-stalled')
+  assert.equal(view(w, next).entry.baseline, null)
+  query.answer('granted')
+  await flush()
+  assert.equal(view(w, next).view.phase, 'connected')
+  assert.equal(view(w, next).entry.notice, null)
+  assert.equal(w.saves, 0)
+})
+
+test('I-2 · cambio de sesión DESPUÉS de liberar: la respuesta de la petición anterior no escribe en la entrada de la sesión nueva ni le deja el aviso', async () => {
+  const { w, e, time, dir } = await stalledOpen()
+  time.fire()
+  const request = hold(dir, 'request')
+  const pending = click(() => w.versions.reconnect(e.source))
+  const next = editor({ sessionId: 's2' })
+  w.versions.activate(next.source)
+  await flush()
+  dir.setPermission('granted', 'granted')
+  request.answer('granted')
+  await pending
+  await flush()
+  const entry = view(w, next).entry
+  assert.equal(entry.recovery, null)
+  assert.equal(entry.notice, null)
+  assert.equal(entry.baseline, null)
+  assert.equal(entry.attempt, null)
+  assert.equal(w.saves, 0)
+})
+
+test('I-2 · sin bloqueo, «Reconectar» y «Elegir carpeta» siguen siendo las llamadas de siempre: no liberan nada (`switchProject` no se llama)', async () => {
+  const time = clock()
+  const { w, e, dir } = await reloaded('prompt', { gesture: true, schedule: time.schedule })
+  let switched = 0
+  const real = w.binding.switchProject
+  w.binding.switchProject = (id: string | null) => (switched++, real(id))
+  w.versions.activate(e.source)
+  await flush()
+  assert.equal(view(w, e).view.phase, 'needs-permission')
+  switched = 0 // the activation's own call is not under test
+  const pending = click(() => w.versions.reconnect(e.source))
+  assert.equal((await pending)?.ok, true)
+  assert.equal(switched, 0)
+  assert.equal(time.pending(), 0, 'the clocks are cancelled when the operation answers')
+  assert.deepEqual(dir.permissionCalls.filter(call => call.startsWith('request')), ['request'])
+})
+
 // ---- The texts: every state and every result has a text in the three languages (F13) ----------------------------------------------------------------
 
 test('F13 · cada fase de §5.3, cada fila de §5.2 y cada botón tienen texto en DE/EN/ES', () => {
-  const phases = ['unsupported', 'noProject', 'registryChecking', 'registryNotDurable', 'idle', 'working', 'needsPermission', 'denied', 'unavailable', 'needsAdoption', 'needsMigration', 'manifestEmpty', 'foreignProject', 'foreign', 'readOnly', 'observing', 'blocked', 'advancedByOther', 'connected', 'failed']
+  const phases = ['unsupported', 'noProject', 'registryChecking', 'registryNotDurable', 'idle', 'working', 'permissionStalled', 'permissionAsking', 'needsPermission', 'denied', 'unavailable', 'needsAdoption', 'needsMigration', 'manifestEmpty', 'foreignProject', 'foreign', 'readOnly', 'observing', 'blocked', 'advancedByOther', 'connected', 'failed']
   const notices = ['saved', 'unchanged', 'savedRegistry', 'unknown', 'advancedByOther', 'permissionDenied', 'permissionNeeded', 'blocked', 'tooLarge', 'failed', 'busy', 'composeFailed', 'noProject', 'notReady', 'published', 'notPublished', 'stillUnresolved', 'pendingBlocked', 'finishable', 'retryUnchanged', 'checked', 'adopted', 'migrated', 'confirmedAdvance']
   const buttonIds: ButtonId[] = ['choose', 'chooseOther', 'reconnect', 'check', 'adopt', 'planMigration', 'confirmMigration', 'confirmAdvance', 'saveVersion', 'checkAttempt', 'retrySame', 'finishSame', 'saveNew', 'confirmSaveNew', 'cancelSaveNew']
   const keys = [...phases.map(name => `folderStore.phase.${name}`), ...notices.map(name => `folderStore.notice.${name}`), ...buttonIds.map(name => `folderStore.button.${name}`), 'folderStore.head', 'folderStore.version.saved', 'folderStore.version.pending', 'folderStore.interrupted', 'folderStore.attempt.unresolved', 'folderStore.attempt.finishable', 'folderStore.attempt.notPublished', 'folderStore.attempt.newWarning', 'folderStore.migration.plan', 'folderStore.partial', 'folderStore.chromeNote', 'folderStore.note', 'folderStore.title']
@@ -1096,7 +1330,7 @@ test('F13 · cada fase de §5.3, cada fila de §5.2 y cada botón tienen texto e
 
 test('F13 · cada fase del controlador produce una vista con mensaje, y el botón de guardar solo existe en `connected` o en `advanced-by-other` confirmado', () => {
   const phases = ['idle', 'no-project', 'unsupported', 'working', 'needs-permission', 'denied', 'unavailable', 'needs-adoption', 'needs-migration', 'manifest-empty', 'foreign-project', 'foreign', 'read-only', 'observing', 'blocked', 'advanced-by-other', 'connected', 'failed'] as const
-  const empty = { sessionId: 's', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false }
+  const empty = { sessionId: 's', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false, recovery: null }
   for (const phase of phases) for (const confirmed of [false, true]) {
     const state = { phase, operation: null, folderName: 'obra', instanceId: null, reason: null, blockers: [], head: null, advance: null, chainVerified: false, message: null }
     const shown = cardView({ supported: true, projectId: PROJECT, canCompose: true, durable: true, state, hasConfirmation: confirmed, baselineOk: false, entry: empty, interrupted: false })

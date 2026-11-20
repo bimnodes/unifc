@@ -38,7 +38,7 @@ export interface Line {
 
 export interface CardView {
   // For `data-folder-store-phase`: the controller's phase, or a state of the card itself
-  phase: Phase | 'registry-not-durable' | 'registry-checking'
+  phase: Phase | 'registry-not-durable' | 'registry-checking' | 'permission-stalled' | 'permission-asking'
   message: Line
   lines: Line[]
   buttons: ButtonModel[]
@@ -91,6 +91,12 @@ export function cardView(input: CardInput): CardView {
   // §5.7 (D35): with a registry that does not last, the controller is not called at all
   if (input.durable === null) return none('registry-checking', 'registryChecking')
   if (input.durable === false) return none('registry-not-durable', 'registryNotDurable')
+
+  // I-2: the browser did not answer the permission query or request. Nothing is known about the permission and nothing can be saved: only the two clicks that lead out are offered.
+  if (entry.recovery !== null && (state.phase === 'working' || state.phase === 'idle')) {
+    if (entry.recovery === 'stalled') return { phase: 'permission-stalled', message: { key: 'folderStore.phase.permissionStalled' }, lines: [], buttons: [{ id: 'reconnect', disabled: false }, { id: 'chooseOther', disabled: false }] }
+    return { phase: 'permission-asking', message: { key: 'folderStore.phase.permissionAsking' }, lines: [], buttons: [{ id: 'chooseOther', disabled: false }] }
+  }
 
   const attempt = entry.attempt
   const pendingAttempt = attempt !== null && (attempt.state === 'unresolved' || attempt.state === 'not-published' || attempt.state === 'finishable')

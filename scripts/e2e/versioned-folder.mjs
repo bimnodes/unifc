@@ -52,14 +52,16 @@ const fakeDialog = () => {
 
 // The control layer. `ctl.bypass` lets the test read the folder while the app is cut off.
 const controlLayer = () => {
-  const ctl = (window.__ctl = { permission: 'granted', request: 'granted', calls: [], deny: false, bypass: false, onHead: null, hold: null, heads: 0 })
+  const ctl = (window.__ctl = { permission: 'granted', request: 'granted', calls: [], deny: false, bypass: false, onHead: null, hold: null, heads: 0, hangQuery: false, hangRequest: false })
   const cut = () => new DOMException('cut by the test', 'NotAllowedError')
   const blocked = () => ctl.deny && !ctl.bypass
   const D = FileSystemDirectoryHandle.prototype
   const F = FileSystemFileHandle.prototype
-  D.queryPermission = async () => ctl.permission
+  // `hangQuery` / `hangRequest`: a call that NEVER settles (what the persisted handle did in real Chrome, I-2; why it does is not known)
+  D.queryPermission = () => (ctl.hangQuery ? new Promise(() => {}) : Promise.resolve(ctl.permission))
   D.requestPermission = async () => {
     ctl.calls.push(navigator.userActivation.isActive ? 'request' : 'request-without-gesture')
+    if (ctl.hangRequest) return new Promise(() => {})
     ctl.permission = ctl.request
     return ctl.request
   }
@@ -189,6 +191,11 @@ async function context({ fixed = false } = {}) {
   await app.context.addInitScript(() => {
     const value = localStorage.getItem('__test_permission')
     if (value) window.__ctl.permission = value
+    const hang = localStorage.getItem('__test_hang')
+    if (hang) {
+      window.__ctl.hangQuery = true
+      window.__ctl.hangRequest = hang === 'both'
+    }
   })
   if (fixed) {
     await app.context.addInitScript(() => {
@@ -725,6 +732,61 @@ scenario('S11b', 'F21c', 'M-F3 — a project with no registered link keeps the i
   same(await app.c.phase(), 'idle', 'still idle')
   same(await app.c.actions(), ['choose'], 'only «choose folder»')
   same(await app.page.evaluate(() => window.__picks), 0, 'the folder dialog was not opened')
+})
+
+scenario('S12', 'I-2', 'I-2 — the browser never answers the permission query: the card says so, saves nothing, and both ways out work (simulated hanging promises; NOT the real Chrome)', async () => {
+  const folder = 's12'
+  const app = await linked(folder)
+  const { page } = app
+  await saveVersion(app, 'one version')
+  const file = join(temp, `${folder}.ifc`)
+  await writeFile(file, await download(page))
+  await page.evaluate(() => { localStorage.setItem('__test_permission', 'prompt'); localStorage.setItem('__test_hang', 'query') })
+  await page.close()
+
+  const reopen = async () => {
+    const again = await app.context.newPage()
+    await again.goto(url)
+    await again.setInputFiles('input[type=file]', file)
+    await again.getByRole('button', { name: message(lang, 'downloadIfc') }).waitFor({ timeout: 60000 })
+    await openSection(again, 'export.title')
+    const c2 = card(again)
+    await c2.root.waitFor()
+    return { again, c2 }
+  }
+
+  // (a) the query never answers: after the deadline the card says so; no save; «Reconectar» frees and asks inside the click
+  const a = await reopen()
+  await a.c2.waitPhase('working', 'the open is waiting for the browser')
+  await a.c2.waitPhase('permission-stalled', 'the card says the browser does not answer')
+  same(await a.c2.actions(), ['reconnect', 'chooseOther'], 'only the two ways out')
+  same(await a.again.evaluate(() => window.__ctl.calls), [], 'nothing was requested by itself')
+  same(await headGeneration(a.again, folder), 1, 'nothing was written')
+  await a.again.evaluate(() => { window.__ctl.hangQuery = false })
+  await a.c2.click('reconnect')
+  await a.c2.waitPhase('connected', 'reconnected: permission, manifest, chain and HEAD verified')
+  same(await a.again.evaluate(() => window.__ctl.calls), ['request'], 'asked once, inside the click')
+  ok((await a.c2.actions()).includes('saveVersion'), 'saving is offered only now')
+  same(await a.again.evaluate(() => window.__picks), 0, 'the folder dialog was not opened')
+  await a.again.close()
+
+  // (b) nothing answers (query and request): «Elegir otra carpeta» is still reachable and opens the dialog inside the click
+  const probe = await app.context.newPage()
+  await probe.goto(url)
+  await probe.evaluate(() => localStorage.setItem('__test_hang', 'both'))
+  await probe.close()
+  const b = await reopen()
+  await b.c2.waitPhase('permission-stalled', 'stalled again')
+  await b.c2.click('reconnect')
+  await b.c2.waitPhase('permission-asking', 'waiting for the request')
+  same(await b.c2.actions(), ['chooseOther'], 'the way out is there while asking')
+  await b.again.evaluate(() => { window.__ctl.hangQuery = false; window.__ctl.hangRequest = false; window.__ctl.permission = 'granted' })
+  await pick(b.again, folder)
+  await b.c2.click('chooseOther')
+  await b.c2.waitPhase(['connected', 'advanced-by-other', 'needs-adoption'], 'the other folder was chosen')
+  same(await b.again.evaluate(() => window.__picks), 1, 'the dialog opened once, from the click')
+  same(await headGeneration(b.again, folder), 1, 'nothing was written')
+  await app.context.close()
 })
 
 scenario('S09', 'F21', 'IndexedDB unavailable: the card blocks with its own state, never calls the controller and writes nothing', async () => {
