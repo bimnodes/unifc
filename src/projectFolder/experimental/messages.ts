@@ -19,6 +19,7 @@ export type ButtonId =
   | 'saveVersion'
   | 'checkAttempt'
   | 'retrySame'
+  | 'finishSame'
   | 'saveNew'
   | 'confirmSaveNew'
   | 'cancelSaveNew'
@@ -37,7 +38,7 @@ export interface Line {
 
 export interface CardView {
   // For `data-folder-store-phase`: the controller's phase, or a state of the card itself
-  phase: Phase | 'registry-not-durable' | 'registry-checking'
+  phase: Phase | 'registry-not-durable' | 'registry-checking' | 'permission-stalled' | 'permission-asking'
   message: Line
   lines: Line[]
   buttons: ButtonModel[]
@@ -91,8 +92,14 @@ export function cardView(input: CardInput): CardView {
   if (input.durable === null) return none('registry-checking', 'registryChecking')
   if (input.durable === false) return none('registry-not-durable', 'registryNotDurable')
 
+  // I-2: the browser did not answer the permission query or request. Nothing is known about the permission and nothing can be saved: only the two clicks that lead out are offered.
+  if (entry.recovery !== null && (state.phase === 'working' || state.phase === 'idle')) {
+    if (entry.recovery === 'stalled') return { phase: 'permission-stalled', message: { key: 'folderStore.phase.permissionStalled' }, lines: [], buttons: [{ id: 'reconnect', disabled: false }, { id: 'chooseOther', disabled: false }] }
+    return { phase: 'permission-asking', message: { key: 'folderStore.phase.permissionAsking' }, lines: [], buttons: [{ id: 'chooseOther', disabled: false }] }
+  }
+
   const attempt = entry.attempt
-  const pendingAttempt = attempt !== null && (attempt.state === 'unresolved' || attempt.state === 'not-published')
+  const pendingAttempt = attempt !== null && (attempt.state === 'unresolved' || attempt.state === 'not-published' || attempt.state === 'finishable')
   const busy = state.phase === 'working' || entry.checking || attempt?.state === 'running'
   const button = (id: ButtonId, extra = false): ButtonModel => ({ id, disabled: busy || extra })
   const buttons: ButtonModel[] = []
@@ -114,6 +121,8 @@ export function cardView(input: CardInput): CardView {
       buttons.push(button('check'), button('chooseOther'))
       break
     case 'needs-adoption':
+      // I-2c: the folder could not be compared with the registered one (the browser did not answer): said apart from «another copy», and nothing is inherited
+      if (state.reason === 'identity-not-verifiable') lines.push({ key: 'folderStore.identityNotVerifiable', alert: true })
       buttons.push(button('adopt'), button('chooseOther'))
       break
     case 'needs-migration':
@@ -152,22 +161,27 @@ export function cardView(input: CardInput): CardView {
 
   // §5.6: an attempt that is not resolved takes over the save buttons
   if (pendingAttempt) {
-    lines.push({ key: attempt.state === 'not-published' ? 'folderStore.attempt.notPublished' : 'folderStore.attempt.unresolved', alert: true })
+    lines.push({ key: attempt.state === 'finishable' ? 'folderStore.attempt.finishable' : attempt.state === 'not-published' ? 'folderStore.attempt.notPublished' : 'folderStore.attempt.unresolved', alert: true })
     if (attempt.state === 'unresolved') buttons.push(button('checkAttempt'))
     if (attempt.state === 'not-published') buttons.push(button('retrySame'))
-    if (canSave) {
+    // H1: finishing the interrupted commit is the ONLY save offered while it is pending (new bytes over it are refused by the store)
+    if (attempt.state === 'finishable') buttons.push(button('finishSame', !canSave))
+    if (canSave && attempt.state !== 'finishable') {
       if (entry.confirmingNew) {
         lines.push({ key: 'folderStore.attempt.newWarning' })
         buttons.push(button('confirmSaveNew'), button('cancelSaveNew'))
       } else buttons.push(button('saveNew'))
     }
-    if (attempt.state === 'not-published') buttons.push(button('checkAttempt'))
+    if (attempt.state === 'not-published' || attempt.state === 'finishable') buttons.push(button('checkAttempt'))
   } else if (canSave) {
     // D21: nothing new in the editor (a valid baseline): nothing to save
     buttons.push(button('saveVersion', input.baselineOk))
   }
   if (state.phase === 'connected') {
     buttons.push(button('check'), button('chooseOther'))
+  } else if (state.phase === 'advanced-by-other') {
+    // M-F7: the way out is there before AND after confirming HEAD (same busy rule as `connected`; the confirmation and the save guards are untouched)
+    buttons.push(button('chooseOther'))
   }
   // `check` and `chooseOther` appear once per card
   const seen = new Set<ButtonId>()

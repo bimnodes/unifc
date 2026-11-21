@@ -69,7 +69,7 @@ function ids(seed: string) {
   return () => `${seed}${(++n).toString(16).padStart(32 - seed.length, '0')}`
 }
 
-function browser(root: FakeDir, faults: Faults, options: { clientId?: string; locks?: LockProvider; canPick?: boolean; store?: BindingStore; pick?: () => Promise<PickResult>; instances?: () => string } = {}): Browser {
+function browser(root: FakeDir, faults: Faults, options: { clientId?: string; locks?: LockProvider; canPick?: boolean; store?: BindingStore; pick?: () => Promise<PickResult>; instances?: () => string; compareTimeoutMs?: number } = {}): Browser {
   const clientId = options.clientId ?? 'c1'.repeat(16)
   const store = options.store ?? createMemoryBindingStore({ newId: () => clientId })
   const controls: Controls = { log: [], created: 0 }
@@ -88,6 +88,7 @@ function browser(root: FakeDir, faults: Faults, options: { clientId?: string; lo
     now: () => CREATED,
     newInstanceId: options.instances ?? ids('a'),
     appVersion: 'test',
+    compareTimeoutMs: options.compareTimeoutMs,
   })
   return { binding, store, root, faults, controls, clientId, picks: () => picks }
 }
@@ -1864,4 +1865,296 @@ test('R5 · migración formato 1 válida: se vincula SOLO si la carpeta sigue ve
     assert.equal((await w.binding.save(PROJECT, IFC('x'))).status, 'not-ready')
     assert.equal(writes(w.controls, mark).length, 0)
   }
+})
+
+// ---- I-2 · an `open` that was invalidated while it waited must not touch what a newer operation holds -----------------------------------------------------
+// In Chrome the permission query of the persisted handle may never answer. The card frees the controller (`switchProject` away and back) and the person chooses or adopts a folder; the old
+// `open` may answer much later. `entry.record`, `entry.dir` and `entry.decision` are shared by every operation of the project, so the old one must change none of them nor write anything.
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(r => (resolve = r))
+  return { promise, resolve }
+}
+function gated(store: BindingStore, method: 'listByProject' | 'get', nth: number) {
+  const gate = deferred<void>()
+  let calls = 0
+  const wrapped = {
+    ...store,
+    [method]: async (...args: unknown[]) => {
+      const n = ++calls
+      const data = await ((store as never)[method] as (...a: unknown[]) => Promise<unknown>)(...args)
+      if (n === nth) await gate.promise
+      return data
+    },
+  } as BindingStore
+  return { store: wrapped, release: () => gate.resolve() }
+}
+const settleAll = async () => {
+  for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0))
+}
+
+test('I-2 · `open` antigua suspendida en la consulta de permiso, liberación, selección/adopción nueva y respuesta tardía `granted`: no cambia `decision`, `record`, la fase vigente ni escribe', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  // The registered folder now says it is another instance of the project: the old `open` would decide «needs adoption» for it if it went on
+  const dir = unifc(w.root)
+  dir.put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: 'f'.repeat(32), projectId: PROJECT })) as string)
+  const old = reloaded(w, { instances: ids('e') })
+  const query = deferred<PermissionState>()
+  dir.queryPermission = () => query.promise
+  const suspended = old.binding.open(PROJECT)
+  await settleAll()
+  assert.equal(phaseOf(old), 'working', 'the old open waits for the browser')
+
+  // freed through the public API, then a NEW selection of the same folder: it is another instance, so the person must confirm (a decision is held)
+  old.binding.switchProject(null)
+  old.binding.switchProject(PROJECT)
+  delete (dir as unknown as Record<string, unknown>).queryPermission
+  ok(await old.binding.choose(PROJECT))
+  assert.equal(phaseOf(old), 'needs-adoption')
+  const held = old.binding.inspect(PROJECT)
+  assert.ok(held.decision, 'the new selection holds a decision')
+  const before = snapshot(w.root)
+  const mark = old.controls.log.length
+
+  // the browser answers the OLD query now
+  query.resolve('granted')
+  const result = await suspended
+  await settleAll()
+  assert.equal(result.stale, true, JSON.stringify(result))
+  const after = old.binding.inspect(PROJECT)
+  assert.equal(after.decision, held.decision, 'the decision of the new operation is the very same object')
+  assert.equal(after.record, held.record, 'the binding record was not replaced')
+  assert.equal(phaseOf(old), 'needs-adoption', 'the phase in force is the new one')
+  assert.equal(writes(old.controls, mark).length, 0, 'nothing was written')
+  assert.deepEqual(snapshot(w.root), before, 'the folder is untouched')
+  // and the new operation goes on to work: the adoption the person confirms is the one that was decided
+  ok(await old.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  assert.equal(phaseOf(old), 'advanced-by-other', 'adopted: its HEAD is new to this binding')
+})
+
+test('I-2 · `open` antigua suspendida en la lectura del registro y una carpeta NUEVA vinculada después: la respuesta tardía no devuelve `record` ni `dir` al vínculo anterior', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const oldInstance = (await recordOf(w.store)).instanceId
+  const fresh = new FakeDir('otra')
+  const held = gated(w.store, 'listByProject', 1)
+  const old = reloaded(w, { store: held.store, instances: ids('e'), pick: async () => ({ ok: true, root: asDir(fresh) }) })
+  const suspended = old.binding.open(PROJECT)
+  await settleAll()
+  assert.equal(phaseOf(old), 'working')
+
+  old.binding.switchProject(null)
+  old.binding.switchProject(PROJECT)
+  // a new, healthy folder is chosen; it replaces the binding only when the person confirms (there is another binding to replace)
+  ok(await old.binding.choose(PROJECT))
+  assert.equal(phaseOf(old), 'needs-adoption')
+  ok(await old.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const bound_ = old.binding.inspect(PROJECT).record
+  assert.ok(bound_ && bound_.instanceId.startsWith('e') && bound_.instanceId !== oldInstance, 'the new folder is the binding')
+  const mark = old.controls.log.length
+
+  held.release()
+  const result = await suspended
+  await settleAll()
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(old.binding.inspect(PROJECT).record?.instanceId, bound_.instanceId, 'the binding record is still the new folder')
+  assert.notEqual(phaseOf(old), 'working')
+  assert.equal(writes(old.controls, mark).length, 0, 'the old open wrote nothing')
+  // a save goes to the NEW folder
+  ok(await old.binding.save(PROJECT, IFC('dos')))
+  assert.ok(fresh.children.get('unifc'), 'the version went to the new folder')
+})
+
+test('I-2 · `open` antigua suspendida DENTRO de `verify` (lectura de la decisión de adopción): la respuesta tardía no sustituye la `decision` de la selección nueva', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  unifc(w.root).put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: 'f'.repeat(32), projectId: PROJECT })) as string)
+  // calls to the registry of the old open: 1 = its own list, 2 = the one `verify` makes to decide the adoption
+  const held = gated(w.store, 'listByProject', 2)
+  const old = reloaded(w, { store: held.store, instances: ids('e') })
+  const suspended = old.binding.open(PROJECT)
+  await settleAll()
+  assert.equal(phaseOf(old), 'working')
+  old.binding.switchProject(null)
+  old.binding.switchProject(PROJECT)
+  ok(await old.binding.choose(PROJECT))
+  assert.equal(phaseOf(old), 'needs-adoption')
+  const before = old.binding.inspect(PROJECT)
+  assert.ok(before.decision)
+  const mark = old.controls.log.length
+  held.release()
+  const result = await suspended
+  await settleAll()
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(old.binding.inspect(PROJECT).decision, before.decision, 'the decision of the new selection is the very same object')
+  assert.equal(phaseOf(old), 'needs-adoption')
+  assert.equal(writes(old.controls, mark).length, 0)
+})
+
+test('I-2 · `open` antigua suspendida DENTRO de `verify` (comprobación del vínculo) y una adopción nueva confirmada después: la respuesta tardía no devuelve `record` al vínculo anterior', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const oldInstance = (await recordOf(w.store)).instanceId
+  // the registry read of `verify` (`get`) is the 1st call of the old open
+  const held = gated(w.store, 'get', 1)
+  const old = reloaded(w, { store: held.store, instances: ids('e') })
+  const suspended = old.binding.open(PROJECT)
+  await settleAll()
+  assert.equal(phaseOf(old), 'working')
+  old.binding.switchProject(null)
+  old.binding.switchProject(PROJECT)
+  // the same folder now says it is another instance: choosing it and confirming replaces the binding
+  unifc(w.root).put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: 'f'.repeat(32), projectId: PROJECT })) as string)
+  ok(await old.binding.choose(PROJECT))
+  ok(await old.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const bound_ = old.binding.inspect(PROJECT).record
+  assert.ok(bound_ && bound_.instanceId === 'f'.repeat(32) && bound_.instanceId !== oldInstance, 'the adopted instance is the binding')
+  const mark = old.controls.log.length
+  held.release()
+  const result = await suspended
+  await settleAll()
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(old.binding.inspect(PROJECT).record?.instanceId, bound_.instanceId, 'the record is still the adopted one')
+  assert.equal(writes(old.controls, mark).length, 0)
+})
+
+test('I-2 · las aperturas normales y las adopciones legítimas siguen funcionando (recarga conectada; carpeta de otra instancia con confirmación)', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const again = reloaded(w)
+  ok(await again.binding.open(PROJECT))
+  assert.equal(phaseOf(again), 'connected')
+  assert.equal(again.binding.getState(PROJECT).head?.generation, 1)
+  unifc(w.root).put(MANIFEST_FILE, text(encodeManifestV2({ createdAt: CREATED, instanceId: 'f'.repeat(32), projectId: PROJECT })) as string)
+  const restarted = reloaded(w)
+  ok(await restarted.binding.open(PROJECT))
+  assert.equal(phaseOf(restarted), 'needs-adoption')
+  assert.ok(restarted.binding.inspect(PROJECT).decision)
+  ok(await restarted.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  assert.equal(phaseOf(restarted), 'advanced-by-other')
+})
+
+// ---- I-2c · the persisted handle never answers `isSameEntry` (real Chrome): choosing the same folder again --------------------------------------------------
+// The registered handle is replaced by one whose comparison never settles (what a restored handle did in Chrome; why it does is not known). The folder the person chooses is the real one.
+
+async function wedgedRegistry(w: Browser, hang: () => Promise<boolean>): Promise<BindingRecord> {
+  const record = await recordOf(w.store)
+  const wedged = { name: record.folderName, isSameEntry: hang } as unknown as BindingRecord['handle']
+  const replaced = { ...record, handle: wedged }
+  assert.ok((await w.store.put(replaced)).ok)
+  return replaced
+}
+const registrySummary = async (store: BindingStore) => {
+  const listed = await store.listByProject(PROJECT)
+  assert.ok(listed.ok)
+  return JSON.stringify(listed.value.map(item => ({ ...item, handle: item.handle.name })))
+}
+
+test('I-2c · elegir otra vez la misma carpeta con el handle persistido sin respuesta: «identidad no comprobable», decisión humana, sin escribir ni heredar la línea base; tras confirmar se verifica y recién entonces puede guardarse', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  assert.ok((await lastSeenOf(w.store)) === null || true)
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  const registryBefore = await registrySummary(again.store)
+  const folderBefore = snapshot(w.root)
+  const mark = again.controls.log.length
+
+  const chosen = await again.binding.choose(PROJECT)
+  assert.equal(chosen.stale, false)
+  assert.equal(phaseOf(again), 'needs-adoption', JSON.stringify(again.binding.getState(PROJECT)))
+  assert.equal(again.binding.getState(PROJECT).reason, 'identity-not-verifiable', 'said apart from «another copy»')
+  assert.equal(again.binding.inspect(PROJECT).decision?.kind, 'duplicate-instance')
+  // comparing wrote nothing and registered nothing; nothing can be saved yet
+  assert.equal(writes(again.controls, mark).length, 0)
+  assert.deepEqual(snapshot(w.root), folderBefore)
+  assert.equal(await registrySummary(again.store), registryBefore, 'the registry was not touched by the comparison')
+  assert.equal((await again.binding.save(PROJECT, IFC('dos'))).ok, false, 'no save before the person decides')
+  assert.equal((await again.binding.confirmAdoption(PROJECT, { confirmed: false })).status, 'not-confirmed')
+  assert.equal(await registrySummary(again.store), registryBefore)
+
+  // the person confirms: manifest, chain and HEAD are verified, and the folder just chosen replaces the registered one with NOTHING inherited
+  ok(await again.binding.confirmAdoption(PROJECT, { confirmed: true }))
+  const record = await recordOf(again.store)
+  assert.equal(record.lastSeen, null, 'the baseline of the folder that could not be compared is not inherited')
+  assert.notEqual(record.handle.name, undefined)
+  assert.equal(typeof (record.handle as { isSameEntry?: unknown }).isSameEntry, 'function')
+  const state = again.binding.getState(PROJECT)
+  assert.equal(state.phase, 'advanced-by-other', 'HEAD is new to this binding: it needs the person to confirm it')
+  assert.equal(state.chainVerified, true)
+  assert.equal(state.head?.generation, 1)
+  assert.equal((await again.binding.save(PROJECT, IFC('dos'))).ok, false, 'not before the HEAD is confirmed')
+  ok(await again.binding.confirmAdvance(PROJECT, { confirmed: true }))
+  assert.equal(ok(await again.binding.save(PROJECT, IFC('dos'))).status, 'saved')
+})
+
+test('I-2c · la respuesta tardía de `isSameEntry` («misma») después del plazo no convierte la decisión en «misma carpeta» ni cambia la fase, el registro ni la decisión vigentes', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  let answer!: (value: boolean) => void
+  await wedgedRegistry(w, () => new Promise<boolean>(resolve => (answer = resolve)))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  await again.binding.choose(PROJECT)
+  assert.equal(phaseOf(again), 'needs-adoption')
+  const held = again.binding.inspect(PROJECT)
+  const registryBefore = await registrySummary(again.store)
+  const mark = again.controls.log.length
+  answer(true)
+  await settleAll()
+  const after = again.binding.inspect(PROJECT)
+  assert.equal(after.decision, held.decision)
+  assert.equal(after.record, held.record)
+  assert.equal(phaseOf(again), 'needs-adoption')
+  assert.equal(await registrySummary(again.store), registryBefore)
+  assert.equal(writes(again.controls, mark).length, 0)
+})
+
+test('I-2c · `bindingHolds` sigue conservador: un vínculo cuyo handle no se puede comparar no autoriza escribir (estado bloqueado «handle-not-comparable» y ninguna escritura)', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  const mark = again.controls.log.length
+  await again.binding.open(PROJECT)
+  assert.equal(phaseOf(again), 'blocked', JSON.stringify(again.binding.getState(PROJECT)))
+  assert.equal(again.binding.getState(PROJECT).reason, 'handle-not-comparable')
+  const saved = await again.binding.save(PROJECT, IFC('dos'))
+  assert.equal(saved.ok, false)
+  assert.equal(writes(again.controls, mark).length, 0, 'nothing was written')
+})
+
+test('I-2c · una operación invalidada mientras espera la comparación no deja decisión, registro ni fase: la respuesta tras el plazo es obsoleta', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  await wedgedRegistry(w, () => new Promise<boolean>(() => {}))
+  const again = reloaded(w, { compareTimeoutMs: 600 })
+  const pending = again.binding.choose(PROJECT)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.equal(phaseOf(again), 'working', 'still waiting for the comparison')
+  again.binding.switchProject(null)
+  again.binding.switchProject(PROJECT)
+  const result = await pending
+  assert.equal(result.stale, true, JSON.stringify(result))
+  assert.equal(again.binding.inspect(PROJECT).decision, null, 'the old operation left no decision')
+  assert.equal(phaseOf(again), 'idle')
+})
+
+test('I-2c · con la comparación normal, elegir la misma carpeta sigue conectando sin pedir decisión', async () => {
+  const w = world()
+  await bound(w)
+  ok(await w.binding.save(PROJECT, IFC('uno')))
+  const again = reloaded(w, { compareTimeoutMs: 100 })
+  ok(await again.binding.choose(PROJECT))
+  assert.equal(phaseOf(again), 'connected')
 })

@@ -1,0 +1,13 @@
+check-dist: dist-experimental holds experimental code:
+  - assets/IFCViewer-BKGNkjOt.js: contains "VersionedFolderCard"
+  - file: assets/VersionedFolderCard-Cg6N8dIb.js
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "unifc-folder-bindings"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "manifest-migration-plan"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "manifest-migration-result"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "planMigration"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "duplicate-instance"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "stale-decision"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "ambiguous-backups"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "recovery/manifest"
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "folderStore."
+  - assets/VersionedFolderCard-Cg6N8dIb.js: contains "unifc-experimental-f2"

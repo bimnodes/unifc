@@ -17,6 +17,7 @@ import { readStructure, type StructureNode } from './ifcStructure'
 import { readProjectFiles } from './projectFiles'
 import { ProjectSetupFields } from './ProjectSetupFields'
 import { StructureView } from './StructureView'
+import { readStored, writeStored } from '../safeStorage'
 import './ProjectSetupPanel.css'
 
 type SectionId = 'setup' | 'structure' | 'docs' | 'objects' | 'plans' | 'presentations' | 'export' | 'connect' | 'settings'
@@ -79,7 +80,7 @@ export function PropertiesDock({ ifcBytes, versionSource, values, onChange, isNe
   // Accordion: at most one section is open, whichever sections the dock has
   const [openSection, setOpenSection] = useState<SectionId | null>(null)
   const [panelWidth, setPanelWidth] = useState(() => {
-    const saved = localStorage.getItem('unifc-panel-width')
+    const saved = readStored('unifc-panel-width')
     return saved ? Math.max(360, Math.min(parseFloat(saved), window.innerWidth / 3)) : 360
   })
   const categories = useMemo(() => readObjects(ifcBytes), [ifcBytes])
@@ -107,7 +108,7 @@ export function PropertiesDock({ ifcBytes, versionSource, values, onChange, isNe
 
   // Save panel width to localStorage whenever it changes
   useEffect(() => {
-    localStorage.setItem('unifc-panel-width', panelWidth.toString())
+    writeStored('unifc-panel-width', panelWidth.toString())
   }, [panelWidth])
 
   // The 3D viewer sizes itself on window resize: nudge it once the dock finishes animating

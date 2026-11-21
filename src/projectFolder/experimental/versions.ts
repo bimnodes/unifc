@@ -17,6 +17,11 @@ import type { Snapshot, VersionSource } from '../../projectSetup/versionSource.t
 
 export const MAX_VERSION_BYTES = DEFAULT_MAX_BLOB_BYTES
 
+// I-2: how long the card waits for the browser's permission query (`open`) or request (`reconnect`) before it SAYS it does not answer. The time only changes what is shown: it never turns
+// into a permission, a verification or a result.
+export const STALL_OPEN_MS = 8000
+export const STALL_ASK_MS = 20000
+
 // The binding the controller holds in force for a project. NOT a unique identifier of a folder (physical copies can share `instanceId`): only «the one this browser had».
 export interface EffectiveBinding {
   projectId: string
@@ -33,7 +38,9 @@ export interface VersionBaseline {
   commitId: string
 }
 
-export type AttemptState = 'running' | 'saved' | 'unchanged' | 'unresolved' | 'published' | 'not-published' | 'discarded'
+// `finishable` (H1): the check found, in the folder, the commit THIS attempt wrote and never published, verified to be exactly its own (same bytes, same writer, same parent). The exact bytes are
+// still held, so the SAME commit can be finished. It is NOT `not-published`: something was written, and nothing is said to be unpublished without that proof.
+export type AttemptState = 'running' | 'saved' | 'unchanged' | 'unresolved' | 'published' | 'not-published' | 'finishable' | 'discarded'
 
 export interface Attempt {
   attemptId: string
@@ -68,6 +75,8 @@ export type NoticeKey =
   | 'published'
   | 'notPublished'
   | 'stillUnresolved'
+  | 'pendingBlocked'
+  | 'finishable'
   | 'retryUnchanged'
   | 'checked'
   | 'adopted'
@@ -97,9 +106,12 @@ export interface Entry {
   confirmingNew: boolean
   // A local, read-only check (open + diagnose) is running
   checking: boolean
+  // I-2: `stalled` — the browser did not answer the permission query/request in time (nothing is known about the permission; saving is not offered); `asking` — «Reconectar» was pressed after that
+  // and the request is waiting for the browser
+  recovery: 'stalled' | 'asking' | null
 }
 
-const EMPTY: Entry = { sessionId: '', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false }
+const EMPTY: Entry = { sessionId: '', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false, recovery: null }
 
 export interface Durability {
   // null: the probe has not answered yet
@@ -121,14 +133,41 @@ export function baselineValid(baseline: VersionBaseline | null, now: { sessionId
   return baseline.edition === now.edition
 }
 
-export type Verdict = 'published' | 'not-published' | 'unresolved'
+export type Verdict = 'published' | 'not-published' | 'finishable' | 'unresolved'
 
 // §5.6 step 3: was the attempt published? Only from a COMPLETE report whose chain was verified, over the OFFICIAL chain (the ancestors of the official HEAD). Anything doubtful: unresolved.
-export function judgeAttempt(report: RecoverReport | null, attempt: Pick<Attempt, 'snapshotHash' | 'snapshotSize' | 'expectedHeadCommitId' | 'binding'>, clientId: string | null): { verdict: Verdict; found: { generation: number; commitId: string } | null } {
+// H1: `finishable` is a THIRD answer, never a weaker `not-published`: it needs positive proof that the pending commit in the folder is THIS attempt's own (same bytes by hash and size,
+// same browser and folder instance, the parent this attempt followed, an intact chain and blob) and that nothing else is pending, forked or ambiguous. `pendingFound` tells the card that
+// a commit is waiting in the folder that this attempt could NOT be shown to own: the block is explained instead of guessed around.
+export function judgeAttempt(
+  report: RecoverReport | null,
+  attempt: Pick<Attempt, 'snapshotHash' | 'snapshotSize' | 'expectedHeadCommitId' | 'binding'>,
+  clientId: string | null
+): { verdict: Verdict; found: { generation: number; commitId: string } | null; pendingFound?: boolean } {
   const unresolved = { verdict: 'unresolved' as Verdict, found: null }
   if (!report || !report.complete || !report.chainVerified || clientId === null) return unresolved
-  if (report.head.state !== 'official' || report.head.commitId === null || report.ambiguous || report.forks.length > 0 || report.head.pending.length > 0) return unresolved
+  const pendingFound = report.head.pending.length > 0 || (report.head.state === 'unknown' && report.head.reason === 'no-valid-head' && report.versions.length > 0)
+  const blocked = { verdict: 'unresolved' as Verdict, found: null, pendingFound }
+  if (report.ambiguous || report.forks.length > 0) return blocked
   const byId = new Map(report.versions.map(version => [version.commitId, version]))
+  const sameBytes = (version: { ifc: { hash: string; size: number } }) => version.ifc.hash === attempt.snapshotHash && version.ifc.size === attempt.snapshotSize
+  const ours = (version: { clientId: string | null; instanceId: string | null }) => version.clientId === clientId && version.instanceId === attempt.binding.instanceId
+  const own = (version: { chain: string; blob: string; ifc: { hash: string; size: number }; clientId: string | null; instanceId: string | null }) => version.chain === 'intact' && version.blob === 'ok' && sameBytes(version) && ours(version)
+  // The interrupted FIRST save: no valid HEAD, exactly one commit, generation 1, no parent
+  if (report.head.state === 'unknown') {
+    if (attempt.expectedHeadCommitId !== null || report.head.reason !== 'no-valid-head' || report.versions.length !== 1) return blocked
+    const only = report.versions[0]
+    if (only.generation === 1 && only.parent === null && own(only)) return { verdict: 'finishable', found: null, pendingFound: true }
+    return blocked
+  }
+  // A later save: HEAD is still the version this attempt followed, and its ONE pending child is this attempt's own commit
+  if (report.head.state === 'official' && report.head.commitId !== null && report.head.pending.length > 0) {
+    if (report.head.pending.length !== 1 || attempt.expectedHeadCommitId === null || report.head.commitId !== attempt.expectedHeadCommitId) return blocked
+    const pending = byId.get(report.head.pending[0].id)
+    if (pending && report.head.generation !== null && pending.generation === report.head.generation + 1 && pending.parent === report.head.commitId && own(pending)) return { verdict: 'finishable', found: null, pendingFound: true }
+    return blocked
+  }
+  if (report.head.state !== 'official' || report.head.commitId === null) return unresolved
   const official = new Set<string>()
   for (let id: string | null = report.head.commitId; id !== null; ) {
     const version = byId.get(id)
@@ -138,9 +177,7 @@ export function judgeAttempt(report: RecoverReport | null, attempt: Pick<Attempt
   }
   const expected = attempt.expectedHeadCommitId === null ? null : byId.get(attempt.expectedHeadCommitId)
   if (attempt.expectedHeadCommitId !== null && (!expected || !official.has(expected.commitId))) return unresolved
-  const sameBytes = (version: { ifc: { hash: string; size: number } }) => version.ifc.hash === attempt.snapshotHash && version.ifc.size === attempt.snapshotSize
   const after = expected ? expected.generation : 0
-  const ours = (version: { clientId: string | null; instanceId: string | null }) => version.clientId === clientId && version.instanceId === attempt.binding.instanceId
   const hit = report.versions.find(version => official.has(version.commitId) && version.generation > after && sameBytes(version) && ours(version))
   if (hit) return { verdict: 'published', found: { generation: hit.generation, commitId: hit.commitId } }
   // Same bytes in a valid commit that is NOT in the official chain: not «not published», it is unclear
@@ -156,6 +193,9 @@ export interface VersionsOptions {
   // Tests: a slower hash, a fixed attempt id
   hash?: (bytes: Uint8Array) => Promise<string>
   newAttemptId?: () => string
+  // Tests: the clock of the «the browser does not answer» notice (returns what cancels it)
+  schedule?: (run: () => void, ms: number) => () => void
+  stallMs?: { open: number; ask: number }
 }
 
 export interface VersionedFolder {
@@ -192,6 +232,13 @@ export interface Versions {
 export function createVersions(options: VersionsOptions): Versions {
   const { binding, store } = options
   const hash = options.hash ?? sha256
+  const schedule =
+    options.schedule ??
+    ((run: () => void, ms: number) => {
+      const timer = setTimeout(run, ms)
+      return () => clearTimeout(timer)
+    })
+  const stallMs = options.stallMs ?? { open: STALL_OPEN_MS, ask: STALL_ASK_MS }
   let counter = 0
   const newAttemptId = options.newAttemptId ?? (() => `attempt-${++counter}`)
   const entries = new Map<string, Entry>()
@@ -203,6 +250,18 @@ export function createVersions(options: VersionsOptions): Versions {
   let controllerProject: string | null = null
   const durability: Durability = { durable: null, clientId: null }
   let probing = false
+  // Mounted (session, project) pairs whose registered binding was already looked for in this page (see `recover`)
+  const recovered = new Set<string>()
+  // I-2: the permission query (`open`) or request (`reconnect`) this module started for a project and that has not answered yet. The browser gives no way to cancel it: «released»
+  // means the controller was freed through its public API (`switchProject`) and the module no longer treats the promise as the project's operation. Whatever such a promise
+  // answers later is forced `stale`, so it can show nothing, clear nothing and start nothing.
+  interface Waiting {
+    id: number
+    kind: 'open' | 'reconnect'
+    cancels: Set<() => void>
+  }
+  const waiting = new Map<string, Waiting>()
+  let operations = 0
 
   const notify = () => {
     tick++
@@ -228,7 +287,9 @@ export function createVersions(options: VersionsOptions): Versions {
   const isDurable = () => durability.durable === true && durableNow()
 
   // §5.7: the probe really touches IndexedDB (`getClientId`), because `status()` only degrades after a real failure
-  async function probe(): Promise<void> {
+  let probed: Promise<void> | null = null
+  const probe = (): Promise<void> => (probed ??= probeOnce())
+  async function probeOnce(): Promise<void> {
     if (probing || durability.durable !== null) return
     probing = true
     try {
@@ -255,7 +316,7 @@ export function createVersions(options: VersionsOptions): Versions {
       controllerProject = wanted
       binding.switchProject(wanted)
     }
-    void probe()
+    void recover(token, source)
     notify()
     return () => {
       // Not at once: a remount (React strict mode, a section that remounts) must find the state and the attempt as they were. Leaving the editor leaves nobody current.
@@ -266,6 +327,83 @@ export function createVersions(options: VersionsOptions): Versions {
         }
       }, 0)
     }
+  }
+
+  // After a reload or a restart: the binding the registry holds for this project is looked for, ONCE per mounted (session, project). `binding.open` reads the registry and only QUERIES the
+  // permission (never asks, never opens the folder dialog): «prompt» → the card says «Reconectar» and the request waits for the person's click; «granted» → the folder is verified and shown.
+  // It runs only when the registry is durable (D35: otherwise the controller is not called at all), when this activation is still the current one after the probe (another session,
+  // project or remount supersedes it), and when nothing has been done for the project yet (a click on «choose» during the probe wins). No binding registered: the initial state stays.
+  async function recover(token: number, source: Pick<VersionSource, 'sessionId' | 'projectId'>): Promise<void> {
+    await probe()
+    if (current?.token !== token || !isDurable()) return
+    if (source.projectId === '' || !validProjectId(source.projectId)) return
+    const key = `${source.sessionId}\u0000${source.projectId}`
+    if (recovered.has(key)) return
+    const phase = binding.getState(source.projectId).phase
+    if (phase !== 'idle') {
+      // Another session of this project found the earlier `open` still waiting for the browser: this session watches the same wait, it starts nothing
+      const earlier = waiting.get(source.projectId)
+      if (phase === 'working' && earlier?.kind === 'open') {
+        recovered.add(key)
+        armStall(source.projectId, source.sessionId, earlier)
+      }
+      return
+    }
+    recovered.add(key)
+    try {
+      await watch(source, 'open', () => binding.open(source.projectId))
+    } catch (error) {
+      console.error('Could not look for the linked folder:', error)
+    }
+  }
+
+  // ---- I-2: a permission query that never answers ----
+
+  // After `ms` without an answer the card says so. It decides NOTHING: the permission stays unknown (not granted, not denied, not connected) and nothing is written.
+  function armStall(projectId: string, sessionId: string, wait: Waiting): void {
+    const cancel = schedule(
+      () => {
+        if (waiting.get(projectId) !== wait || !isCurrent({ sessionId, projectId })) return
+        write(projectId, sessionId, { recovery: 'stalled' })
+      },
+      wait.kind === 'open' ? stallMs.open : stallMs.ask
+    )
+    wait.cancels.add(cancel)
+  }
+  // Starts the controller call and watches it. `run` is called HERE, synchronously (the user's gesture reaches `requestPermission`).
+  function watch(source: Pick<VersionSource, 'sessionId' | 'projectId'>, kind: Waiting['kind'], run: () => Promise<OpResult>): Promise<OpResult> {
+    const wait: Waiting = { id: ++operations, kind, cancels: new Set() }
+    waiting.set(source.projectId, wait)
+    armStall(source.projectId, source.sessionId, wait)
+    return run()
+      .then(result => (waiting.get(source.projectId) === wait ? result : { ...result, stale: true }))
+      .finally(() => {
+        for (const cancel of wait.cancels) cancel()
+        wait.cancels.clear()
+        // Only the operation that still owns the project clears the notice: a released one (or one that was replaced) changes nothing
+        if (waiting.get(source.projectId) !== wait) return
+        waiting.delete(source.projectId)
+        const entry = entries.get(keyOf(source.projectId))
+        if (entry?.recovery) write(source.projectId, entry.sessionId, { recovery: null })
+      })
+  }
+  // Frees the controller of the wait that did not answer, through its PUBLIC API only (`switchProject` away and back: the project's epoch changes, so every late answer of the old
+  // operation is `stale`, and its `busy` mark is cleared). It never waits for the promise that does not settle. Refused while a save or a check of this module is running: a write
+  // that may have started is never cancelled nor declared failed (`switchProject` aborts every in-flight token).
+  function release(source: VersionSource): boolean {
+    const entry = read(source.projectId, source.sessionId)
+    if (entry.checking || entry.attempt?.state === 'running') return false
+    const wait = waiting.get(source.projectId)
+    if (wait) {
+      waiting.delete(source.projectId)
+      for (const cancel of wait.cancels) cancel()
+      wait.cancels.clear()
+    }
+    binding.switchProject(null)
+    controllerProject = null
+    binding.switchProject(source.projectId)
+    controllerProject = source.projectId
+    return true
   }
   const isCurrent = (source: Pick<VersionSource, 'sessionId' | 'projectId'>) => current !== null && current.sessionId === source.sessionId && current.projectId === source.projectId
   const recordOf = (projectId: string) => binding.inspect(projectId).record
@@ -290,6 +428,32 @@ export function createVersions(options: VersionsOptions): Versions {
     if (result.ok) write(source.projectId, source.sessionId, { notice: success ? { key: success, tone: 'ok' } : null, plan: null })
     else write(source.projectId, source.sessionId, { notice: noticeOfFailure(result), plan: null })
     return result
+  }
+
+  // «Reconectar» and «Elegir otra carpeta» are the two ways out of a permission wait that did not answer. Each frees the controller first (synchronously, in the same click) and then calls
+  // `requestPermission` / the folder dialog, so the gesture is still the person's.
+  function reconnect(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    if (read(source.projectId, source.sessionId).recovery !== null) {
+      if (!release(source)) return refuse(source, 'busy')
+      write(source.projectId, source.sessionId, { recovery: 'asking', notice: null })
+    }
+    return watch(source, 'reconnect', () => binding.reconnect(source.projectId)).then(result => show(source, result))
+  }
+  function choose(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    if (read(source.projectId, source.sessionId).recovery !== null) {
+      if (!release(source)) return refuse(source, 'busy')
+      write(source.projectId, source.sessionId, { recovery: null, notice: null })
+    }
+    return binding.choose(source.projectId).then(result => show(source, result))
+  }
+  function check(source: VersionSource): Promise<OpResult> | null {
+    const blocked = gate(source)
+    if (blocked) return refuse(source, blocked)
+    return watch(source, 'open', () => binding.open(source.projectId)).then(result => show(source, result, 'checked'))
   }
 
   function simple(run: (projectId: string) => Promise<OpResult>, success?: NoticeKey) {
@@ -397,13 +561,15 @@ export function createVersions(options: VersionsOptions): Versions {
   const startable = (source: VersionSource, allowAttempt: boolean): NoticeKey | null => {
     const blocked = gate(source)
     if (blocked) return blocked
+    // I-2: nothing is saved while the browser has not answered the permission
+    if (read(source.projectId, source.sessionId).recovery !== null) return 'notReady'
     const state: FolderState = binding.getState(source.projectId)
     if (state.phase === 'working') return 'busy'
     if (state.phase !== 'connected' && state.phase !== 'advanced-by-other') return 'notReady'
     if (state.phase === 'advanced-by-other' && binding.inspect(source.projectId).confirmation === null) return 'advancedByOther'
     const attempt = read(source.projectId, source.sessionId).attempt
     if (attempt?.state === 'running') return 'busy'
-    if (!allowAttempt && attempt && (attempt.state === 'unresolved' || attempt.state === 'not-published')) return 'stillUnresolved'
+    if (!allowAttempt && attempt && (attempt.state === 'unresolved' || attempt.state === 'not-published' || attempt.state === 'finishable')) return 'stillUnresolved'
     if (effectiveOf(recordOf(source.projectId)) === null) return 'notReady'
     return null
   }
@@ -468,7 +634,16 @@ export function createVersions(options: VersionsOptions): Versions {
     if (blocked) return refuse(source, blocked)
     const entry = read(source.projectId, source.sessionId)
     const old = entry.attempt
-    if (!old || old.state !== 'not-published' || old.bytes === null) return refuse(source, 'notReady')
+    if (!old || (old.state !== 'not-published' && old.state !== 'finishable') || old.bytes === null) return refuse(source, 'notReady')
+    if (old.state === 'finishable') {
+      // H1: the proof came from a check. Finishing is offered only while HEAD is still exactly what the attempt followed (none yet for a first save); otherwise nothing is written and
+      // the attempt goes back to «not confirmed». The controller and the version store repeat their own checks: only the SAME commit is ever finished.
+      const head = binding.getState(source.projectId).head
+      if ((head ? head.commitId : null) !== old.expectedHeadCommitId) {
+        setAttempt(old, { state: 'unresolved' }, { notice: { key: 'stillUnresolved', tone: 'warn' } })
+        return null
+      }
+    }
     const attempt: Attempt = { ...old, state: 'running' }
     write(source.projectId, source.sessionId, { attempt, notice: null, confirmingNew: false })
     // The same bytes, the same hash: idempotent in the version store (`unchanged` if it was already there)
@@ -484,7 +659,7 @@ export function createVersions(options: VersionsOptions): Versions {
     if (blocked) return refuse(source, blocked)
     const entry = read(source.projectId, source.sessionId)
     const attempt = entry.attempt
-    if (!attempt || (attempt.state !== 'unresolved' && attempt.state !== 'not-published') || attempt.bytes === null) return refuse(source, 'notReady')
+    if (!attempt || (attempt.state !== 'unresolved' && attempt.state !== 'not-published' && attempt.state !== 'finishable') || attempt.bytes === null) return refuse(source, 'notReady')
     if (entry.checking) return refuse(source, 'busy')
     write(source.projectId, source.sessionId, { checking: true, notice: null })
     return (async () => {
@@ -500,7 +675,11 @@ export function createVersions(options: VersionsOptions): Versions {
           return
         }
         // `open` refused or stale, or the diagnosis could not be made: nothing is concluded
-        const judged = opened.ok && !opened.stale && diagnosed.ok ? judgeAttempt(diagnosed.report, attempt, durability.clientId) : { verdict: 'unresolved' as Verdict, found: null }
+        const judged: ReturnType<typeof judgeAttempt> = opened.ok && !opened.stale && diagnosed.ok ? judgeAttempt(diagnosed.report, attempt, durability.clientId) : { verdict: 'unresolved', found: null }
+        if (judged.verdict === 'finishable') {
+          setAttempt(attempt, { state: 'finishable' }, { checking: false, notice: { key: 'finishable', tone: 'warn' } })
+          return
+        }
         if (judged.verdict === 'published' && judged.found) {
           const binding_ = effectiveOf(recordOf(attempt.projectId))
           if (binding_) {
@@ -513,7 +692,7 @@ export function createVersions(options: VersionsOptions): Versions {
           setAttempt(attempt, { state: 'not-published' }, { checking: false, notice: { key: 'notPublished', tone: 'warn' } })
           return
         }
-        setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: 'stillUnresolved', tone: 'warn' } })
+        setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: judged.pendingFound ? 'pendingBlocked' : 'stillUnresolved', tone: 'warn' } })
       } catch (error) {
         console.error('Could not check the folder:', error)
         setAttempt(attempt, { state: 'unresolved' }, { checking: false, notice: { key: 'stillUnresolved', tone: 'warn' } })
@@ -543,9 +722,9 @@ export function createVersions(options: VersionsOptions): Versions {
     durability: () => durability,
     activate,
     isCurrent,
-    choose: simple(projectId => binding.choose(projectId)),
-    reconnect: simple(projectId => binding.reconnect(projectId)),
-    check: simple(projectId => binding.open(projectId), 'checked'),
+    choose,
+    reconnect,
+    check,
     adopt: simple(projectId => binding.confirmAdoption(projectId, { confirmed: true }), 'adopted'),
     planMigration,
     confirmMigration,

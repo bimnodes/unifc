@@ -364,6 +364,88 @@ test('E05 · dos carpetas con la misma identidad que NO se pueden comparar (sin 
   assert.equal(decision.kind === 'duplicate-instance' && decision.comparable, false)
 })
 
+// ---- I-2c · `isSameEntry` that never answers: «identity not verifiable» is not «the same» and not «another folder» ------------------------------------
+
+const hangs = () => new Promise<boolean>(() => {})
+const MS = 20
+
+test('I-2c · una comparación que no responde en el plazo termina como «identidad no comprobable»: ni la misma carpeta ni «otra distinta»; la respuesta tardía no cambia nada', async () => {
+  const other = { name: 'otra' } as HandleLike
+  let answer!: (value: boolean) => void
+  let calls = 0
+  const slow = { name: 'lenta', isSameEntry: () => (calls++, new Promise<boolean>(resolve => (answer = resolve))) } as unknown as HandleLike
+  const result = await sameEntry(slow, other, MS)
+  assert.deepEqual(result, { same: false, comparable: false })
+  assert.equal(calls, 1, 'the other direction is not tried: it would wait as long again')
+  // the browser answers «true» much later: the result was already given and nothing else moves
+  answer(true)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual(result, { same: false, comparable: false })
+  // a late REJECTION is handled too (no unhandled rejection that would fail the process)
+  let fail!: (error: Error) => void
+  const late = { name: 'tarde', isSameEntry: () => new Promise<boolean>((_, reject) => (fail = reject)) } as unknown as HandleLike
+  assert.deepEqual(await sameEntry(late, other, MS), { same: false, comparable: false })
+  fail(new Error('NotAllowedError'))
+  await new Promise(resolve => setTimeout(resolve, 5))
+  // a comparison that answers normally is unchanged
+  const quick = { name: 'rápida', isSameEntry: async (candidate: HandleLike) => candidate === other } as HandleLike
+  assert.deepEqual(await sameEntry(quick, other, MS), { same: true, comparable: true })
+  assert.deepEqual(await sameEntry(quick, { name: 'x' } as HandleLike, MS), { same: false, comparable: true })
+})
+
+test('I-2c · con la comparación sin respuesta, mismo proyecto, instancia, nombre y manifiesto NO bastan: es «duplicate-instance» no comprobable; adoptar exige confirmar, no hereda la línea base y sustituye el registro', async () => {
+  const store = createMemoryBindingStore()
+  const registered = { name: 'carpeta-A', isSameEntry: hangs } as unknown as HandleLike
+  const selected = { name: 'carpeta-A' } as HandleLike
+  const seen = { generation: 3, commitId: 'c'.repeat(64), clientId: 'a'.repeat(32) }
+  assert.ok((await store.put(recordFor(registered, INSTANCE, { lastSeen: seen, folderName: 'carpeta-A' }))).ok)
+  const before = JSON.stringify(((await store.listByProject(PROJECT)) as { ok: true; value: BindingRecord[] }).value.map(item => ({ ...item, handle: item.handle.name })))
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected, compareTimeoutMs: MS })
+  assert.equal(decision.kind, 'duplicate-instance')
+  assert.equal(decision.kind === 'duplicate-instance' && decision.comparable, false, 'not comparable, not «different»')
+  // nothing changed by deciding, and nothing is adopted without the person
+  assert.deepEqual(await adoptBinding(store, decision, { confirmed: false, compareTimeoutMs: MS }), { ok: false, code: 'not-confirmed' })
+  assert.equal(JSON.stringify((await listed(store)).map(item => ({ ...item, handle: item.handle.name }))), before)
+  // confirmed: the comparison is bounded again at adoption, gives the same answer, and the registry is updated with NOTHING inherited
+  const adopted = await adoptBinding(store, decision, { confirmed: true, now: () => '2030-01-01T00:00:00.000Z', compareTimeoutMs: MS })
+  assert.ok(adopted.ok && adopted.written)
+  const after = await store.get(PROJECT, INSTANCE)
+  assert.ok(after.ok && after.value)
+  assert.equal(after.value.handle, selected, 'the chosen folder is the binding now')
+  assert.equal(after.value.lastSeen, null, 'what was seen in the folder that could not be compared is NOT inherited')
+  assert.equal(after.value.boundAt, '2030-01-01T00:00:00.000Z')
+})
+
+test('I-2c · si la comparación respondía al decidir y no al adoptar (o al revés), o una respuesta tardía dice «misma», la decisión es obsoleta: nunca se aplica como «misma carpeta»', async () => {
+  const selected = { name: 'carpeta-A' } as HandleLike
+  const cases: [string, (calls: number) => Promise<boolean>][] = [
+    ['sin respuesta al decidir, «misma» al adoptar', calls => (calls === 1 ? hangs() : Promise.resolve(true))],
+    ['sin respuesta al decidir, «distinta» al adoptar', calls => (calls === 1 ? hangs() : Promise.resolve(false))],
+    ['«distinta» al decidir, sin respuesta al adoptar', calls => (calls === 1 ? Promise.resolve(false) : hangs())],
+  ]
+  for (const [name, behave] of cases) {
+    const store = createMemoryBindingStore()
+    let calls = 0
+    const registered = { name: 'carpeta-A', isSameEntry: () => behave(++calls) } as unknown as HandleLike
+    assert.ok((await store.put(recordFor(registered, INSTANCE, { folderName: 'carpeta-A' }))).ok)
+    const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected, compareTimeoutMs: MS })
+    const before = JSON.stringify((await listed(store)).map(item => item.boundAt))
+    assert.deepEqual(await adoptBinding(store, decision, { confirmed: true, compareTimeoutMs: MS }), { ok: false, code: 'stale-decision' }, name)
+    assert.equal(JSON.stringify((await listed(store)).map(item => item.boundAt)), before, `${name}: the registry was not touched`)
+  }
+})
+
+test('I-2c · la comparación que responde con normalidad no cambia: la misma carpeta activa es «already-bound» sin escribir', async () => {
+  const store = createMemoryBindingStore()
+  const chosen = { name: 'carpeta-A' } as HandleLike
+  const registered = { name: 'carpeta-A', isSameEntry: async (candidate: HandleLike) => candidate === chosen } as HandleLike
+  assert.ok((await store.put(recordFor(registered, INSTANCE, { folderName: 'carpeta-A' }))).ok)
+  const decision = await decideBinding({ projectId: PROJECT, manifest: kindOf(v2()), registered: await listed(store), selected: chosen, compareTimeoutMs: MS })
+  assert.equal(decision.kind, 'already-bound')
+  const adopted = await adoptBinding(store, decision, { confirmed: false, compareTimeoutMs: MS })
+  assert.ok(adopted.ok && adopted.written === false)
+})
+
 test('E05 · los vínculos de otro proyecto no cuentan, y un manifiesto de otro proyecto o ilegible bloquea con su motivo y no se puede adoptar', async () => {
   const store = createMemoryBindingStore()
   const chosen = folder('x') as unknown as HandleLike
