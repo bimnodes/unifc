@@ -1,6 +1,10 @@
-# UniFC · P1-05 — Plan técnico v0.1 (PROPUESTA; no autorizada, no implementada)
+# UniFC · P1-05 — Plan técnico v0.1
 
-Estado: **propuesta para auditoría y aprobación.** Solo documentación: no se ha escrito código. Base: `main` @ `e38a691`. Programa: issue #100. Spec: `../p0-unifc/UniFC_Spec_Maestra_v0.1_APROBADA.md` (en adelante **spec**); informe: `../p0-unifc/UniFC_P0_Informe_Ejecucion_v0.2.md` (en adelante **informe P0**).
+Estado: **decisiones tomadas por el propietario; P1-05a autorizada** (2026-11-21, en la sesión de trabajo: «adelante con P1-05a, usa tus recomendaciones»). P1-05b, c y d **no** están autorizadas todavía: cada una requiere su propia autorización tras revisar la anterior.
+
+**Decisiones registradas (las recomendaciones de §5):** D-1 ids explícitos congelados · D-2 id en `Description` · D-3 lectura por id con respaldo por etiqueta · D-4 P1-05 = solo catálogo (los conjuntos de propiedades, en un P1-05b′ aparte) · D-5 opción (b): copia descargable del original, una vez, antes de reescribir un archivo antiguo (se implementa en P1-05c) · D-6 aviso mínimo en Estructura · D-7 sin interruptor en tiempo de ejecución, reversión por revert. El gas sigue en P2. Pendiente de revisión independiente del arquitecto en GitHub; si discrepa, se abre una ADR.
+
+El resto de este documento conserva el texto de la propuesta original. Base: `main` @ `e38a691`. Programa: issue #100. Spec: `../p0-unifc/UniFC_Spec_Maestra_v0.1_APROBADA.md` (en adelante **spec**); informe: `../p0-unifc/UniFC_P0_Informe_Ejecucion_v0.2.md` (en adelante **informe P0**).
 
 Convención: **[H]** hecho verificado en el repositorio o en la spec (con referencia) · **[I]** inferencia mía · **[R]** recomendación nueva, no requisito original.
 
