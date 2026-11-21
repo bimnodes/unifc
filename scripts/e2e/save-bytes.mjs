@@ -21,6 +21,8 @@ const url = option('--url', 'http://localhost:5173')
 const lang = option('--lang', 'en')
 const seed = Number(option('--seed', '20261119'))
 const out = option('--out', null)
+// P1-05b: `--skip-catalog-edit` leaves the catalog choice alone in the editor, so no save of the run rewrites the catalog groups (by default the scenario changes it, as in f-1)
+const skipCatalogEdit = args.includes('--skip-catalog-edit')
 // A real browser's file handle reports a modification date that does not change between two reads and has isSameEntry(): the fake does the same with --realistic-handles (the
 // save coordinator of P1-04f-1b needs both). Without the flag the fake keeps its f-1 behaviour (a fresh date on every read, no isSameEntry), so the f-1 runs stay reproducible.
 const stableStat = args.includes('--realistic-handles')
@@ -154,8 +156,10 @@ async function editEverything(page) {
   await page.getByTestId('structure-level-name').fill('Dachterrasse ß')
   await page.getByTestId('structure-level-elevation').fill('12.5')
   await page.getByTestId('structure-level-confirm').click()
-  await page.getByTestId('structure-tab-catalog').click()
-  await page.getByTestId('structure-catalog-tree-box-470').click()
+  if (!skipCatalogEdit) {
+    await page.getByTestId('structure-tab-catalog').click()
+    await page.getByTestId('structure-catalog-tree-box-470').click()
+  }
   await openSection(page, 'settings.title')
   await page.getByTestId('settings-units-head').click()
   await page.getByTestId('unit-length').selectOption('m')

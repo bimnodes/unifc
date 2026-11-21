@@ -81,7 +81,7 @@ test('P1-05a · EQUIVALENCIA: en archivos escritos hoy, leer por identidad da lo
 })
 
 test('P1-05a · los grupos que escribe hoy el generador llevan la ruta antigua, y el lector la resuelve a su nodo', () => {
-  const groups = readCatalog(writeCatalog(make([]), ['410.0.1', '430.4.3']))
+  const groups = readCatalog(make(['410.0.1', '430.4.3']))
   const walk = (group: CatalogGroup): CatalogGroup[] => [group, ...group.children.flatMap(walk)]
   const all = groups.flatMap(walk)
   assert.ok(all.length >= 6)
@@ -89,7 +89,7 @@ test('P1-05a · los grupos que escribe hoy el generador llevan la ruta antigua, 
 })
 
 test('P1-05a · la identidad manda sobre el texto: un grupo con otra etiqueta se reconoce igualmente por su Description', () => {
-  const bytes = writeCatalog(make([]), ['410.0.1', '430.4.3'])
+  const bytes = make(['410.0.1', '430.4.3'])
   const renamed = editGroup(bytes, '410.0.1', { name: 'Etiqueta cambiada a mano' })
   assert.deepEqual(readCatalogSelection(renamed).sort(), ['410.0.1', '430.4.3'])
   // El oráculo por nombre sí lo habría perdido: es la fragilidad que cierra P1-05a
@@ -97,19 +97,19 @@ test('P1-05a · la identidad manda sobre el texto: un grupo con otra etiqueta se
 })
 
 test('P1-05a · un catalogNodeId en la Description se reconoce igual que la ruta antigua', () => {
-  const bytes = writeCatalog(make([]), ['410.0.1', '430.4.3'])
+  const bytes = make(['410.0.1', '430.4.3'])
   const withIds = editGroup(editGroup(bytes, '410.0.1', { description: nodeIdOf('410.0.1')! }), '430.4.3', { description: nodeIdOf('430.4.3')!, name: 'Otro texto' })
   assert.deepEqual(readCatalogSelection(withIds).sort(), ['410.0.1', '430.4.3'])
 })
 
 test('P1-05a · sin identidad utilizable se vuelve al nombre: Description vacía, desconocida o de otra herramienta', () => {
-  const bytes = writeCatalog(make([]), ['410.0.1', '430.4.3', '490.6.1'])
+  const bytes = make(['410.0.1', '430.4.3', '490.6.1'])
   const mixed = editGroup(editGroup(editGroup(bytes, '410.0.1', { description: null }), '430.4.3', { description: 'hlsk.9999' }), '490.6.1', { description: 'texto libre' })
   assert.deepEqual(readCatalogSelection(mixed).sort(), ['410.0.1', '430.4.3', '490.6.1'])
 })
 
 test('P1-05a · si la identidad y el texto discrepan, gana la identidad (el grupo representa a otro nodo)', () => {
-  const bytes = writeCatalog(make([]), ['410.0.1'])
+  const bytes = make(['410.0.1'])
   const other = editGroup(bytes, '410.0.1', { description: '420.0.0' })
   // El grupo lleva el texto del nodo 410.0.1 pero la identidad del 420.0.0
   assert.deepEqual(readCatalogSelection(other), ['420.0.0'])
@@ -122,9 +122,21 @@ test('P1-05a · un grupo que no es del catálogo (otra marca) o un archivo sin c
   assert.deepEqual(readCatalogSelection(encodeText('ISO-10303-21;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n')), [])
 })
 
-test('P1-05a · NO CAMBIA LA SALIDA: writeCatalog sigue escribiendo la ruta antigua en la Description y es idéntico a sí mismo', () => {
+test('P1-05b · el generador de proyectos sigue escribiendo la ruta antigua en la Description (no cambia la salida de un proyecto nuevo); el writer escribe el catalogNodeId', () => {
   const selection = ['410.0.1', '430.4.3', '490.6.1']
-  const first = decodeBytes(writeCatalog(make([]), selection))
-  assert.match(first, /IFCGROUP\('[^']*',\$,'[^']*','410\.0\.1','unifc:hlsk'\)/)
-  assert.doesNotMatch(first, /hlsk\.\d{4}/)
+  const generated = decodeBytes(make(selection))
+  assert.match(generated, /IFCGROUP\('[^']*',\$,'[^']*','410\.0\.1','unifc:hlsk'\)/)
+  assert.doesNotMatch(generated, /hlsk\.\d{4}/)
+  const written = decodeBytes(writeCatalog(make([]), selection))
+  assert.match(written, new RegExp(String.raw`IFCGROUP\('[^']*',\$,'[^']*','${nodeIdOf('410.0.1')}','unifc:hlsk'\)`))
+  assert.doesNotMatch(written, /'410\.0\.1'/)
+})
+
+test('P1-05a · EQUIVALENCIA con archivos del generador: leer por identidad da lo mismo que leer por nombre', () => {
+  for (const [seed, count] of [[7, 3], [8, 40], [9, 300]] as const) {
+    const selection = pick(seed, count)
+    const bytes = make(selection)
+    assert.deepEqual(readCatalogSelection(bytes).sort(), normalizeCatalog(selection).sort(), `semilla ${seed}`)
+    assert.deepEqual(readByNameOnly(readCatalog(bytes)).sort(), normalizeCatalog(selection).sort(), `oráculo por nombre, semilla ${seed}`)
+  }
 })

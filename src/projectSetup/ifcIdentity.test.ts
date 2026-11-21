@@ -1,22 +1,20 @@
 // P1-01 — Pruebas de regresión y diagnóstico de la IDENTIDAD IFC (GlobalId, relaciones, planos, documentos).
 //
-// Dos tipos de prueba:
-//  - "CONSERVA": comportamiento correcto de hoy. Si falla, es una regresión.
-//  - "DEFECTO CONOCIDO": describe el comportamiento erróneo actual del writer del catálogo (informe P0 v0.2, D1-D3).
-//    PASA mientras el defecto exista, para que la integración continua no falle. Cuando P1-05 lo corrija, estas pruebas
-//    fallarán a propósito: hay que borrarlas y quitar el `todo` de su pareja "OBJETIVO".
-//  - "OBJETIVO (todo)": el comportamiento que se quiere. Registrado como `todo` sin cuerpo (no se ejecuta); su aserción vive en
-//    las funciones objective*, que cada prueba «DEFECTO CONOCIDO» exige que sigan fallando.
-//
-// No se corrige ni se toca ningún código de producción.
+// Tipos de prueba:
+//  - "CONSERVA": comportamiento correcto. Si falla, es una regresión.
+//  - "P1-05": el writer del catálogo conserva los GlobalId y las relaciones ajenas y no deja referencias colgantes (informe P0 v0.2, D1-D3; spec AC-02). Antes de
+//    P1-05b eran «DEFECTO CONOCIDO» (pasaban mientras el defecto existiera) y «OBJETIVO» (`todo`); con el writer nuevo son pruebas normales, y la copia congelada
+//    del writer anterior (`ifcCatalogWriteLegacyFixture.ts`) demuestra que cada prueba detecta el defecto: con ella fallan.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readCatalogSelection } from './ifcCatalog.ts'
 import { writeCatalog } from './ifcCatalogWrite.ts'
+import { legacyWriteCatalog } from './ifcCatalogWriteLegacyFixture.ts'
+import { str } from './ifcNative.ts'
 import { readPlanRefs, readProjectId, writePlanPlacements } from './ifcPlans.ts'
 import { decodeBytes } from './ifcSetup.ts'
-import { readDocuments } from './ifcStructure.ts'
+import { entities, readDocuments } from './ifcStructure.ts'
 import { CATALOG_SELECTION, append, compare, groupStep, inventory, legacyProject, preP102 } from './ifcIdentityFixture.ts'
 
 const isCatalog = (key: string) => key.startsWith('IFCGROUP:unifc:hlsk')
@@ -135,26 +133,12 @@ test('COMPATIBILIDAD: un archivo anterior a P1-02 (cabecera con $, planos sin Id
   assert.equal(readPlanRefs(saved)[0].identification, '')
 })
 
-// ---- Comportamiento objetivo (P1-05) como funciones: hoy FALLAN, y cada prueba «DEFECTO CONOCIDO» lo comprueba ------
-
-function objectiveKeepGuids(): void {
-  const before = legacyProject()
-  const after = writeCatalog(before, readCatalogSelection(before))
-  const change = compare(inventory(before), inventory(after))
-
-  assert.deepEqual(change.changedGuids, [])
-  assert.deepEqual(change.changedRelations, [])
-}
+// ---- P1-05: el writer del catálogo conserva identidad y relaciones (informe P0 v0.2, D1-D3) -------------------------------------------------------------
 
 function withExternalRelation(): Uint8Array {
   const base = legacyProject()
   const group = groupStep(base, '410')
   return append(base, id => [`#${id}=IFCPROXY('0proxyGuid000000000000',$,'Ajeno',$,$,$,$,.PRODUCT.,$);`, `#${id + 1}=IFCRELASSIGNSTOGROUP('0extRelGuid00000000000',$,$,$,(#${id}),$,#${group});`])
-}
-
-function objectiveKeepExternalRelation(): void {
-  const withExternal = withExternalRelation()
-  assert.ok(decodeBytes(writeCatalog(withExternal, readCatalogSelection(withExternal))).includes('0extRelGuid00000000000'))
 }
 
 function withDocumentReference(): Uint8Array {
@@ -163,50 +147,81 @@ function withDocumentReference(): Uint8Array {
   return append(base, id => [`#${id}=IFCRELASSOCIATESDOCUMENT('0docRelGuid00000000000',$,$,$,(#${groupStep(base, '430')}),#${plan});`])
 }
 
-function objectiveNoDanglingReferences(): void {
-  assert.deepEqual(inventory(writeCatalog(withDocumentReference(), ['410.0.1'])).dangling, [])
-}
+const objectType = (bytes: Uint8Array, step: string) => str(entities(decodeBytes(bytes), 'IFCGROUP').find(group => group.id === step)?.args[4])
+const guidOf = (bytes: Uint8Array, step: string) => str(entities(decodeBytes(bytes), 'IFCGROUP').find(group => group.id === step)?.args[0])
 
-// ---- Defectos conocidos del writer del catálogo (informe P0 v0.2, D1-D3) ------------------------------------------
-
-test('DEFECTO CONOCIDO D1: guardar el MISMO catálogo regenera el GlobalId de todos los grupos y relaciones del catálogo', () => {
+test('P1-05 · D1: guardar el MISMO catálogo conserva el GlobalId de todos los grupos y relaciones; guardarlo otra vez no cambia ni un byte', () => {
   const before = legacyProject()
   const first = writeCatalog(before, readCatalogSelection(before))
   const second = writeCatalog(first, readCatalogSelection(first))
   const change = compare(inventory(before), inventory(first))
 
-  assert.equal(change.changedGuids.filter(isCatalog).length, 17, 'los 17 grupos cambian')
-  assert.equal(change.changedRelations.filter(isCatalogRelation).length, 10, 'las 10 relaciones cambian')
+  assert.deepEqual(change.changedGuids, [])
+  assert.deepEqual(change.changedRelations, [])
+  assert.equal(change.keptGuids.filter(isCatalog).length, 17, 'los 17 grupos se conservan')
+  assert.equal(change.keptRelations.filter(isCatalogRelation).length, 10, 'las 10 relaciones se conservan')
   assert.equal(change.keptGuids.filter(key => !isCatalog(key)).length, 9, 'los demás objetos se conservan')
-  assert.notEqual(inventory(first).guids.get('IFCGROUP:unifc:hlsk|410'), inventory(second).guids.get('IFCGROUP:unifc:hlsk|410'), 'y cada guardado vuelve a cambiarlos')
-  assert.throws(objectiveKeepGuids, 'el comportamiento objetivo de P1-05 aún no se cumple')
+  assert.equal(Buffer.compare(Buffer.from(first), Buffer.from(second)), 0, 'idempotente: la segunda vez no cambia ni un byte')
+  assert.deepEqual(readCatalogSelection(first).sort(), readCatalogSelection(before).sort())
 })
 
-test('DEFECTO CONOCIDO D2: una relación externa hacia un grupo del catálogo se borra en silencio', () => {
+test('P1-05 · D1 (control): el writer ANTERIOR regeneraba los 17 grupos y las 10 relaciones; esta prueba detecta ese defecto', () => {
+  const before = legacyProject()
+  const old = legacyWriteCatalog(before, readCatalogSelection(before))
+  const change = compare(inventory(before), inventory(old))
+  assert.equal(change.changedGuids.filter(isCatalog).length, 17)
+  assert.equal(change.changedRelations.filter(isCatalogRelation).length, 10)
+})
+
+test('P1-05 · D2: una relación externa hacia un grupo del catálogo se conserva, también cuando el grupo deja de estar elegido (se retira, no se borra)', () => {
   const withExternal = withExternalRelation()
   assert.ok(decodeBytes(withExternal).includes('0extRelGuid00000000000'))
+  const group = groupStep(withExternal, '410')
+  const guid = guidOf(withExternal, group)
 
-  const after = decodeBytes(writeCatalog(withExternal, readCatalogSelection(withExternal)))
-  assert.ok(!after.includes('0extRelGuid00000000000'), 'la relación desaparece')
-  assert.ok(after.includes("'Ajeno'"), 'el objeto sigue, pero desligado del grupo')
-  assert.throws(objectiveKeepExternalRelation, 'el comportamiento objetivo de P1-05 aún no se cumple')
+  // Misma selección: la relación sigue
+  const same = writeCatalog(withExternal, readCatalogSelection(withExternal))
+  assert.ok(decodeBytes(same).includes('0extRelGuid00000000000'))
+  assert.ok(decodeBytes(same).includes("'Ajeno'"))
+  assert.deepEqual(inventory(same).dangling, [])
+
+  // El grupo 410 y todo lo que cuelga de él deja de estar elegido: el grupo se RETIRA (mismo GlobalId, misma posición) y la relación ajena sigue intacta
+  const without = writeCatalog(withExternal, ['420.0.0', '430.4.3'])
+  const text = decodeBytes(without)
+  assert.ok(text.includes('0extRelGuid00000000000'), 'la relación ajena sigue')
+  assert.equal(objectType(without, group), 'unifc:hlsk:retired')
+  assert.equal(guidOf(without, group), guid, 'el grupo conserva su GlobalId')
+  assert.deepEqual(inventory(without).dangling, [])
+  assert.deepEqual(readCatalogSelection(without).sort(), ['420.0.0', '430.4.3'], 'el grupo retirado no cuenta como elegido')
+
+  // Volver a elegirlo reactiva EL MISMO grupo
+  const back = writeCatalog(without, ['410.0.1', '420.0.0', '430.4.3'])
+  assert.equal(objectType(back, group), 'unifc:hlsk')
+  assert.equal(guidOf(back, group), guid)
+  assert.ok(decodeBytes(back).includes('0extRelGuid00000000000'))
+  assert.deepEqual(readCatalogSelection(back).sort(), ['410.0.1', '420.0.0', '430.4.3'])
 })
 
-test('DEFECTO CONOCIDO D3: una referencia externa a un grupo eliminado queda colgante', () => {
+test('P1-05 · D2 (control): el writer ANTERIOR borraba esa relación en silencio', () => {
+  const withExternal = withExternalRelation()
+  const old = decodeBytes(legacyWriteCatalog(withExternal, readCatalogSelection(withExternal)))
+  assert.ok(!old.includes('0extRelGuid00000000000'))
+})
+
+test('P1-05 · D3: nunca quedan referencias colgantes tras cambiar la selección (el grupo referenciado desde fuera se retira, no se elimina)', () => {
   const withReference = withDocumentReference()
   assert.deepEqual(inventory(withReference).dangling, [])
+  const group = groupStep(withReference, '430')
 
-  const after = inventory(writeCatalog(withReference, ['410.0.1']))
-  assert.equal(after.dangling.length, 1)
-  assert.match(after.dangling[0], /IFCRELASSOCIATESDOCUMENT/)
-  assert.throws(objectiveNoDanglingReferences, 'el comportamiento objetivo de P1-05 aún no se cumple')
+  const after = writeCatalog(withReference, ['410.0.1'])
+  assert.deepEqual(inventory(after).dangling, [])
+  assert.ok(decodeBytes(after).includes('0docRelGuid00000000000'), 'la asociación del documento sigue')
+  assert.equal(objectType(after, group), 'unifc:hlsk:retired')
+  assert.deepEqual(readCatalogSelection(after), ['410.0.1'])
 })
 
-// ---- Objetivos pendientes (P1-05). `todo` SIN cuerpo: quedan registrados, no se ejecutan y no producen fallos --------
-// Su aserción es la función objective* de arriba; la comprueba la prueba «DEFECTO CONOCIDO» correspondiente.
-
-test('OBJETIVO P1-05: guardar el mismo catálogo conserva todos los GlobalId', {
-  todo: 'P1-05: writer que conserve GlobalId'
+test('P1-05 · D3 (control): el writer ANTERIOR dejaba la referencia colgante', () => {
+  const old = inventory(legacyWriteCatalog(withDocumentReference(), ['410.0.1']))
+  assert.equal(old.dangling.length, 1)
+  assert.match(old.dangling[0], /IFCRELASSOCIATESDOCUMENT/)
 })
-test('OBJETIVO P1-05: una relación externa a un grupo del catálogo se conserva', { todo: 'P1-05' })
-test('OBJETIVO P1-05: nunca quedan referencias colgantes tras cambiar la selección', { todo: 'P1-05' })

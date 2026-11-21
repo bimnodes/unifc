@@ -43,7 +43,7 @@ export function composeIfcBytes({ ifcBytes, values, catalog, plans, units, views
   const written = writeProject(ifcBytes, values, newGuid)
   const native = written.native
   // The catalog groups are rewritten only when the choice changed, so other files are left as they are
-  const withCatalog = catalog !== undefined ? writeCatalog(written.data, catalog) : written.data
+  const withCatalog = catalog !== undefined ? writeCatalog(written.data, catalog, newGuid) : written.data
   // The scale and position set in the viewer are written into the plan references
   const withPlans = plans !== undefined ? writePlanPlacements(withCatalog, plans) : withCatalog
   // The units are rewritten only when they changed
