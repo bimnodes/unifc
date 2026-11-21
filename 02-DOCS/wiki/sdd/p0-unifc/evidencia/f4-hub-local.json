@@ -1,0 +1,85 @@
+﻿{
+  "project": "proj-run-final",
+  "checks": {
+    "dos escritores / misma propiedad (20 comandos paralelos, misma versión esperada)": {
+      "pass": true,
+      "detail": {
+        "accepted": 1,
+        "conflicts": 19,
+        "conflictCarriesCurrentVersion": 1
+      }
+    },
+    "propiedades independientes: ambas aceptadas": {
+      "pass": true,
+      "detail": [
+        2,
+        3
+      ]
+    },
+    "versión obsoleta rechazada con conflicto": {
+      "pass": true,
+      "detail": {
+        "status": "conflict",
+        "currentVersion": 1
+      }
+    },
+    "reintento idempotente: misma respuesta, sin segundo evento": {
+      "pass": true,
+      "detail": {
+        "seq": 5
+      }
+    },
+    "commandId reutilizado con otro contenido: rechazado": {
+      "pass": true,
+      "detail": "commandId reutilizado con otro contenido"
+    },
+    "autorización: sin token => 401": {
+      "pass": true,
+      "detail": {
+        "status": "http401"
+      }
+    },
+    "blob: comando con blob no subido => rechazado; hash incorrecto => 422; subida correcta => commit aceptado": {
+      "pass": true,
+      "detail": {
+        "rejectedBeforeUpload": "blob no subido o no verificado",
+        "hashMismatchHttp": 422,
+        "acceptedAfterUpload": 7
+      }
+    },
+    "fallo entre blob y BD: blob huérfano subido sin comando => ningún evento lo referencia (necesita GC)": {
+      "pass": true,
+      "detail": {
+        "orphanSha": "47394f950bd0",
+        "referencedByEvent": false,
+        "consequence": "el blob existe sin evento: el estado oficial no cambia; limpieza periódica obligatoria"
+      }
+    },
+    "WebSocket: eventos en vivo; desconexión; replay desde la última seq sin huecos ni duplicados": {
+      "pass": true,
+      "detail": {
+        "lastSeenBeforeDrop": 8,
+        "replayed": [
+          9,
+          10
+        ]
+      }
+    },
+    "exportación completa del proyecto (todos los eventos)": {
+      "pass": true,
+      "detail": {
+        "events": 10,
+        "firstSeq": 1,
+        "lastSeq": 10,
+        "contiguous": true
+      }
+    },
+    "latencia local de 200 comandos secuenciales (NO representativa de producción)": {
+      "pass": true,
+      "detail": {
+        "totalMs": 2984,
+        "perCommandMs": 14.92
+      }
+    }
+  }
+}

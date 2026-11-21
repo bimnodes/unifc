@@ -1,0 +1,151 @@
+{
+  "fixture": {
+    "statements": 80,
+    "catalogGroups": 17,
+    "plans": [
+      [
+        "EG_Grundriss.pdf@IFCBUILDINGSTOREY:Erdgeschoss",
+        "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      ],
+      [
+        "OG1_Grundriss.dxf@IFCBUILDINGSTOREY:1. Obergeschoss",
+        "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      ]
+    ],
+    "projectId": "07FJGjQDIuM62N3bjfNdHS",
+    "documents": 4
+  },
+  "reproduce1_guidRegeneration": {
+    "catalogGroups": 17,
+    "groupsWithNewGuidAfterNoopSave": 17,
+    "relationsWithNewGuid": 10,
+    "nonCatalogObjectsKept": 9,
+    "nonCatalogRelationsKept": 9,
+    "sampleGroup_410": [
+      "1KpGBvG50SmBIGHnNOiR1T",
+      "33J$qOPKcHN2qvgt1DEpJd",
+      "2n$AgbiH0CDvKoeDOwXQip",
+      "1Gg514a$OojXdxIMPQR1YK"
+    ]
+  },
+  "reproduce2_externalRelationLost": {
+    "relationGuid": "0extRelGuid00000000000",
+    "survives": false
+  },
+  "reproduce3_dangling": {
+    "danglingReferences": [
+      "#64 en #81=IFCRELASSOCIATESDOCUMENT('0docRelGuid00000000000',$,$,$,"
+    ]
+  },
+  "positive_plansAndProject": {
+    "projectIdStable": true,
+    "planIdsAreStepNumbers": [
+      "33",
+      "36"
+    ],
+    "after5Cycles": [
+      [
+        3,
+        4.0125,
+        {
+          "x": 6.5,
+          "y": -1
+        }
+      ],
+      [
+        null,
+        0.002,
+        {
+          "x": 0,
+          "y": 4
+        }
+      ]
+    ]
+  },
+  "finding_planIdentity": {
+    "identificationAttribute": "$ (vacío)",
+    "consequence": "PlanRef.id = número STEP (#n); cambia si un tercero renumera el archivo; usar Identification como ID estable"
+  },
+  "prototype_noop": {
+    "identicalBytes": true,
+    "report": {
+      "keptGroups": 17,
+      "addedGroups": 0,
+      "removedGroups": 0,
+      "retainedBecauseReferenced": [],
+      "needsMappingReview": [],
+      "keptRelations": 10,
+      "addedRelations": 0,
+      "removedRelations": 0
+    }
+  },
+  "prototype_change": {
+    "selection": [
+      "410.0.1",
+      "420.0.0",
+      "470.0.0"
+    ],
+    "report": {
+      "keptGroups": 7,
+      "addedGroups": 3,
+      "removedGroups": 10,
+      "retainedBecauseReferenced": [],
+      "needsMappingReview": [],
+      "keptRelations": 5,
+      "addedRelations": 2,
+      "removedRelations": 5
+    },
+    "keptGuidsOverall": 16,
+    "changedGuids": [],
+    "secondRunIdentical": true
+  },
+  "prototype_externalRefs": {
+    "report": {
+      "keptGroups": 4,
+      "addedGroups": 0,
+      "removedGroups": 12,
+      "retainedBecauseReferenced": [
+        "430 (#64)"
+      ],
+      "needsMappingReview": [],
+      "keptRelations": 3,
+      "addedRelations": 0,
+      "removedRelations": 7
+    },
+    "danglingAfter": 0
+  },
+  "prototype_ambiguous": {
+    "keptGroups": 17,
+    "addedGroups": 0,
+    "removedGroups": 0,
+    "retainedBecauseReferenced": [],
+    "needsMappingReview": [
+      "#81 (410)"
+    ],
+    "keptRelations": 10,
+    "addedRelations": 0,
+    "removedRelations": 0
+  },
+  "migration_idempotent": {
+    "sinCatalogo": {
+      "selection": 0,
+      "identicalToOriginal": true,
+      "idempotent": true
+    },
+    "unaLinea": {
+      "selection": 1,
+      "identicalToOriginal": true,
+      "idempotent": true
+    },
+    "completo": {
+      "selection": 7,
+      "identicalToOriginal": true,
+      "idempotent": true
+    },
+    "crlf": {
+      "selection": 7,
+      "identicalToOriginal": true,
+      "idempotent": true
+    }
+  }
+}

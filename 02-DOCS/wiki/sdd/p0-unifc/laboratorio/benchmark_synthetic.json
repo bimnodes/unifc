@@ -1,0 +1,23 @@
+{
+  "test": "synthetic SHA256 stream local filesystem",
+  "measurements": [
+    {
+      "sizeMiB": 1,
+      "elapsedSec": 0.0039,
+      "throughputMiB_perSec": 253.57,
+      "digestPrefix": "b1a619453cc8"
+    },
+    {
+      "sizeMiB": 10,
+      "elapsedSec": 0.0185,
+      "throughputMiB_perSec": 541.82,
+      "digestPrefix": "c4d00d0551d1"
+    },
+    {
+      "sizeMiB": 32,
+      "elapsedSec": 0.0526,
+      "throughputMiB_perSec": 608.86,
+      "digestPrefix": "3dabc97bc4b3"
+    }
+  ]
+}

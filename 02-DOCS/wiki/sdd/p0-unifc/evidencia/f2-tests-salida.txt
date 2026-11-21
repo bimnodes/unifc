@@ -1,0 +1,19 @@
+✔ fixture: generación real, 7 líneas de catálogo, planos, actores y documentos (5.8547ms)
+✔ REPRODUCE-1: guardar el MISMO catálogo con el writer real regenera TODOS los GlobalId del catálogo (6.5046ms)
+✔ REPRODUCE-2: una relación EXTERNA hacia un grupo del catálogo se borra en silencio (1.5281ms)
+✔ REPRODUCE-3: referencia externa (IfcRelAssociatesDocument) a un grupo eliminado queda COLGANTE (1.2054ms)
+✔ POSITIVO: GlobalId de proyecto, planos, actores y documentos sobreviven al writer real y a 5 ciclos guardar/reabrir (2.9638ms)
+✔ HALLAZGO: IfcDocumentReference no tiene GlobalId; el id de plano es un número STEP no persistente (0.3975ms)
+✔ PROTOTIPO: misma selección => archivo idéntico byte a byte (GlobalId conservados) (1.7587ms)
+✔ PROTOTIPO: cambio de selección conserva lo inalterado, añade/retira lo necesario, idempotente (2.7918ms)
+✔ PROTOTIPO: conserva relaciones externas; retiene grupos referenciados desde fuera; sin colgantes (1.7465ms)
+✔ PROTOTIPO: grupo duplicado/ambiguo => needs_mapping_review, no se borra ni se asigna en silencio (0.7543ms)
+✔ MIGRACIÓN: idempotente sobre variantes sintéticas IFC4 (sin catálogo, 1 línea, completo, CRLF) (3.085ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 127.4283

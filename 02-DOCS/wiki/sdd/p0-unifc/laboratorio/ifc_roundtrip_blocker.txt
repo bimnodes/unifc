@@ -1,0 +1,1 @@
+ifcopenshell no está instalado; instalación por pip falló por DNS/red bloqueada. No se ejecutó IFC4 round-trip con lector independiente.

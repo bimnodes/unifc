@@ -1,0 +1,1 @@
+Chromium headless: Page.goto(http://127.0.0.1:<port>/) devuelve net::ERR_BLOCKED_BY_ADMINISTRATOR; about:blank no es contexto seguro y no valida APIs.
