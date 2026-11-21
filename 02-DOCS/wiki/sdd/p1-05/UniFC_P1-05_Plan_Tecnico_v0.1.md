@@ -20,14 +20,14 @@ Convención: **[H]** hecho verificado en el repositorio o en la spec (con refere
 | Pieza | Hecho | Referencia |
 |---|---|---|
 | Escritura de grupos | `IFCGROUP(GlobalId, $, Name=label, Description=id-ruta, ObjectType='unifc:hlsk')`; el GlobalId sale de `newGuid` **global** | `src/newProject/catalog/catalogIfc.ts:18` |
-| Relaciones | una `IFCRELASSIGNSTOGROUP` por grupo padre, GlobalId nuevo | `catalogIfc.ts:21-28` |
-| `writeCatalog` (D1) | borra **todos** los grupos marcados y **toda** relación que toque a uno, y añade los de la nueva selección al final con GlobalId nuevos | `src/projectSetup/ifcCatalogWrite.ts:8-9, 15-20` |
-| D2 | la regex `RELATION` captura **cualquier** `IFCRELASSIGNSTOGROUP`; se borra si algún miembro, salvo el primer `#`, es un grupo eliminado | `ifcCatalogWrite.ts:17-19` |
+| Relaciones | una `IFCRELASSIGNSTOGROUP` por grupo padre, GlobalId nuevo | `catalogIfc.ts:21-30` |
+| `writeCatalog` (D1) | borra **todos** los grupos marcados y **toda** relación que toque a uno, y añade los de la nueva selección al final con GlobalId nuevos | `src/projectSetup/ifcCatalogWrite.ts:8-9, 14-19` |
+| D2 | la regex `RELATION` captura **cualquier** `IFCRELASSIGNSTOGROUP` (también las de otras herramientas) y la borra si **cualquiera** de las entidades que referencia es un grupo eliminado; con el mismo catálogo se eliminan todos los grupos, así que cae toda relación externa que apunte a uno | `ifcCatalogWrite.ts:9, 17-18` |
 | D3 | si algo ajeno referencia a un grupo eliminado, queda `#id` colgante | informe P0 §3; `ifcIdentity.test.ts:195` |
 | Lectura | **solo** por nombre: filtra por `ObjectType`, usa `Name` (`args[2]`) y empareja con el catálogo por etiqueta; **no lee** `Description` | `src/projectSetup/ifcCatalog.ts:27`; `hlsk.ts:345 matchCatalog` |
 | Único punto de llamada | `composeIfcBytes` llama a `writeCatalog` solo si el catálogo cambió | `src/projectSetup/composeIfc.ts:46` |
 | Catálogo | 245 nodos, 202 líneas de servicio; ids = **rutas posicionales** (`410.0.3`); códigos repetidos: 411×3, 412×4, 422×2, 431×6, 434×3, 473×3, 494×5; **0** ids repetidos y **0** etiquetas repetidas entre hermanos | `hlsk.ts` (cálculo de solo lectura con `node` sobre el módulo actual) |
-| Otros usos de ids | las vistas guardan `Default.<código>` y `View.<id>` en un conjunto de propiedades; los planos dependen de la selección; ninguna lee `Description` del grupo | `ifcViews.ts:76-86`; `planSets.ts` |
+| Otros usos de ids | las vistas guardan `Default.<código>` y `View.<id>` en un conjunto de propiedades; los planos dependen de la selección; ninguna lee `Description` del grupo | `ifcViews.ts:66-93`; `planSets.ts` |
 | Prototipo de P0 | `writeCatalogPreserving` (132 líneas) con 5 reglas y informe; **no** es código de producto | `../p0-unifc/pruebas-reales/preservingCatalogWriter.ts` |
 
 ## 3. Hallazgos del análisis (no estaban en el informe P0)
