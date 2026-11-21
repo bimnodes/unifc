@@ -870,7 +870,9 @@ scenario('S10', 'F13 F22', 'the card keeps its state when the section changes (r
 scenario('S14', 'F21 M-F9', 'localStorage AND IndexedDB unavailable (SecurityError on the property): the editor still opens, the card blocks, «Save IFC» still writes a real file', async () => {
   const app = await context()
   // Added AFTER the control layer's own script (which reads localStorage once): from here on, touching `window.localStorage` throws, as in Chrome with site data blocked
-  await app.context.addInitScript(() => {
+  // The harness presets the language through localStorage, which is now blocked: the app then falls back to `navigator.language` (as designed), so the browser is told the language of
+  // this run. `lang` is passed as the script's argument (nothing is captured from outside the page)
+  await app.context.addInitScript(language => {
     Object.defineProperty(window, 'localStorage', {
       get: () => {
         throw new DOMException("Failed to read the 'localStorage' property from 'Window': Access is denied for this document.", 'SecurityError')
@@ -878,8 +880,12 @@ scenario('S14', 'F21 M-F9', 'localStorage AND IndexedDB unavailable (SecurityErr
       configurable: true,
     })
     Object.defineProperty(window, 'indexedDB', { get: () => undefined, configurable: true })
-  })
+    Object.defineProperty(navigator, 'language', { get: () => language, configurable: true })
+    Object.defineProperty(navigator, 'languages', { get: () => [language], configurable: true })
+  }, lang)
   await app.page.reload()
+  same(await app.page.evaluate(() => navigator.language), lang, 'the browser language is the one of this run')
+  await app.page.waitForFunction(expected => document.documentElement.lang === expected, lang, { timeout: 15000 })
   const errors = []
   app.page.on('pageerror', error => errors.push(String(error.message)))
   await newProject(app.page)
