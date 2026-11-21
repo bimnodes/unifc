@@ -166,3 +166,67 @@ Las asignaciones de `evaluate`, `confirmAdoption` y `reconnect` ya estaban prote
 ## Otros comportamientos observados (no son fallos; quedan fijados por las pruebas)
 - Una versión publicada cuya respuesta se perdió (`unknown` → `published`), una carpeta recién adoptada y una carpeta reabierta con un HEAD que este vínculo no ha visto piden **«Confirmar y continuar»** antes de guardar (§6.4 de P1-04e): conservador, por diseño.
 - Tras cortar el acceso, la tarjeta queda en `denied` hasta «Reconectar».
+
+---
+
+## Adenda — cierre de la validación automática del §7.4 (SHA `6d010ad`)
+
+Esta adenda se añade al final y **no sustituye ni corrige** nada de lo anterior; las secciones previas son la cronología histórica. Los datos son los de las ejecuciones de esta ronda, sobre `6d010ad1da48249f05f43cd6499095c7808b32d6`, con servidores locales propios. Los resultados de la sesión manual D30 están en `RESULTADOS-SESION-MANUAL.md` y no cambian aquí.
+
+### 1. Batería automática sobre `6d010ad`
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc -b` | exit 0 |
+| `npx oxlint` | 17 avisos, el mismo conjunto (archivo y regla) que el `regression/lint.txt` histórico; ninguno nuevo |
+| `npm test` | 992 pruebas: 989 PASS, 0 FAIL, 3 `todo` históricos |
+| `npm run build` y `npm run check:dist` | `dist is clean (no harness, none of 18 experimental markers)` |
+| `versioned-folder.mjs` (17 escenarios, sin `--only`) | EN 17/17, DE 17/17, ES 17/17 |
+| `folder-gate.mjs` en desarrollo y en producción (`--preview`), Chromium, Firefox y WebKit × DE/EN/ES | ok en las 9 combinaciones de cada una |
+| F02/F14 en desarrollo (`save-bytes.mjs` + `compare-successive-f02.mjs`) | **intermitente** (ver §2); no se da por superado en desarrollo |
+
+El escenario S14 se ajustó antes (commit `6d010ad`) para fijar `navigator.language` con el idioma de la ejecución: con `localStorage` bloqueado la app recurre al idioma del navegador, y sin ese ajuste S14 fallaba en DE y ES por el arnés, no por el producto.
+
+### 2. F02/F14 en desarrollo: fallo intermitente y causa
+
+- **Síntoma:** en una ejecución de la batería, el primer guardado salió con SHA-256 `04f74d19…` en lugar de `97ccf567…`, mismo tamaño (23.319 bytes), y `compare-successive-f02.mjs` informó que ya no coincidía con la referencia de f-1.
+- **Comparación A/B** (dos copias aisladas con `git archive`, `npm ci` con el mismo lockfile —SHA-256 `ac7b32f4…44eed4`— y cachés de Vite independientes; Node 24.18.0, npm 11.16.0, Vite 8.3.5, Playwright 1.65.0, Chromium 158.0.8127.18; misma semilla `20261119`, `--lang en`, `--realistic-handles`):
+  - A = `512736455839d8c1a0cdb132dce516166ba6aa40` y B = `6d010ad1da48249f05f43cd6499095c7808b32d6`.
+  - El resultado `97ccf567…` o `04f74d19…` **varía entre ejecuciones del mismo SHA**, en A y en B, con caché fría y con caché caliente. No depende del SHA ni de la caché. Entre `5127364` y `6d010ad` solo cambia el escenario S14, que `save-bytes.mjs` no usa.
+  - Con ejecuciones que daban `97ccf567…`, `compare-save-bytes.mjs` dio A y B idénticos (4 archivos, 10 estados de pantalla).
+- **Causa identificada** (instrumentando `crypto.getRandomValues` solo en las copias aisladas): el arnés `save-bytes.mjs` sustituye `crypto.getRandomValues` por un único generador determinista para toda la página. `newIdentity`, del almacén de vínculos experimental (`bindingStore.ts`, `identity.ts`), saca 16 bytes de ese mismo generador de forma asíncrona. Según el momento en que ocurra respecto a la composición del IFC, el sorteo se cuela en medio de la generación (en la ejecución mala, en la posición 112, entre `addCatalogGroups` y `addStoreyText`: 265 sorteos frente a 264) y desplaza los GlobalIds posteriores.
+- **Contenido:** al sustituir los GlobalIds por un marcador, los archivos «bueno» y «malo» son idénticos. Esa normalización fue **solo diagnóstica** y no se usa para declarar F02 superada.
+- **Hipótesis no demostrada:** que el orden dependa de la velocidad relativa de la apertura de IndexedDB y de la composición. Una comprobación de si la secuencia mala era la buena con un sorteo menos, en el orden del archivo, dio negativa; no se afirma ese mecanismo exacto.
+- **El arnés de desarrollo NO se ha corregido** y no se afirma que sea determinista.
+
+### 3. F02/F14 en producción: validación
+
+Configuración: `npm run build` sin `VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE`, `npm run check:dist` limpio (sin ningún marcador experimental ni `VersionedFolderCard` en `dist`) y servidor `vite preview` propio. Cinco ejecuciones consecutivas, cada una con su `--out`:
+`node scripts/e2e/save-bytes.mjs --realistic-handles --lang en --seed 20261119 --url <preview> --out <dir>` y `node scripts/e2e/compare-successive-f02.mjs <dir>` contra la referencia histórica sin modificar.
+
+| Ejecución | A-download = B-1 (byte a byte) | Coincide con la referencia | `compare-successive-f02` |
+|---|---|---|---|
+| 1 a 5 | sí, en las cinco | sí, en las cinco | exit 0 en las cinco |
+
+Hashes (SHA-256 completos, idénticos en las cinco ejecuciones):
+
+| Archivo | SHA-256 |
+|---|---|
+| `A-download.ifc` | `97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442` |
+| `B-1-first-save.ifc` | `97ccf56779f7367fa050830c14fbd1daf6f47339ab14144878c55ba1f0b62442` (referencia de f-1) |
+| `B-2-overwrite.ifc` | `177f2c035234016377258b6a7790dbc729a7fabea25805353788c26dc5807354` |
+| `B-3-save-as-renamed.ifc` | `be6a4d464a075770037fb28e2b16834d1d1d1893ea2de890ec64b5cef2127dd6` |
+
+- **Cobertura del escenario:** en cada ejecución, 4 archivos y 10 estados de pantalla; tres escrituras (`Straße Ärzte Ñandú.ifc` dos veces y `Renamed Project.ifc`). Cada manifiesto registra un error en `errorsB`: es el fallo de escritura deliberado «disk full» del escenario, el mismo que en desarrollo. Los nombres de pasos y los estados de pantalla coinciden con los de una ejecución de desarrollo.
+- **Oráculo de conservación de datos** (igual en las cinco; los guardados posteriores se juzgan por el oráculo y no por los hashes de f-1): B-2 conserva el catálogo (99 líneas, 122 `IFCGROUP`) y el ajuste de vista por defecto, que f-1 perdía; B-3 conserva además el conjunto de propiedades de unidades. La numeración de entidades (`#id`) posterior al primer guardado difiere de f-1: es una diferencia intencionada ya declarada.
+
+### 4. Aceptación técnica de F02/F14
+
+- **Aceptada solo para producción:** con el build de producción servido por `preview`, el primer guardado es idéntico byte a byte a la referencia histórica en 5 de 5 ejecuciones consecutivas. Cinco ejecuciones respaldan la estabilidad en esa configuración; no son una prueba de determinismo absoluto.
+- **No aceptada para desarrollo:** el arnés de desarrollo sigue siendo intermitente por la interferencia descrita. No se ha cambiado ningún generador, arnés, referencia ni criterio.
+
+### 5. Recomendación y reservas
+
+- **§7.4 (criterios automáticos): GO técnico condicionado** a que la persona responsable acepte expresamente que F02/F14 se valida sobre producción y no sobre el arnés de desarrollo.
+- **D30 (aceptación documental): sin cambios.** M-F3 y M-F6 **permanecen PARCIAL**: «Reconectar» y la recuperación automática del permiso no funcionaron en Chrome real (causa desconocida) y el límite L1 sigue abierto. Las condiciones y la evaluación están en `RESULTADOS-SESION-MANUAL.md`.
+- **Autorización de fusión:** es una decisión aparte y no se concede en este documento.
