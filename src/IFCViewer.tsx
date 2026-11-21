@@ -41,6 +41,7 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { canUsePickers, pickIfcFile, pickSaveTarget, type IfcFileHandle } from './fileAccess'
 import { saveCoordinator, type Operation } from './saveCoordinator'
 import { adoptAfterSave, decideAfterWrite, groupsToCompose, makeSrc, originOf, renameAfterSave, samePlans, type Physical, type Src } from './projectSetup/saveSession'
+import { readStored } from './safeStorage'
 
 const NO_PLANS: ResolvedPlan[] = []
 // How much wider than the room itself a room is cut, in metres: enough for the walls, floor and ceiling around it
@@ -646,7 +647,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         for (const y of [box.min.y, box.max.y])
           for (const z of [box.min.z, box.max.z]) corners.push([x - center.x, y - center.y, z - center.z])
 
-      const panelWidth = Math.max(360, Number.parseFloat(localStorage.getItem('unifc-panel-width') ?? '') || 360)
+      const panelWidth = Math.max(360, Number.parseFloat(readStored('unifc-panel-width') ?? '') || 360)
       const view = fitView({
         corners,
         right: axis(1, 0, 0),

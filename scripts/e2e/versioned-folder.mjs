@@ -867,6 +867,40 @@ scenario('S10', 'F13 F22', 'the card keeps its state when the section changes (r
   noConsoleErrors(app)
 })
 
+scenario('S14', 'F21 M-F9', 'localStorage AND IndexedDB unavailable (SecurityError on the property): the editor still opens, the card blocks, «Save IFC» still writes a real file', async () => {
+  const app = await context()
+  // Added AFTER the control layer's own script (which reads localStorage once): from here on, touching `window.localStorage` throws, as in Chrome with site data blocked
+  await app.context.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException("Failed to read the 'localStorage' property from 'Window': Access is denied for this document.", 'SecurityError')
+      },
+      configurable: true,
+    })
+    Object.defineProperty(window, 'indexedDB', { get: () => undefined, configurable: true })
+  })
+  await app.page.reload()
+  const errors = []
+  app.page.on('pageerror', error => errors.push(String(error.message)))
+  await newProject(app.page)
+  ok((await app.page.locator('[role="alert"]', { hasText: message(lang, 'loadError') }).count()) === 0, 'the «application could not be loaded» screen is not shown')
+  await openSection(app.page, 'setup.panelTitle')
+  ok((await app.page.locator('.ps-body:not([hidden])').count()) > 0, 'the properties dock is rendered (its width came from the default)')
+  await openSection(app.page, 'export.title')
+  const c = card(app.page)
+  await c.root.waitFor()
+  await emptyFolder(app.page, 's11')
+  await pick(app.page, 's11')
+  await c.waitPhase('registry-not-durable', 'the registry is not durable')
+  same(await c.actions(), [], 'no folder buttons')
+  same(await treeOf(app.page, 's11'), {}, 'nothing written to the folder')
+  // «Save IFC»: the download really happens and holds an IFC with the project's name (not just a visible button)
+  const downloaded = await download(app.page)
+  ok(downloaded.length > 0 && downloaded.toString('latin1').startsWith('ISO-10303-21'), 'the download is an IFC (STEP) file')
+  ok(downloaded.toString('latin1').includes(NAME), 'the file holds the project name')
+  same(errors.filter(text => /localStorage|SecurityError/.test(text)), [], 'no uncaught storage error')
+})
+
 // ---- Run ---------------------------------------------------------------------------------------------------------------------------------
 
 browser = await chromium.launch()
