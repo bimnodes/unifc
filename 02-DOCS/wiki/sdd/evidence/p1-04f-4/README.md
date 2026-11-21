@@ -230,3 +230,5 @@ Hashes (SHA-256 completos, idénticos en las cinco ejecuciones):
 - **§7.4 (criterios automáticos): GO técnico condicionado** a que la persona responsable acepte expresamente que F02/F14 se valida sobre producción y no sobre el arnés de desarrollo.
 - **D30 (aceptación documental): sin cambios.** M-F3 y M-F6 **permanecen PARCIAL**: «Reconectar» y la recuperación automática del permiso no funcionaron en Chrome real (causa desconocida) y el límite L1 sigue abierto. Las condiciones y la evaluación están en `RESULTADOS-SESION-MANUAL.md`.
 - **Autorización de fusión:** es una decisión aparte y no se concede en este documento.
+
+> **Cierre formal y deuda técnica:** la decisión (D30 aceptado con 7 PASS y 2 PARCIAL; §7.4 aceptado con limitación documentada; cierre técnico de P1-04f-4 sin fusión ni despliegue) y las tres tareas abiertas **TD-F4-01**, **TD-F4-02** y **TD-F4-03** están en [`CIERRE-Y-DEUDA-TECNICA.md`](CIERRE-Y-DEUDA-TECNICA.md).
