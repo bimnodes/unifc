@@ -5,6 +5,8 @@ Rama `feat/p1-04f-4-e2e-and-manual`, desde `main` @ `8ba0ecc` (P1-04f-3 fusionad
 
 > **Estado: pruebas automáticas realizadas; sesión manual (M-F1…M-F9, D30) NO realizada. P1-04f-4 NO está validada.** Guía: `GUIA-SESION-MANUAL.md`; resultados (todo «NO EJECUTADO»): `RESULTADOS-SESION-MANUAL.md`.
 
+> **Actualización posterior:** el estado de la línea anterior y las secciones de abajo son la **cronología histórica** y se conservan sin cambios. La sesión manual D30 **sí se ejecutó** después: 7 PASS (M-F1, M-F2, M-F4, M-F5, M-F7, M-F8, M-F9) y 2 PARCIAL (M-F3, M-F6), con las incidencias I-3 e I-4 y la evaluación de aceptación en la sección final de [`RESULTADOS-SESION-MANUAL.md`](RESULTADOS-SESION-MANUAL.md#actualización-posterior--cierre-de-la-sesión-manual). Los límites siguen abiertos: L1 (sin recuperación tras cerrar la pestaña) no está resuelto y «Reconectar» no funcionó en Chrome real. En el repositorio **no hay capturas de pantalla archivadas**: las salidas de PowerShell y lo visto en pantalla se comunicaron en el chat de la sesión y constan en los resultados como comunicados, no como archivos.
+
 ## Qué se ejecutó (todo contra `main` @ `8ba0ecc` + este PR)
 
 | Prueba | Resultado | Fichero |
