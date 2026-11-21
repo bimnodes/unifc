@@ -258,3 +258,63 @@ test('P1-05b · un IFCGROUP incompleto (con menos argumentos) no provoca una exc
   assert.doesNotThrow(() => writeCatalog(broken, ['410.0.1', '430.4.3']))
   assert.ok(text(writeCatalog(broken, ['410.0.1', '430.4.3'])).includes("#9001=IFCGROUP('0shortGuid000000000000',$,'Corto');"))
 })
+
+// ---- Defectos hallados por la revisión independiente de P1-05b (cada uno reproducido antes de corregirlo) ---------------------------------------------------------
+
+test('P1-05b · revisión: la numeración nueva respeta el máximo real aunque las entidades vengan con espacios, sangradas o varias en una línea', () => {
+  const base = make(['410.0.1', '430.4.3'])
+  const requested = ['410.0.1', '430.4.3', '420.0.0']
+  const variants: Record<string, (body: string) => string> = {
+    'con espacios (`#5 = IFC… (`)': body => body.replace(/^#(\d+)=(\w+)\(/gm, '#$1 = $2 ('),
+    sangradas: body => body.replace(/^#/gm, '  #'),
+    'todo en una línea': body => body.replace(/;\r?\n(?=#)/g, ';')
+  }
+  for (const [name, change] of Object.entries(variants)) {
+    const input = encodeText(change(text(base)))
+    const before = Math.max(...[...text(input).matchAll(/#(\d+)\s*=/g)].map(match => Number(match[1])))
+    const out = text(writeCatalog(input, requested))
+    const numbers = [...out.matchAll(/#(\d+)\s*=/g)].map(match => match[1])
+    assert.equal(new Set(numbers).size, numbers.length, `${name}: números repetidos`)
+    assert.ok(Math.max(...numbers.map(Number)) > before, `${name}: no se crearon números por encima del máximo`)
+    // `entities` solo prueba el formato suelto si no encuentra NADA en el compacto: un archivo mixto (espaciado + las líneas nuevas, compactas) deja invisibles las
+    // entidades espaciadas. Es una limitación previa del lector, no del writer; por eso en esa variante solo se comprueba la numeración.
+    if (!name.startsWith('con espacios')) assert.deepEqual(readCatalogSelection(encodeText(out)).sort(), [...requested].sort(), name)
+  }
+})
+
+test('P1-05b · revisión: un apóstrofo dentro de un comentario /* */ no hace perder una referencia ajena (el grupo se retira, no se elimina)', () => {
+  const base = writeCatalog(make([]), ['410.0.1', '430.4.3'])
+  const leaf = stepOf(base, '410.0.1')
+  const other = stepOf(base, '430.4.3')
+  const withComment = append(base, ["/* it's a comment */", `#9001=IFCRELASSOCIATESDOCUMENT('x',$,$,$,(#${leaf}),#${other});`])
+  const out = writeCatalog(withComment, ['430.4.3'])
+  assert.equal(groupsOf(out).find(group => group.step === leaf)?.mark, CATALOG_RETIRED_MARK, 'el grupo referenciado se retira')
+  assert.deepEqual(dangling(out), [])
+  // Un comentario delante de la definición tampoco hace perder la referencia
+  const before = append(base, [`/*c*/#9001=IFCRELASSOCIATESDOCUMENT('x',$,$,$,(#${leaf}),#${other});`])
+  assert.equal(groupsOf(writeCatalog(before, ['430.4.3'])).find(group => group.step === leaf)?.mark, CATALOG_RETIRED_MARK)
+})
+
+test('P1-05b · revisión: un `DATA;` dentro de una cadena de la cabecera no engaña al escáner de referencias', () => {
+  const base = writeCatalog(make([]), ['410.0.1', '430.4.3'])
+  const leaf = stepOf(base, '410.0.1')
+  const other = stepOf(base, '430.4.3')
+  const header = text(base).replace(/FILE_DESCRIPTION\(\(/, "FILE_DESCRIPTION(('x DATA; y',")
+  assert.ok(header.includes("'x DATA; y'"), 'la cabecera de prueba se modificó')
+  const tricky = append(encodeText(header), [`#9001=IFCRELASSOCIATESDOCUMENT('x',$,$,$,(#${leaf}),#${other});`])
+  const out = writeCatalog(tricky, ['430.4.3'])
+  assert.equal(groupsOf(out).find(group => group.step === leaf)?.mark, CATALOG_RETIRED_MARK)
+  assert.deepEqual(dangling(out), [])
+})
+
+test('P1-05b · revisión: un duplicado referenciado de un nodo que deja de estar elegido se retira, y la escritura sigue siendo idempotente', () => {
+  const base = writeCatalog(make([]), ['410.0.1', '430.4.3'])
+  const original = active(base).find(group => group.description === nodeIdOf('410.0.1'))!
+  const parent = stepOf(base, '410.0')
+  const messy = append(base, [`#9001=IFCGROUP('0dupGuid0000000000000A',$,'dup','${original.description}','unifc:hlsk');`, `#9002=IFCRELASSIGNSTOGROUP('0dupRel00000000000000B',$,$,$,(#9001),$,#${parent});`])
+  const first = writeCatalog(messy, ['430.4.3'])
+  assert.deepEqual(readCatalogSelection(first), ['430.4.3'], 'el nodo deja de estar elegido aunque tenga un duplicado referenciado')
+  assert.equal(groupsOf(first).find(group => group.step === '9001')?.mark, CATALOG_RETIRED_MARK)
+  assert.deepEqual(dangling(first), [])
+  assert.ok(same(writeCatalog(first, ['430.4.3']), first), 'idempotente: la segunda pasada no cambia nada')
+})

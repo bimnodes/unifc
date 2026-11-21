@@ -73,20 +73,27 @@ function assignActive(roots: CatalogGroup[]): Map<string, string> {
   return out
 }
 
-// The entities, outside the catalog, that point at one of the `targets`. The text is read once, entity by entity, skipping quoted strings (a `#12` inside a
-// name is not a reference). `ignore` holds the numbers of the statements that are the catalog's own and do not count.
+// The entities, outside the catalog, that point at one of the `targets`. The text is read once, entity by entity, skipping quoted strings and /* comments */ (a `#12`
+// inside a name is not a reference, and neither is a quote inside a comment a string). The DATA section is found the same way, so a `DATA;` inside a string of the header
+// does not start it. `ignore` holds the numbers of the statements that are the catalog's own and do not count.
 function referencedFromOutside(text: string, targets: ReadonlySet<string>, ignore: ReadonlySet<string>): Set<string> {
   const hit = new Set<string>()
-  const data = text.indexOf('DATA;')
-  if (data < 0 || targets.size === 0) return hit
+  if (targets.size === 0) return hit
 
+  let inData = false
   let inString = false
   let atStart = true
   let current = ''
-  for (let i = data + 5; i < text.length; i++) {
+  for (let i = 0; i < text.length; i++) {
     const char = text.charCodeAt(i)
     if (inString) {
       if (char === 39) inString = false
+      continue
+    }
+    if (char === 47 && text.charCodeAt(i + 1) === 42) {
+      const end = text.indexOf('*/', i + 2)
+      if (end < 0) break
+      i = end + 1
       continue
     }
     if (char === 39) {
@@ -97,6 +104,14 @@ function referencedFromOutside(text: string, targets: ReadonlySet<string>, ignor
     if (char === 59) {
       atStart = true
       current = ''
+      continue
+    }
+    if (!inData) {
+      if (atStart && char === 68 && text.startsWith('DATA;', i)) {
+        inData = true
+        i += 4
+        atStart = true
+      } else if (char !== 32 && char !== 10 && char !== 13 && char !== 9) atStart = false
       continue
     }
     if (char === 35) {
@@ -163,12 +178,16 @@ export function writeCatalogDetailed(bytes: Uint8Array, selected: string[], newG
   }
   const canonicalSteps = new Set([...canonical.values()].map(group => group.step))
 
-  // The relations that belong to the catalog: from a canonical group to canonical groups only. Any other relation is not ours and is not touched.
-  const allRelations = present ? entities(original, 'IFCRELASSIGNSTOGROUP').map(({ id, args }) => ({ step: id, relating: ref(args[6]), members: refs(args[4]) })) : []
-  const looksInternal = (relation: (typeof allRelations)[number]) => canonicalSteps.has(relation.relating) && relation.members.length > 0 && relation.members.every(member => canonicalSteps.has(member))
-
   const wanted = nodesToWrite(selected)
   const wantedIds = new Set(wanted.map(node => node.id))
+
+  // The relations that belong to the catalog: from a canonical group to canonical groups only. Any other relation is not ours and is not touched.
+  const allRelations = present ? entities(original, 'IFCRELASSIGNSTOGROUP').map(({ id, args }) => ({ step: id, relating: ref(args[6]), members: refs(args[4]) })) : []
+  // A relation whose parent is already retired and still not chosen is frozen with it: it is not rewritten or removed (what the classification of a relation depends on must
+  // not change between two writes of the same choice, or the second write would not be a no-op)
+  const retiredParent = (step: string) => [...canonical.values()].some(group => group.step === step && group.retired && !wantedIds.has(group.nodeId!))
+  const looksInternal = (relation: (typeof allRelations)[number]) =>
+    canonicalSteps.has(relation.relating) && !retiredParent(relation.relating) && relation.members.length > 0 && relation.members.every(member => canonicalSteps.has(member))
 
   // ---- Who points at the groups that are going away -------------------------------------------------------------------------------------------------
   const leaving = [...canonical.values()].filter(group => !wantedIds.has(group.nodeId!) && !group.retired)
@@ -215,7 +234,8 @@ export function writeCatalogDetailed(bytes: Uint8Array, selected: string[], newG
   }
   const locate = (type: string, step: string) => findEntity(original, type, step)
 
-  const maxNumber = Math.max(0, ...[...original.matchAll(/^#(\d+)=/gm)].map(match => Number(match[1])))
+  // Any `#n =` counts, wherever it sits (indented, with spaces, several to a line): too high a maximum is harmless, too low would repeat a number
+  const maxNumber = [...original.matchAll(/#(\d+)\s*=/g)].reduce((max, match) => Math.max(max, Number(match[1])), 0)
   let next = maxNumber
   const added: string[] = []
   const add = (entity: string): number => {
@@ -248,7 +268,12 @@ export function writeCatalogDetailed(bytes: Uint8Array, selected: string[], newG
   // Duplicates of a node that is no longer chosen go with it unless something points at them; the rest are left as they are
   for (const step of leavingDuplicates) {
     const found = locate('IFCGROUP', step)
-    if (found && !referenced.has(step)) edits.push(removal(found))
+    if (!found) continue
+    if (referenced.has(step)) {
+      // Retired like the canonical group: otherwise a reader would still count the node as chosen
+      const nodeId = groups.find(group => group.step === step)!.nodeId!
+      rewrite(found, new Map([[3, quoted(nodeIdOf(nodeId)!)], [4, quoted(CATALOG_RETIRED_MARK)]]))
+    } else edits.push(removal(found))
   }
   for (const node of wanted) {
     if (stepOf.has(node.id)) continue
