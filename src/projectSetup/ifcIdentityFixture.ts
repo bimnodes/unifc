@@ -2,6 +2,7 @@
 // generador real, un PRNG con semilla para que los GlobalId sean reproducibles y un inventario de identidades.
 // No se usa en producción: solo lo importa ifcIdentity.test.ts.
 
+import { resolveCatalogRef } from '../newProject/catalog/catalogIds.ts'
 import { generateProjectIfc } from '../newProject/generateProjectIfc.ts'
 import { EMPTY_CONTACT } from '../newProject/journeyState.ts'
 import { build } from '../newProject/levels.ts'
@@ -110,7 +111,8 @@ export function inventory(bytes: Uint8Array): Inventory {
 
   for (const type of ROOTED) {
     for (const { id, args } of entities(text, type)) {
-      const name = type === 'IFCGROUP' ? `${str(args[4])}|${str(args[3]) || str(args[2])}` : str(args[2])
+      // P1-05b: un grupo del catálogo se identifica por su nodo, tanto si la Description guarda la ruta antigua como el catalogNodeId
+      const name = type === 'IFCGROUP' ? `${str(args[4])}|${resolveCatalogRef(str(args[3])) ?? (str(args[3]) || str(args[2]))}` : str(args[2])
       let key = `${type}:${name}`
       for (let n = 2; guids.has(key); n++) key = `${type}:${name}#${n}`
       keyOf.set(id, key)
@@ -184,7 +186,7 @@ export function append(bytes: Uint8Array, lines: (firstId: number) => string[]):
 
 // Número STEP del grupo de catálogo de un id (410, 430, ...)
 export function groupStep(bytes: Uint8Array, nodeId: string): string {
-  const found = entities(decodeBytes(bytes), 'IFCGROUP').find(group => str(group.args[3]) === nodeId)
+  const found = entities(decodeBytes(bytes), 'IFCGROUP').find(group => resolveCatalogRef(str(group.args[3])) === nodeId)
   if (!found) throw new Error(`No hay grupo ${nodeId}`)
   return found.id
 }

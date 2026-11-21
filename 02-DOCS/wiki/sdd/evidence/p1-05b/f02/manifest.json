@@ -1,0 +1,23 @@
+{
+  "note": "Referencia POSTERIOR a P1-05b del escenario estándar de save-bytes.mjs (con cambio de catálogo). Sustituye, para ese escenario, a la de f-1 (97ccf567…, que se conserva intacta en p1-04f-1/f02): desde P1-05b el writer del catálogo conserva los GlobalId y escribe el catalogNodeId, así que el primer guardado cambia por diseño. Los guardados SIN cambio de catálogo siguen siendo idénticos a main (ver p1-05b/README.md).",
+  "seed": 20261119,
+  "lang": "en",
+  "files": {
+    "A-download.ifc": {
+      "sha256": "f8343af40892554690a83b3f2184426791d2c42fd14771c024946a28c4c327e2",
+      "size": 23470
+    },
+    "B-1-first-save.ifc": {
+      "sha256": "f8343af40892554690a83b3f2184426791d2c42fd14771c024946a28c4c327e2",
+      "size": 23470
+    },
+    "B-2-overwrite.ifc": {
+      "sha256": "3d2af52ebbea8a8e9c5091cca87be9520987a497ca3258d500a69a1d093423dd",
+      "size": 23632
+    },
+    "B-3-save-as-renamed.ifc": {
+      "sha256": "1423fe525d25bec654ce59c1c74b397caebe3fa4eb649450b2b7936133baff78",
+      "size": 23539
+    }
+  }
+}

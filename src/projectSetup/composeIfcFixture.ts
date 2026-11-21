@@ -6,7 +6,7 @@
 // Los hashes dorados de composeIfc.test.ts se calcularon con esta misma cadena sobre el código base, antes del refactor.
 
 import { readPlanRefs, writePlanPlacements, type PlanPlacement } from './ifcPlans.ts'
-import { writeCatalog } from './ifcCatalogWrite.ts'
+import { legacyWriteCatalog } from './ifcCatalogWriteLegacyFixture.ts'
 import { writeProject } from './ifcNativeWrite.ts'
 import { writeUnits } from './ifcUnits.ts'
 import { writeViews } from './ifcViews.ts'
@@ -37,7 +37,7 @@ export function legacyCompose(input: FixtureInput): { data: Uint8Array; native: 
   const written = writeProject(ifcBytes, values, newGuid)
   const native = written.native
   // The catalog groups are rewritten only when the choice changed, so other files are left as they are
-  const withCatalog = catalogChanged ? writeCatalog(written.data, input.catalog as string[]) : written.data
+  const withCatalog = catalogChanged ? legacyWriteCatalog(written.data, input.catalog as string[]) : written.data
   // The scale and position set in the viewer are written into the plan references
   const withPlans = planDirty ? writePlanPlacements(withCatalog, input.plans as Record<string, PlanPlacement>) : withCatalog
   // The units are rewritten only when they changed

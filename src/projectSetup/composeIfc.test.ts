@@ -6,6 +6,10 @@ import { composeDeterministic, deterministicGuid, fixtureCases, legacyCompose } 
 import { withSeededRandom } from './ifcIdentityFixture.ts'
 import { newGuid } from '../ifcGuid.ts'
 import { composeIfcBytes } from './composeIfc.ts'
+import { readCatalogSelection } from './ifcCatalog.ts'
+import { writeCatalog } from './ifcCatalogWrite.ts'
+import { generateProjectIfc } from '../newProject/generateProjectIfc.ts'
+import { build } from '../newProject/levels.ts'
 import { encodeText } from './ifcSetup.ts'
 
 // P1-04f-1 · F01 — pruebas de CARACTERIZACIÓN de la composición de bytes del guardado IFC (escritas ANTES del refactor).
@@ -52,6 +56,32 @@ const GOLDEN: Record<string, [string, number]> = {
   'full-catalog-emptied': ['ef01cf25bed69f646d8bea95136c45af7f3c2925c79cbf80813a85eb40886049', 5052],
 }
 
+// P1-05b — los casos CON catálogo cambiado dan bytes distintos a propósito: el catálogo ya no se borra y se recrea con GlobalId nuevos, se reescribe conservando los existentes
+// (y con el catalogNodeId en la Description). Estos hashes se fijaron tras revisar el resultado (la selección se lee de vuelta, la cadena es idempotente y un catálogo vaciado da
+// EXACTAMENTE los mismos bytes que antes). Los casos SIN catálogo siguen siendo los de GOLDEN: no cambian ni un byte.
+const GOLDEN_P105B: Record<string, [string, number]> = {
+  'empty-catalog': ['5069578802da50dda361d778cb5ed50f6105997f003e541cb40fd77ee01b909e', 5285],
+  'empty-catalog+plans': ['81202224745d450eab735e4707447c717402ceaaa6362eae6cef4dfeaae112bf', 5285],
+  'empty-catalog+units': ['711f15900dd45e9cd0d8ed3ad450a8d0971317247cf59a1deeb0232ba25609fb', 6197],
+  'empty-catalog+plans+units': ['a7c403341a7c4d730d7042e65e9bf75202bf3a634607453c8c869b45e3d11c6a', 6197],
+  'empty-catalog+views': ['afead1e2a3557eb1bd51103a79e977e2ff8ed1eb3d228a40f4cbdc97acb8e136', 6586],
+  'empty-catalog+plans+views': ['46c1db08115fecd8ccb9d3576a2fc938cc0bff0b72b72f65419392a1159c2109', 6586],
+  'empty-catalog+units+views': ['f6fdee7c52078649389d1134e248b09bcb188b3b5c0a8b737dd49932906ab601', 7525],
+  'empty-catalog+plans+units+views': ['3c0a0e68d05a43d970b8cc605978324d181d63536c4ee33a0c091af86b439c4b', 7525],
+  'full-catalog': ['184c4cc65d527b6637017462d0a348f2821528bd144f2186549b572eeca33193', 6598],
+  'full-catalog+plans': ['cdedad91941987470b829ccfc669a63591e6fc27565ca453baf3f9ce0708feae', 6598],
+  'full-catalog+units': ['709d7b1caf5195280be76f871ccd1ead32d9eca417bbfd61cbf43e796e2b38cf', 7527],
+  'full-catalog+plans+units': ['b19079eaf07ea647b5cf1df8543877e7a24f8a9824960692b0f8c79c72e47bd1', 7527],
+  'full-catalog+views': ['9604131a736c516e4ceb820e19de9991fb8d32a65136f343b070edc44907c503', 7922],
+  'full-catalog+plans+views': ['c7b44c4cfd4ad2bec8fcdc40e8ba8f98d9babac1f9a71498513f7b2732d9c60b', 7922],
+  'full-catalog+units+views': ['cb86beb33b558ba4f33f26f336940586fe4cfca30d7d7ccd3bba3897d453827e', 8865],
+  'full-catalog+plans+units+views': ['31b5445f9ae31c9464bb601583712bc2d9e66406a273718a0d42a3e7f6242d85', 8865],
+  'full-catalog-emptied': ['ef01cf25bed69f646d8bea95136c45af7f3c2925c79cbf80813a85eb40886049', 5052],
+}
+
+const hasCatalog = (item: { input: { catalog?: string[] } }) => item.input.catalog !== undefined
+const expectedGolden = (item: { name: string; input: { catalog?: string[] } }) => (hasCatalog(item) ? GOLDEN_P105B[item.name] : GOLDEN[item.name])
+
 test('F01 · la cadena original reproduce los bytes dorados en las 33 combinaciones (referencia congelada)', () => {
   const cases = fixtureCases()
   assert.deepEqual(cases.map(item => item.name).sort(), Object.keys(GOLDEN).sort())
@@ -86,17 +116,20 @@ test('F01 · un IFC sin IfcProject lanza el mismo error y no devuelve nada', () 
 
 // ---- F01 · la función compartida frente a la referencia congelada y a los hashes dorados ---------------------------------------------------------------
 
-test('F01 · composeIfcBytes reproduce los hashes dorados de la cadena original en las 33 combinaciones', () => {
+test('F01 · composeIfcBytes reproduce los hashes dorados en las 33 combinaciones: los 16 casos sin catálogo, los de la cadena original; los 17 con catálogo, los de P1-05b', () => {
+  assert.equal(fixtureCases().filter(hasCatalog).length, 17)
   for (const item of fixtureCases()) {
     const result = composeDeterministic(composeIfcBytes, item.input)
-    assert.equal(sha(result.data), GOLDEN[item.name][0], item.name)
-    assert.equal(result.data.length, GOLDEN[item.name][1], item.name)
+    const [hash, length] = expectedGolden(item)
+    assert.equal(sha(result.data), hash, item.name)
+    assert.equal(result.data.length, length, item.name)
     assert.equal(result.native, true, item.name)
   }
 })
 
-test('F01 · composeIfcBytes y la cadena original dan EXACTAMENTE los mismos bytes (comparación byte a byte, no solo por hash)', () => {
-  for (const item of fixtureCases()) {
+test('F01 · composeIfcBytes y la cadena original dan EXACTAMENTE los mismos bytes (byte a byte, no solo por hash) en todo guardado que no cambia el catálogo', () => {
+  assert.equal(fixtureCases().filter(item => !hasCatalog(item)).length, 16)
+  for (const item of fixtureCases().filter(item => !hasCatalog(item))) {
     const legacy = composeDeterministic(legacyCompose, item.input)
     const shared = composeDeterministic(composeIfcBytes, item.input)
     assert.equal(shared.data.length, legacy.data.length, item.name)
@@ -119,7 +152,9 @@ test('F01 · un grupo vacío es un cambio (catálogo vaciado) y la ausencia del 
   const emptied = composeDeterministic(composeIfcBytes, fixtureCases().find(c => c.name === 'full-catalog-emptied')!.input).data
   const none = composeDeterministic(composeIfcBytes, fixtureCases().find(c => c.name === 'full-none')!.input).data
   assert.notEqual(sha(emptied), sha(none))
-  assert.equal(sha(emptied), GOLDEN['full-catalog-emptied'][0])
+  assert.equal(sha(emptied), GOLDEN_P105B['full-catalog-emptied'][0])
+  // Vaciar el catálogo da EXACTAMENTE los mismos bytes que con el writer anterior (no hay nada que conservar ni que recrear)
+  assert.equal(GOLDEN_P105B['full-catalog-emptied'][0], GOLDEN['full-catalog-emptied'][0])
 })
 
 test('F01 · es pura: no modifica la entrada y mismos datos de entrada dan los mismos bytes', () => {
@@ -132,7 +167,7 @@ test('F01 · es pura: no modifica la entrada y mismos datos de entrada dan los m
 })
 
 test('F01 · con el generador real: con semilla es el MISMO resultado que la cadena original; sin semilla difiere (D21 sigue igual)', () => {
-  const item = fixtureCases().find(c => c.name === 'full-catalog+units')!
+  const item = fixtureCases().find(c => c.name === 'full-units')!
   const seeded = (compose: typeof composeIfcBytes) => withSeededRandom(42, () => sha(compose({ ...item.input, newGuid }).data))
   assert.equal(seeded(composeIfcBytes), seeded(legacyCompose))
   assert.notEqual(sha(composeIfcBytes({ ...item.input, newGuid }).data), sha(composeIfcBytes({ ...item.input, newGuid }).data))
@@ -166,4 +201,27 @@ test('F14 · el orden de la cadena en composeIfc.ts es el original (project → 
   assert.ok(order.every(position => position > 0))
   assert.deepEqual([...order].sort((a, b) => a - b), order)
   assert.equal(/Date|Math\.random|crypto|performance/.test(source.replace(/\/\/.*$/gm, '')), false)
+})
+
+// ---- P1-05b · lo que garantiza el catálogo nuevo dentro de la composición -------------------------------------------------------------------------------
+
+test('P1-05b · con catálogo cambiado, el archivo lee de vuelta la selección pedida y componer dos veces sobre el resultado no cambia ni un byte', () => {
+  for (const item of fixtureCases().filter(hasCatalog)) {
+    const first = composeDeterministic(composeIfcBytes, item.input).data
+    assert.deepEqual(readCatalogSelection(first).sort(), [...(item.input.catalog ?? [])].sort(), item.name)
+    // El catálogo ya está como se pide: escribirlo otra vez es un no-op
+    assert.equal(Buffer.compare(Buffer.from(writeCatalog(first, item.input.catalog ?? [], deterministicGuid())), Buffer.from(first)), 0, item.name)
+  }
+})
+
+test('P1-05b · composeIfcBytes pasa su generador de GlobalId inyectado al writer del catálogo (ya no usa el global)', () => {
+  // Un proyecto sin catálogo al que se le pide una línea: 4 grupos (400, 410, 410.0 y la línea) y 3 relaciones = 7 GlobalId nuevos
+  const ifcBytes = encodeText(generateProjectIfc({ name: 'X', language: 'de', levels: build(1, 1, 'de'), references: [], catalog: [] }))
+  const calls = (catalog?: string[]) => {
+    let count = 0
+    const guid = deterministicGuid()
+    composeIfcBytes({ ifcBytes, values: {}, ...(catalog ? { catalog } : {}), newGuid: () => (count++, guid()) })
+    return count
+  }
+  assert.equal(calls(['410.0.1']) - calls(), 7)
 })
