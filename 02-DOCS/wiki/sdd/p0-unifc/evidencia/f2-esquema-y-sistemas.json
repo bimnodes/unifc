@@ -1,0 +1,61 @@
+{
+  "ifcopenshell": "0.9.0.post1",
+  "schemaValidation": {
+    "01-legacy.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    },
+    "02-after-real-writer-1.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    },
+    "03-external-relation-before.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    },
+    "04-external-relation-after-real-writer.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    },
+    "05-dangling-after-real-writer.ifc": {
+      "errors": 2,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                ",
+        "With attribute:\n    <attribute RelatedObjects: <set [1:?] of <select IfcDefinitionSelect: (<entity IfcObjectDefinition> | <entity IfcPropertyDefinition>)>>>\nVal"
+      ]
+    },
+    "06-after-preserving-writer.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    },
+    "07-external-refs-after-preserving-writer.ifc": {
+      "errors": 1,
+      "first": [
+        "For instance:\n    FILE_NAME('Proyecto Sint\\X2\\00E9\\X0\\tico P0.ifc','2026-11-18T00:00:00',('UniFC'),('UniFC'),'UniFC','UniFC',$)\n                                "
+      ]
+    }
+  },
+  "systems": {
+    "roundTripGuidsIdentical": true,
+    "subsystemAggregatedUnderInstallation": true,
+    "componentAssignedToSubsystem": true,
+    "documentReferenceIdentificationPersists": [
+      "REF-0001"
+    ],
+    "schemaValidation": {
+      "errors": 0,
+      "first": []
+    },
+    "note": "IfcDistributionSystem agregado con IfcRelAggregates y componentes por IfcRelAssignsToGroup es válido en IFC4; IfcDocumentReference.Identification permite un id de plano estable (no tiene GlobalId)."
+  }
+}

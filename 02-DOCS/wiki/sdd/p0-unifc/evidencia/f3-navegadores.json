@@ -1,0 +1,160 @@
+{
+  "generated": "2026-11-18",
+  "engines": {
+    "chromium": {
+      "version": "158.0.8127.18",
+      "run": {
+        "capabilities": {
+          "isSecureContext": true,
+          "showDirectoryPicker": true,
+          "showOpenFilePicker": true,
+          "showSaveFilePicker": true,
+          "opfs": true,
+          "indexedDB": true,
+          "storagePersist": true,
+          "webkitGetAsEntry": true
+        },
+        "pickerWithoutUserGesture": "AbortError",
+        "abortKeepsPrevious": "OK: abort() deja v1 intacto",
+        "unclosedWritableNotVisible": "OK: sin close() el contenido anterior sigue siendo el visible",
+        "keepExistingData": "X1",
+        "multiFileNotAtomic": {
+          "proyecto": "IFC-v2",
+          "historial": "LOG-v1",
+          "consistente": false,
+          "nota": "el motor no ofrece atomicidad multiarchivo: hace falta manifiesto/commit"
+        },
+        "renameMove": "OK move() renombra",
+        "quota": {
+          "quotaMB": 10240,
+          "usageKB": 1
+        },
+        "persistGranted": false,
+        "handleInIndexedDB": "handle guardado"
+      },
+      "afterReload": {
+        "handleRecovered": true,
+        "queryPermission": "granted",
+        "readable": "v1"
+      },
+      "otherOrigin": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "freshProfile": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "status": "RUN"
+    },
+    "msedge": {
+      "version": "157.0.4341.60",
+      "run": {
+        "capabilities": {
+          "isSecureContext": true,
+          "showDirectoryPicker": true,
+          "showOpenFilePicker": true,
+          "showSaveFilePicker": true,
+          "opfs": true,
+          "indexedDB": true,
+          "storagePersist": true,
+          "webkitGetAsEntry": true
+        },
+        "pickerWithoutUserGesture": "AbortError",
+        "abortKeepsPrevious": "OK: abort() deja v1 intacto",
+        "unclosedWritableNotVisible": "OK: sin close() el contenido anterior sigue siendo el visible",
+        "keepExistingData": "X1",
+        "multiFileNotAtomic": {
+          "proyecto": "IFC-v2",
+          "historial": "LOG-v1",
+          "consistente": false,
+          "nota": "el motor no ofrece atomicidad multiarchivo: hace falta manifiesto/commit"
+        },
+        "renameMove": "OK move() renombra",
+        "quota": {
+          "quotaMB": 10240,
+          "usageKB": 1
+        },
+        "persistGranted": false,
+        "handleInIndexedDB": "handle guardado"
+      },
+      "afterReload": {
+        "handleRecovered": true,
+        "queryPermission": "granted",
+        "readable": "v1"
+      },
+      "otherOrigin": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "freshProfile": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "status": "RUN"
+    },
+    "firefox": {
+      "version": "159.0",
+      "run": {
+        "capabilities": {
+          "isSecureContext": true,
+          "showDirectoryPicker": false,
+          "showOpenFilePicker": false,
+          "showSaveFilePicker": false,
+          "opfs": true,
+          "indexedDB": true,
+          "storagePersist": true,
+          "webkitGetAsEntry": true
+        },
+        "pickerWithoutUserGesture": "n/a (API ausente)",
+        "abortKeepsPrevious": "OK: abort() deja v1 intacto",
+        "unclosedWritableNotVisible": "OK: sin close() el contenido anterior sigue siendo el visible",
+        "keepExistingData": "X1",
+        "multiFileNotAtomic": {
+          "proyecto": "IFC-v2",
+          "historial": "LOG-v1",
+          "consistente": false,
+          "nota": "el motor no ofrece atomicidad multiarchivo: hace falta manifiesto/commit"
+        },
+        "renameMove": "OK move() renombra",
+        "quota": {
+          "quotaMB": 10240,
+          "usageKB": 480
+        },
+        "persistGranted": false,
+        "handleInIndexedDB": "handle guardado"
+      },
+      "afterReload": {
+        "handleRecovered": true,
+        "queryPermission": "queryPermission ausente",
+        "readable": "v1"
+      },
+      "otherOrigin": {
+        "error": "NotFoundError: IDBDatabase.transaction: 'h' is not a known object store name"
+      },
+      "freshProfile": {
+        "error": "NotFoundError: IDBDatabase.transaction: 'h' is not a known object store name"
+      },
+      "status": "RUN"
+    },
+    "webkit": {
+      "version": "27.2",
+      "run": {
+        "capabilities": {
+          "isSecureContext": true,
+          "showDirectoryPicker": false,
+          "showSaveFilePicker": false,
+          "opfsApiPresent": true,
+          "indexedDB": true
+        },
+        "opfsRun": "BLOCKED: page.evaluate: UnknownError: The operation failed for an unknown transient reason (e.g. out of memory)."
+      },
+      "afterReload": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "otherOrigin": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "freshProfile": {
+        "error": "NotFoundError: Failed to execute 'transaction' on 'IDBDatabase': One of the specified object stores was not found."
+      },
+      "status": "RUN"
+    }
+  }
+}

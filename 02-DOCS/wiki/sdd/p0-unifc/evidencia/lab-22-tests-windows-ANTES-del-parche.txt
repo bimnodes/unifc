@@ -1,0 +1,153 @@
+test_archive_survives_source_deletion (test_p0.ArchivePoC.test_archive_survives_source_deletion) ... ERROR
+test_different_bytes_same_external_rev_not_merged (test_p0.ArchivePoC.test_different_bytes_same_external_rev_not_merged) ... ERROR
+test_immutable_blob_duplicate_byte_content (test_p0.ArchivePoC.test_immutable_blob_duplicate_byte_content) ... ERROR
+test_allowlist_removes_private_information_in_synthetic_format (test_p0.ExportPoC.test_allowlist_removes_private_information_in_synthetic_format) ... ok
+test_command_id_reuse_with_different_payload_rejected (test_p0.HubCommandPoC.test_command_id_reuse_with_different_payload_rejected) ... ok
+test_idempotent_command_retry (test_p0.HubCommandPoC.test_idempotent_command_retry) ... ok
+test_permission_enforced_by_authority (test_p0.HubCommandPoC.test_permission_enforced_by_authority) ... ok
+test_replay_after_reconnect_with_no_holes (test_p0.HubCommandPoC.test_replay_after_reconnect_with_no_holes) ... ok
+test_same_property_concurrent_update_conflicts (test_p0.HubCommandPoC.test_same_property_concurrent_update_conflicts) ... ok
+test_stale_property_version_rejected (test_p0.HubCommandPoC.test_stale_property_version_rejected) ... ok
+test_two_independent_properties_both_succeed (test_p0.HubCommandPoC.test_two_independent_properties_both_succeed) ... ok
+test_corruption_detected (test_p0.LocalSavePoC.test_corruption_detected) ... ERROR
+test_crash_at_each_boundary_recovers_committed_state (test_p0.LocalSavePoC.test_crash_at_each_boundary_recovers_committed_state) ... ERROR
+test_snapshot_matches_committed_ifc_after_manual_tamper (test_p0.LocalSavePoC.test_snapshot_matches_committed_ifc_after_manual_tamper) ... ERROR
+test_command_contract (test_contract.ContractTests.test_command_contract) ... ok
+test_reject_archived_revision_without_bytes (test_contract.ContractTests.test_reject_archived_revision_without_bytes) ... ok
+test_reject_dangling_revision_reference (test_contract.ContractTests.test_reject_dangling_revision_reference) ... ok
+test_reject_invalid_parent_semantically (test_contract.ContractTests.test_reject_invalid_parent_semantically) ... ok
+test_reject_unknown_fields (test_contract.ContractTests.test_reject_unknown_fields) ... ok
+test_reject_wrong_family_kg (test_contract.ContractTests.test_reject_wrong_family_kg) ... ok
+test_valid_twk_example (test_contract.ContractTests.test_valid_twk_example) ... ok
+test_zero_preserved_distinct_from_null (test_contract.ContractTests.test_zero_preserved_distinct_from_null) ... ok
+
+======================================================================
+ERROR: test_archive_survives_source_deletion (test_p0.ArchivePoC.test_archive_survives_source_deletion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 68, in test_archive_survives_source_deletion
+    archive=archive_document(self.root,src.read_bytes(),'doc-1','R01')
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 185, in archive_document
+    digest = blob_write(root,filebytes)
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmpv9st4grm\\.unifc\\objects\\a0'
+
+======================================================================
+ERROR: test_different_bytes_same_external_rev_not_merged (test_p0.ArchivePoC.test_different_bytes_same_external_rev_not_merged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 61, in test_different_bytes_same_external_rev_not_merged
+    a=archive_document(self.root,b'%PDF-v1','arch-101','R03')
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 185, in archive_document
+    digest = blob_write(root,filebytes)
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmpzag7ycge\\.unifc\\objects\\b1'
+
+======================================================================
+ERROR: test_immutable_blob_duplicate_byte_content (test_p0.ArchivePoC.test_immutable_blob_duplicate_byte_content)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 54, in test_immutable_blob_duplicate_byte_content
+    a=archive_document(self.root,b'%PDF-synthetic\n','arch-101','R01')
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 185, in archive_document
+    digest = blob_write(root,filebytes)
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmpyj661sn3\\.unifc\\objects\\81'
+
+======================================================================
+ERROR: test_corruption_detected (test_p0.LocalSavePoC.test_corruption_detected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 17, in setUp
+    commit_project(self.root,{'revision':0},b'IFC0',{'action':'init'})
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 79, in commit_project
+    snap_hash = blob_write(root, canonical(state))
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmp8yayh705\\.unifc\\objects\\76'
+
+======================================================================
+ERROR: test_crash_at_each_boundary_recovers_committed_state (test_p0.LocalSavePoC.test_crash_at_each_boundary_recovers_committed_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 17, in setUp
+    commit_project(self.root,{'revision':0},b'IFC0',{'action':'init'})
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 79, in commit_project
+    snap_hash = blob_write(root, canonical(state))
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmpaiycsb4m\\.unifc\\objects\\76'
+
+======================================================================
+ERROR: test_snapshot_matches_committed_ifc_after_manual_tamper (test_p0.LocalSavePoC.test_snapshot_matches_committed_ifc_after_manual_tamper)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\test_p0.py", line 17, in setUp
+    commit_project(self.root,{'revision':0},b'IFC0',{'action':'init'})
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 79, in commit_project
+    snap_hash = blob_write(root, canonical(state))
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 45, in blob_write
+    durable_atomic_write(path, content)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\alejandre\Desktop\dev\unifc\02-DOCS\wiki\sdd\p0-unifc\laboratorio\p0_prototypes.py", line 34, in durable_atomic_write
+    fd = os.open(str(path.parent), os.O_RDONLY)
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\ALEJAN~1\\AppData\\Local\\Temp\\tmpubnefdws\\.unifc\\objects\\76'
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.271s
+
+FAILED (errors=6)
+{
+  "originalGuid": "g000000000000000000000",
+  "firstGuid": "g000000000000000000001",
+  "secondGuid": "g000000000000000000002",
+  "groupIdChangedDespiteSameSelection": true,
+  "originalAssociationCount": 1,
+  "firstAssociationCount": 0,
+  "duplicateGroupCount": 1,
+  "note": "Demostracion textual del algoritmo heredado con generador sintetico, no validacion IFC."
+}
+{
+  "test": "synthetic SHA256 stream local filesystem",
+  "measurements": [
+    {
+      "sizeMiB": 1,
+      "elapsedSec": 0.0016,
+      "throughputMiB_perSec": 635.04,
+      "digestPrefix": "0a4f7720327c"
+    },
+    {
+      "sizeMiB": 10,
+      "elapsedSec": 0.0088,
+      "throughputMiB_perSec": 1133.94,
+      "digestPrefix": "6ae3aed16897"
+    },
+    {
+      "sizeMiB": 32,
+      "elapsedSec": 0.0254,
+      "throughputMiB_perSec": 1260.8,
+      "digestPrefix": "9f10c2b97c71"
+    }
+  ]
+}

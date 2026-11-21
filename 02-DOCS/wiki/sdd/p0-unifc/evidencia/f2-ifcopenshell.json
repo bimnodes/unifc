@@ -1,0 +1,363 @@
+[
+  {
+    "file": "01-legacy.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 45,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 17,
+    "assignsToGroup": 10,
+    "externalAssignsToGroup": [],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  },
+  {
+    "file": "02-after-real-writer-1.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 45,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 17,
+    "assignsToGroup": 10,
+    "externalAssignsToGroup": [],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  },
+  {
+    "file": "03-external-relation-before.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 47,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 17,
+    "assignsToGroup": 11,
+    "externalAssignsToGroup": [
+      {
+        "guid": "0extRelGuid00000000000",
+        "group": "410 Abwasser-, Wasser- und Gasanlagen",
+        "members": [
+          "Ajeno"
+        ]
+      }
+    ],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  },
+  {
+    "file": "04-external-relation-after-real-writer.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 46,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 17,
+    "assignsToGroup": 10,
+    "externalAssignsToGroup": [],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  },
+  {
+    "file": "05-dangling-after-real-writer.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 26,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 4,
+    "assignsToGroup": 3,
+    "externalAssignsToGroup": [],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": [
+      "0docRelGuid00000000000"
+    ]
+  },
+  {
+    "file": "06-after-preserving-writer.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 35,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 10,
+    "assignsToGroup": 7,
+    "externalAssignsToGroup": [],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  },
+  {
+    "file": "07-external-refs-after-preserving-writer.ifc",
+    "open": "OK",
+    "schema": "IFC4",
+    "rooted": 29,
+    "guidDuplicates": 0,
+    "guidBadFormat": [],
+    "projects": [
+      "07FJGjQDIuM62N3bjfNdHS"
+    ],
+    "catalogGroups": 5,
+    "assignsToGroup": 4,
+    "externalAssignsToGroup": [
+      {
+        "guid": "0extRelGuid00000000000",
+        "group": "410 Abwasser-, Wasser- und Gasanlagen",
+        "members": [
+          "Ajeno"
+        ]
+      }
+    ],
+    "documentReferences": 4,
+    "plans": [
+      {
+        "name": "EG_Grundriss.pdf",
+        "desc": "unifc:attachment plan page=2 scale=0.0125 x=2.5 y=-1.25"
+      },
+      {
+        "name": "OG1_Grundriss.dxf",
+        "desc": "unifc:attachment plan page= scale=0.002 x=0 y=4"
+      }
+    ],
+    "storeys": [
+      [
+        "-1. Untergeschoss",
+        -3.0
+      ],
+      [
+        "Erdgeschoss",
+        0.0
+      ],
+      [
+        "1. Obergeschoss",
+        3.0
+      ],
+      [
+        "2. Obergeschoss",
+        6.0
+      ]
+    ],
+    "actors": [
+      "Muster GmbH",
+      "Büro Beispiel"
+    ],
+    "unreadableEntities": [],
+    "relationsWithEmptyRelatedObjects": []
+  }
+]

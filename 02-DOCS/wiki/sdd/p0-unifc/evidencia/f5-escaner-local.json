@@ -1,0 +1,50 @@
+{
+  "recursiveDetection": {
+    "ok": true,
+    "handles": [
+      "added",
+      "modified",
+      "deleted",
+      "renamed(sameHash)",
+      "duplicateCopy",
+      "unicode names",
+      "depth 3"
+    ]
+  },
+  "partialCopy": {
+    "unstableDetected": true,
+    "archivedBeforeStable": false,
+    "limit": "heurística por tamaño: un escritor que mantiene el tamaño constante o bloquea el archivo requiere comprobación de bloqueo (handle exclusivo) en SMB real"
+  },
+  "disconnect": {
+    "offlineIsNotMassDelete": true,
+    "reconnectReconciles": true,
+    "note": "una unidad SMB caída puede también devolver lista vacía sin error; en real habrá que distinguir raíz inaccesible de raíz vacía (centinela .unifc-root en la raíz)"
+  },
+  "unobservableRevisions": {
+    "archivedHashes": 2,
+    "rev2Archived": false,
+    "statement": "se detectan diferencias presentes, no el pasado no observado"
+  },
+  "contentArchive": {
+    "dedup": true,
+    "survivesSourceDeletion": true,
+    "sameLabelDifferentBytes": "discrepancia pendiente, no sobrescritura"
+  },
+  "windowsQuirks": {
+    "caseOnlyRename": {
+      "renamed": [
+        [
+          "Plan.pdf",
+          "plan.pdf"
+        ]
+      ],
+      "added": [],
+      "deleted": []
+    },
+    "longPath": {
+      "chars": 382,
+      "ok": true
+    }
+  }
+}
