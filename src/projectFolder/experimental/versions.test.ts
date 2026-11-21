@@ -494,6 +494,54 @@ test('F09 · `advanced-by-other`: sin confirmar no hay «Guardar versión»; la 
   assert.equal((await chain(first.w)).versions.length, before, 'nothing was written')
 })
 
+test('M-F7 · `advanced-by-other` ofrece «Elegir otra carpeta» antes y después de confirmar HEAD, respeta ocupado e intento pendiente y la tarjeta lo llama directo desde el gesto', () => {
+  const empty = { sessionId: 's', baseline: null, attempt: null, notice: null, plan: null, confirmingNew: false, checking: false, recovery: null }
+  const state = { phase: 'advanced-by-other', operation: null, folderName: 'obra', instanceId: null, reason: null, blockers: [], head: null, advance: null, chainVerified: false, message: null } as const
+  const base = { supported: true, projectId: PROJECT, canCompose: true, durable: true, state, baselineOk: false, entry: empty, interrupted: false }
+  for (const confirmed of [false, true]) {
+    const shown = cardView({ ...base, hasConfirmation: confirmed })
+    const other = shown.buttons.filter(item => item.id === 'chooseOther')
+    assert.equal(other.length, 1, `confirmed=${confirmed}`)
+    assert.equal(other[0].disabled, false)
+    assert.equal(shown.buttons.some(item => item.id === 'confirmAdvance'), !confirmed, 'the confirmation flow is unchanged')
+    assert.equal(shown.buttons.some(item => item.id === 'saveVersion'), confirmed)
+    // busy: shown but disabled
+    const busy = cardView({ ...base, hasConfirmation: confirmed, entry: { ...empty, checking: true } })
+    assert.equal(busy.buttons.find(item => item.id === 'chooseOther')?.disabled, true)
+    // pending attempt: still offered and enabled (same as `connected`), the save buttons stay governed by the attempt
+    const pending = cardView({ ...base, hasConfirmation: confirmed, entry: { ...empty, attempt: { state: 'unresolved' } as never } })
+    assert.equal(pending.buttons.find(item => item.id === 'chooseOther')?.disabled, false)
+    assert.equal(pending.buttons.some(item => item.id === 'saveVersion'), false)
+  }
+})
+
+test('M-F7 · en un `advanced-by-other` real (sin y con confirmación) «Elegir otra carpeta» abre el selector dentro del clic, sin esperar nada', async () => {
+  const first = await linked()
+  await first.w.versions.saveVersion(first.e.source)
+  const other = world({ root: first.w.root, faults: first.w.faults, clientId: 'd2'.repeat(16) })
+  const eo = editor()
+  other.versions.activate(eo.source)
+  await flush()
+  await other.versions.choose(eo.source)
+  await other.versions.adopt(eo.source)
+  await other.versions.confirmAdvance(eo.source)
+  eo.edit('OTRO')
+  await other.versions.saveVersion(eo.source)
+  await first.w.versions.check(first.e.source)
+  assert.equal(first.w.binding.getState(PROJECT).phase, 'advanced-by-other')
+  for (const confirmed of [false, true]) {
+    if (confirmed) await first.w.versions.confirmAdvance(first.e.source)
+    assert.equal(buttons(first.w, first.e).includes('chooseOther'), true, `confirmed=${confirmed}`)
+    const before = first.w.picks
+    const pending = click(() => first.w.versions.choose(first.e.source))
+    assert.equal(first.w.picks, before + 1, 'the dialog opened synchronously, inside the click')
+    await pending
+    if (confirmed) break
+    await first.w.versions.check(first.e.source)
+    assert.equal(first.w.binding.getState(PROJECT).phase, 'advanced-by-other')
+  }
+})
+
 // ---- F10: the table of results ------------------------------------------------------------------------------------------------------------------
 
 test('F10 · ningún resultado distinto de `saved`/`unchanged` verificado y no obsoleto muestra éxito', () => {

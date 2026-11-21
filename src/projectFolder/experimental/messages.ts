@@ -179,6 +179,9 @@ export function cardView(input: CardInput): CardView {
   }
   if (state.phase === 'connected') {
     buttons.push(button('check'), button('chooseOther'))
+  } else if (state.phase === 'advanced-by-other') {
+    // M-F7: the way out is there before AND after confirming HEAD (same busy rule as `connected`; the confirmation and the save guards are untouched)
+    buttons.push(button('chooseOther'))
   }
   // `check` and `chooseOther` appear once per card
   const seen = new Set<ButtonId>()
