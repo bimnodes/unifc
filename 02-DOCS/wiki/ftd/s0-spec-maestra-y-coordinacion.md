@@ -1,6 +1,6 @@
 ---
 title: "S0 — Alinear con la spec maestra P0 y preparar la coordinación automática"
-status: in-progress
+status: shipped
 created: 2026-11-21
 author: bimnodes
 branch: docs/s0-spec-maestra-p0
@@ -25,10 +25,14 @@ Implementar P1-05…P8; fusionar o rebasar la rama histórica; editar la spec; r
 - [x] B. Documentación P0 recuperada con la spec idéntica al original (SHA-256 `ec8d43f8…15ea`).
 - [x] B. Revisión propia, checks y merge documental (PR #101, merge `fa42418`): sin cambios fuera de `02-DOCS/`, Cloudflare Pages SUCCESS también en `main`.
 - [x] C. Workflow `.github/workflows/claude-coordination.yml` y protocolo `02-DOCS/wiki/sdd/coordinacion-github.md` (PR aparte; interruptor, lista de actores, sin bucles, sin secretos).
-- [ ] C. Prueba real del canal (`/ping` en el issue #99) y activación de Claude en la nube (necesita credencial de Anthropic: pasos en el protocolo).
+- [x] C. Prueba real del canal: `/ping` y `@claude` sin credencial en el issue #99 (runs 44947472389 y 44947528892); sin bucle. PR #102, merge `01faa7b`.
+- [ ] **Abierto, fuera de este FTD:** activar Claude en la nube (credencial de Anthropic y app «Claude» de GitHub: pasos del propietario en `sdd/coordinacion-github.md`) y repetir entonces una prueba inocua con `@claude`. Hasta entonces la ejecución en la nube **no está probada** y está inactiva.
 
 ## Evidence
-PR y comentarios del issue #99. Los resultados de los checks y la comparación del artefacto de producción se anotan aquí al cerrar.
+- Informe de ejecución en el issue #99 y resumen en #100. PR #101 (documentación P0, merge `fa42418`) y PR #102 (workflow y protocolo, merge `01faa7b`).
+- B: 0 ficheros cambiados fuera de `02-DOCS/`; `tsc -b` 0; `oxlint` 17 avisos y 0 errores (los de `main`); build y `check:dist` limpios; Cloudflare Pages SUCCESS en PR y `main`; spec idéntica byte a byte (SHA-256 `ec8d43f8…15ea`).
+- A: `main` local = `origin/main`; `ifcopenshell.txt` intacto (SHA-256 `0c31af6e…`).
+- Decisión pendiente del propietario: constitución frente a spec (`sdd/decisions.md`).
 
 ## Next step
-Terminar B, abrir el PR de C y, cuando el canal funcione, comenzar con el análisis técnico de P1-05 (sin implementarlo hasta tener autorizada la fase).
+Análisis técnico de P1-05 a partir de la spec maestra (§12 M-02, AC-01…AC-04, defectos D1–D3), sin implementarlo hasta tener la fase autorizada. Programa: issue #100.
