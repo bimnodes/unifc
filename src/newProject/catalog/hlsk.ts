@@ -340,20 +340,24 @@ export function nodesToWrite(selected: string[]): CatalogNode[] {
   return out
 }
 
-// The ids that the groups read from an IFC stand for. Names repeat under different parents, so a
-// group is matched among the children of the node its own parent matched.
-export function matchCatalog(roots: { name: string; children: unknown[] }[]): string[] {
-  type Read = { name: string; children: Read[] }
+// The ids that the groups read from an IFC stand for. A group that carries its identity (`nodeId`, already resolved by the reader from the Description of the
+// group: a catalogNodeId or the path older files wrote) stands for that node, whatever its name says. A group without one (a file from before, or from another
+// tool) is matched by name: names repeat under different parents, so it is matched among the children of the node its own parent matched.
+export function matchCatalog(roots: { name: string; nodeId?: string; children: unknown[] }[]): string[] {
+  type Read = { name: string; nodeId?: string; children: Read[] }
   const found: string[] = []
 
   const walk = (read: Read, node: CatalogNode) => {
     if (node.children.length === 0) found.push(node.id)
     for (const child of read.children) {
-      const match = node.children.find(candidate => catalogLabel(candidate) === child.name)
+      const match = (child.nodeId === undefined ? undefined : byId.get(child.nodeId)) ?? node.children.find(candidate => catalogLabel(candidate) === child.name)
       if (match) walk(child, match)
     }
   }
 
-  for (const root of roots as Read[]) if (root.name === catalogLabel(CATALOG_TREE)) walk(root, CATALOG_TREE)
+  for (const root of roots as Read[]) {
+    const match = (root.nodeId === undefined ? undefined : byId.get(root.nodeId)) ?? (root.name === catalogLabel(CATALOG_TREE) ? CATALOG_TREE : undefined)
+    if (match) walk(root, match)
+  }
   return found
 }

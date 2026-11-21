@@ -4,6 +4,7 @@
 import { str } from './ifcNative.ts'
 import { decodeForReading } from './ifcSetup.ts'
 import { matchCatalog } from '../newProject/catalog/hlsk.ts'
+import { resolveCatalogRef } from '../newProject/catalog/catalogIds.ts'
 import { entities, ref, refs } from './ifcStructure.ts'
 
 // The mark the groups carry (see newProject/catalog/catalogIfc.ts)
@@ -12,6 +13,8 @@ const CATALOG_MARK = 'unifc:hlsk'
 export interface CatalogGroup {
   id: string
   name: string
+  // The catalog node this group stands for according to the identity it carries (P1-05a); undefined when it carries none or one that is unknown
+  nodeId?: string
   children: CatalogGroup[]
 }
 
@@ -24,7 +27,7 @@ export function readCatalogFromText(text: string): CatalogGroup[] {
 
   const groups = new Map<string, CatalogGroup>()
   for (const { id, args } of entities(text, 'IFCGROUP')) {
-    if (str(args[4]) === CATALOG_MARK) groups.set(id, { id, name: str(args[2]), children: [] })
+    if (str(args[4]) === CATALOG_MARK) groups.set(id, { id, name: str(args[2]), nodeId: resolveCatalogRef(str(args[3])), children: [] })
   }
 
   const hasParent = new Set<string>()
