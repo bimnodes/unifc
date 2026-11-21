@@ -1,0 +1,139 @@
+# Coordinación arquitecto (ChatGPT) <-> ejecutor (Claude Code) a través de GitHub. Issue #99, parte C. Protocolo y pasos de activación: 02-DOCS/wiki/sdd/coordinacion-github.md
+#
+# Qué hace
+#   /ping en un comentario            -> el workflow responde «pong» (comprueba el canal; no usa Claude ni cuesta nada)
+#   @claude en un comentario          -> encargo para Claude (solo si hay credencial de Anthropic configurada)
+#   etiqueta «claude-task» en un issue -> encargo para Claude (idem)
+#   workflow_dispatch                  -> encargo manual con texto
+#
+# Seguridad (ninguna se puede saltar desde un comentario):
+#   - Interruptor: la variable de repositorio CLAUDE_AUTOMATION debe valer «on». Cualquier otro valor lo apaga sin tocar el código.
+#   - Solo actúa si quien dispara es una PERSONA (no un bot) y está en CLAUDE_ALLOWED_ACTORS (por defecto «bimnodes»). Los comentarios del propio
+#     workflow o de claude[bot] no lo vuelven a disparar: no hay bucles. `allowed_bots` NO se usa.
+#   - El texto del comentario nunca se interpola en un script (se pasa por variable de entorno).
+#   - Una sola ejecución a la vez (concurrency, sin cancelar), tope de turnos y de tiempo.
+#   - Permisos mínimos por job. Ningún secreto en el repositorio.
+name: Claude · coordinación
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Encargo para Claude
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: claude-unifc
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Puerta (quién, qué, interruptor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      allowed: ${{ steps.decide.outputs.allowed }}
+      kind: ${{ steps.decide.outputs.kind }}
+      reason: ${{ steps.decide.outputs.reason }}
+      has_credential: ${{ steps.decide.outputs.has_credential }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          ASSOCIATION: ${{ github.event.comment.author_association }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          LABEL: ${{ github.event.label.name }}
+          SWITCH: ${{ vars.CLAUDE_AUTOMATION }}
+          ALLOWED_ACTORS: ${{ vars.CLAUDE_ALLOWED_ACTORS || 'bimnodes' }}
+          HAS_OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          set -u
+          deny() { echo "allowed=false" >> "$GITHUB_OUTPUT"; echo "kind=none" >> "$GITHUB_OUTPUT"; echo "reason=$1" >> "$GITHUB_OUTPUT"; echo "has_credential=false" >> "$GITHUB_OUTPUT"; echo "Denegado: $1"; exit 0; }
+          [ "$SWITCH" = "on" ] || deny "interruptor CLAUDE_AUTOMATION distinto de on"
+          [ "$SENDER_TYPE" = "User" ] || deny "el actor no es una persona ($SENDER_TYPE)"
+          case ",${ALLOWED_ACTORS}," in *",${ACTOR},"*) ;; *) deny "actor ${ACTOR} fuera de la lista permitida" ;; esac
+          kind=none
+          case "$EVENT" in
+            issue_comment)
+              case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) ;; *) deny "asociación ${ASSOCIATION} sin permisos de escritura" ;; esac
+              if [[ "$COMMENT_BODY" == "/ping"* ]]; then kind=ping
+              elif [[ "$COMMENT_BODY" == *"@claude"* ]]; then kind=task
+              else deny "el comentario no contiene /ping ni @claude"; fi ;;
+            issues)
+              [ "$LABEL" = "claude-task" ] || deny "etiqueta ${LABEL} no es claude-task"
+              kind=task ;;
+            workflow_dispatch) kind=task ;;
+            *) deny "evento no previsto: $EVENT" ;;
+          esac
+          cred=false
+          if [ "$HAS_OAUTH" = "true" ] || [ "$HAS_API_KEY" = "true" ]; then cred=true; fi
+          { echo "allowed=true"; echo "kind=$kind"; echo "reason=ok"; echo "has_credential=$cred"; } >> "$GITHUB_OUTPUT"
+          echo "Permitido: kind=$kind actor=$ACTOR credencial=$cred"
+
+  ack:
+    name: Acuse de recibo en GitHub
+    needs: gate
+    if: needs.gate.outputs.allowed == 'true' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Responder en el issue o PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          KIND: ${{ needs.gate.outputs.kind }}
+          HAS_CRED: ${{ needs.gate.outputs.has_credential }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WF_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          if [ "$KIND" = "ping" ]; then
+            body="**pong** · canal GitHub → Actions → GitHub operativo.
+          - Disparado por: \`$ACTOR\` · workflow en \`${WF_SHA:0:7}\` · [ejecución]($RUN_URL)
+          - Encargos a Claude: $([ "$HAS_CRED" = "true" ] && echo "activos (hay credencial de Anthropic)" || echo "**inactivos**: falta configurar la credencial (ver \`02-DOCS/wiki/sdd/coordinacion-github.md\`)")"
+          elif [ "$HAS_CRED" = "true" ]; then
+            body="Encargo recibido de \`$ACTOR\`. Claude lo ejecuta en la [ejecución]($RUN_URL); los resultados se publican aquí."
+          else
+            body="Encargo recibido de \`$ACTOR\`, pero **Claude no puede ejecutarlo todavía**: falta la credencial de Anthropic en el repositorio (ver \`02-DOCS/wiki/sdd/coordinacion-github.md\`). [Ejecución]($RUN_URL)."
+          fi
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"
+
+  claude:
+    name: Claude ejecuta el encargo
+    needs: gate
+    if: needs.gate.outputs.allowed == 'true' && needs.gate.outputs.kind == 'task' && needs.gate.outputs.has_credential == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: claude-task
+          claude_args: |
+            --max-turns 40
+          # Por defecto el action solo reconoce a quien tiene permiso de escritura; allowed_bots y allowed_non_write_users se dejan vacíos a propósito.
