@@ -709,5 +709,6 @@
   "save.copyOffer": "This file was written by an earlier version and its catalog is about to be rewritten. Download a copy of the original first?",
   "save.copyOfferYes": "Download copy and save",
   "save.copyOfferNo": "Save without a copy",
-  "save.copyOfferCancel": "Cancel"
+  "save.copyOfferCancel": "Cancel",
+  "structure.catalogRetained": "The file keeps catalog lines that are not ticked because other parts of the file still refer to them. They are not deleted: {names}"
 }

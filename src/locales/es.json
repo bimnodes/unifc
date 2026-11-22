@@ -709,5 +709,6 @@
   "save.copyOffer": "Este archivo se escribió con una versión anterior y se va a reescribir su catálogo. ¿Descargar antes una copia del original?",
   "save.copyOfferYes": "Descargar copia y guardar",
   "save.copyOfferNo": "Guardar sin copia",
-  "save.copyOfferCancel": "Cancelar"
+  "save.copyOfferCancel": "Cancelar",
+  "structure.catalogRetained": "El archivo conserva líneas del catálogo que no están marcadas porque otras partes del archivo aún se refieren a ellas. No se borran: {names}"
 }
