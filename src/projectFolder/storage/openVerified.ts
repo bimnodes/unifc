@@ -91,10 +91,10 @@ export type OpenResult =
 
 const noLocks = memoryLocks()
 
-// The blob store only needs reads here; a view that cannot write is built so that a mistake could not write either
-function blobReader(storage: ReadOnlyStorage, maxBytes: number): BlobStore {
+// A full-adapter-shaped view whose two write members refuse: what the read-only engines hand to stores that only read (a mistake could not write either)
+export function refusingWrites(storage: ReadOnlyStorage): StorageAdapter {
   const refuse = async () => fail<never>('io-error', 'read-only view')
-  const view: StorageAdapter = Object.freeze({
+  return Object.freeze({
     capabilities: storage.capabilities,
     read: (path: string, options?: Parameters<ReadOnlyStorage['read']>[1]) => storage.read(path, options),
     size: (path: string) => storage.size(path),
@@ -103,7 +103,11 @@ function blobReader(storage: ReadOnlyStorage, maxBytes: number): BlobStore {
     writeAtomic: refuse,
     createIfAbsent: refuse,
   })
-  return createBlobStore(view, { locks: noLocks, maxBytes })
+}
+
+// The blob store only needs reads here
+export function blobReader(storage: ReadOnlyStorage, maxBytes: number): BlobStore {
+  return createBlobStore(refusingWrites(storage), { locks: noLocks, maxBytes })
 }
 
 function summary(version: VersionDiagnosis, official: string | null, blob: BlobStatus = version.blob): VersionSummary {
