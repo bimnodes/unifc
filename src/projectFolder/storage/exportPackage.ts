@@ -37,7 +37,7 @@ import {
   type PackageVersion,
 } from './packageFormat.ts'
 import type { ReadOnlyStorage } from './readOnly.ts'
-import { inventoryResources, type ResourceSource } from './resources.ts'
+import { inventoryResources, type ResourceSource } from './resourceInventory.ts'
 import { sha256 } from './sha256.ts'
 import { verifyPackage } from './importPackage.ts'
 import { ZIP_CEILINGS, resolveLimits, writeStoredZip, type ZipLimits } from './zipStored.ts'
