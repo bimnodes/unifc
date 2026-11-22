@@ -1,9 +1,9 @@
 ---
 title: "P1-06c — Integración experimental de paquetes, restauración de recursos y adopción de carpetas importadas"
-status: in-progress
+status: shipped
 created: 2026-11-22
 author: bimnodes
-branch: feat/p1-06c0-mark-hardening (c.0, PR #118) · feat/p1-06c1-pure-modules (c.1, PR #119) · feat/p1-06c2-controller (c.2) · siguientes entregas en su propia rama
+branch: feat/p1-06c0-mark-hardening (c.0, PR #118) · feat/p1-06c1-pure-modules (c.1, PR #119) · feat/p1-06c2-controller (c.2, PR #120) · feat/p1-06c3-ui (c.3)
 ---
 
 # P1-06c — Integración experimental
@@ -59,3 +59,23 @@ Un auditor de solo lectura **no encontró ningún defecto que rompa las condicio
 3. **(Bajo)** la importación ignoraba el techo de tamaño del controlador → ahora usa el mismo que un guardado.
 4. **(Bajo, pruebas)** el rechazo de otro proyecto no estaba fijado por ninguna prueba, y la prueba del fallo de HEAD aceptaba varios estados → ahora son exactas.
 Documentado: `importFlow` devuelve el paquete que **él** verificó (el controlador verifica los mismos bytes otra vez); si esos bytes cambian en medio, `restoreFlow` lo detecta al volver a calcular los SHA-256.
+
+## c.3 — La interfaz experimental (sección de paquetes de la tarjeta de carpeta)
+**Excluida del paquete de producción:** `PackagesSection.tsx` va dentro del mismo trozo que la tarjeta experimental (una única importación dinámica en `ExportView.tsx`, tras el indicador de compilación); ningún archivo la importa de forma estática. **Comprobado con compilaciones reales** (F15): el paquete de producción no contiene ninguna cadena nueva y `check:dist` lo da por limpio; la compilación experimental sí las contiene (`store-has-different-file`, `partial-read-only`, `content-hashes-only-not-authenticity`, `unifc-package`, `unifcProvenance`) y `check:dist` la **rechaza** — el control positivo que faltaba para que «limpio» signifique algo.
+- `PackagesSection.tsx` (fina: decide nada): **versiones** (verificar el historial y descargar cada versión leída y comprobada contra su commit), **exportar** (`versions` o `project`), **importar** (elegir el archivo → solo inspección; el botón «elegir carpeta vacía e importar» solo existe si la política lo permite; la carpeta se elige **primero**, en el gesto del clic, con nada esperado antes), **archivos del paquete** (qué se guardó, qué se bloqueó y por qué; elección expresa para un nombre compartido) y **revinculación** (veredicto antes de asociar; casilla de confirmación cuando no hay huella; casilla extra para un nombre compartido; mismatch y archivo vacío no ofrecen el botón). La adopción de la carpeta importada la hace la tarjeta existente: la carpeta queda en `advanced-by-other` y su botón de confirmar es el que ya existía.
+- `packagesView.ts` (puro; **donde viven las reglas de las palabras**): `chain-to-head` se explica (nunca «completo» ni «portable»); `outsideChain` es «**declarado por la fuente**: sus bytes no viajaron y nadie que reciba el paquete puede comprobarlos, abrirlos ni recuperarlos de él» (y en formato 1: «no dice qué dejó fuera», no «nada»); «todos los archivos incluidos» solo cuando nada está pendiente, y cada pendiente con su causa; el veredicto de revinculación nunca dice «verificado» sin huella fiable y una confirmación se muestra como «asociado con tu confirmación, no verificado»; la integridad nunca se llama autenticidad; una recuperación parcial se muestra solo de lectura, con el origen sin verificar.
+- `locales/packages.ts`: textos DE/EN/ES (~100 claves) dentro del trozo experimental, no en `src/locales`.
+- Pruebas (`packagesView.test.ts`): mismas claves y marcadores en los tres idiomas; ningún texto dice «portable» ni «completo» y «auténtico» solo aparece en la línea que lo **niega**; cada línea que la vista puede producir existe en los tres idiomas sin marcadores sin rellenar; alcance, declarado-por-la-fuente, pendientes, parcial de solo lectura, tres veredictos y acciones, resultado de restaurar, cuatro estados de la cadena. `gate.test.ts` acepta el nuevo prefijo `packages.` además de `folderStore.`.
+- **Comprobación manual de que la interfaz se dibuja** (guion fuera del repositorio): compilación de desarrollo, proyecto nuevo, sección «Exportar» → aparece la sección en **DE, EN y ES**, con sus tres botones, «Verificar el historial» sin carpeta vinculada dice que primero hay que vincularla y un archivo que no es un paquete se rechaza con su causa y sin botón de importar. Sin errores de página (salvo el ruido conocido del arnés de carga de IFC). **No es un E2E**: el recorrido real con carpetas y descargas es P1-06d.
+
+### Verificación c.3
+`tsc` 0 · `oxlint` 17 avisos / 0 errores · `npm test` **1154 pasan, 0 fallan, 0 omitidas** (con los lectores independientes exigidos; incluye E20 y F15 con compilaciones reales) · build y `check:dist` limpios · `planStore.ts`, `IFCViewer.tsx` y `projectSetup/` sin cambios.
+
+### Revisión independiente de c.3
+Un auditor de solo lectura **no encontró ningún defecto de aislamiento** (construyó producción y la compilación experimental en carpetas aparte: producción no contiene ninguna cadena, atributo ni texto de la sección; el trozo experimental los contiene todos y `check:dist` lo rechaza; solo `VersionedFolderCard` importa la sección y solo la importación dinámica de `ExportView`, tras el indicador, carga la tarjeta; el `choose` del botón de importar es la primera llamada del clic, sin nada esperado antes; ningún estado habilita «asociar» cuando la vista dice que no; sin palabras que sobrevendan en los tres idiomas). Reprodujo 5 defectos, **todos corregidos con su prueba**:
+1. **(Alto)** el mecanismo `@` de las razones mezclaba textos y datos: un archivo del paquete llamado `@constructor` o `@__proto__` **hacía caer la tarjeta** al renderizar (la búsqueda de clave leía el prototipo) y uno llamado `@packages.relink.verdict.verified` mostraba, en el lugar del nombre, el texto «Verificado…» (suplantación) → ahora las razones viajan en un campo aparte (`translate`) y **todo otro valor se muestra tal cual** (es un dato: nunca una clave); y la búsqueda de textos solo lee claves propias.
+2. **(Medio)** al volver a planificar la restauración tras una elección, lo que el almacén ya guardaba volvía a figurar como «NO guardado» → un nombre compartido que el almacén ya resolvió figura como guardado y solo siguen pendientes las otras referencias.
+3. **(Medio-bajo)** `run()` dejaba escapar las excepciones sin decir nada (y cancelar el diálogo de archivos borraba el estado) → los errores se muestran («revisa la carpeta y los archivos antes de reintentar») y un diálogo cancelado no cambia nada.
+4. **(Bajo)** los marcadores del control positivo estaban todos en módulos anteriores a la sección: pasarían aunque la sección faltara → se añaden `data-packages-section` y `packages.relink.confirm`, que solo la sección contiene.
+5. **(Bajo)** el consentimiento del nombre compartido era la misma casilla que «es el mismo contenido» → casillas separadas, cada una con su texto.
+Además: la sección se reinicia al cambiar de sesión o de proyecto (`key`), y `restoreFlow` rechaza el paquete de otro proyecto.

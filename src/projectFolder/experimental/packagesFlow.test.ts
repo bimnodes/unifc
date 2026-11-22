@@ -451,3 +451,17 @@ test('revisión · el controlador aplica el mismo techo de tamaño que un guarda
   assert.equal(writesSince(small, mark).length, 0)
   assert.equal(small.binding.getState(PROJECT).head, null)
 })
+
+test('revisión · no se restauran los archivos de un paquete de otro proyecto', async () => {
+  const other = world('6a', '6')
+  assert.equal((await other.binding.choose(OTHER)).ok, true)
+  assert.equal((await other.binding.save(OTHER, ifc('otro'))).ok, true)
+  const foreign = await exportFlow(await deps(other.binding), OTHER, 'project')
+  assert.ok(foreign.ok)
+  const looked = await inspectPackageFlow(foreign.bytes)
+  assert.ok(looked.ok)
+  const b = await emptyDestination()
+  const result = await restoreFlow(await deps(b.binding), PROJECT, looked.package)
+  assert.equal(result.ok, false)
+  assert.equal(!result.ok && result.cause, 'other-project')
+})

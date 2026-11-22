@@ -64,13 +64,13 @@ test('F16 · una carpeta de formato 1 creada por P1-03 abre el camino de migraci
   assert.deepEqual(snapshot(root), before, 'choosing the folder wrote nothing: the migration needs the person to confirm the plan')
 })
 
-test('D26 · textos propios en DE/EN/ES con las mismas claves, sin vacíos y todas con el prefijo exclusivo «folderStore.»', () => {
+test('D26 · textos propios en DE/EN/ES con las mismas claves, sin vacíos y todas con un prefijo exclusivo de la zona («folderStore.» o «packages.»)', () => {
   const [de, en, es] = [experimentalTexts.de, experimentalTexts.en, experimentalTexts.es]
   assert.deepEqual(Object.keys(de).sort(), Object.keys(en).sort())
   assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort())
   for (const [language, dictionary] of Object.entries(experimentalTexts)) {
     for (const [key, value] of Object.entries(dictionary)) {
-      assert.ok(key.startsWith('folderStore.'), `${language}:${key}`)
+      assert.ok(key.startsWith('folderStore.') || key.startsWith('packages.'), `${language}:${key}`)
       assert.ok(value.trim().length > 0, `${language}:${key}`)
     }
   }

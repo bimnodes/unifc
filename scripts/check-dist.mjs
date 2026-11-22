@@ -42,6 +42,9 @@ const MARKERS = [
   'unifcProvenance',
   'partial-read-only',
   'unifc-package',
+  // only the packages section itself holds these (an attribute and a key of its texts): their presence in a build means the section is in it
+  'data-packages-section',
+  'packages.relink.confirm',
 ]
 
 const found = []

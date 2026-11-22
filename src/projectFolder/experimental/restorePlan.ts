@@ -71,9 +71,12 @@ export function planRestore(files: readonly Recreatable[], existing: readonly Ex
     const group = groups.get(key) as Recreatable[]
     const distinct = new Set(group.map(item => item.resource.sha256))
 
-    // Several files, different contents, one name: only an explicit choice stores one of them, and the others stay out
+    // Several files, different contents, one name: only an explicit choice stores one of them, and the others stay out. If the store ALREADY holds one of those files (an earlier
+    // choice), the references that carry it are what is stored, and only the others stay blocked: planning again after a choice does not undo the report of it.
     if (distinct.size > 1 && choose[key] !== file.resource.referenceId) {
-      out.push({ resource: file.resource, target, action: 'blocked', reason: 'name-collision' })
+      const stored = held.has(key) ? held.get(key) : undefined
+      if (typeof stored === 'string' && stored === file.resource.sha256) out.push({ resource: file.resource, target, action: 'unchanged', follows: true })
+      else out.push({ resource: file.resource, target, action: 'blocked', reason: 'name-collision' })
       continue
     }
     const before = decided.get(key)

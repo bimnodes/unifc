@@ -499,3 +499,17 @@ test('revisión · dos referencias al modelo enlazado con el mismo nombre tambi�
   assert.equal((hostile.manifest.resources as PackageResource[]).length, everyResource(pack).length)
   assert.ok((hostile.manifest.resources as PackageResource[]).every(resource => resource.name !== 'tampered.pdf'))
 })
+
+test('revisión · planificar otra vez tras una elección: lo que el almacén ya guarda no vuelve a figurar como «bloqueado», y solo las otras referencias del nombre siguen pendientes', async () => {
+  const { access } = await freshStore()
+  const files = ALL()
+  const pack = await projectPackage(files)
+  const listed = await recreatableFiles(pack)
+  assert.ok(listed.ok)
+  const og = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!
+  // The choice was made and written
+  await applyRestore(access, PROJECT, planRestore(listed.files, [], { choose: { [restoreKey('plan', TWIN)]: og.referenceId } }))
+  // Planned again with NO choice at all (a second click, a reload): the stored one is what it is, the other stays pending
+  const again = planRestore(listed.files, ((await access.snapshot(PROJECT)) as { records: never[] }).records)
+  assert.deepEqual(again.filter(entry => entry.resource.name === TWIN).map(entry => [entry.resource.levelName, entry.action, entry.reason]), [['Erdgeschoss', 'blocked', 'name-collision'], ['1. Obergeschoss', 'unchanged', undefined]])
+})
