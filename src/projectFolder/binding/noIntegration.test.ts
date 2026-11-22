@@ -164,4 +164,6 @@ test('F15 · compilaciones reales: producción limpia y sin chunk; con el indica
   assert.equal(rejected.status, 1, rejected.stdout)
   assert.match(rejected.stderr, /VersionedFolderCard/)
   assert.match(rejected.stderr, /folderStore\./)
+  // P1-06c.3: the packages section travels in the same chunk, and its markers (string literals that survive the minifier) are found, so a clean production result means something
+  for (const marker of ['store-has-different-file', 'partial-read-only', 'content-hashes-only-not-authenticity', 'unifc-package', 'unifcProvenance', 'data-packages-section', 'packages.relink.confirm']) assert.match(rejected.stderr, new RegExp(marker), `the experimental build holds ${marker}`)
 })

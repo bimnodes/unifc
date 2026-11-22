@@ -66,12 +66,14 @@ export async function importFlow(deps: FlowDeps, projectId: string, bytes: Uint8
 
 // ---- Restoring the files of an imported project package (never overwriting) -----------------------------------------------------------------------
 
-export type RestoreFlowResult = { ok: true; outcomes: RestoreOutcome[] } | { ok: false; cause: 'not-verified' | 'changed' | 'store-unavailable'; message: string }
+export type RestoreFlowResult = { ok: true; outcomes: RestoreOutcome[] } | { ok: false; cause: 'not-verified' | 'changed' | 'store-unavailable' | 'other-project'; message: string }
 
 // Plans against what the browser store holds NOW, then writes only what is safe; whatever is blocked stays pending with its reason and its bytes stay in the package.
 export async function restoreFlow(deps: FlowDeps, projectId: string, pack: VerifiedPackage, options: RestoreOptions & { signal?: AbortSignal } = {}): Promise<RestoreFlowResult> {
   const files = await recreatableFiles(pack)
   if (!files.ok) return { ok: false, cause: files.cause, message: files.message }
+  // The files of a package are stored under the project they belong to, never under another
+  if (pack.projectId !== projectId) return { ok: false, cause: 'other-project', message: 'this package belongs to another project: nothing was stored' }
   const snapshot = await deps.plans.snapshot(projectId)
   if (!snapshot.ok) return { ok: false, cause: 'store-unavailable', message: snapshot.message }
   const plan = planRestore(files.files, snapshot.records, { choose: options.choose })

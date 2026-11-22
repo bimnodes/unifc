@@ -5,6 +5,7 @@ import { noticeKeys, type ButtonId, type Line } from './messages.ts'
 import { experimentalText } from './locales/index.ts'
 import { useVersionedFolder } from './useVersionedFolder.ts'
 import { versions } from './controller.ts'
+import PackagesSection from './PackagesSection.tsx'
 
 // P1-04f-3 — EXPERIMENTAL zone: the card that replaces the P1-03 folder card in development and in test builds only (D19, D25). It reuses the CSS classes of the P1-03 card (no design
 // change). It is loaded with ONE dynamic `import()` from `ExportView.tsx`, so it is not in the production build.
@@ -36,6 +37,7 @@ export default function VersionedFolderCard({ versionSource }: { versionSource: 
   const notice = entry.notice ? noticeKeys(entry.notice) : null
 
   return (
+    <>
     <section className="ps-card ps-folder" data-folder-store-phase={view.phase}>
       <h3>{experimentalText(language, 'folderStore.title')}</h3>
       <p className="ps-folder-msg" role="status">
@@ -60,5 +62,8 @@ export default function VersionedFolderCard({ versionSource }: { versionSource: 
       <p className="ps-folder-note">{experimentalText(language, 'folderStore.chromeNote')}</p>
       <p className="ps-folder-note">{experimentalText(language, 'folderStore.note')}</p>
     </section>
+    {/* P1-06c.3: packages (experimental, same chunk) */}
+    <PackagesSection key={`${versionSource.sessionId}|${versionSource.projectId}`} versionSource={versionSource} />
+    </>
   )
 }
