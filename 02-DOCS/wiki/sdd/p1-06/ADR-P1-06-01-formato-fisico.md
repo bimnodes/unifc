@@ -52,3 +52,6 @@ El almacén implementado en P1-04 (aprobado y fusionado) es otro:
 
 ## Pregunta abierta para el arquitecto
 **D-8.** Al importar un paquete, ¿se **reproducen** las versiones con la API del almacén (nuevos ids de commit; los originales quedan en el manifiesto) o se **incluyen los commits tal cual**? Recomendación: reproducir, por coherencia con el punto 2.
+
+## Enmienda (2026-11-22) — D-8
+La decisión 2 («al importar se reproducen las versiones con la API del almacén, con nuevos ids de commit») y la «Pregunta abierta D-8» quedan **sustituidas** por `ADR-P1-06-02-linaje-original-en-el-paquete.md`: el paquete conserva los bytes canónicos originales de cada commit y la importación conserva sus ids. El resto de esta ADR (no migrar el formato físico, paquete independiente de `commits/`/`blobs/`, congelar o migrar antes de P1-07) sigue vigente. El texto anterior se conserva como historial.
