@@ -1,0 +1,27 @@
+{
+  "readers": {
+    "pythonZipfile": {
+      "crcTest": "ok",
+      "entries": 6,
+      "filesMatchingManifest": 3
+    },
+    "expandArchive": {
+      "status": "ok",
+      "filesMatchingManifest": 3
+    },
+    "tar": {
+      "status": "ok",
+      "filesMatchingManifest": 3
+    }
+  },
+  "package": {
+    "name": "0ZL4l973.unifc.zip",
+    "bytes": 10376,
+    "versions": 2,
+    "resources": 1
+  },
+  "declaredFiles": 3,
+  "browser": "playwright-chromium 158.0.8127.18",
+  "date": "2026-11-22T19:30:57.750Z",
+  "verdict": "PASS"
+}

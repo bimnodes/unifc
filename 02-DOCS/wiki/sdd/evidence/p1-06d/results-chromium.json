@@ -1,0 +1,134 @@
+{
+  "url": "http://localhost:4198",
+  "lang": "en",
+  "browser": "playwright-chromium 158.0.8127.18",
+  "date": "2026-11-22T19:46:27.946Z",
+  "results": [
+    {
+      "id": "V01",
+      "covers": "V-01 F-01",
+      "title": "versions package: export from a folder with 3 versions, import into an empty folder, same commits and bytes, history verified, adoption with an explicit confirmation",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "3 versions, 6 lineage files identical, new version on top, instances differ",
+      "ms": 10805
+    },
+    {
+      "id": "V05",
+      "covers": "V-05 I-04",
+      "title": "recovery-partial: inspected and described, never importable; the controller API refuses it too (control: the same call accepts a normal package); nothing is written",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "partial refused (refused/partial-read-only); normal accepted",
+      "ms": 6065
+    },
+    {
+      "id": "V02",
+      "covers": "V-02",
+      "title": "project package: the plan travels inside (SHA-256), is restored into a browser store that lacks it, and nothing existing is overwritten",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "plan exported, store emptied, restored byte-identical",
+      "ms": 5485
+    },
+    {
+      "id": "V03",
+      "covers": "V-03 C-05",
+      "title": "project package with a file the source no longer has: «with missing resources», never «complete»; relink without a hash is «cannot be verified», needs the person confirmation, empty file refused, folder untouched",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "with-missing-resources; unverifiable relink needs confirmation; empty refused; folder untouched",
+      "ms": 16396
+    },
+    {
+      "id": "C00",
+      "covers": "C-01 D-C1",
+      "title": "DEFECT in the production journey: attaching a second plan with the same file name to another floor removes the first from its floor",
+      "lang": "en",
+      "status": "FINDING",
+      "detail": "after attaching a plan named Grundriss.pdf to floor 1 and another one (different bytes, same name) to floor 2, the levels step lists the name 1 time(s) and shows 1 plan(s): floor 1 lost its plan when floor 2 got the same-name file (the journey keys plans by name: D-C1, production, not corrected). (The plan store holds 0 record(s) at this step: plans are written to it when the project is created, so the store is not what this scenario shows.)",
+      "ms": 4258
+    },
+    {
+      "id": "C01",
+      "covers": "C-01 C-02 D-C1",
+      "title": "two floors, one file name, different bytes (project opened from an IFC): the export reports the collision; a package holding both restores NONE without a choice, one with a choice, never overwriting",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "both missing in the browser export; with both in the package: none restored, one chosen, the other stays blocked, never overwritten",
+      "ms": 15396
+    },
+    {
+      "id": "C04",
+      "covers": "C-04 D-C1",
+      "title": "two copies of one project with different bytes for the same file, same browser: restoring A then B never overwrites A (store-has-different-file); B's file is reported pending, not lost",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "A stored, B blocked: no contamination; B's file stays in its package (limit of R0, needs D-C1 to coexist)",
+      "ms": 35795
+    },
+    {
+      "id": "V06",
+      "covers": "V-06 V-07",
+      "title": "damaged packages (a flipped byte at 8 places, truncation, garbage, a changed lineage, a future format): every one refused with a visible cause, no import offered, nothing written",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "flip byte 683 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 2051 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 3418 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 4786 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 6153 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 7521 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 8888 of 10940: refused («The package is not valid and nothing was done (container: crc).») | flip byte 10256 of 10940: refused («The package is not valid and nothing was done (container: crc).») | truncated by 7 bytes: refused («The package is not valid and nothing was done (container: bad-end).») | garbage: refused («The package is not valid and nothing was done (container: bad-end).») | empty file: refused («The package is not valid and nothing was done (container: too-short).») | future format: refused («The package is not valid and nothing was done (manifest: future-format») | another project id: refused («The package is not valid and nothing was done (lineage: commit-project») | a commit entry changed (the ZIP stays valid): refused («The package is not valid and nothing was done (lineage: commit-hash).»)",
+      "ms": 20068
+    },
+    {
+      "id": "F03",
+      "covers": "F-03 F-04",
+      "title": "import cut by a revoked permission in the middle: no HEAD is published (never a complete project), and importing the same package again completes it with the original commits",
+      "lang": "en",
+      "status": "FINDING",
+      "detail": "cut after 2 of 3 commit dir(s); card \"denied\" then settled at \"blocked\"; resume through the interface: refused by the section with «Choose an empty folder for this project first. Nothing was written.» (card \"blocked\", blocked reason: head-no-valid-head); through the controller API: completed (busy retries: 0); HEAD slots after the cut: none — TD-P1-06d-02: the engine resumes, the section's own gate (phase must be «connected») does not let the person try",
+      "ms": 49960
+    },
+    {
+      "id": "F04",
+      "covers": "F-04",
+      "title": "tab closed while the HEAD is being written: the new session finds a folder without HEAD (not a complete project) and the same package completes it",
+      "lang": "en",
+      "status": "FINDING",
+      "detail": "new session first saw card \"working\", settled at \"blocked\"; HEAD slots before the resume: unifc/HEAD.a.json:0B (a 0 B slot is no publication); resume through the interface: refused by the section with «Choose an empty folder for this project first. Nothing was written.» (card \"blocked\", blocked reason: head-no-valid-head); through the controller API: completed (busy retries: 0) — TD-P1-06d-02 (same gate as F03)",
+      "ms": 64980
+    },
+    {
+      "id": "U01",
+      "covers": "F-01 TD-01",
+      "title": "with another folder already linked, the first click on «import» imports nothing and says «choose an empty folder first» although one was chosen (observed, not corrected)",
+      "lang": "en",
+      "status": "FINDING",
+      "detail": "first click: card \"needs-adoption\", section says «Choose an empty folder for this project first. Nothing was written.», nothing written; after adopting the folder the second click imports (TD-P1-06d-01, low, UX)",
+      "ms": 35232
+    },
+    {
+      "id": "F02",
+      "covers": "F-02 F-05",
+      "title": "permission refused: nothing is written and nothing asks again by itself; a folder that already has versions is refused as a destination",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "refused permission wrote nothing; non-empty destination untouched",
+      "ms": 39669
+    },
+    {
+      "id": "N01",
+      "covers": "N-01",
+      "title": "Firefox and WebKit (no folder picker): the packages section renders without errors; exporting says the folder is not linked and downloads nothing; a package can still be inspected (read only); no folder is ever written",
+      "lang": "en",
+      "status": "FINDING",
+      "detail": "firefox: card \"unsupported\", section present, export refused with a message, inspection works, import button offered (clicked: card \"unsupported\", section says «Choose an empty folder for this project first. Nothing was written.») | webkit: card \"unsupported\", section present, export refused with a message, inspection works, import button offered (clicked: card \"unsupported\", section says «Choose an empty folder for this project first. Nothing was written.») — TD-P1-06d-03 (low, UX): the import button is offered where the browser cannot pick a folder",
+      "ms": 12897
+    },
+    {
+      "id": "L01",
+      "covers": "U-02",
+      "title": "DE, EN and ES in the real page: four states (versions ready, inspected package, partial recovery, damaged package) with the locale's own texts, no unfilled placeholder, no raw key; screenshots kept",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "12 language/state views checked: de/initial, de/inspected, de/partial, de/damaged, en/initial, en/inspected, en/partial, en/damaged, es/initial, es/inspected, es/partial, es/damaged",
+      "ms": 113389
+    }
+  ]
+}

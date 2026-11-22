@@ -1,0 +1,371 @@
+{
+  "environment": {
+    "node": "v24.18.0",
+    "platform": "win32 10.0.26300",
+    "cpus": 28,
+    "cpuModel": "Intel(R) Core(TM) i7-14700",
+    "totalMemMiB": 32549.4,
+    "freeMemMiB": 13600.5
+  },
+  "url": "http://localhost:4198",
+  "results": [
+    {
+      "case": "1x3",
+      "perVersionMiB": 1,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 55,
+          "packageMiB": 3.4
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 33,
+          "heapBeforeMiB": 125.8,
+          "peakAboveBeforeMiB": 3.9,
+          "amplification": 1.15
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 196,
+          "heapBeforeMiB": 129.3,
+          "peakAboveBeforeMiB": 12.8,
+          "amplification": 3.76
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 83,
+          "heapBeforeMiB": 129.7,
+          "peakAboveBeforeMiB": 5.1,
+          "amplification": 1.5
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 169,
+          "heapBeforeMiB": 130.8,
+          "peakAboveBeforeMiB": 12.2,
+          "amplification": 3.6
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 358.2,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 634.6,
+        "nowWorkingSetMiB": 595.3
+      },
+      "ifcMiB": [
+        1.1,
+        1.1,
+        1.1
+      ],
+      "fixtureBuildMs": 14,
+      "packageMiB": 3.4,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 358.2,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 659.4,
+        "nowWorkingSetMiB": 604.7
+      }
+    },
+    {
+      "case": "8x3",
+      "perVersionMiB": 8,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 382,
+          "packageMiB": 27.5
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 101,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 28,
+          "amplification": 1.02
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 541,
+          "heapBeforeMiB": 153.5,
+          "peakAboveBeforeMiB": 55.8,
+          "amplification": 2.03
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 134,
+          "heapBeforeMiB": 153.8,
+          "peakAboveBeforeMiB": 37,
+          "amplification": 1.35
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 441,
+          "heapBeforeMiB": 163,
+          "peakAboveBeforeMiB": 64.5,
+          "amplification": 2.35
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 404.1,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 682.3,
+        "nowWorkingSetMiB": 609.1
+      },
+      "ifcMiB": [
+        9.1,
+        9.1,
+        9.1
+      ],
+      "fixtureBuildMs": 237,
+      "packageMiB": 27.5,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 459.2,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 815.4,
+        "nowWorkingSetMiB": 746.7
+      }
+    },
+    {
+      "case": "16x3",
+      "perVersionMiB": 16,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 617,
+          "packageMiB": 55.2
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 188,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 55.4,
+          "amplification": 1
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 903,
+          "heapBeforeMiB": 181.2,
+          "peakAboveBeforeMiB": 111.2,
+          "amplification": 2.01
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 208,
+          "heapBeforeMiB": 181.6,
+          "peakAboveBeforeMiB": 55.6,
+          "amplification": 1.01
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 782,
+          "heapBeforeMiB": 200,
+          "peakAboveBeforeMiB": 129.2,
+          "amplification": 2.34
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 360.1,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 637.5,
+        "nowWorkingSetMiB": 598.4
+      },
+      "ifcMiB": [
+        18.4,
+        18.4,
+        18.4
+      ],
+      "fixtureBuildMs": 573,
+      "packageMiB": 55.2,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 582.7,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 993.4,
+        "nowWorkingSetMiB": 896.3
+      }
+    },
+    {
+      "case": "30x3",
+      "perVersionMiB": 30,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 1096,
+          "packageMiB": 103.8
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 330,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 104.3,
+          "amplification": 1
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 1577,
+          "heapBeforeMiB": 229.8,
+          "peakAboveBeforeMiB": 208.3,
+          "amplification": 2.01
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 350,
+          "heapBeforeMiB": 230.2,
+          "peakAboveBeforeMiB": 104,
+          "amplification": 1
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 1487,
+          "heapBeforeMiB": 264.9,
+          "peakAboveBeforeMiB": 242.6,
+          "amplification": 2.34
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 361.5,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 638.3,
+        "nowWorkingSetMiB": 591.8
+      },
+      "ifcMiB": [
+        34.6,
+        34.6,
+        34.6
+      ],
+      "fixtureBuildMs": 1143,
+      "packageMiB": 103.8,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 809.1,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 1316.2,
+        "nowWorkingSetMiB": 1179.2
+      }
+    },
+    {
+      "case": "40x3",
+      "perVersionMiB": 40,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "refused",
+          "detail": "versions export: {\"ok\":false,\"cause\":\"too-large\",\"message\":\"the package would need over 145469122 bytes, over the limit of 134217728\",\"detail\":null}",
+          "ms": 762
+        }
+      },
+      "notes": [
+        "the engine refused to build this package (limits): nothing to hand to the page"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 366.6,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 802.8,
+        "nowWorkingSetMiB": 752.5
+      },
+      "ifcMiB": [
+        46.2,
+        46.2,
+        46.2
+      ],
+      "fixtureBuildMs": 1631
+    },
+    {
+      "case": "44x3",
+      "perVersionMiB": 44,
+      "versions": 3,
+      "ops": {},
+      "notes": [
+        "case aborted: could not build the history: {\"ok\":false,\"code\":\"too-large\",\"outcome\":\"not-saved\",\"step\":0,\"message\":\"53449473 bytes is over the limit of 52428800\"}"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 358.2,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 640.2,
+        "nowWorkingSetMiB": 614
+      },
+      "ifcMiB": [
+        51,
+        51,
+        51
+      ],
+      "fixtureBuildMs": 1625
+    },
+    {
+      "case": "49x1",
+      "perVersionMiB": 49,
+      "versions": 1,
+      "ops": {},
+      "notes": [
+        "case aborted: could not build the history: {\"ok\":false,\"code\":\"too-large\",\"outcome\":\"not-saved\",\"step\":0,\"message\":\"59649517 bytes is over the limit of 52428800\"}"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 359.9,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 635.1,
+        "nowWorkingSetMiB": 596.1
+      },
+      "ifcMiB": [
+        56.9
+      ],
+      "fixtureBuildMs": 640
+    },
+    {
+      "case": "51x1",
+      "perVersionMiB": 51,
+      "versions": 1,
+      "ops": {},
+      "notes": [
+        "case aborted: could not build the history: {\"ok\":false,\"code\":\"too-large\",\"outcome\":\"not-saved\",\"step\":0,\"message\":\"62129592 bytes is over the limit of 52428800\"}"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 406,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 684.6,
+        "nowWorkingSetMiB": 567.9
+      },
+      "ifcMiB": [
+        59.3
+      ],
+      "fixtureBuildMs": 660
+    }
+  ]
+}
