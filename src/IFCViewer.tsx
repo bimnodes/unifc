@@ -10,6 +10,7 @@ import { ViewCube } from './ViewCube'
 import { newGuid } from './ifcGuid'
 import { condenseForReading, decodeForReading, safeFileName, type SetupValues } from './projectSetup/ifcSetup'
 import { composeIfcBytes } from './projectSetup/composeIfc'
+import { needsOriginalCopy, originalCopyName, sha256Hex } from './projectSetup/catalogBackup'
 import { readCatalogSelection } from './projectSetup/ifcCatalog'
 import { readPlanRefs, readProjectId, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
 import { PlanDialog } from './newProject/underlay/PlanDialog'
@@ -317,6 +318,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const referenceStatus = !referenceFile ? 'missing' : referenceResult?.file !== referenceFile || referenceResult.viewer !== viewerReady ? 'loading' : referenceResult.ok ? 'ready' : 'failed'
   const [setup, setSetup] = useState<SetupValues>(initialSetup)
   const [downloadFailed, setDownloadFailed] = useState(false)
+  // P1-05c (D-5 b): an old file about to be rewritten in place waits for the answer here. `answeredCopy` is the disk content the person already answered for: asked once, not again.
+  const [copyOffer, setCopyOffer] = useState<{ hash: string; name: string; bytes: Uint8Array } | null>(null)
+  const answeredCopy = useRef<Uint8Array | null>(null)
   // Progress of the 3D view of a huge file: elements built so far; null when not building
   const [bigProgress, setBigProgress] = useState<{ done: number; total: number } | null>(hugeFile ? { done: 0, total: 0 } : null)
   const [bigFailed, setBigFailed] = useState(false)
@@ -426,6 +430,30 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     [sessionId, projectId, hugeFile, versionEdition, planRefs]
   )
 
+  function downloadBytes(data: Uint8Array, fileName: string) {
+    const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    // Attached to the page: Safari and Firefox ignore the click of a loose link
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    // Not right away: some browsers start fetching the blob after click() returns
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+
+  // P1-05c: the person answered the offer. With the copy, the original is downloaded first (it is on disk and untouched until the write below); either way the save then goes on.
+  function answerCopyOffer(withCopy: boolean) {
+    const offer = copyOffer
+    if (!offer) return
+    if (withCopy) downloadBytes(offer.bytes, offer.name)
+    answeredCopy.current = offer.bytes
+    setCopyOffer(null)
+    void saveIfc('overwrite')
+  }
+
   // The whole save, from the click to the end of what comes after the write (P1-04f-1b §4.1, §4.2, §4.5): the snapshot is taken at the click; every wait (the selector, the
   // destination's barrier) is followed by a check that this operation is still the current one; the physical write and what comes after it are told apart.
   async function saveIfc(mode: 'overwrite' | 'saveAs' | 'download') {
@@ -450,6 +478,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       const fileName = `${safeFileName(title)}.ifc`
       let values = setup
       let saved: IfcFileHandle | null = null
+
+      // P1-05c (D-5 b, AC-04): an old file whose catalog is about to be rewritten IN PLACE keeps nothing but this write between it and the new content. Nothing is written until the
+      // person answers; «save as» and «download» never touch the original, so they ask nothing. What is offered is the file as it is on disk (`diskBytes`), not as it is edited.
+      if (mode === 'overwrite' && answeredCopy.current !== snap.src.diskBytes && needsOriginalCopy(snap.src.diskBytes, groupsToCompose(snap.groups, snap.src.origin, snap.originPlans).catalog !== undefined)) {
+        const hash = await sha256Hex(snap.src.diskBytes)
+        if (saveCoordinator.isCurrent(op)) setCopyOffer({ hash, name: originalCopyName(fileName, hash, new Date()), bytes: snap.src.diskBytes })
+        return
+      }
 
       if (mode === 'saveAs') {
         try {
@@ -484,17 +520,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       let current = true
       let handle: IfcFileHandle | null = null
       if (mode === 'download') {
-        const blob = new Blob([data as BlobPart], { type: 'application/x-step' })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = fileName
-        // Attached to the page: Safari and Firefox ignore the click of a loose link
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
-        // Not right away: some browsers start fetching the blob after click() returns
-        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        downloadBytes(data, fileName)
         // Handed to the browser: whether it reached the disk cannot be known from here
         physical = 'delivered'
       } else {
@@ -1748,6 +1774,22 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
             <button data-testid="save-cancel-wait" onClick={() => opRef.current && saveCoordinator.cancel(opRef.current)} style={buttonStyle}>
               {t('save.cancelWait')}
             </button>
+          )}
+          {copyOffer && (
+            <span role="alert" data-testid="copy-offer" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#b45309' }}>
+              <span>
+                {t('save.copyOffer')} <code data-testid="copy-offer-hash">SHA-256 {copyOffer.hash}</code>
+              </span>
+              <button data-testid="copy-offer-yes" onClick={() => answerCopyOffer(true)} style={buttonStyle}>
+                {t('save.copyOfferYes')}
+              </button>
+              <button data-testid="copy-offer-no" onClick={() => answerCopyOffer(false)} style={buttonStyle}>
+                {t('save.copyOfferNo')}
+              </button>
+              <button data-testid="copy-offer-cancel" onClick={() => setCopyOffer(null)} style={buttonStyle}>
+                {t('save.copyOfferCancel')}
+              </button>
+            </span>
           )}
           {saveNotice && (
             <span role="alert" data-testid="save-notice" data-notice={saveNotice} style={{ fontSize: '13px', color: '#b45309' }}>
