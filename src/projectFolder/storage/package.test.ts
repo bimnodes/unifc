@@ -103,11 +103,14 @@ test('B1 · B8 · B9 · ida y vuelta: mismos IFC, mismos ids de commit, mismo li
   assert.equal(source.trace.slice(mark).filter(event => writeBoundaries.includes(event.boundary)).length, 0)
   assert.deepEqual(source.digest(), before)
   assert.equal(first.manifest.kind, 'versions')
-  assert.equal(first.manifest.completeness, 'complete')
+  assert.equal(first.manifest.completeness, 'chain-to-head')
+  assert.equal(first.manifest.scope, 'chain-to-head')
+  assert.equal(first.manifest.formatVersion, 2)
   assert.equal(first.manifest.origin.headVerified, true)
   assert.deepEqual(first.manifest.versions.map(version => version.commitId), results.map(result => result.commitId))
   assert.equal(first.fileNameSuffix, 'versions.unifc.zip')
   assert.deepEqual(first.manifest.excludes, { externalFiles: 'not-included', folderBinding: 'not-included' })
+  assert.deepEqual(first.outsideChain, { versions: [], truncated: false })
 
   const pack = await verified(first.bytes)
   const destination = new SimFs()
@@ -203,7 +206,7 @@ test('B3 · B8 · lo que parece correcto pero no lo es se rechaza con su causa: 
   await rejectedWith(repack(good, entries => entries.set('extra.txt', bytes('x'))), 'lineage', 'entries-mismatch')
   await rejectedWith(repack(good, entries => entries.delete(MANIFEST_ENTRY)), 'manifest', 'missing-manifest')
   // The manifest itself: a newer format is never guessed at; not canonical; unknown fields; wrong kind/origin claims
-  await rejectedWith(repack(good, entries => editManifest(entries, manifest => (manifest.formatVersion = 2))), 'manifest', 'future-format')
+  await rejectedWith(repack(good, entries => editManifest(entries, manifest => (manifest.formatVersion = 3))), 'manifest', 'future-format')
   await rejectedWith(repack(good, entries => entries.set(MANIFEST_ENTRY, bytes(JSON.stringify(JSON.parse(text(entries.get(MANIFEST_ENTRY) as Uint8Array)), null, 1)))), 'manifest', 'not-canonical')
   await rejectedWith(repack(good, entries => editManifest(entries, manifest => (manifest.extra = 1))), 'manifest', 'fields')
   await rejectedWith(repack(good, entries => editManifest(entries, manifest => (manifest.integrity = 'signed'))), 'manifest', 'integrity')
@@ -290,7 +293,7 @@ test('B4 · la recuperación parcial es otra llamada, con la punta elegida, etiq
   assert.deepEqual(partial.manifest.versions.map(version => version.generation), [1, 2])
   // No field or word of the manifest calls it complete or verified-as-a-whole
   const json = text(canonicalBytes(partial.manifest))
-  assert.equal(/"completeness":"complete"/.test(json) || /"headVerified":true/.test(json) || /"kind":"versions"/.test(json), false)
+  assert.equal(/"completeness":"(complete|chain-to-head)"/.test(json) || /"headVerified":true/.test(json) || /"kind":"versions"/.test(json), false)
   assert.ok(json.includes('"partial-recovery"') && json.includes('"content-hashes-only-not-authenticity"'))
 
   // Putting it into a store needs the express acceptance, and with it the destination's chain is the recovered one
@@ -345,7 +348,10 @@ test('revisión independiente · recuperación parcial con HEAD retrocedido por 
   if (opened.status === 'opened') assert.equal(opened.version.generation, 3)
   // The normal export of that same store is a different question: HEAD (2) is not the newest valid version, and it still exports HEAD's chain alone
   const normal = await exportPackage(ro(fs), { projectId: PROJECT })
-  if (normal.ok) assert.equal(normal.manifest.tip.generation, 2)
+  assert.ok(normal.ok, JSON.stringify(normal))
+  assert.equal(normal.manifest.tip.generation, 2)
+  // …and it says what it leaves out (finding A of the architect's review): the valid version above HEAD is listed, not dropped
+  assert.deepEqual(normal.outsideChain.versions.map(version => [version.generation, version.commitId, version.relation]), [[3, results[2].commitId, 'above-tip']])
 })
 
 test('revisión independiente · el mismo linaje da el MISMO paquete con cualquier límite de comprobación; una importación con solo un hueco HEAD vacío no se dice «reanudada»', async () => {
