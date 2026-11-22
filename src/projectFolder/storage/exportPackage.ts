@@ -197,6 +197,8 @@ async function exportCore(storage: ReadOnlyStorage, options: ExportOptions, sour
     const tooLong = inventory.resources.find(resource => resource.name.length > RESOURCE_TEXT_MAX || resource.identification.length > RESOURCE_TEXT_MAX || (resource.levelName?.length ?? 0) > RESOURCE_TEXT_MAX)
     if (tooLong) return fail('too-large', `the reference #${tooLong.referenceId} has a name, identification or level over ${RESOURCE_TEXT_MAX} characters: it cannot be recorded in the manifest`)
     const entries = new Map<string, Uint8Array>()
+    // What the source is shown is a frozen copy: it cannot change what the loop is about to ask for
+    const shown = Object.freeze(inventory.resources.map(resource => Object.freeze({ ...resource, placement: resource.placement && Object.freeze({ ...resource.placement, offset: Object.freeze({ ...resource.placement.offset }) }) })))
     // The manifest at its largest (every resource «included»), so the room left for files can only be underestimated
     const probe = canonicalBytes({
       ...manifest,
@@ -214,7 +216,7 @@ async function exportCore(storage: ReadOnlyStorage, options: ExportOptions, sour
       // Whatever the source does, a file that cannot be handled is `missing`, never an aborted export: its answer is read, judged and hashed inside one guard
       let judged: { data: Uint8Array; digest: string } | MissingReason
       try {
-        const answer = await source.read({ ...found, placement: found.placement && { ...found.placement, offset: { ...found.placement.offset } } }, { maxBytes })
+        const answer = await source.read({ ...found, placement: found.placement && { ...found.placement, offset: { ...found.placement.offset } } }, { maxBytes }, { inventory: shown })
         if (typeof answer !== 'object' || answer === null) judged = 'unreadable'
         else if (answer.status === 'missing') judged = (MISSING_REASONS as readonly string[]).includes(answer.reason) ? answer.reason : 'unreadable'
         else if (answer.status !== 'ok' || !(answer.bytes instanceof Uint8Array)) judged = 'unreadable'

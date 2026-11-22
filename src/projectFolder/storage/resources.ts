@@ -45,15 +45,3 @@ export interface Recreatable {
   // A view of the package's bytes, checked against its SHA-256 when this list was made (see `recreatableFiles` in importPackage.ts)
   bytes: Uint8Array
 }
-
-export type RelinkDecision = { status: 'accepted'; reasons: [] } | { status: 'needs-confirmation'; reasons: ('different-name' | 'empty-file' | 'not-pending')[] }
-
-// A candidate file chosen by the person for a pending resource. The real name is compared exactly (no case folding, no normalisation): a match is accepted, anything else
-// needs the person's confirmation, with the reasons. A file for a resource that is not pending is never «accepted».
-export function matchRelink(pending: PackageResource, candidate: { name: string; bytes: Uint8Array }): RelinkDecision {
-  const reasons: ('different-name' | 'empty-file' | 'not-pending')[] = []
-  if (pending.status !== 'missing') reasons.push('not-pending')
-  if (candidate.name !== pending.name) reasons.push('different-name')
-  if (candidate.bytes.length === 0) reasons.push('empty-file')
-  return reasons.length === 0 ? { status: 'accepted', reasons: [] } : { status: 'needs-confirmation', reasons }
-}

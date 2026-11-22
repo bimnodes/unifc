@@ -49,8 +49,9 @@ export const RESOURCE_TEXT_MAX = 16384
 export const RESOURCES_MAX = 4096
 
 export type ResourceKind = 'plan' | 'attachment' | 'linked-model'
-export type MissingReason = 'no-copy' | 'handle-denied' | 'too-large' | 'over-budget' | 'unreadable' | 'not-found'
-export const MISSING_REASONS: readonly MissingReason[] = ['no-copy', 'handle-denied', 'too-large', 'over-budget', 'unreadable', 'not-found']
+// `name-collision`: the browser store keeps one file per NAME, and the project has several references with that name: a stored file cannot be attributed to any of them
+export type MissingReason = 'no-copy' | 'handle-denied' | 'too-large' | 'over-budget' | 'unreadable' | 'not-found' | 'name-collision'
+export const MISSING_REASONS: readonly MissingReason[] = ['no-copy', 'handle-denied', 'too-large', 'over-budget', 'unreadable', 'not-found', 'name-collision']
 
 export interface Placement {
   page: number | null

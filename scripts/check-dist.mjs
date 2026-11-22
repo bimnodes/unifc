@@ -32,6 +32,16 @@ const MARKERS = [
   'folderStore.',
   'VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE',
   'unifc-experimental-f2',
+  // P1-06: the package engine and the experimental integration (restoring files, relinking, partial recoveries)
+  // (string literals and property names: identifiers do not survive the minifier, so those would guard nothing)
+  'content-hashes-only-not-authenticity',
+  'head-references-only',
+  'store-has-different-file',
+  'store-content-unknown',
+  'name-collision',
+  'unifcProvenance',
+  'partial-read-only',
+  'unifc-package',
 ]
 
 const found = []
