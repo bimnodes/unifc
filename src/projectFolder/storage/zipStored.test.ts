@@ -11,7 +11,6 @@ import { ZIP_CEILINGS, ZIP_DEFAULTS, crc32, entryNameProblem, readStoredZip, wri
 // seeded random mutation.
 
 const enc = (text: string) => new TextEncoder().encode(text)
-const dec = (data: Uint8Array) => new TextDecoder().decode(data)
 const SAMPLE = [
   { name: 'unifc-package.json', data: enc('{"a":1}') },
   { name: 'versions/0000000001/commit.json', data: enc('commit one') },

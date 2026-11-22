@@ -1,9 +1,15 @@
-// P1-06b — Reading a package (`verifyPackage`, pure) and putting a verified one into an EMPTY store (`applyPackage`). Plan addendum v0.3 §1, §3, §5; ADR-P1-06-02.
+// P1-06b / P1-06b′ — Reading a package (`verifyPackage`, pure) and putting a verified one into an EMPTY store (`applyPackage`, `importPackageBytes`). Plan addenda v0.3 and v0.4;
+// ADR-P1-06-02.
 //
 // `verifyPackage` writes nothing and touches no store: it checks the container (strict ZIP profile), the manifest, and the whole lineage — the SHA-256 of every commit file is
 // its id, each commit is canonical and valid, belongs to the package's project, has the generation of its entry and the previous commit as parent (null at generation 1), the
 // list is contiguous from generation 1 up to the tip, and every IFC has exactly the size and hash its commit records. A package that merely LOOKS right but fails any of this is
-// rejected with its cause and never reaches a store. Nothing here claims authenticity.
+// rejected with its cause and never reaches a store. Nothing here claims authenticity. For a `project` package it also checks the resources: the inventory is RECOMPUTED from
+// the IFC of the tip and must be exactly the manifest's (a manifest that omits or invents a reference is rejected), and every included file is checked against its SHA-256.
+//
+// Trust boundary (addendum v0.4 §2): what `verifyPackage` returns is registered in a private set and frozen, and `applyPackage` refuses anything else (a hand-made object is
+// never applied). The bytes inside are views of the input and cannot be frozen, so `applyPackage` also RE-CHECKS every commit and every IFC against the bytes it holds NOW,
+// before the first write: changing them between the two calls is detected with the destination untouched. `importPackageBytes` does both in one call (what an interface uses).
 //
 // `applyPackage` writes only with operations the store already has, in an order that cannot publish anything unverified:
 //   the IFC blobs (`BlobStore.put`, by content, idempotent) → the ORIGINAL commits (`CommitStore.put`, same ids) → HEAD LAST, under the store's own lock, only if the
@@ -17,7 +23,10 @@ import { createCommitStore } from './commitStore.ts'
 import type { StorageAdapter } from './contract.ts'
 import { bestLocks, type LockProvider } from './locks.ts'
 import { openVerified } from './openVerified.ts'
-import { MANIFEST_ENTRY, commitEntryName, ifcEntryName, parseManifest, type PackageKind, type PackageManifest } from './packageFormat.ts'
+import { canonicalize } from './canonicalJson.ts'
+import { MANIFEST_ENTRY, OUTSIDE_MAX, commitEntryName, ifcEntryName, parseManifest, resourceEntryName, type PackageKind, type PackageManifest, type PackageResource } from './packageFormat.ts'
+import { inventoryResources, type Recreatable } from './resources.ts'
+import { isIssued, issue } from './verifiedBrand.ts'
 import { readOnly } from './readOnly.ts'
 import { sha256 } from './sha256.ts'
 import { createVersionStore } from './versionStore.ts'
@@ -33,18 +42,36 @@ export interface VerifiedVersion {
   ifc: Uint8Array
 }
 
+export interface VerifiedResource {
+  resource: PackageResource
+  // The file, a view of the package bytes, already checked against its SHA-256; null for a missing one
+  bytes: Uint8Array | null
+}
+
 export interface VerifiedPackage {
   manifest: PackageManifest
   projectId: string
   kind: PackageKind
   completeness: PackageManifest['completeness']
+  scope: PackageManifest['scope']
   tip: { generation: number; commitId: string }
   origin: PackageManifest['origin']
+  // Valid versions of the source that the package does not carry; null: a format-1 package, which never said
+  outsideChain: PackageManifest['outsideChain']
   // Generation 1 first
   versions: VerifiedVersion[]
+  // `project` packages only
+  resources: VerifiedResource[] | null
 }
 
-export type VerifyStage = 'container' | 'manifest' | 'lineage' | 'content'
+export type VerifyStage = 'container' | 'manifest' | 'lineage' | 'content' | 'resources'
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value
+  Object.freeze(value)
+  for (const inner of Object.values(value as Record<string, unknown>)) deepFreeze(inner)
+  return value
+}
 export type VerifyResult = { ok: true; package: VerifiedPackage } | { ok: false; stage: VerifyStage; cause: string; message: string }
 
 const bad = (stage: VerifyStage, cause: string, message: string): VerifyResult => ({ ok: false, stage, cause, message })
@@ -75,6 +102,9 @@ async function verifyCore(bytes: Uint8Array, options: { limits?: Partial<ZipLimi
     expected.add(ifcEntryName(version.generation))
   }
   if (expected.size !== 1 + 2 * manifest.versions.length) return bad('lineage', 'entries-mismatch', 'the manifest lists the same generation twice')
+  const resourceHashes = new Set<string>()
+  for (const resource of manifest.resources ?? []) if (resource.status === 'included') resourceHashes.add(resource.sha256 as string)
+  for (const hash of resourceHashes) expected.add(resourceEntryName(hash))
   for (const name of byName.keys()) if (!expected.has(name)) return bad('lineage', 'entries-mismatch', `the package holds an entry the manifest does not list: ${name}`)
   for (const name of expected) if (!byName.has(name)) return bad('lineage', 'entries-mismatch', `the manifest lists an entry the package does not hold: ${name}`)
 
@@ -102,12 +132,60 @@ async function verifyCore(bytes: Uint8Array, options: { limits?: Partial<ZipLimi
     versions.push({ generation: entry.generation, commitId: entry.commitId, commit: commit.commit, commitBytes, ifc })
     previous = entry.commitId
   }
-  return { ok: true, package: { manifest, projectId: manifest.projectId, kind: manifest.kind, completeness: manifest.completeness, tip: manifest.tip, origin: manifest.origin, versions } }
+
+  // ---- Resources (project packages): the inventory recomputed from the IFC of the tip, and every included file against its hash
+  let resources: VerifiedResource[] | null = null
+  if (manifest.kind === 'project') {
+    const inventory = inventoryResources(versions[versions.length - 1].ifc)
+    const listed = manifest.resources ?? []
+    if (inventory.resources.length !== listed.length || inventory.unmarkedDocumentReferences !== manifest.unmarkedDocumentReferences) return bad('resources', 'resources-mismatch', 'the resources the manifest lists are not the references of the IFC of the tip (one is missing or invented)')
+    for (let index = 0; index < listed.length; index++) {
+      const found = inventory.resources[index]
+      const claim = listed[index]
+      const same = found.referenceId === claim.referenceId && found.identification === claim.identification && found.name === claim.name && found.kind === claim.kind && found.levelName === claim.levelName && canonicalize(found.placement) === canonicalize(claim.placement)
+      if (!same) return bad('resources', 'resources-mismatch', `the manifest and the IFC of the tip disagree about the reference #${claim.referenceId}`)
+    }
+    const checked = new Set<string>()
+    resources = []
+    for (const claim of listed) {
+      if (claim.status !== 'included') {
+        resources.push({ resource: claim, bytes: null })
+        continue
+      }
+      const data = byName.get(resourceEntryName(claim.sha256 as string)) as Uint8Array
+      if (data.length !== claim.size) return bad('resources', 'resource-size', `the file of «${claim.name.slice(0, 60)}» is ${data.length} bytes, the manifest says ${claim.size}`)
+      if (!checked.has(claim.sha256 as string)) {
+        if ((await sha256(data)) !== claim.sha256) return bad('resources', 'resource-hash', `the file of «${claim.name.slice(0, 60)}» does not match its SHA-256`)
+        checked.add(claim.sha256 as string)
+      }
+      resources.push({ resource: claim, bytes: data })
+    }
+  }
+
+  const pack: VerifiedPackage = { manifest, projectId: manifest.projectId, kind: manifest.kind, completeness: manifest.completeness, scope: manifest.scope, tip: manifest.tip, origin: manifest.origin, outsideChain: manifest.outsideChain, versions, resources }
+  // The list of what the folder holds outside the chain is only a list, but it must at least be coherent: no commit of the chain itself, no duplicate, labels that agree with the tip,
+  // in the order the exporter writes, and `truncated` only when the list is full
+  if (manifest.outsideChain) {
+    const own = new Set(manifest.versions.map(version => version.commitId))
+    const seen = new Set<string>()
+    let last: { generation: number; commitId: string } | null = null
+    for (const item of manifest.outsideChain.versions) {
+      const ordered = !last || item.generation > last.generation || (item.generation === last.generation && item.commitId > last.commitId)
+      if (own.has(item.commitId) || seen.has(item.commitId) || !ordered || (item.generation > manifest.tip.generation) !== (item.relation === 'above-tip')) return bad('manifest', 'outside', 'the list of versions outside the chain is not coherent with the chain')
+      seen.add(item.commitId)
+      last = item
+    }
+    if (manifest.outsideChain.truncated && manifest.outsideChain.versions.length !== OUTSIDE_MAX) return bad('manifest', 'outside', 'the list of versions outside the chain says it was cut but is not full')
+  }
+
+  deepFreeze(pack)
+  issue(pack)
+  return { ok: true, package: pack }
 }
 
 // ---- Putting a verified package into an empty store -----------------------------------------------------------------------------
 
-export type ApplyCause = 'invalid-input' | 'partial-not-accepted' | 'destination-not-empty' | 'destination-unreadable' | 'storage-failed' | 'aborted' | 'verify-failed'
+export type ApplyCause = 'invalid-input' | 'not-verified' | 'partial-not-accepted' | 'destination-not-empty' | 'destination-unreadable' | 'storage-failed' | 'aborted' | 'verify-failed'
 export type ApplyResult =
   | { ok: true; published: true; generation: number; commitId: string; kind: PackageKind; completeness: PackageManifest['completeness']; resumed: boolean; blobs: { written: number; existing: number }; commits: { written: number; existing: number } }
   // not-published: HEAD was not written (blobs and commits may remain, never an official HEAD) · unknown: HEAD was written and the read-back did not confirm it
@@ -133,8 +211,14 @@ export async function applyPackage(adapter: StorageAdapter, verified: VerifiedPa
 async function applyCore(adapter: StorageAdapter, verified: VerifiedPackage, options: ApplyOptions): Promise<ApplyResult> {
   const refuse = (cause: ApplyCause, message: string, outcome: 'not-published' | 'unknown' = 'not-published'): ApplyResult => ({ ok: false, cause, outcome, message })
   if (typeof adapter !== 'object' || adapter === null || typeof verified !== 'object' || verified === null || !Array.isArray(verified.versions) || verified.versions.length === 0) return refuse('invalid-input', 'a destination and a verified package are needed')
+  // What was not issued by `verifyPackage` is never applied, however much it looks like it
+  if (!isIssued(verified)) return refuse('not-verified', 'this is not a package returned by verifyPackage: nothing was touched')
   // Checked before anything is looked at, let alone written
   if (verified.kind === 'recovery-partial' && options.acceptPartialRecovery !== true) return refuse('partial-not-accepted', 'this is a partial recovery export: it is only put into a store when that is asked for expressly')
+
+  // The bytes as they are NOW, against the commits as they are NOW, before the first write (the views of the input could have been changed since `verifyPackage`)
+  const stale = await revalidate(verified)
+  if (stale) return refuse('not-verified', `${stale}: nothing was written`)
 
   const locks = options.locks ?? bestLocks()
   const lockKey = options.lockKey ?? 'versionstore'
@@ -187,4 +271,54 @@ async function applyCore(adapter: StorageAdapter, verified: VerifiedPackage, opt
     }
     return refuse('verify-failed', wrote.ok ? 'HEAD was written but the destination does not read back as this package' : `HEAD could not be confirmed (${wrote.code})`, 'unknown')
   })
+}
+
+// The same checks as `verifyPackage` makes on commits and IFC, on the bytes held now. Returns why they no longer hold, or null.
+async function revalidate(verified: VerifiedPackage): Promise<string | null> {
+  let previous: string | null = null
+  for (let index = 0; index < verified.versions.length; index++) {
+    const version = verified.versions[index]
+    if (version.generation !== index + 1) return `the versions are not contiguous at ${version.generation}`
+    if ((await sha256(version.commitBytes)) !== version.commitId) return `the commit of generation ${version.generation} changed after it was verified`
+    const parsed = await parseCommit(version.commitBytes)
+    if (!parsed.ok || parsed.id !== version.commitId) return `the commit of generation ${version.generation} is no longer a valid commit`
+    if (parsed.commit.projectId !== verified.projectId || parsed.commit.generation !== version.generation || parsed.commit.parent !== previous) return `the lineage at generation ${version.generation} changed after it was verified`
+    // `CommitStore.put` receives the parsed object, not the bytes: it must be exactly what the bytes say (it is frozen, and this keeps it safe if that ever stops being true)
+    if (canonicalize(parsed.commit) !== canonicalize(version.commit)) return `the commit object of generation ${version.generation} is not what its bytes say`
+    if (version.ifc.length !== parsed.commit.ifc.size || (await sha256(version.ifc)) !== parsed.commit.ifc.hash) return `the IFC of generation ${version.generation} changed after it was verified`
+    previous = version.commitId
+  }
+  const tip = verified.versions[verified.versions.length - 1]
+  if (!tip || tip.generation !== verified.tip.generation || tip.commitId !== verified.tip.commitId) return 'the tip changed after it was verified'
+  return null
+}
+
+export type ImportResult =
+  | { ok: true; package: VerifiedPackage; applied: Extract<ApplyResult, { ok: true }> }
+  | { ok: false; phase: 'verify'; stage: VerifyStage; cause: string; message: string }
+  | { ok: false; phase: 'apply'; cause: ApplyCause; outcome: 'not-published' | 'unknown'; message: string }
+
+// Verify and apply in ONE call, on the same bytes: what an interface should use. Nothing is written unless the whole package verifies, and what is applied is exactly what was
+// verified. (`applyPackage` is still exported for whoever already holds a verified package.)
+export async function importPackageBytes(adapter: StorageAdapter, bytes: Uint8Array, options: ApplyOptions & { limits?: Partial<ZipLimits> } = {}): Promise<ImportResult> {
+  const verified = await verifyPackage(bytes, { limits: options.limits })
+  if (!verified.ok) return { ok: false, phase: 'verify', stage: verified.stage, cause: verified.cause, message: verified.message }
+  const applied = await applyPackage(adapter, verified.package, options)
+  if (!applied.ok) return { ok: false, phase: 'apply', cause: applied.cause, outcome: applied.outcome, message: applied.message }
+  return { ok: true, package: verified.package, applied }
+}
+
+export type RecreatableResult = { ok: true; files: Recreatable[] } | { ok: false; cause: 'not-verified' | 'changed'; message: string }
+
+// The files a browser store has to be given back (the interface writes them where plans are remembered; the placement needs nothing: it is in the IFC). Only from a package
+// that `verifyPackage` returned, and every file is checked against its SHA-256 AGAIN now: what is handed over is what is promised, even if the bytes were changed since.
+export async function recreatableFiles(pack: VerifiedPackage): Promise<RecreatableResult> {
+  if (!isIssued(pack)) return { ok: false, cause: 'not-verified', message: 'this is not a package returned by verifyPackage' }
+  const files: Recreatable[] = []
+  for (const item of pack.resources ?? []) {
+    if (item.resource.status !== 'included' || !item.bytes) continue
+    if (item.bytes.length !== item.resource.size || (await sha256(item.bytes)) !== item.resource.sha256) return { ok: false, cause: 'changed', message: `the file of «${item.resource.name.slice(0, 60)}» changed after it was verified` }
+    files.push({ resource: item.resource, bytes: item.bytes })
+  }
+  return { ok: true, files }
 }
