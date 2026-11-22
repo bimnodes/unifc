@@ -709,5 +709,6 @@
   "save.copyOffer": "Diese Datei wurde mit einer früheren Version geschrieben und ihr Katalog wird jetzt überschrieben. Laden Sie vorher eine Kopie des Originals herunter?",
   "save.copyOfferYes": "Kopie laden und speichern",
   "save.copyOfferNo": "Ohne Kopie speichern",
-  "save.copyOfferCancel": "Abbrechen"
+  "save.copyOfferCancel": "Abbrechen",
+  "structure.catalogRetained": "Die Datei behält Katalogzeilen, die nicht angehakt sind, weil andere Teile der Datei noch auf sie verweisen. Sie werden nicht gelöscht: {names}"
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { CatalogTree } from './CatalogTree'
+import { readRetainedGroups } from './catalogRetained'
 import { Tabs } from './Tabs'
 import { readStructure, type StructureNode } from './ifcStructure'
 import { decodeForReading } from './ifcSetup'
@@ -183,6 +184,8 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSe
     roots.forEach(walk)
     return { top: found.length > 0 ? Math.max(...found) : -3, count: found.length }
   }, [ifcBytes, roots])
+  // P1-05d (D-6): catalog groups the file keeps although they are not ticked, because something else in the file still refers to them
+  const retained = useMemo(() => readRetainedGroups(ifcBytes, catalog), [ifcBytes, catalog])
   const tabs = [
     { id: 'levels', label: t('structure.tab.levels') },
     { id: 'catalog', label: t('structure.catalog') },
@@ -206,6 +209,11 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSe
         )
       ) : (
         <div className="ps-card ps-full" data-testid="structure-catalog">
+          {retained.length > 0 && (
+            <p role="note" data-testid="structure-catalog-retained" style={{ margin: '0 0 8px', fontSize: '13px', color: '#b45309' }}>
+              {t('structure.catalogRetained').replace('{names}', retained.map(group => group.name || group.id).join(', '))}
+            </p>
+          )}
           <CatalogTree selected={catalog} onToggle={onCatalogToggle} t={t} testId="structure-catalog-tree" compact />
         </div>
       )}
