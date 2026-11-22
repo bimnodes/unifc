@@ -86,7 +86,8 @@ export interface PackageManifest {
   tip: { generation: number; commitId: string }
   origin: { headGeneration: number | null; headCommit: string | null; headVerified: boolean; unverifiedAbove: number }
   versions: PackageVersion[]
-  // Valid commits of the source that are not in the packaged chain. null: a format-1 package, which never said (NOT «there were none»)
+  // An inventory DECLARED BY THE SOURCE of the valid commits of the folder that did not travel: their bytes are not in the package, so whoever receives it cannot check them,
+  // open them or recover them from it. null: a format-1 package, which never said (NOT «there were none»)
   outsideChain: { versions: OutsideVersion[]; truncated: boolean } | null
   // `project` only
   resources?: PackageResource[]

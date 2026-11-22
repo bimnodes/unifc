@@ -25,8 +25,8 @@ import { bestLocks, type LockProvider } from './locks.ts'
 import { openVerified } from './openVerified.ts'
 import { canonicalize } from './canonicalJson.ts'
 import { MANIFEST_ENTRY, OUTSIDE_MAX, commitEntryName, ifcEntryName, parseManifest, resourceEntryName, type PackageKind, type PackageManifest, type PackageResource } from './packageFormat.ts'
-import { inventoryResources, type Recreatable } from './resources.ts'
-import { isIssued, issue } from './verifiedBrand.ts'
+import { inventoryResources } from './resourceInventory.ts'
+import type { Recreatable } from './resources.ts'
 import { readOnly } from './readOnly.ts'
 import { sha256 } from './sha256.ts'
 import { createVersionStore } from './versionStore.ts'
@@ -65,6 +65,13 @@ export interface VerifiedPackage {
 }
 
 export type VerifyStage = 'container' | 'manifest' | 'lineage' | 'content' | 'resources'
+
+// What `verifyPackage` returned. The set is module-private and nothing outside this module can add to it; but this is a guard against DATA and honest mistakes, not against code that
+// runs in the same page: the defence that does not depend on it is `applyPackage`'s own re-check of every commit and every IFC against the bytes it holds, and `recreatableFiles`'s
+// re-hash of every file.
+const verified = new WeakSet<object>()
+// Whether something was returned by `verifyPackage` (a question only: there is no way to mark an object from outside)
+export const isVerifiedPackage = (value: unknown): boolean => typeof value === 'object' && value !== null && verified.has(value)
 
 function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value
@@ -179,7 +186,7 @@ async function verifyCore(bytes: Uint8Array, options: { limits?: Partial<ZipLimi
   }
 
   deepFreeze(pack)
-  issue(pack)
+  verified.add(pack)
   return { ok: true, package: pack }
 }
 
@@ -212,7 +219,7 @@ async function applyCore(adapter: StorageAdapter, verified: VerifiedPackage, opt
   const refuse = (cause: ApplyCause, message: string, outcome: 'not-published' | 'unknown' = 'not-published'): ApplyResult => ({ ok: false, cause, outcome, message })
   if (typeof adapter !== 'object' || adapter === null || typeof verified !== 'object' || verified === null || !Array.isArray(verified.versions) || verified.versions.length === 0) return refuse('invalid-input', 'a destination and a verified package are needed')
   // What was not issued by `verifyPackage` is never applied, however much it looks like it
-  if (!isIssued(verified)) return refuse('not-verified', 'this is not a package returned by verifyPackage: nothing was touched')
+  if (!isVerifiedPackage(verified)) return refuse('not-verified', 'this is not a package returned by verifyPackage: nothing was touched')
   // Checked before anything is looked at, let alone written
   if (verified.kind === 'recovery-partial' && options.acceptPartialRecovery !== true) return refuse('partial-not-accepted', 'this is a partial recovery export: it is only put into a store when that is asked for expressly')
 
@@ -313,7 +320,7 @@ export type RecreatableResult = { ok: true; files: Recreatable[] } | { ok: false
 // The files a browser store has to be given back (the interface writes them where plans are remembered; the placement needs nothing: it is in the IFC). Only from a package
 // that `verifyPackage` returned, and every file is checked against its SHA-256 AGAIN now: what is handed over is what is promised, even if the bytes were changed since.
 export async function recreatableFiles(pack: VerifiedPackage): Promise<RecreatableResult> {
-  if (!isIssued(pack)) return { ok: false, cause: 'not-verified', message: 'this is not a package returned by verifyPackage' }
+  if (!isVerifiedPackage(pack)) return { ok: false, cause: 'not-verified', message: 'this is not a package returned by verifyPackage' }
   const files: Recreatable[] = []
   for (const item of pack.resources ?? []) {
     if (item.resource.status !== 'included' || !item.bytes) continue
