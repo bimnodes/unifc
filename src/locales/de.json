@@ -705,5 +705,9 @@
   "save.notice.blockedKnown": "Dieser Tab hat diese Datei bereits aus einer anderen Sitzung gespeichert, daher wurde sie nicht überschrieben. Wählen Sie eine andere Datei, öffnen Sie sie erneut oder laden Sie eine Kopie herunter.",
   "save.downloadCopy": "Kopie herunterladen",
   "save.reopenSaved": "Gespeicherte Datei erneut öffnen",
-  "save.reopenConfirm": "Beim erneuten Öffnen gehen die nicht gespeicherten Änderungen dieser Sitzung verloren. Laden Sie vorher eine Kopie herunter, wenn Sie sie brauchen. Trotzdem erneut öffnen?"
+  "save.reopenConfirm": "Beim erneuten Öffnen gehen die nicht gespeicherten Änderungen dieser Sitzung verloren. Laden Sie vorher eine Kopie herunter, wenn Sie sie brauchen. Trotzdem erneut öffnen?",
+  "save.copyOffer": "Diese Datei wurde mit einer früheren Version geschrieben und ihr Katalog wird jetzt überschrieben. Laden Sie vorher eine Kopie des Originals herunter?",
+  "save.copyOfferYes": "Kopie laden und speichern",
+  "save.copyOfferNo": "Ohne Kopie speichern",
+  "save.copyOfferCancel": "Abbrechen"
 }

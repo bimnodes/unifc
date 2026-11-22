@@ -65,6 +65,10 @@ test('los textos nuevos del guardado existen en los tres idiomas, no est√°n vac√
     'save.notice.blockedUncertain',
     'save.notice.blockedKnown',
     'save.downloadCopy',
+    'save.copyOffer',
+    'save.copyOfferYes',
+    'save.copyOfferNo',
+    'save.copyOfferCancel',
     'save.reopenSaved',
     'save.reopenConfirm',
   ]

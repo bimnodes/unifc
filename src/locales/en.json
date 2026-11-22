@@ -705,5 +705,9 @@
   "save.notice.blockedKnown": "This tab already saved this file from another session, so it was not overwritten. Choose another file, reopen it, or download a copy.",
   "save.downloadCopy": "Download a copy",
   "save.reopenSaved": "Reopen saved file",
-  "save.reopenConfirm": "Reopening discards the unsaved changes of this session. Download a copy first if you need them. Reopen anyway?"
+  "save.reopenConfirm": "Reopening discards the unsaved changes of this session. Download a copy first if you need them. Reopen anyway?",
+  "save.copyOffer": "This file was written by an earlier version and its catalog is about to be rewritten. Download a copy of the original first?",
+  "save.copyOfferYes": "Download copy and save",
+  "save.copyOfferNo": "Save without a copy",
+  "save.copyOfferCancel": "Cancel"
 }

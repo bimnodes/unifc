@@ -705,5 +705,9 @@
   "save.notice.blockedKnown": "Esta pestaña ya guardó este archivo desde otra sesión, así que no se sobrescribió. Elige otro archivo, reábrelo o descarga una copia.",
   "save.downloadCopy": "Descargar una copia",
   "save.reopenSaved": "Reabrir el archivo guardado",
-  "save.reopenConfirm": "Al reabrir se descartan los cambios sin guardar de esta sesión. Descarga antes una copia si los necesitas. ¿Reabrir de todos modos?"
+  "save.reopenConfirm": "Al reabrir se descartan los cambios sin guardar de esta sesión. Descarga antes una copia si los necesitas. ¿Reabrir de todos modos?",
+  "save.copyOffer": "Este archivo se escribió con una versión anterior y se va a reescribir su catálogo. ¿Descargar antes una copia del original?",
+  "save.copyOfferYes": "Descargar copia y guardar",
+  "save.copyOfferNo": "Guardar sin copia",
+  "save.copyOfferCancel": "Cancelar"
 }
