@@ -6,10 +6,12 @@
 // Exit 0: every scenario passed · 1: a scenario failed (a FAIL is a finding, never turned into a PASS).
 
 import { writeFile } from 'node:fs/promises'
-import { fail, makeEnv, ok, same, sha } from './p1-06d-lib.mjs'
-import { editManifest, entriesOf, historyOf, manifestOf, partialPackage, repack, versionsPackage } from './p1-06d-build.mjs'
+import { makeEnv, ok, same, sha } from './p1-06d-lib.mjs'
+import { historyOf, manifestOf, partialPackage, versionsPackage } from './p1-06d-build.mjs'
 import { scenarios as more } from './p1-06d-resources.mjs'
-import { scenarios as resilience } from './p1-06d-resilience.mjs'
+import { scenarios as resilience, browsersScenarios } from './p1-06d-resilience.mjs'
+import { scenarios as languages } from './p1-06d-languages.mjs'
+import { mkdir } from 'node:fs/promises'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
@@ -151,8 +153,12 @@ scenario('V05', 'V-05 I-04', 'recovery-partial: inspected and described, never i
 })
 
 // ---- the other groups live in their own files and are appended here --------------------------------------------------------------------------
-more(E, { scenario, noConsoleErrors, folderState, lineageFiles, downloadVersions })
+more(E, { scenario, noConsoleErrors, folderState, downloadVersions })
 resilience(E, { scenario, noConsoleErrors, folderState })
+browsersScenarios(E, { scenario })
+const screenshotDir = option('--screens', null)
+if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
+languages(E, { scenario, noConsoleErrors, screenshotDir })
 
 // ---- run --------------------------------------------------------------------------------------------------------------------------------
 await E.launch()
@@ -185,6 +191,6 @@ try {
 } finally {
   await E.close()
 }
-if (outFile) await writeFile(outFile, JSON.stringify({ url, lang, results }, null, 2))
+if (outFile) await writeFile(outFile, JSON.stringify({ url, lang, browser: `${process.env.E2E_BROWSER_CHANNEL ?? 'playwright-chromium'} ${E.env.version ?? ''}`.trim(), date: new Date().toISOString(), results }, null, 2))
 console.log(`${results.filter(r => r.status === 'PASS').length}/${results.length} passed`)
 process.exit(failed ? 1 : 0)

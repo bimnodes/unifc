@@ -107,7 +107,9 @@ export function makeEnv({ url, lang, browserType = chromium }) {
   const t = (key, values) => experimentalText(env.lang, key, values)
 
   async function launch() {
-    env.browser = await browserType.launch()
+    // E2E_BROWSER_CHANNEL=msedge|chrome runs the same scenarios in the installed branded browser instead of Playwright's Chromium
+    env.browser = await browserType.launch(process.env.E2E_BROWSER_CHANNEL && browserType === chromium ? { channel: process.env.E2E_BROWSER_CHANNEL } : {})
+    env.version = env.browser.version()
     return env.browser
   }
   async function close() {
@@ -115,15 +117,14 @@ export function makeEnv({ url, lang, browserType = chromium }) {
   }
 
   // A browser context with the dialog, the control layer and (optionally) a fixed random source and clock. Contexts are separate browsers: own IndexedDB and own OPFS.
-  async function context({ shared = null } = {}) {
+  // `fakes: false` leaves the browser as it is (no folder dialog, no control layer): what Firefox and WebKit really are
+  async function context({ fakes = env.fakes ?? true } = {}) {
     const app = await openApp(env.browser, { url, lang: env.lang }, { acceptDownloads: true, noPickers: true })
-    await app.context.addInitScript(fakeDialog)
-    await app.context.addInitScript(controlLayer)
-    await app.context.addInitScript(() => {
-      const value = localStorage.getItem('__test_permission')
-      if (value) window.__ctl.permission = value
-    })
-    await app.page.reload()
+    if (fakes) {
+      await app.context.addInitScript(fakeDialog)
+      await app.context.addInitScript(controlLayer)
+      await app.page.reload()
+    }
     return app
   }
 
@@ -150,8 +151,13 @@ export function makeEnv({ url, lang, browserType = chromium }) {
           for await (const [name, handle] of dir.entries()) {
             if (handle.kind === 'directory') await walk(handle, `${prefix}${name}/`)
             else {
-              const buffer = await (await handle.getFile()).arrayBuffer()
-              out[`${prefix}${name}`] = { size: buffer.byteLength, sha: await hex(buffer) }
+              // a file of an attempt can be renamed or removed between the listing and the read while the app is writing: that entry is simply not there any more
+              try {
+                const buffer = await (await handle.getFile()).arrayBuffer()
+                out[`${prefix}${name}`] = { size: buffer.byteLength, sha: await hex(buffer) }
+              } catch (error) {
+                if (error?.name !== 'NotFoundError') throw error
+              }
             }
           }
         }
@@ -296,7 +302,7 @@ export function makeEnv({ url, lang, browserType = chromium }) {
     await openSection(app.page, 'export.title')
     const c = card(app.page)
     await c.root.waitFor()
-    await c.waitPhase('idle', 'the card starts idle')
+    await c.waitPhase(env.fakes === false ? ['idle', 'unsupported'] : 'idle', 'the card starts idle')
     return { ...app, c, pk: packages(app.page) }
   }
   // A project opened from an IFC file (the way a project made elsewhere, or by an older version, comes in)

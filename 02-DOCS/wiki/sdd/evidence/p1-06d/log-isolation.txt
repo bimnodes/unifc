@@ -1,0 +1,5 @@
+production: no section, no chunk requested, none of the 5 markers in the page or in the 6 script(s) served
+production + URL/storage probes: no section, no chunk requested, none of the 5 markers in the page or in the 6 script(s) served
+development (positive control): section present (1), 6 chunk request(s), all 5 markers found in the scripts served
+development (positive control) + probes: section present (1), 6 chunk request(s), all 5 markers found in the scripts served
+isolation: ok

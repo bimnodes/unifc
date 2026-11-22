@@ -1,0 +1,10 @@
+chromium/de: experimental card replaces P1-03 (phase idle, its own chunk, texts in de)
+chromium/en: experimental card replaces P1-03 (phase idle, its own chunk, texts in en)
+chromium/es: experimental card replaces P1-03 (phase idle, its own chunk, texts in es)
+firefox/de: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in de)
+firefox/en: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in en)
+firefox/es: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in es)
+webkit/de: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in de)
+webkit/en: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in en)
+webkit/es: experimental card replaces P1-03 (phase unsupported, its own chunk, texts in es)
+folder-gate (experimental): ok

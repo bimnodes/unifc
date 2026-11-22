@@ -4,12 +4,12 @@ import { copyFile, mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeAll } from './fixtures/make.mjs'
-import { fail, ok, same, sha } from './p1-06d-lib.mjs'
+import { ok, same, sha } from './p1-06d-lib.mjs'
 import { historyOf, manifestOf, projectPackage } from './p1-06d-build.mjs'
 
 const projectIdOf = ifc => /IFCPROJECT\('([^']+)'/.exec(ifc.toString('latin1'))?.[1]
 
-export function scenarios(E, { scenario, noConsoleErrors, folderState, lineageFiles, downloadVersions }) {
+export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadVersions }) {
   let fixtures = null
   const files = async () => (fixtures ??= await makeAll(await mkdtemp(join(tmpdir(), 'unifc-p1-06d-'))))
   // Two files with the SAME name and DIFFERENT bytes, each in its own folder (what two floors can hold)
@@ -65,7 +65,7 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, lineageFi
     ok(manifest.resources.some(r => r.missing || r.status === 'missing' || r.reason), 'the missing resource is listed with a reason')
     const shown = await a.pk.text()
     ok(/pending|missing/i.test(shown), 'the section says there are pending files')
-    ok(!/every file the current version refers to is included/i.test(shown.split('Import a package')[0].split('ready and was downloaded')[1] ?? ''), 'it does not claim everything is included')
+    ok(shown.includes(E.t('packages.resources.someMissing')) && !shown.includes(E.t('packages.resources.allIncluded')), 'it says some files are not included and never that all are')
     await E.emptyFolder(a.page, 'v03b')
     await a.pk.pickPackage(exported.bytes, exported.name)
     await a.pk.importInto('v03b')
@@ -95,7 +95,7 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, lineageFi
     await associate.click()
     await a.pk.waitIdle()
     same((await E.plansOf(a.page)).map(p => p.sha), [sha(await readFile(f.vectorPdf))], 'with the confirmation the file is in the store')
-    ok(/confirm|not verified/i.test(await row.innerText()), 'the result says it was associated with the confirmation, not verified')
+    ok((await row.innerText()).includes(E.t('packages.relink.done.userConfirmed')), 'the result says it was associated on the person\'s confirmation and not verified')
     same(await folderState(E, a.page, 'v03b'), folderBefore, 'relinking did not touch the versioned folder (the IFC is not rewritten)')
     noConsoleErrors(a)
     return 'with-missing-resources; unverifiable relink needs confirmation; empty refused; folder untouched'
@@ -116,12 +116,19 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, lineageFi
     await inputs.nth(0).setInputFiles(t.eg)
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="journey-plan"]').length === 1, null, { timeout: 30000 })
     await inputs.nth(1).setInputFiles(t.og)
-    await page.waitForTimeout(1500)
-    const rows = await page.locator('[data-step="levels"] tr, [data-step="levels"] [role=row]').evaluateAll(items => items.map(item => item.innerText.replace(/\s+/g, ' ').trim()))
+    // the step settles when the plan count stops changing for 2 s
+    let last = -1
+    for (let stable = 0; stable < 4;) {
+      const now = await page.getByTestId('journey-plan').count()
+      stable = now === last ? stable + 1 : 0
+      last = now
+      await page.waitForTimeout(500)
+    }
     const shown = (await page.locator('[data-step="levels"]').innerText()).split('Grundriss.pdf').length - 1
     const records = await E.plansOf(page)
-    const defect = shown === 1
-    return { status: defect ? 'FINDING' : 'PASS', detail: `after attaching Grundriss.pdf (different bytes) to two floors the step lists it ${shown} time(s) and the plan store holds ${records.filter(r => r.name === 'Grundriss.pdf').length} record(s) for that name${defect ? ' — the second replaced the first (D-C1, production, not corrected)' : ''}` }
+    const planCount = await page.getByTestId('journey-plan').count()
+    const defect = shown === 1 && planCount === 1
+    return { status: defect ? 'FINDING' : 'PASS', detail: `after attaching a plan named Grundriss.pdf to floor 1 and another one (different bytes, same name) to floor 2, the levels step lists the name ${shown} time(s) and shows ${planCount} plan(s): ${defect ? 'floor 1 lost its plan when floor 2 got the same-name file (the journey keys plans by name: D-C1, production, not corrected)' : 'both plans are kept'}. (The plan store holds ${records.filter(r => r.name === 'Grundriss.pdf').length} record(s) at this step: plans are written to it when the project is created, so the store is not what this scenario shows.)` }
   })
 
   // ---- C01: a project that already has two references with the same name on two floors (from an IFC made elsewhere): what the packages do about it
@@ -176,9 +183,12 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, lineageFi
     const afterChoice = await E.plansOf(a.page)
     same(afterChoice.length, 1, 'only the chosen file was stored')
     ok([sha(bytesEg), sha(bytesOg)].includes(afterChoice[0].sha), 'the stored file is one of the two, byte-identical')
-    await choices.first().click().catch(() => {})
+    // the other file is still offered as a choice (it is still a collision by name); choosing IT now must not write over the file already stored
+    same(await choices.count(), 1, 'the other colliding file is still offered as a choice')
+    await choices.first().click()
     await a.pk.waitIdle()
-    same((await E.plansOf(a.page)).map(p => p.sha), afterChoice.map(p => p.sha), 'a second choice did not overwrite the first')
+    same((await E.plansOf(a.page)).map(p => p.sha), afterChoice.map(p => p.sha), 'choosing the other file did NOT overwrite the one already stored')
+    ok((await a.pk.text()).includes('NOT stored'), 'the other file is listed as not stored')
     noConsoleErrors(a)
     return 'both missing in the browser export; with both in the package: none restored, one chosen, the other stays blocked, never overwritten'
   })

@@ -1,0 +1,4 @@
+READ ONLY: the page reads the file (no engine): the harness/page floor: {"ok":true,"read":236251978} · 144 ms · +0.1 MiB (x0) of a 225.3 MiB package
+verify with the DEFAULT limits (must refuse): {"ok":false,"stage":"container","cause":"too-large"} · 152 ms · +0.1 MiB (x0) of a 225.3 MiB package
+verify with the format CEILINGS: {"ok":true,"versions":5} · 663 ms · +225.5 MiB (x1) of a 225.3 MiB package
+os peak working set of the busiest browser process: 582.8 MiB (idle app: 359.4 MiB)

@@ -1,0 +1,56 @@
+{
+  "versions": 5,
+  "sizeParam": 39,
+  "steps": [
+    {
+      "step": "READ ONLY: the page reads the file (no engine): the harness/page floor",
+      "outcome": {
+        "ok": true,
+        "read": 236251978
+      },
+      "ms": 144,
+      "peakAboveBeforeMiB": 0.1,
+      "amplificationOfPackage": 0,
+      "crashed": false
+    },
+    {
+      "step": "verify with the DEFAULT limits (must refuse)",
+      "outcome": {
+        "ok": false,
+        "stage": "container",
+        "cause": "too-large"
+      },
+      "ms": 152,
+      "peakAboveBeforeMiB": 0.1,
+      "amplificationOfPackage": 0,
+      "crashed": false
+    },
+    {
+      "step": "verify with the format CEILINGS",
+      "outcome": {
+        "ok": true,
+        "versions": 5
+      },
+      "ms": 663,
+      "peakAboveBeforeMiB": 225.5,
+      "amplificationOfPackage": 1,
+      "crashed": false
+    }
+  ],
+  "osBaseline": {
+    "processes": 4,
+    "peakWorkingSetMiB": 359.4
+  },
+  "ifcMiB": [
+    45.1,
+    45.1,
+    45.1,
+    45.1,
+    45.1
+  ],
+  "packageMiB": 225.3,
+  "os": {
+    "processes": 4,
+    "peakWorkingSetMiB": 582.8
+  }
+}

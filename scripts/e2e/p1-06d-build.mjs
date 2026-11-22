@@ -34,8 +34,8 @@ export async function historyOf(ifcList, projectId, { instance = 'a', client = '
 }
 const ro = fs => readOnly(fs.adapter('p1-06d-export'))
 
-export async function versionsPackage(fs, projectId) {
-  const result = await exportPackage(ro(fs), { projectId })
+export async function versionsPackage(fs, projectId, limits) {
+  const result = await exportPackage(ro(fs), { projectId, ...(limits ? { limits } : {}) })
   if (!result.ok) throw new Error(`versions export: ${JSON.stringify(result)}`)
   return result
 }

@@ -1,0 +1,238 @@
+{
+  "environment": {
+    "node": "v24.18.0",
+    "platform": "win32 10.0.26300",
+    "cpus": 28,
+    "cpuModel": "Intel(R) Core(TM) i7-14700",
+    "totalMemMiB": 32549.4,
+    "freeMemMiB": 13577.3
+  },
+  "url": "http://localhost:4198",
+  "results": [
+    {
+      "case": "35x3",
+      "perVersionMiB": 35,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 1276,
+          "packageMiB": 121.2
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 385,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 121.6,
+          "amplification": 1
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 1709,
+          "heapBeforeMiB": 247.2,
+          "peakAboveBeforeMiB": 243,
+          "amplification": 2.01
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 361,
+          "heapBeforeMiB": 247.6,
+          "peakAboveBeforeMiB": 121.3,
+          "amplification": 1
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 1563,
+          "heapBeforeMiB": 288,
+          "peakAboveBeforeMiB": 283.1,
+          "amplification": 2.34
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 358.8,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 633.7,
+        "nowWorkingSetMiB": 593.1
+      },
+      "ifcMiB": [
+        40.4,
+        40.4,
+        40.4
+      ],
+      "fixtureBuildMs": 1364,
+      "packageMiB": 121.2,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 889.4,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 1429.9,
+        "nowWorkingSetMiB": 1272.1
+      }
+    },
+    {
+      "case": "37x3",
+      "perVersionMiB": 37,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "refused",
+          "detail": "versions export: {\"ok\":false,\"cause\":\"too-large\",\"message\":\"the package would need over 134324728 bytes, over the limit of 134217728\",\"detail\":null}",
+          "ms": 702
+        }
+      },
+      "notes": [
+        "the engine refused to build this package (limits): nothing to hand to the page"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 411.9,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 843.3,
+        "nowWorkingSetMiB": 719.6
+      },
+      "ifcMiB": [
+        42.7,
+        42.7,
+        42.7
+      ],
+      "fixtureBuildMs": 1376
+    },
+    {
+      "case": "42x1",
+      "perVersionMiB": 42,
+      "versions": 1,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 654,
+          "packageMiB": 48.6
+        },
+        "inspect": {
+          "status": "ok",
+          "detail": "",
+          "ms": 236,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 48.7,
+          "amplification": 1
+        },
+        "import": {
+          "status": "ok",
+          "detail": "",
+          "ms": 1063,
+          "heapBeforeMiB": 174.6,
+          "peakAboveBeforeMiB": 146.4,
+          "amplification": 3.01
+        },
+        "verifyHistory": {
+          "status": "ok",
+          "detail": "",
+          "ms": 398,
+          "heapBeforeMiB": 175,
+          "peakAboveBeforeMiB": 48.9,
+          "amplification": 1.01
+        },
+        "exportVersions": {
+          "status": "ok",
+          "detail": "the re-exported package is byte-identical to the imported one",
+          "ms": 1153,
+          "heapBeforeMiB": 223.6,
+          "peakAboveBeforeMiB": 146.3,
+          "amplification": 3.01
+        }
+      },
+      "notes": [],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 403.3,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 681.1,
+        "nowWorkingSetMiB": 608.3
+      },
+      "ifcMiB": [
+        48.6
+      ],
+      "fixtureBuildMs": 653,
+      "packageMiB": 48.6,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 621.9,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 1019.1,
+        "nowWorkingSetMiB": 918.3
+      }
+    },
+    {
+      "case": "44x1",
+      "perVersionMiB": 44,
+      "versions": 1,
+      "ops": {},
+      "notes": [
+        "case aborted: could not build the history: {\"ok\":false,\"code\":\"too-large\",\"outcome\":\"not-saved\",\"step\":0,\"message\":\"53449473 bytes is over the limit of 52428800\"}"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 411.7,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 860.1,
+        "nowWorkingSetMiB": 759.6
+      },
+      "ifcMiB": [
+        51
+      ],
+      "fixtureBuildMs": 809
+    },
+    {
+      "case": "40x3r",
+      "perVersionMiB": 40,
+      "versions": 3,
+      "ops": {
+        "nodeExport": {
+          "status": "ok",
+          "ms": 1446,
+          "packageMiB": 138.7
+        },
+        "inspect": {
+          "status": "refused",
+          "detail": "The package is not valid and nothing was done (container: too-large).",
+          "ms": 120,
+          "heapBeforeMiB": 125.9,
+          "peakAboveBeforeMiB": 138.8,
+          "amplification": 1
+        }
+      },
+      "notes": [
+        "no import was offered (the package was refused at inspection)"
+      ],
+      "osBaseline": {
+        "processes": 4,
+        "peakWorkingSetMiB": 382.7,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 826,
+        "nowWorkingSetMiB": 777.8
+      },
+      "ifcMiB": [
+        46.2,
+        46.2,
+        46.2
+      ],
+      "fixtureBuildMs": 1568,
+      "packageMiB": 138.7,
+      "crashed": false,
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 467.4,
+        "peakCommitMiB": null,
+        "totalPeakWorkingSetMiB": 921.1,
+        "nowWorkingSetMiB": 898.6
+      }
+    }
+  ]
+}
