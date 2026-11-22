@@ -206,3 +206,9 @@ export function legacyWriteSetupText(source: string, values: SetupValues, newGui
   const end = text.lastIndexOf('ENDSEC;')
   return `${text.slice(0, end)}${lines.join('\n')}\n${text.slice(end)}`
 }
+
+// P1-05b′: the current writers keep the GlobalId of the set and relation they replace; the frozen copy above draws new ones. What the O1 tests pin is the REMOVAL and the
+// text layout, so they compare both after this blinds those two GlobalIds. The reuse itself is tested in psetIdentity.test.ts.
+// (Through the regular expression's own Symbol.replace, so it is not counted by the tests that spy on String.prototype.replace to detect the fallback chain.)
+const GLOBAL_IDS = /(IFC(?:PROPERTYSET|RELDEFINESBYPROPERTIES)\s*\(\s*)'[^']*'/gi
+export const blindGuids = (text: string): string => GLOBAL_IDS[Symbol.replace](text, "$1'G'")

@@ -1,6 +1,6 @@
 # UniFC · P1-05 — Plan técnico v0.1
 
-Estado: **decisiones tomadas por el propietario; P1-05a autorizada** (2026-11-21, en la sesión de trabajo: «adelante con P1-05a, usa tus recomendaciones»). P1-05b (2026-11-22, fusionada) y P1-05c (2026-11-22: «sí, autorizo P1-05c, adelante») están autorizadas; P1-05d (2026-11-22: «sí, autorizo P1-05d, adelante») también: cada una requiere su propia autorización tras revisar la anterior.
+Estado: **decisiones tomadas por el propietario; P1-05a autorizada** (2026-11-21, en la sesión de trabajo: «adelante con P1-05a, usa tus recomendaciones»). P1-05b (2026-11-22, fusionada) y P1-05c (2026-11-22: «sí, autorizo P1-05c, adelante») están autorizadas; P1-05d (2026-11-22: «sí, autorizo P1-05d, adelante») y P1-05b′ (2026-11-22: «sí, autorizo P1-05b′, adelante») también: cada una requiere su propia autorización tras revisar la anterior.
 
 **Decisiones registradas (las recomendaciones de §5):** D-1 ids explícitos congelados · D-2 id en `Description` · D-3 lectura por id con respaldo por etiqueta · D-4 P1-05 = solo catálogo (los conjuntos de propiedades, en un P1-05b′ aparte) · D-5 opción (b): copia descargable del original, una vez, antes de reescribir un archivo antiguo (se implementa en P1-05c) · D-6 aviso mínimo en Estructura · D-7 sin interruptor en tiempo de ejecución, reversión por revert. El gas sigue en P2. Pendiente de revisión independiente del arquitecto en GitHub; si discrepa, se abre una ADR.
 

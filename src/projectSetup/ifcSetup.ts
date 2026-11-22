@@ -6,6 +6,7 @@
 // and the same lines are valid in IFC2x3 and IFC4.
 
 import { SETUP_FIELD_IDS } from './fields.ts'
+import { guidsOfOldSet, reuseGuids } from './psetIdentity.ts'
 import { condenseFile, condenseStep } from './stepCondense.ts'
 import { UNIT_PROPERTY, UNITS_PSET } from './units.ts'
 
@@ -398,7 +399,7 @@ export function writeSetup(
 }
 
 // Same as writeSetup on the decoded text (so callers chaining several edits decode only once)
-export function writeSetupText(source: string, values: SetupValues, newGuid: () => string): string {
+export function writeSetupText(source: string, values: SetupValues, fresh: () => string): string {
   let text = source
 
   const project = findEntity(text, 'IFCPROJECT')
@@ -411,6 +412,8 @@ export function writeSetupText(source: string, values: SetupValues, newGuid: () 
 
   // Replace a previous set entirely: its properties, the set and the relation pointing at it
   const old = findPset(text)
+  // P1-05b′: the new set and its relation keep the GlobalId of the ones they replace
+  const newGuid = old ? reuseGuids(guidsOfOldSet(text, old.statement, old.id), fresh) : fresh
 
   if (old) text = removeSetup(text, old)
 
