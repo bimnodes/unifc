@@ -204,6 +204,10 @@ export interface ApplyOptions {
   // Must be the lock provider and key the store's saves use, so an import and a save cannot interleave (defaults are the store's own)
   locks?: LockProvider
   lockKey?: string
+  // The key of the blob store's locks (the same one the saves of the same folder use)
+  blobLockKey?: string
+  // The largest IFC the destination keeps (what a save of the same folder is held to)
+  blobMaxBytes?: number
   signal?: AbortSignal
 }
 
@@ -229,7 +233,7 @@ async function applyCore(adapter: StorageAdapter, verified: VerifiedPackage, opt
 
   const locks = options.locks ?? bestLocks()
   const lockKey = options.lockKey ?? 'versionstore'
-  const blobs = createBlobStore(adapter, { locks })
+  const blobs = createBlobStore(adapter, { locks, ...(options.blobLockKey ? { lockKey: options.blobLockKey } : {}), ...(options.blobMaxBytes !== undefined ? { maxBytes: options.blobMaxBytes } : {}) })
   const commits = createCommitStore(adapter)
   const store = createVersionStore(adapter, { blobs, locks, lockKey })
   const aborted = () => options.signal?.aborted === true
@@ -303,13 +307,18 @@ async function revalidate(verified: VerifiedPackage): Promise<string | null> {
 export type ImportResult =
   | { ok: true; package: VerifiedPackage; applied: Extract<ApplyResult, { ok: true }> }
   | { ok: false; phase: 'verify'; stage: VerifyStage; cause: string; message: string }
+  // The caller's `precheck` said no, after the package verified and before anything was written
+  | { ok: false; phase: 'refused'; cause: string; message: string }
   | { ok: false; phase: 'apply'; cause: ApplyCause; outcome: 'not-published' | 'unknown'; message: string }
 
 // Verify and apply in ONE call, on the same bytes: what an interface should use. Nothing is written unless the whole package verifies, and what is applied is exactly what was
 // verified. (`applyPackage` is still exported for whoever already holds a verified package.)
-export async function importPackageBytes(adapter: StorageAdapter, bytes: Uint8Array, options: ApplyOptions & { limits?: Partial<ZipLimits> } = {}): Promise<ImportResult> {
+export async function importPackageBytes(adapter: StorageAdapter, bytes: Uint8Array, options: ApplyOptions & { limits?: Partial<ZipLimits>; precheck?: (pack: VerifiedPackage) => string | null } = {}): Promise<ImportResult> {
   const verified = await verifyPackage(bytes, { limits: options.limits })
   if (!verified.ok) return { ok: false, phase: 'verify', stage: verified.stage, cause: verified.cause, message: verified.message }
+  // What the caller needs to know about a package that verified (is it this project's? may its kind go into a folder?), asked on the VERIFIED package, before the first write
+  const refusal = options.precheck ? options.precheck(verified.package) : null
+  if (refusal) return { ok: false, phase: 'refused', cause: refusal, message: `the package was refused before anything was written (${refusal})` }
   const applied = await applyPackage(adapter, verified.package, options)
   if (!applied.ok) return { ok: false, phase: 'apply', cause: applied.cause, outcome: applied.outcome, message: applied.message }
   return { ok: true, package: verified.package, applied }
