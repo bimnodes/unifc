@@ -125,3 +125,9 @@ Refactor **aditivo**: el registro de objetos verificados pasa a vivir dentro de 
 
 ## 9. Referencias
 Adendas v0.3 y v0.4 (§4 C); ADR-P1-06-01/02/03/04; `planStore.ts`; `IFCViewer.tsx:208–273`; `journeyState.ts:422–433`; `folderBinding.ts`, `bindingPolicy.ts`, `manifest.ts`, `folderAccess.ts` (P1-03/P1-04e); `experimental/versions.ts` (P1-04f); `evidence/p1-06c-plan/planstore-name-collision.mts`; spec §5.3, §5.4, §8, M-03, M-05.
+
+---
+
+## Fe de erratas (2026-11-22, al ejecutar P1-06c)
+- **§2.2 y D-C4 eran incorrectos.** Dije que el controlador no tenía una operación que cree una carpeta ya gestionada y propuse `createManagedFolder`. **Sí la tiene:** `FolderBinding.choose` crea `unifc/unifc.json` formato 2 con identidad propia sobre una carpeta **sin ninguna señal de uso previo** (ni HEAD, ni commits, ni blobs, ni copias del manifiesto) y la vincula; en cualquier otro caso no escribe y lo explica. Es más estricta que la operación que yo planeaba. P1-06c **no crea ninguna operación nueva de carpeta**: importa con `choose` + `importPackage`. Ver FTD `p1-06c-integracion-experimental.md` (c.2).
+- **§7 D-C1 sigue abierta** (colisión de planos del mismo nombre en producción): P1-06c solo la bloquea sin pérdidas; la solución de fondo (clave por referencia IFC estable) sigue siendo una entrega de producción aparte anterior a P1-07.
