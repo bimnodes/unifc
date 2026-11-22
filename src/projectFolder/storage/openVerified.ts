@@ -1,0 +1,240 @@
+// P1-06a — `openVerified()`: open a project from its folder, READ-ONLY, and say exactly what was verified.
+//
+// It takes a `ReadOnlyStorage`: there is no way to write through it (and the blob reader built here refuses writes too). It never chooses for anyone: when the official
+// version cannot be opened it OFFERS a verified older one and stops; opening that one is a second call the caller makes on purpose. Restoring is not done here (D-2 of the
+// plan: restoring = opening an older version and, if the person decides, saving it as a NEW version; HEAD never moves back and history is never rewritten).
+//
+// What «verified» means here, and what it does not (spec §5.4: integrity is not authenticity):
+//  - the bytes returned were read now, and their length and SHA-256 are exactly those the commit records (always, for the version that is opened);
+//  - `chain` says what is known of its ancestry, and the three states are never mixed up:
+//      'verified'      every commit and blob down to generation 1 was checked in this call (`verifyChain: true`)
+//      'not-verified'  not checked (the cheap default): the version's own bytes are verified, its history is not claimed
+//      'broken'        checked, and something in the ancestry does not verify (`brokenAt` says what and where)
+//      'unknown'       a read failed during the check: nothing can be concluded either way
+//  - nobody claims the file was not altered by someone who controls the storage and rewrote the hashes too.
+
+import { DEFAULT_MAX_BLOB_BYTES, createBlobStore, type BlobRef, type BlobStore } from './blobStore.ts'
+import { fail, type StorageAdapter } from './contract.ts'
+import { memoryLocks } from './locks.ts'
+import type { ReadOnlyStorage } from './readOnly.ts'
+import { recover, type BlobStatus, type BrokenAt, type Finding, type RecoverReport, type VersionDiagnosis } from './recover.ts'
+import { sha256 } from './sha256.ts'
+
+export type ChainState = 'verified' | 'not-verified' | 'broken' | 'unknown'
+
+export interface VersionSummary {
+  generation: number
+  commitId: string
+  ifc: BlobRef
+  // Who wrote it (null in commits that predate the identities of P1-04e)
+  instanceId: string | null
+  clientId: string | null
+  // What was checked about THIS version's own bytes in this call: 'ok' only when they were read and verified; 'not-checked' for the others in a listing
+  blob: BlobStatus
+  chain: 'intact' | 'broken' | 'not-verified'
+  brokenAt: BrokenAt | null
+  // The version the folder's HEAD points at
+  isOfficial: boolean
+}
+
+export type OpenCause =
+  | 'invalid-input'
+  | 'unsupported-storage' // the storage does not offer bounded reads (contract v2)
+  | 'aborted'
+  | 'no-project' // nothing of UniFC in this folder
+  | 'other-project' // the folder belongs to another project than the one asked for
+  | 'foreign-data' // commits of another project share the folder
+  | 'future-format' // written by a newer UniFC: not read, not touched
+  | 'unreadable' // a read failed (permission, I/O): nothing can be concluded
+  | 'damaged-head' // no valid HEAD slot, or a damaged one that may hide a newer version
+  | 'head-unverifiable' // the newest version's commit or bytes are missing or corrupt (`problem` says which)
+  | 'ambiguous' // more than one branch (fork, slots that disagree, a newer commit that is not a child)
+  | 'blob-missing'
+  | 'blob-corrupt'
+  | 'blob-too-large'
+  | 'version-not-found'
+
+export interface OpenOptions {
+  // The project the caller expects. Without it, a folder holding several projects is `ambiguous`.
+  projectId?: string
+  // Open this version instead of the official one (a generation and the id of its commit, both must match)
+  version?: { generation: number; commitId: string }
+  // Check the whole ancestry of the opened version (and of every version listed) instead of only its own bytes. Slower; the caller decides.
+  verifyChain?: boolean
+  // Largest version that is read (default 50 MiB, the blob store's). A larger one is `blob-too-large`, without being loaded.
+  maxBytes?: number
+  signal?: AbortSignal
+}
+
+interface Common {
+  projectId: string | null
+  // Every valid commit of the project, oldest first
+  versions: VersionSummary[]
+  findings: Finding[]
+  // False when something could not be read: what is said about the rest is partial
+  diagnosisComplete: boolean
+}
+
+export type OpenResult =
+  | (Common & {
+      status: 'opened'
+      version: VersionSummary
+      bytes: Uint8Array
+      // SHA-256 of `bytes`, computed here and equal to `version.ifc.hash`
+      sha256: string
+      chain: ChainState
+      isOfficial: boolean
+    })
+  // The official version cannot be opened; this verified older one is OFFERED. Nothing was opened.
+  | (Common & { status: 'alternative-offered'; cause: OpenCause; problem: string | null; offer: VersionSummary; newerUnverifiable: number })
+  | (Common & { status: 'cannot-open'; cause: OpenCause; problem: string | null; message: string })
+
+const noLocks = memoryLocks()
+
+// The blob store only needs reads here; a view that cannot write is built so that a mistake could not write either
+function blobReader(storage: ReadOnlyStorage, maxBytes: number): BlobStore {
+  const refuse = async () => fail<never>('io-error', 'read-only view')
+  const view: StorageAdapter = Object.freeze({
+    capabilities: storage.capabilities,
+    read: (path: string, options?: Parameters<ReadOnlyStorage['read']>[1]) => storage.read(path, options),
+    size: (path: string) => storage.size(path),
+    exists: (path: string) => storage.exists(path),
+    list: (directory: string) => storage.list(directory),
+    writeAtomic: refuse,
+    createIfAbsent: refuse,
+  })
+  return createBlobStore(view, { locks: noLocks, maxBytes })
+}
+
+function summary(version: VersionDiagnosis, official: string | null, blob: BlobStatus = version.blob): VersionSummary {
+  return {
+    generation: version.generation,
+    commitId: version.commitId,
+    ifc: version.ifc,
+    instanceId: version.instanceId,
+    clientId: version.clientId,
+    blob,
+    chain: version.chain,
+    brokenAt: version.brokenAt,
+    isOfficial: version.commitId === official,
+  }
+}
+
+const listing = (report: RecoverReport): VersionSummary[] => report.versions.map(version => summary(version, report.head.state === 'official' ? report.head.commitId : null))
+
+function common(report: RecoverReport): Common {
+  return { projectId: report.projectId, versions: listing(report), findings: report.findings, diagnosisComplete: report.complete }
+}
+
+function causeOfHead(report: RecoverReport): { cause: OpenCause; problem: string | null } {
+  const { head } = report
+  const problem = head.problem
+  switch (head.reason) {
+    case 'unreadable':
+      return { cause: 'unreadable', problem }
+    case 'future-format':
+      return { cause: 'future-format', problem }
+    case 'other-project':
+    case 'mixed-projects':
+      return { cause: 'other-project', problem }
+    case 'foreign-commit':
+      return { cause: 'foreign-data', problem }
+    case 'fork':
+    case 'slots-disagree':
+    case 'unrelated-newer-commit':
+      return { cause: 'ambiguous', problem }
+    case 'newest-unverifiable':
+      return { cause: 'head-unverifiable', problem }
+    case 'damaged-slot':
+    case 'no-valid-head':
+    default:
+      return { cause: 'damaged-head', problem }
+  }
+}
+
+const chainOf = (version: VersionDiagnosis, complete: boolean): ChainState => (version.chain === 'intact' ? 'verified' : version.chain === 'not-verified' ? 'not-verified' : complete ? 'broken' : 'unknown')
+
+const cannot = (report: RecoverReport, cause: OpenCause, message: string, problem: string | null = null): OpenResult => ({ status: 'cannot-open', cause, problem, message, ...common(report) })
+
+// A storage that throws instead of answering with a result is an unreadable storage: nothing is concluded, and nothing is opened
+export async function openVerified(storage: ReadOnlyStorage, options: OpenOptions = {}): Promise<OpenResult> {
+  try {
+    return await openCore(storage, options)
+  } catch (error) {
+    return { status: 'cannot-open', cause: 'unreadable', problem: null, message: `the storage failed while reading: ${error instanceof Error ? error.message : String(error)}`, projectId: options.projectId ?? null, versions: [], findings: [], diagnosisComplete: false }
+  }
+}
+
+async function openCore(storage: ReadOnlyStorage, options: OpenOptions): Promise<OpenResult> {
+  const empty = (cause: OpenCause, message: string): OpenResult => ({ status: 'cannot-open', cause, problem: null, message, projectId: options.projectId ?? null, versions: [], findings: [], diagnosisComplete: false })
+  if (typeof storage !== 'object' || storage === null) return empty('invalid-input', 'no storage was given')
+  if (options.version !== undefined && !(Number.isSafeInteger(options.version.generation) && typeof options.version.commitId === 'string')) return empty('invalid-input', 'a version needs a generation and a commit id')
+  // Not a number, not an integer, or negative: refused (NaN would make every size comparison false, that is, no limit at all)
+  if (options.maxBytes !== undefined && !(Number.isSafeInteger(options.maxBytes) && options.maxBytes >= 0)) return empty('invalid-input', 'maxBytes must be a non-negative integer')
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BLOB_BYTES
+
+  // The cheap diagnosis first (the official commit and its bytes); the whole ancestry only when the caller asks, or when it is needed to OFFER something
+  const first = await recover(storage, { projectId: options.projectId, mode: options.verifyChain ? 'chain' : 'head', maxBlobBytes: maxBytes, signal: options.signal })
+  if (!first.ok) {
+    if (first.code === 'aborted') return empty('aborted', first.message)
+    return empty(first.code === 'unsupported-contract' ? 'unsupported-storage' : 'invalid-input', first.message)
+  }
+  let report = first.report
+
+  // ---- Which version is wanted
+  let wanted: VersionDiagnosis | undefined
+  // Written by a newer UniFC: not read and not opened, not even a version chosen by hand (its meaning may have changed)
+  if (report.head.state === 'unknown' && report.head.reason === 'future-format') return cannot(report, 'future-format', report.head.detail ?? 'the folder was written by a newer UniFC')
+  // Two projects in the folder and none asked for: not guessed
+  if (report.head.state === 'unknown' && report.head.reason === 'mixed-projects' && options.projectId === undefined) return cannot(report, 'ambiguous', report.head.detail ?? 'the folder holds several projects and none was asked for')
+  if (options.version !== undefined) {
+    wanted = report.versions.find(version => version.generation === options.version!.generation && version.commitId === options.version!.commitId)
+    if (!wanted) return cannot(report, 'version-not-found', `no valid version with generation ${options.version.generation} and that commit id exists in this project`)
+  } else {
+    if (report.head.state === 'none') return cannot(report, 'no-project', 'this folder holds no version of any project')
+    if (report.head.state === 'official') wanted = report.versions.find(version => version.commitId === report.head.commitId)
+  }
+
+  // ---- The official version cannot be taken as it is: say why, and offer a verified older one only when exactly one is certain
+  if (!wanted) {
+    if (report.mode !== 'chain') {
+      const deep = await recover(storage, { projectId: options.projectId, mode: 'chain', maxBlobBytes: maxBytes, signal: options.signal })
+      if (!deep.ok && deep.code === 'aborted') return empty('aborted', deep.message)
+      if (deep.ok) report = deep.report
+    }
+    // The cause is read from the report that the offer comes from (the folder may have changed between the two readings)
+    const { cause, problem } = causeOfHead(report)
+    const candidate = report.candidate
+    const offered = candidate && !candidate.isOfficial ? report.versions.find(version => version.commitId === candidate.commitId) : undefined
+    if (offered && !report.ambiguous) return { status: 'alternative-offered', cause, problem, offer: summary(offered, null), newerUnverifiable: candidate!.newerUnverifiable, ...common(report) }
+    return cannot(report, cause, report.head.detail ?? `HEAD cannot be taken as the official version (${report.head.reason ?? 'unknown'}) and no single verified version can be offered`, problem)
+  }
+
+  // ---- Read the bytes of the chosen version and verify them against the commit, now
+  if (wanted.ifc.size > maxBytes) return cannot(report, 'blob-too-large', `the version holds ${wanted.ifc.size} bytes, over the limit of ${maxBytes}`)
+  if (options.signal?.aborted) return empty('aborted', 'the operation was aborted')
+  const read = await blobReader(storage, maxBytes).get(wanted.ifc)
+  // Aborted while reading: whatever was read is not handed over
+  if (options.signal?.aborted) return empty('aborted', 'the operation was aborted')
+  if (!read.ok) {
+    const cause: OpenCause = read.code === 'not-found' ? 'blob-missing' : read.code === 'corrupt' ? 'blob-corrupt' : read.code === 'too-large' ? 'blob-too-large' : 'unreadable'
+    return cannot(report, cause, `the bytes of generation ${wanted.generation} could not be verified (${read.code})`, read.code)
+  }
+  // The blob store already compared length and hash; this comparison is the one the result promises, made on the exact bytes handed over
+  const digest = await sha256(read.bytes)
+  if (digest !== wanted.ifc.hash || read.bytes.length !== wanted.ifc.size) return cannot(report, 'blob-corrupt', `the bytes of generation ${wanted.generation} do not match the commit`, 'hash-mismatch')
+
+  const official = report.head.state === 'official' ? report.head.commitId : null
+  const version = summary(wanted, official, 'ok')
+  return {
+    status: 'opened',
+    version,
+    bytes: read.bytes,
+    sha256: digest,
+    chain: chainOf(wanted, report.complete),
+    isOfficial: version.isOfficial,
+    ...common(report),
+    // The entry of the opened version in the list says what was checked about it
+    versions: listing(report).map(entry => (entry.commitId === version.commitId ? version : entry)),
+  }
+}
