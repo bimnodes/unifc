@@ -4,7 +4,7 @@ import { label, replacePset, type PsetProperty } from './ifcProjectPset.ts'
 import { writeSetupText } from './ifcSetup.ts'
 import { writeUnitsText } from './ifcUnits.ts'
 import { writeViewsText } from './ifcViews.ts'
-import { legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
+import { blindGuids, legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
 import { UNIT_KINDS, UNIT_PROPERTY, UNITS_PSET, addUnitEntities, type ProjectUnits } from './units.ts'
 import { STANDARD_VIEW_DEFAULTS } from './viewSettings.ts'
 // @ts-expect-error the generator is a plain script with no types
@@ -85,5 +85,5 @@ test('O1 · un archivo irregular (conjunto compartido) usa la cadena antigua y d
 
   const now = countReplaces(() => replacePset(shared, UNITS_PSET, unitProps(U2), guid()))
   assert.ok(now.calls > 0, 'debería haber recurrido a la cadena antigua')
-  assert.equal(now.result, legacyReplacePset(shared, UNITS_PSET, unitProps(U2), guid()))
+  assert.equal(blindGuids(now.result), blindGuids(legacyReplacePset(shared, UNITS_PSET, unitProps(U2), guid())))
 })

@@ -7,7 +7,7 @@ import { label, bool, real, replacePset, type PsetProperty } from './ifcProjectP
 import { decodeBytes, writeSetupText, type SetupValues } from './ifcSetup.ts'
 import { writeUnitsText } from './ifcUnits.ts'
 import { writeViewsText } from './ifcViews.ts'
-import { legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
+import { blindGuids, legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
 import { DEFAULT_UNITS, UNIT_KINDS, UNIT_PROPERTY, UNITS_PSET, addUnitEntities, type ProjectUnits } from './units.ts'
 import { STANDARD_VIEW_DEFAULTS, type ViewConfig } from './viewSettings.ts'
 // @ts-expect-error the generator is a plain script with no types
@@ -58,6 +58,9 @@ function viewsProperties(config: ViewConfig): PsetProperty[] {
 }
 
 function apply(text: string, op: Op, impl: Impl, guid: () => string): string {
+  return blindGuids(applyRaw(text, op, impl, guid))
+}
+function applyRaw(text: string, op: Op, impl: Impl, guid: () => string): string {
   if (impl === 'current') {
     if (op.kind === 'setup') return writeSetupText(text, op.values, guid)
     if (op.kind === 'units') return writeUnitsText(text, op.units, guid)

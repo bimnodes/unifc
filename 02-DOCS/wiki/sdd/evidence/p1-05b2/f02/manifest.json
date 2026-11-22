@@ -1,0 +1,23 @@
+{
+  "note": "Referencia POSTERIOR a P1-05b′ del escenario estándar de save-bytes.mjs. Sustituye a la de p1-05b para B-2 y B-3: desde P1-05b′ los conjuntos del panel, de unidades y de vistas, y sus relaciones, conservan su GlobalId al reescribirse, así que los guardados posteriores al primero cambian por diseño. Los primeros guardados (A y B-1) son idénticos a la referencia de p1-05b. 3 ejecuciones idénticas contra vite preview de producción.",
+  "seed": 20261119,
+  "lang": "en",
+  "files": {
+    "A-download.ifc": {
+      "sha256": "f8343af40892554690a83b3f2184426791d2c42fd14771c024946a28c4c327e2",
+      "size": 23470
+    },
+    "B-1-first-save.ifc": {
+      "sha256": "f8343af40892554690a83b3f2184426791d2c42fd14771c024946a28c4c327e2",
+      "size": 23470
+    },
+    "B-2-overwrite.ifc": {
+      "sha256": "19bb995f85e5acf5e59e16022b0a39197e264ce62f269904800208925926ca0d",
+      "size": 23632
+    },
+    "B-3-save-as-renamed.ifc": {
+      "sha256": "4f4929ea3f4fb23cd3adc46c35b58079820ca3d9bbf2900771698df0c76cab27",
+      "size": 23539
+    }
+  }
+}

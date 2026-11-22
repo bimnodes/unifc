@@ -3,6 +3,7 @@
 // unit entity written together with it. Writing replaces every earlier set of the same name, and the unit entities
 // that belonged to it, so nothing is left over.
 
+import { guidsOfOldSet, reuseGuids } from './psetIdentity.ts'
 import { findEntity, splitArgs } from './stepText.ts'
 import { Cuts, Irregular, decodeStepString, encodeStepString } from './ifcSetup.ts'
 
@@ -153,7 +154,9 @@ function removeOld(source: string, psetName: string): string {
 }
 
 // Replaces the set of that name by one with these properties (none: the set is only removed)
-export function replacePset(source: string, psetName: string, properties: PsetProperty[], newGuid: () => string): string {
+export function replacePset(source: string, psetName: string, properties: PsetProperty[], fresh: () => string): string {
+  const previous = psetsNamed(source, psetName).pop()
+  const newGuid = previous ? reuseGuids(guidsOfOldSet(source, previous.statement, previous.id), fresh) : fresh
   const text = removeOld(source, psetName)
   if (properties.length === 0) return text
 

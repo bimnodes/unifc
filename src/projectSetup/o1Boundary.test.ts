@@ -4,7 +4,7 @@ import { label, real, type PsetProperty } from './ifcProjectPset.ts'
 import { writeSetupText } from './ifcSetup.ts'
 import { writeUnitsText } from './ifcUnits.ts'
 import { writeViewsText } from './ifcViews.ts'
-import { legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
+import { blindGuids, legacyReplacePset, legacyWriteSetupText } from './ifcWritersLegacyFixture.ts'
 import { DEFAULT_UNITS, UNIT_KINDS, UNIT_PROPERTY, UNITS_PSET, addUnitEntities, type ProjectUnits } from './units.ts'
 import { STANDARD_VIEW_DEFAULTS, type ViewConfig } from './viewSettings.ts'
 
@@ -49,7 +49,7 @@ const run = (impl: 'current' | 'legacy', family: Family, text: string): string =
 const outcome = (impl: 'current' | 'legacy', family: Family, text: string): string => {
   try {
     const once = run(impl, family, text)
-    return `${once}\u0000${run(impl, family, once)}` // a second save on the result too
+    return blindGuids(`${once}0000${run(impl, family, once)}`) // a second save on the result too
   } catch (error) {
     return `ERR:${(error as Error).message}`
   }
@@ -216,7 +216,7 @@ test('O1 frontera · MÍNIMO unidades: «#104 » + propiedad que se corta + «=I
 =IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
 #110=IFCPROPERTYSET('G',$,'Pset_UniFC_ProjectUnits',$,(#107));
 `)
-  assert.equal(run('current', 'units', text), run('legacy', 'units', text))
+  assert.equal(blindGuids(run('current', 'units', text)), blindGuids(run('legacy', 'units', text)))
 })
 
 test('O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCRELDEFINESBYPROPERTIES(…)» (la cadena antigua une la relación y la borra)', () => {
@@ -225,7 +225,7 @@ test('O1 frontera · MÍNIMO panel: «#211 » + propiedad que se corta + «=IFCR
 #211 #201=IFCPROPERTYSINGLEVALUE('projectNumber',$,IFCTEXT('y'),$);
 =IFCRELDEFINESBYPROPERTIES('H',$,$,$,(#1),#210);
 `)
-  assert.equal(run('current', 'setup', text), run('legacy', 'setup', text))
+  assert.equal(blindGuids(run('current', 'setup', text)), blindGuids(run('legacy', 'setup', text)))
 })
 
 test('O1 frontera · casos a mano: sentencia del conjunto partida por un intervalo que se corta, aguja `,#id);` y relación recortada', () => {
@@ -260,7 +260,7 @@ test('O1 integridad · la eliminación de una unidad compartida con el proyecto 
 
   const before = legacyReplacePset(shared, UNITS_PSET, unitProps(DEFAULT_UNITS), counter())
   const now = writeUnitsText(shared, DEFAULT_UNITS, counter())
-  assert.equal(now, before)
+  assert.equal(blindGuids(now), blindGuids(before))
   assert.deepEqual([...defined(shared)].filter(id => !defined(now).has(id)), [...defined(shared)].filter(id => !defined(before).has(id)))
   assert.ok(!defined(now).has('5'), 'the project unit entity #5 is deleted (pre-existing behaviour)')
   assert.deepEqual(dangling(now), dangling(before))
