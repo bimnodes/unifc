@@ -48,6 +48,7 @@ export function inventoryResources(ifc: Uint8Array): { resources: ResourceRef[];
 export type ResourceRead = { status: 'ok'; bytes: Uint8Array } | { status: 'missing'; reason: MissingReason }
 export interface ResourceSource {
   // `maxBytes`: the most the package can take of this file; a source that can tell it is bigger answers `too-large` without loading it
-  read: (request: ResourceRef, limits: { maxBytes: number }) => Promise<ResourceRead>
+  // `context.inventory`: every reference of the IFC of HEAD, so a source can tell that a name is shared by several of them
+  read: (request: ResourceRef, limits: { maxBytes: number }, context: { inventory: readonly ResourceRef[] }) => Promise<ResourceRead>
 }
 

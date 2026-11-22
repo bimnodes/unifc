@@ -18,7 +18,8 @@ import { openVerified } from './openVerified.ts'
 import { MANIFEST_ENTRY, resourceEntryName, type PackageResource } from './packageFormat.ts'
 import { readOnly } from './readOnly.ts'
 import { recover } from './recover.ts'
-import { describeProject, inventoryResources, matchRelink, type ResourceRead, type ResourceRef, type ResourceSource } from './resources.ts'
+import { judgeRelink } from '../experimental/relink.ts'
+import { describeProject, inventoryResources, type ResourceRead, type ResourceRef, type ResourceSource } from './resources.ts'
 import { sha256 } from './sha256.ts'
 import { SimFs } from './simFs.ts'
 import { createVersionStore } from './versionStore.ts'
@@ -287,11 +288,15 @@ test('R5 · revinculación: qué falta, cómo se acepta un archivo y qué pide c
   const pending = describeProject(verified.package).pending
   assert.equal(pending.length, 5)
   const plan = pending.find(resource => resource.name === NAME_PLAN_OG)!
-  assert.deepEqual(matchRelink(plan, { name: NAME_PLAN_OG, bytes: bytes('%PDF') }), { status: 'accepted', reasons: [] })
-  assert.deepEqual(matchRelink(plan, { name: 'grundriss.pdf', bytes: bytes('%PDF') }), { status: 'needs-confirmation', reasons: ['different-name'] })
-  assert.deepEqual(matchRelink(plan, { name: 'otro.pdf', bytes: new Uint8Array(0) }), { status: 'needs-confirmation', reasons: ['different-name', 'empty-file'] })
+  // A name that matches proves nothing about the content: a pending resource has no reference hash, so the verdict is «unverifiable», never «verified»
+  const sameName = await judgeRelink(plan, { name: NAME_PLAN_OG, bytes: bytes('%PDF') })
+  assert.deepEqual([sameName.status, sameName.reasons, sameName.expectedSha256], ['unverifiable', ['no-reference-hash'], null])
+  assert.deepEqual((await judgeRelink(plan, { name: 'grundriss.pdf', bytes: bytes('%PDF') })).reasons, ['no-reference-hash', 'different-name'])
+  assert.ok((await judgeRelink(plan, { name: 'otro.pdf', bytes: new Uint8Array(0) })).reasons.includes('empty-file'))
+  // An included resource has a reliable hash: the same bytes verify, other bytes do not
   const included = (verified.package.resources ?? []).find(item => item.resource.status === 'included')!.resource
-  assert.deepEqual(matchRelink(included, { name: included.name, bytes: bytes('x') }).reasons, ['not-pending'])
+  assert.equal((await judgeRelink(included, { name: 'any-name.pdf', bytes: bytes('x') })).status, 'verified')
+  assert.equal((await judgeRelink(included, { name: included.name, bytes: bytes('y') })).status, 'mismatch')
   // The placement of a pending plan is kept: the person gives only the file
   assert.deepEqual(plan.placement, { page: null, scale: 0.002, offset: { x: 0, y: 4 } })
   const restoredFiles = await recreatableFiles(verified.package)
