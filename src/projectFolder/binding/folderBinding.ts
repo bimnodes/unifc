@@ -27,16 +27,18 @@ import { validProjectId } from '../storage/commitFormat.ts'
 import type { StorageAdapter } from '../storage/contract.ts'
 import { createFsaAdapter } from '../storage/fsaAdapter.ts'
 import { bestLocks, type LockProvider } from '../storage/locks.ts'
-import { readOnly } from '../storage/readOnly.ts'
+import { readOnly, type ReadOnlyStorage } from '../storage/readOnly.ts'
 import { recover, type RecoverMode, type RecoverReport } from '../storage/recover.ts'
 import { createVersionStore } from '../storage/versionStore.ts'
+import { importPackageBytes } from '../storage/importPackage.ts'
+import { policyOf } from '../experimental/partialPolicy.ts'
 import { adoptBinding, decideBinding, sameEntry, type BindingDecision } from './bindingPolicy.ts'
 import type { BindingRecord, BindingStore } from './bindingStore.ts'
 import { newIdentity } from './identity.ts'
 import { MANIFEST_MAX_BYTES, checkManifest, classifyManifest, encodeManifestV2, type ManifestKind } from './manifest.ts'
 import { MANIFEST_PATH, migrate, planMigration, scanManifestBackups, type MigrationPlan, type MigrationRefusal } from './migration.ts'
 
-export type Operation = 'open' | 'choose' | 'reconnect' | 'adopt' | 'plan-migration' | 'migrate' | 'verify' | 'save'
+export type Operation = 'open' | 'choose' | 'reconnect' | 'adopt' | 'plan-migration' | 'migrate' | 'verify' | 'save' | 'import'
 
 export type Phase =
   // nothing is bound for this project
@@ -144,6 +146,13 @@ export interface FolderBinding {
   confirmAdvance: (projectId: string, options: { confirmed: boolean }) => Promise<OpResult>
   diagnose: (projectId: string, options?: { mode?: RecoverMode }) => Promise<{ ok: boolean; status: string; report: RecoverReport | null }>
   save: (projectId: string, bytes: Uint8Array) => Promise<OpResult>
+  // P1-06c.2: a READ-ONLY view of the storage of the folder this project is bound to, only while the folder is verified (`connected` or `advanced-by-other`): what exporting a
+  // package and listing or opening versions read from. null in any other phase.
+  storageFor: (projectId: string) => ReadOnlyStorage | null
+  // P1-06c.2: puts a package of THIS project into the EMPTY folder this project was just bound to (`connected` with no version yet). Verified and applied in one call
+  // (`importPackageBytes`), under the same locks and binding checks as a save; a recovery-partial package is refused before anything is written. The registry is NOT told that
+  // this browser has seen the imported history: the folder then reads as `advanced-by-other` (`unseen`) and the first save needs the person's explicit confirmation.
+  importPackage: (projectId: string, bytes: Uint8Array) => Promise<OpResult>
   // For the harness and the tests: what the controller holds
   inspect: (projectId: string) => { record: BindingRecord | null; plan: MigrationPlan | null; decision: BindingDecision | null; confirmation: AdvanceNotice | null }
 }
@@ -1001,7 +1010,141 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
     }
   }
 
+  // ---- P1-06c.2: reading the folder for a package, and putting a package into an empty folder -----------------------------------------------------
+
+  function storageFor(projectId: string): ReadOnlyStorage | null {
+    const entry = entries.get(projectId)
+    if (!entry || !entry.dir || !entry.record) return null
+    const phase = entry.state.phase
+    return phase === 'connected' || phase === 'advanced-by-other' ? readOnly(createAdapter(entry.dir)) : null
+  }
+
+  async function importPackage(projectId: string, bytes: Uint8Array): Promise<OpResult> {
+    if (busy.has(projectId)) return no('busy')
+    const entry = entryOf(projectId)
+    const record = entry.record
+    const dir = entry.dir
+    const phase = entry.state.phase
+    // Only a folder this project is bound to and that was verified, and only while it is EMPTY: histories are never merged or written over. The one other state accepted is the
+    // trace of an EARLIER, interrupted import: commits but no valid HEAD (`blocked` with exactly that blocker); the engine finishes it only if every commit in the folder belongs
+    // to the package being imported, and refuses anything else with the folder untouched.
+    const interrupted = phase === 'blocked' && entry.state.blockers.length === 1 && entry.state.blockers[0] === 'head-no-valid-head'
+    if (!record || !dir || (phase !== 'connected' && !interrupted)) return no('not-ready', { code: phase, message: `nothing is imported while the folder is "${phase}"` })
+    if (entry.state.head !== null) return no('not-empty', { code: 'has-versions', message: 'the folder already holds versions: a package is only imported into an empty folder' })
+    // A binding that has already seen versions of this folder remembers them: after an import the folder could read as «nothing new» and be saved to without the explicit
+    // confirmation. The destination of an import is a folder bound just now (nothing seen yet), or the one an earlier import of its own left unfinished.
+    if (record.lastSeen !== null) return no('not-ready', { code: 'binding-has-history', message: 'this folder was already used by this browser: import into a new, empty folder' })
+    if (!(bytes instanceof Uint8Array)) return no('invalid-input', { message: 'the package must be bytes' })
+    const token = begin(projectId, 'import')
+    if (!token) return no('busy')
+    try {
+      show(token, entry, { phase: 'working', operation: 'import', folderName: record.folderName, instanceId: record.instanceId })
+
+      // 1. The permission, queried again: refused here means nothing began
+      const permission = await queryWrite(dir)
+      if (!alive(token)) return settle(token, no('stale'))
+      if (permission !== 'granted') {
+        show(token, entry, { phase: permissionPhase(permission), reason: permission, folderName: record.folderName, instanceId: record.instanceId })
+        return settle(token, no(permission === 'denied' ? 'denied' : 'needs-permission', { code: permission, message: 'the permission was refused before anything was written' }))
+      }
+
+      // 2. The folder verified again, now, chain and all: still bound, still connected, still with no version
+      const clientId = await clientIdOf()
+      if (clientId === null) {
+        show(token, entry, { phase: 'failed', reason: 'no-client-id' })
+        return settle(token, no('failed', { code: 'no-client-id' }))
+      }
+      const verified = await verify(token, entry, dir, record, clientId, false)
+      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed during verification: nothing was written' }))
+      const verifiedRecord = entry.record ?? record
+      if (verifiedRecord.lastSeen !== null) {
+        show(token, entry, verified.state)
+        return settle(token, no('not-ready', { code: 'binding-has-history', message: 'this folder was already used by this browser: import into a new, empty folder' }))
+      }
+      const stillInterrupted = verified.state.phase === 'blocked' && verified.state.blockers.length === 1 && verified.state.blockers[0] === 'head-no-valid-head'
+      if ((verified.state.phase !== 'connected' && !stillInterrupted) || verified.state.head !== null) {
+        show(token, entry, verified.state)
+        return settle(token, no(verified.state.head !== null ? 'not-empty' : 'blocked', { code: verified.state.reason, message: 'the folder is not an empty, verified, bound folder any more: nothing was written', data: { blockers: verified.state.blockers } }))
+      }
+
+      // 3. Verified and applied in ONE call, under the binding checks of a save (the head lock is taken inside the registry lock)
+      if (!alive(token)) return settle(token, no('stale', { message: 'the project changed: nothing was written' }))
+      const headKey = `unifc:${record.instanceId}:head`
+      let revoked: string | null = null
+      const guarded: LockProvider = {
+        kind: locks.kind,
+        run: <T>(key: string, work: () => Promise<T>): Promise<T> =>
+          key !== headKey
+            ? locks.run(key, work)
+            : locks.run(key, () =>
+                locks.run(bindingLockKey(projectId), async () => {
+                  const held = await bindingHolds(projectId, record.instanceId, dir)
+                  if (!held.ok) {
+                    revoked = held.code
+                    throw new BindingRevoked(held.code)
+                  }
+                  if (held.record.boundAt !== verifiedRecord.boundAt) {
+                    revoked = 'binding-replaced'
+                    throw new BindingRevoked('binding-replaced')
+                  }
+                  return work()
+                })
+              ),
+      }
+      const result = await importPackageBytes(createAdapter(dir), bytes, {
+        locks: guarded,
+        lockKey: `unifc:${record.instanceId}`,
+        blobLockKey: `unifc:${record.instanceId}:blobs`,
+        // The same ceiling a save of this folder is held to
+        blobMaxBytes: maxBytes,
+        limits: { maxEntryBytes: maxBytes },
+        signal: token.controller.signal,
+        // A package of another project, a partial recovery (read-only until a persistent mark exists) or a kind this code does not know: refused with the folder untouched
+        precheck: pack => (pack.projectId !== projectId ? 'other-project' : policyOf(pack.kind).canImportToFolder ? null : (policyOf(pack.kind).blockedReason ?? 'not-allowed')),
+      })
+
+      const again = async (): Promise<void> => {
+        if (!alive(token)) return
+        const after = await queryWrite(dir)
+        if (after !== 'granted') show(token, entry, { phase: permissionPhase(after), reason: after, folderName: record.folderName, instanceId: record.instanceId })
+        else show(token, entry, (await verify(token, entry, dir, entry.record ?? record, clientId, false)).state)
+      }
+
+      if (revoked !== null) {
+        // The binding of this folder was replaced or removed by another tab before the write: nothing was written, and it is said as it is
+        entry.confirmation = null
+        show(token, entry, { phase: 'blocked', reason: revoked, blockers: [revoked], folderName: record.folderName, instanceId: record.instanceId, message: 'the binding of this folder is no longer the one in force: nothing was imported' })
+        return settle(token, no('blocked', { code: revoked, message: 'the binding changed before the write: nothing was imported', data: { blockers: [revoked] } }))
+      }
+      if (!result.ok) {
+        if (result.phase === 'verify') {
+          // Nothing was written: the screen goes back to what is true
+          show(token, entry, verified.state)
+          return settle(token, no('invalid-package', { code: result.cause, message: result.message, data: { stage: result.stage } }))
+        }
+        if (result.phase === 'refused') {
+          show(token, entry, verified.state)
+          return settle(token, no('refused', { code: result.cause, message: result.message }))
+        }
+        // Not published, or unknown: the folder is looked at again so the screen shows what is true
+        await again()
+        return settle(token, no(result.outcome === 'unknown' ? 'unknown' : 'not-imported', { code: result.cause, message: result.message, data: { outcome: result.outcome } }))
+      }
+
+      // Imported and read back by `importPackageBytes` (HEAD, every commit and every blob). The registry is NOT told this browser has seen it: the folder reads as
+      // `advanced-by-other` (`unseen`), and no save happens until the person confirms.
+      entry.confirmation = null
+      await again()
+      const summary = { generation: result.applied.generation, commitId: result.applied.commitId, kind: result.applied.kind, completeness: result.applied.completeness, resumed: result.applied.resumed, blobs: result.applied.blobs, commits: result.applied.commits, outsideChain: result.package.outsideChain === null ? null : { count: result.package.outsideChain.versions.length, truncated: result.package.outsideChain.truncated } }
+      return settle(token, ok('imported', { data: summary }))
+    } finally {
+      end(token)
+    }
+  }
+
   return {
+    storageFor,
+    importPackage,
     getState: projectId => entries.get(projectId)?.state ?? IDLE,
     subscribe: listener => (listeners.add(listener), () => void listeners.delete(listener)),
     switchProject,

@@ -3,7 +3,7 @@ title: "P1-06c — Integración experimental de paquetes, restauración de recur
 status: in-progress
 created: 2026-11-22
 author: bimnodes
-branch: feat/p1-06c0-mark-hardening (c.0, PR #118) · feat/p1-06c1-pure-modules (c.1) · siguientes entregas en su propia rama
+branch: feat/p1-06c0-mark-hardening (c.0, PR #118) · feat/p1-06c1-pure-modules (c.1, PR #119) · feat/p1-06c2-controller (c.2) · siguientes entregas en su propia rama
 ---
 
 # P1-06c — Integración experimental
@@ -41,3 +41,21 @@ Un auditor de solo lectura **no encontró ninguna vía de sobrescritura, de pér
 5. **(Bajo-medio)** la instantánea cargaba todo el almacén → rango de claves.
 6. **(Bajo)** conexiones sin cerrar en errores; identificadores con «|»; la fuente podía mutar el inventario que recorre el bucle; modelo enlazado duplicado; archivo vacío verificado que no se podía revincular.
 **Documentado, no corregido:** el nuevo motivo `name-collision` haría que un lector de formato 2 anterior rechazara el paquete (no hay ninguno desplegado); `planRestore` confía en el `sha256` de un recurso verificado y `judgeRelink` en el recurso que recibe (ambos vienen de `verifyPackage`).
+
+## c.2 — Controlador y flujos (importación a carpeta nueva, adopción, exportación, apertura)
+**Corrección al plan v0.1 (§3.3 y D-C4):** el plan decía que el controlador no tenía operación para crear una carpeta ya gestionada y proponía una nueva (`createManagedFolder`). **Era un error mío**: `choose` ya hace exactamente eso, y con más defensas de las que yo planeaba — solo escribe un manifiesto nuevo (formato 2, identidad propia) sobre una carpeta **sin ninguna señal de uso previo** (ni HEAD, ni commits, ni blobs, ni copias del manifiesto); en cualquier otro caso no escribe nada y lo dice. Por eso **no se crea ninguna operación nueva de carpeta**: importar usa `choose` y después `importPackage`. Queda anotado aquí y en el #100.
+- `folderBinding.ts` (aditivo, misma disciplina que `save`): `storageFor(projectId)` — vista **de solo lectura** del almacén de la carpeta vinculada, solo en `connected` y `advanced-by-other`, `null` en cualquier otra fase; `importPackage(projectId, bytes)` — solo en una carpeta recién vinculada y verificada, **sin ninguna versión** (o con la huella de **su propia** importación interrumpida: `blocked` con exactamente `head-no-valid-head`, y entonces el motor solo la completa si **todos** los commits de la carpeta son del paquete); token de testigo y época, `busy` por proyecto, permiso consultado otra vez, carpeta verificada otra vez (cadena entera), cerrojo de la cabeza dentro del cerrojo del registro con comprobación del vínculo, el **mismo** techo de tamaño que un guardado, `importPackageBytes` (verifica y aplica en una llamada) con un `precheck` sobre el paquete **ya verificado** y antes de escribir (otro proyecto, o una clase que la política no deja entrar en carpeta). **No marca `lastSeen`**: la carpeta pasa a `advanced-by-other` (`unseen`) y el primer guardado exige la confirmación explícita ya existente.
+- `importPackage.ts` (aditivo): `precheck`, `blobLockKey`, `blobMaxBytes`.
+- `packagesFlow.ts`: `inspectPackageFlow` (solo lectura; es todo lo que recibe una recuperación parcial), `exportFlow` (`versions` o `project`, con la fuente del navegador), `importFlow` (la política se pregunta **aquí y otra vez en el controlador**), `restoreFlow` (plan contra lo que el almacén tiene **ahora**, solo se escribe lo seguro), `listVersionsFlow` y `openVersionFlow` (bytes verificados contra su commit).
+- Pruebas (`packagesFlow.test.ts`, 14): viaje completo A→B (identidades originales, identidad propia de la copia, `advanced-by-other`/`unseen`, guardado rechazado sin escrituras hasta confirmar, después commit con la identidad del destino y la historia intacta), rechazos con la carpeta intacta (alterado, otro proyecto, no vinculada, permiso denegado, concurrencia, ya con versiones), recuperación parcial (no llega al controlador y el controlador la rechaza también), fallo al escribir HEAD (nada oficial, carpeta `blocked` sin HEAD, repetir completa y no duplica), carpeta con commits de otro paquete (rechazada sin escribir), copias que divergen (bifurcación, bloqueo), exportación y apertura, restauración sin sobrescribir.
+
+### Verificación c.2
+`tsc` 0 · `oxlint` 17 avisos / 0 errores · `npm test` verde con los lectores independientes exigidos (incluidas las compilaciones reales de F15 y E20) · build y `check:dist` limpios · `planStore.ts`, `IFCViewer.tsx` y `projectSetup/` sin cambios.
+
+### Revisión independiente de c.2
+Un auditor de solo lectura **no encontró ningún defecto que rompa las condiciones** (cerrojo y comprobación del vínculo, `lastSeen` no marcado, parcial rechazada en dos sitios, `storageFor` congelado y sin fugas, cambio de proyecto a mitad, concurrencia, ruta de importación interrumpida, bundle de producción sin las cadenas). Reprodujo:
+1. **(Medio)** un registro que ya había visto versiones de esa carpeta podía quedar en `connected` tras una importación cuyo tip ya conocía y guardar **sin confirmación** → ahora un registro con `lastSeen` **no puede ser destino de una importación** (`binding-has-history`): el destino es una carpeta recién vinculada o la importación inacabada de sí misma.
+2. **(Bajo)** un vínculo revocado a mitad se contaba como fallo de almacenamiento → ahora `blocked` con su código (`binding-replaced`), como en `save`.
+3. **(Bajo)** la importación ignoraba el techo de tamaño del controlador → ahora usa el mismo que un guardado.
+4. **(Bajo, pruebas)** el rechazo de otro proyecto no estaba fijado por ninguna prueba, y la prueba del fallo de HEAD aceptaba varios estados → ahora son exactas.
+Documentado: `importFlow` devuelve el paquete que **él** verificó (el controlador verifica los mismos bytes otra vez); si esos bytes cambian en medio, `restoreFlow` lo detecta al volver a calcular los SHA-256.
