@@ -1,0 +1,19 @@
+PASS D00 (C00) two plans with the SAME name and different bytes on two floors: both stay in the journey, both are stored under their own Identification, the IFC declares each hash (C00 closed)
+     shown 2 plans in the journey; stored 2 records; IFC declares cfe50b3b + 6470f254
+PASS D01 (A/B + save-reopen) the IFC saved and reopened finds ITS bytes (identity and hash kept, «saved»); two copies with the same Identification and other bytes each get their own, in one browser
+     A cfe50b3b and B 6470f254 (same Identification) coexist; each IFC finds its own bytes; reopened state «ifc-saved»
+PASS D02 (legacy) an IFC without a hash and an old record by name: the old file is OFFERED, never shown on its own; confirmed, it is stored under a new key, the old record stays byte for byte and the IFC gets the hash; references sharing a name get no candidate; a reference with no Identification gets one
+     candidate offered, confirmed → new key + hash in the IFC; old record intact; shared name not offered; Identification minted for a reference that had none
+PASS D03 (backup) with older plans in the browser, a new plan stays in the SESSION (gate closed) until an external backup is written to a folder, READ BACK from it and verified; then it is stored; the backup restores into a CLEAN browser byte for byte
+     gate closed → backup read back from the folder (1 volume) → plan stored; restored 2 records into a clean browser
+PASS D04 (backup) download path: the backup counts only after the saved files are chosen again; a tampered file, a missing file and a foreign file do not count; the right ones do; then the gate is revoked when an older build changes a record
+     tampered / foreign / right files; guarantee only after re-selection; revoked by an older build adding or changing a record
+PASS D05 (quota/failure) no room (the browser says so, or a write fails with QuotaExceededError): the plan stays in the SESSION, with the reason, and nothing is stored or called «saved»
+     quota hint and a failed write: both stay in the session with the reason, nothing stored
+PASS D06 (multi-tab) two tabs storing the same revision at once: one «stored», one «exists», both verified, one record
+     results stored / exists; one record
+PASS D07 (budget) a plan over 64 MiB is used for the session and NOT stored (never hashed or read for the store); the IFC keeps its Identification and declares no hash; File.size is checked before reading
+     a 64 MiB + 1 byte plan: session only, nothing stored, no hash declared
+PASS D08 (changed file) a file that changes on disk after it was attached is not adopted: the IFC declares the hash of what was attached, the new bytes are OFFERED, nothing is stored until the person confirms, and then the new revision is stored with the previous one untouched
+     attached cfe50b3b, disk changed to 6470f254: not adopted; chosen again it is offered, and adopted only on confirmation
+9/9 passed

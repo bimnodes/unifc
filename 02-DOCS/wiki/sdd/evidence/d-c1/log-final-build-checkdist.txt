@@ -1,0 +1,6 @@
+[32m✓ built in 1.13s[39m
+
+> unifc@0.0.0 check:dist
+> node scripts/check-dist.mjs dist
+
+check-dist: dist is clean (no harness, none of 28 experimental markers)

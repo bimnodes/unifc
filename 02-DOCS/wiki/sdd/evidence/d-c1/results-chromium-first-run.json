@@ -1,0 +1,89 @@
+{
+  "url": "http://localhost:4198",
+  "lang": "en",
+  "browser": "playwright-chromium 158.0.8127.18",
+  "date": "2026-11-23T10:27:12.777Z",
+  "results": [
+    {
+      "id": "D00",
+      "covers": "C00",
+      "title": "two plans with the SAME name and different bytes on two floors: both stay in the journey, both are stored under their own Identification, the IFC declares each hash (C00 closed)",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "the panel says «stored, save the IFC»: 0 is not 2",
+      "ms": 2370
+    },
+    {
+      "id": "D01",
+      "covers": "A/B + save-reopen",
+      "title": "the IFC saved and reopened finds ITS bytes (identity and hash kept, «saved»); two copies with the same Identification and other bytes each get their own, in one browser",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "A cfe50b3b and B 6470f254 (same Identification) coexist; each IFC finds its own bytes; reopened state «ifc-saved»",
+      "ms": 6686
+    },
+    {
+      "id": "D02",
+      "covers": "legacy",
+      "title": "an IFC without a hash and an old record by name: the old file is OFFERED, never shown on its own; confirmed, it is stored under a new key, the old record stays byte for byte and the IFC gets the hash; references sharing a name get no candidate; a reference with no Identification gets one",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "confirmed and stored: the plans say [\"session:memory:\"]",
+      "ms": 32353
+    },
+    {
+      "id": "D03",
+      "covers": "backup",
+      "title": "with older plans in the browser, a new plan stays in the SESSION (gate closed) until an external backup is written to a folder, READ BACK from it and verified; then it is stored; the backup restores into a CLEAN browser byte for byte",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"backup-result\"][data-kind=\"ok\"]') to be visible\u001b[22m\n",
+      "ms": 35880
+    },
+    {
+      "id": "D04",
+      "covers": "backup",
+      "title": "download path: the backup counts only after the saved files are chosen again; a tampered file, a missing file and a foreign file do not count; the right ones do; then the gate is revoked when an older build changes a record",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"backup-result\"][data-kind=\"ok\"]') to be visible\u001b[22m\n",
+      "ms": 35023
+    },
+    {
+      "id": "D05",
+      "covers": "quota/failure",
+      "title": "no room (the browser says so, or a write fails with QuotaExceededError): the plan stays in the SESSION, with the reason, and nothing is stored or called «saved»",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "quota hint and a failed write: both stay in the session with the reason, nothing stored",
+      "ms": 8343
+    },
+    {
+      "id": "D06",
+      "covers": "multi-tab",
+      "title": "two tabs storing the same revision at once: one «stored», one «exists», both verified, one record",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "results stored / exists; one record",
+      "ms": 297
+    },
+    {
+      "id": "D07",
+      "covers": "budget",
+      "title": "a plan over 64 MiB is used for the session and NOT stored (never hashed or read for the store); the IFC keeps its Identification and declares no hash; File.size is checked before reading",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "a 64 MiB + 1 byte plan: session only, nothing stored, no hash declared",
+      "ms": 5599
+    },
+    {
+      "id": "D08",
+      "covers": "changed file",
+      "title": "a file that changes on disk after it was attached is not adopted: the IFC declares the hash of what was attached, the new bytes are OFFERED, nothing is stored until the person confirms, and then the new revision is stored with the previous one untouched",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "the changed file is only offered: the plans say [\"session:memory:\"]",
+      "ms": 36228
+    }
+  ]
+}

@@ -306,6 +306,13 @@ scenario('D03', 'backup', 'with older plans in the browser, a new plan stays in 
   ok(restored.ok && restored.outcomes.length === 2 && restored.outcomes.every(item => item.status === 'restored'), `restored into a clean browser ${JSON.stringify(restored.outcomes?.map(item => item.status))}`)
   const back = await E.plansOf(clean.page)
   same(back.map(record => [record.key, record.sha]).sort(), legacy.map(record => [record.key, record.sha]).sort(), 'the clean browser holds the same records, byte for byte')
+  // the section also restores: the same volume chosen in the same browser finds everything already there and replaces nothing
+  const volumePath = await tmpFile(written[0].split('/').pop(), Buffer.from(volume))
+  await page.getByTestId('backup-restore-input').setInputFiles(volumePath)
+  await page.locator('[data-testid="backup-result"]:has-text("Restored:")').waitFor({ timeout: 30000 })
+  const restoredText = await page.getByTestId('backup-result').innerText()
+  ok(/Restored: 0\. Already there: 2\./.test(restoredText), `restoring over the same records changes nothing (${restoredText.slice(0, 120)})`)
+  same((await E.plansOf(page)).filter(record => /\|plan\|/.test(record.key)).length, 1, 'the new plan record is still the only new one')
   noConsoleErrors(app)
   return `gate closed → backup read back from the folder (${written.length} volume) → plan stored; restored ${back.length} records into a clean browser`
 })

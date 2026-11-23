@@ -137,3 +137,23 @@ Editor (`IFCViewer.tsx`), viaje de proyecto nuevo (`journeyState.ts`), estado de
 | Clave antigua solo lectura, sin doble escritura, sin migración | **vinculante** (A1, A4, B2, B3) |
 | Respaldo y rollback | exigidos (B4) |
 | Implementación de D-C1 | **NO autorizada**: requiere ADR técnica final y autorización específica del propietario, entrega separada **antes de activar P1-07** |
+
+
+---
+
+## Adenda 3 2026-11-23 — D-C1 implementada: decisiones finales
+
+Origen: autorización del propietario ([comentario](https://github.com/bimnodes/unifc/issues/100#issuecomment-7097093020)) con el dictamen del arquitecto ([comentario](https://github.com/bimnodes/unifc/issues/100#issuecomment-7096848006)). Sustituye a las **[DECIDIR]** de la adenda 2. Ficha de la entrega y evidencias: `ftd/d-c1-identidad-de-planos.md` y `evidence/d-c1/`.
+
+| Decisión abierta | Resolución implementada |
+|---|---|
+| Identidad sin carpeta vinculada | `projectId\|plan\|Identification\|sha256`, **sin `scopeId`**: el IFC declara la huella de los bytes que espera cada referencia (`sha256=<64 hex>` tras la colocación en la descripción de `IFCDOCUMENTREFERENCE`), así que copias distintas no se pisan ni necesitan espacio de nombres. La `Identification` se acuña al adjuntar el plano en el viaje y no se regenera. |
+| Un plano que cambia entre versiones | Cada revisión es otro registro inmutable; cada IFC (cada versión) apunta a la suya por huella. No hay puntero «actual» mutable. Cambiar el archivo de una referencia es una acción explícita que conserva la `Identification`, guarda los bytes primero y solo después edita el IFC (que se escribe en el siguiente guardado). |
+| Copias A/B con el mismo `projectId` e `instanceId` | Misma `Identification`, otra huella ⇒ dos registros; cada IFC encuentra los suyos. Solo son equivalentes las copias byte-idénticas. Sin huella válida nada se asocia por nombre ni por `Identification` sola: se ofrece y la persona confirma. |
+| Respaldo previo | Externo, multivolumen (ZIP «STORED» del perfil actual, partes ≤32 MiB, volumen ≤120 MiB, manifiesto canónico en cada volumen), releído desde el almacenamiento externo (carpeta con handle) o reseleccionado tras la descarga; restauración probada en un navegador limpio. Cobertura: **solo los registros antiguos de planos**; los modelos vinculados quedan fuera y se dice. Un registro antiguo sin bytes legibles bloquea la puerta hasta que la persona aporta su original (el almacén no se toca). |
+| Puerta | Nota auxiliar en `localStorage` (no es el respaldo ni un cerrojo): digest profundo (clave, nombre, tipo, asa, tamaño y huella) al crear/verificar, al iniciar la sesión y al reactivar la página; comprobación barata de claves antes de operar. Se revoca si cambia el conjunto protegido. **Ventana de carrera documentada**: un build sin D-C1 puede escribir claves antiguas en cualquier momento; el siguiente control lo detecta, pero no se promete atomicidad entre respaldo, nota, IndexedDB e IFC. |
+| Presupuesto | 64 MiB por plano para la **persistencia** en escritorio (no para visualizar ni el límite del ZIP). Por encima, o sin cuota/permiso: modo sesión, con el motivo, sin afirmar persistencia. Medido (ver ficha); provisional. |
+| «Guardado» | Solo con bytes verificados + la huella que la referencia declara + un IFC conocido en disco (el abierto, o una escritura que el navegador confirmó; una descarga no cuenta). |
+
+### Lo que NO cambia
+`unifc-plans` sigue en versión 1; las claves antiguas y las de modelos vinculados no se escriben, cambian ni borran desde el código nuevo (la única escritura de claves antiguas es una **restauración** explícita de un respaldo, siempre con `add`); los datos ya pisados antes de D-C1 no se pueden reconstruir.

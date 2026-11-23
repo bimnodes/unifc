@@ -1,0 +1,11 @@
+PASS D00 (C00) two plans with the SAME name and different bytes on two floors: both stay in the journey, both are stored under their own Identification, the IFC declares each hash (C00 closed)
+     shown 2 plans in the journey; stored 2 records; IFC declares cfe50b3b + 6470f254
+FAIL D02 (legacy) an IFC without a hash and an old record by name: the old file is OFFERED, never shown on its own; confirmed, it is stored under a new key, the old record stays byte for byte and the IFC gets the hash; references sharing a name get no candidate; a reference with no Identification gets one
+     backup: no «ok» result
+FAIL D03 (backup) with older plans in the browser, a new plan stays in the SESSION (gate closed) until an external backup is written to a folder, READ BACK from it and verified; then it is stored; the backup restores into a CLEAN browser byte for byte
+     backup: no «ok» result
+FAIL D04 (backup) download path: the backup counts only after the saved files are chosen again; a tampered file, a missing file and a foreign file do not count; the right ones do; then the gate is revoked when an older build changes a record
+     backup: The backup failed and does not count: unifc-plans-backup-00000000-1of1.zip: too short to be a ZIP file
+FAIL D08 (changed file) a file that changes on disk after it was attached is not adopted: the IFC declares the hash of what was attached, the new bytes are OFFERED, nothing is stored until the person confirms, and then the new revision is stored with the previous one untouched
+     a file that changed on the disk is not readable (session:memory: / null)
+1/5 passed

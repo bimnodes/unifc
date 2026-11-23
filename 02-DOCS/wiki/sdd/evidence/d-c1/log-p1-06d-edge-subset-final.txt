@@ -1,0 +1,19 @@
+PASS V02 (V-02) project package: the plan travels inside (SHA-256), is restored into a browser store that lacks it, and nothing existing is overwritten
+     plan exported, store emptied, restored byte-identical
+PASS V03 (V-03 C-05) project package with a file the source no longer has: «with missing resources», never «complete»; relink without a hash is «cannot be verified», needs the person confirmation, empty file refused, folder untouched
+     with-missing-resources; unverifiable relink needs confirmation; empty refused; folder untouched
+PASS C00 (C-01 D-C1) D-C1 (a DEFECT before the fix): attaching a second plan with the same file name to another floor must keep the first on its floor; FINDING if the defect is reproduced
+     after attaching a plan named Grundriss.pdf to floor 1 and another one (different bytes, same name) to floor 2, the levels step lists the name 2 time(s) and shows 2 plan(s): both plans are kept (D-C1 closed in the journey). (The plan store holds 0 record(s) at this step: plans are written to it when the project is created, so the store is not what this scenario shows.)
+PASS C01 (C-01 C-02 D-C1) two floors, one file name, different bytes (project opened from an IFC): D-C1 — a package holding both restores BOTH, each under ITS reference (no name collision, no choice to make), never overwriting; a repeated import writes nothing
+     both missing in the browser export; with both in the package: both restored, each under its own reference; nothing overwritten
+PASS C04 (C-04 D-C1) two copies of one project with different bytes for the same file, same browser: D-C1 — restoring A then B keeps BOTH (same Identification, other hash): neither overwrites the other
+     A and B stored under one Identification with two hashes: no contamination, nothing lost
+PASS F03 (F-03 F-04) import cut by a revoked permission in the middle: no HEAD is published (never a complete project), and importing the same package again completes it with the original commits
+     cut after 2 of 3 commit dir(s); card "denied" then settled at "blocked"; resume through the interface: completed; HEAD slots after the cut: none
+PASS F04 (F-04) tab closed while the HEAD is being written: the new session finds a folder without HEAD (not a complete project) and the same package completes it
+     new session first saw card "blocked", settled at "blocked"; HEAD slots before the resume: unifc/HEAD.a.json:0B (a 0 B slot is no publication); resume through the interface: completed
+PASS R01 (TD-02) interrupted import (permission cut in the middle): the SAME package resumes it THROUGH THE INTERFACE; HEAD last, original commits, unseen until confirmed (no save before the confirmation)
+     resumed from the interface: 3 commit dirs, HEAD present, phase advanced-by-other, saveVersion not offered until confirmAdvance
+PASS R05 (TD-02) tab closed during the import: the new session offers the resume; it completes with the same package; the permission is the browser's, not skipped
+     new session first saw "blocked"; resumed through the interface; HEAD present; no save before confirmation
+9/9 passed
