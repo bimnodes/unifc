@@ -7,6 +7,8 @@ export interface FakeIdbFaults {
   blockOpen?: boolean
   // 'get' | 'put' | 'add' | 'delete' | 'getAll' | 'getAllKeys': that operation fails
   failOp?: string
+  // `add` fails like a full disk: QuotaExceededError (D-C1)
+  quotaOnAdd?: boolean
 }
 
 class FakeRequest<T> {
@@ -85,6 +87,7 @@ class FakeTransaction {
       add: (value: unknown, key?: string) =>
         schedule('add', () => {
           const k = store.keyPath ? String((value as Record<string, unknown>)[store.keyPath]) : String(key)
+          if (this.faults.quotaOnAdd) throw new DOMException('no space left', 'QuotaExceededError')
           if (store.rows.has(k)) throw new DOMException('the key already exists', 'ConstraintError')
           store.rows.set(k, copy(value))
           return k
