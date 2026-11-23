@@ -1,0 +1,89 @@
+{
+  "url": "http://localhost:4198",
+  "lang": "en",
+  "browser": "msedge 157.0.4341.60",
+  "date": "2026-11-23T10:59:47.753Z",
+  "results": [
+    {
+      "id": "D00",
+      "covers": "C00",
+      "title": "two plans with the SAME name and different bytes on two floors: both stay in the journey, both are stored under their own Identification, the IFC declares each hash (C00 closed)",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "shown 2 plans in the journey; stored 2 records; IFC declares cfe50b3b + 6470f254",
+      "ms": 3145
+    },
+    {
+      "id": "D01",
+      "covers": "A/B + save-reopen",
+      "title": "the IFC saved and reopened finds ITS bytes (identity and hash kept, «saved»); two copies with the same Identification and other bytes each get their own, in one browser",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "A cfe50b3b and B 6470f254 (same Identification) coexist; each IFC finds its own bytes; reopened state «ifc-saved»",
+      "ms": 6471
+    },
+    {
+      "id": "D02",
+      "covers": "legacy",
+      "title": "an IFC without a hash and an old record by name: the old file is OFFERED, never shown on its own; confirmed, it is stored under a new key, the old record stays byte for byte and the IFC gets the hash; references sharing a name get no candidate; a reference with no Identification gets one",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "candidate offered, confirmed → new key + hash in the IFC; old record intact; shared name not offered; Identification minted for a reference that had none",
+      "ms": 6305
+    },
+    {
+      "id": "D03",
+      "covers": "backup",
+      "title": "with older plans in the browser, a new plan stays in the SESSION (gate closed) until an external backup is written to a folder, READ BACK from it and verified; then it is stored; the backup restores into a CLEAN browser byte for byte",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "gate closed → backup read back from the folder (1 volume) → plan stored; restored 2 records into a clean browser",
+      "ms": 2607
+    },
+    {
+      "id": "D04",
+      "covers": "backup",
+      "title": "download path: the backup counts only after the saved files are chosen again; a tampered file, a missing file and a foreign file do not count; the right ones do; then the gate is revoked when an older build changes a record",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "tampered / foreign / right files; guarantee only after re-selection; revoked by an older build adding or changing a record",
+      "ms": 3612
+    },
+    {
+      "id": "D05",
+      "covers": "quota/failure",
+      "title": "no room (the browser says so, or a write fails with QuotaExceededError): the plan stays in the SESSION, with the reason, and nothing is stored or called «saved»",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "quota hint and a failed write: both stay in the session with the reason, nothing stored",
+      "ms": 5002
+    },
+    {
+      "id": "D06",
+      "covers": "multi-tab",
+      "title": "two tabs storing the same revision at once: one «stored», one «exists», both verified, one record",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "results stored / exists; one record",
+      "ms": 408
+    },
+    {
+      "id": "D07",
+      "covers": "budget",
+      "title": "a plan over 64 MiB is used for the session and NOT stored (never hashed or read for the store); the IFC keeps its Identification and declares no hash; File.size is checked before reading",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "a 64 MiB + 1 byte plan: session only, nothing stored, no hash declared",
+      "ms": 2519
+    },
+    {
+      "id": "D08",
+      "covers": "changed file",
+      "title": "a file that changes on disk after it was attached is not adopted: the IFC declares the hash of what was attached, the new bytes are OFFERED, nothing is stored until the person confirms, and then the new revision is stored with the previous one untouched",
+      "lang": "en",
+      "status": "PASS",
+      "detail": "attached cfe50b3b, disk changed to 6470f254: not adopted; chosen again it is offered, and adopted only on confirmation",
+      "ms": 4754
+    }
+  ]
+}

@@ -1,0 +1,330 @@
+{
+  "url": "http://localhost:4198",
+  "date": "2026-11-23T11:01:35.682Z",
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) i7-14700",
+    "threads": 28,
+    "totalRamGiB": 32,
+    "node": "v24.18.0"
+  },
+  "repeat": 3,
+  "results": [
+    {
+      "case": "plan:8",
+      "sizeMiB": 8,
+      "crashed": false,
+      "baselineOs": {
+        "processes": 4,
+        "peakWorkingSetMiB": 102.8,
+        "sumWorkingSetMiB": 251.7
+      },
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 130.1,
+        "sumWorkingSetMiB": 249.4
+      },
+      "ms": 75,
+      "heapBeforeMiB": 7.5,
+      "heapExtraMiB": 16.1,
+      "result": {
+        "status": "stored",
+        "snapshotMs": 16,
+        "storeMs": 32
+      },
+      "error": null,
+      "recall": {
+        "ms": 59,
+        "heapExtraMiB": 8,
+        "result": {
+          "status": "verified"
+        }
+      },
+      "osAfterPersist": {
+        "processes": 4,
+        "peakWorkingSetMiB": 130.1,
+        "sumWorkingSetMiB": 248.6
+      },
+      "extraOverSizeFactor": 2.01,
+      "run": 1,
+      "wallMs": 1322
+    },
+    {
+      "case": "plan:32",
+      "sizeMiB": 32,
+      "crashed": false,
+      "baselineOs": {
+        "processes": 4,
+        "peakWorkingSetMiB": 101.2,
+        "sumWorkingSetMiB": 249.7
+      },
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 259,
+        "sumWorkingSetMiB": 345.9
+      },
+      "ms": 172,
+      "heapBeforeMiB": 7.5,
+      "heapExtraMiB": 96.1,
+      "result": {
+        "status": "stored",
+        "snapshotMs": 37,
+        "storeMs": 102
+      },
+      "error": null,
+      "recall": {
+        "ms": 117,
+        "heapExtraMiB": 64,
+        "result": {
+          "status": "verified"
+        }
+      },
+      "osAfterPersist": {
+        "processes": 4,
+        "peakWorkingSetMiB": 259,
+        "sumWorkingSetMiB": 345.6
+      },
+      "extraOverSizeFactor": 3,
+      "run": 1,
+      "wallMs": 1252
+    },
+    {
+      "case": "plan:64",
+      "sizeMiB": 64,
+      "crashed": false,
+      "baselineOs": {
+        "processes": 4,
+        "peakWorkingSetMiB": 101.4,
+        "sumWorkingSetMiB": 250.6
+      },
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 418.6,
+        "sumWorkingSetMiB": 441.7
+      },
+      "ms": 293,
+      "heapBeforeMiB": 7.5,
+      "heapExtraMiB": 192.1,
+      "result": {
+        "status": "stored",
+        "snapshotMs": 75,
+        "storeMs": 192
+      },
+      "error": null,
+      "recall": {
+        "ms": 215,
+        "heapExtraMiB": 128,
+        "result": {
+          "status": "verified"
+        }
+      },
+      "osAfterPersist": {
+        "processes": 4,
+        "peakWorkingSetMiB": 418.6,
+        "sumWorkingSetMiB": 441.4
+      },
+      "extraOverSizeFactor": 3,
+      "run": 1,
+      "wallMs": 1560
+    },
+    {
+      "case": "plan:64",
+      "sizeMiB": 64,
+      "crashed": false,
+      "baselineOs": {
+        "processes": 4,
+        "peakWorkingSetMiB": 104.1,
+        "sumWorkingSetMiB": 252.9
+      },
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 421.1,
+        "sumWorkingSetMiB": 443.8
+      },
+      "ms": 294,
+      "heapBeforeMiB": 7.5,
+      "heapExtraMiB": 192.1,
+      "result": {
+        "status": "stored",
+        "snapshotMs": 73,
+        "storeMs": 191
+      },
+      "error": null,
+      "recall": {
+        "ms": 216,
+        "heapExtraMiB": 128,
+        "result": {
+          "status": "verified"
+        }
+      },
+      "osAfterPersist": {
+        "processes": 4,
+        "peakWorkingSetMiB": 421.1,
+        "sumWorkingSetMiB": 443.4
+      },
+      "extraOverSizeFactor": 3,
+      "run": 2,
+      "wallMs": 1556
+    },
+    {
+      "case": "plan:64",
+      "sizeMiB": 64,
+      "crashed": false,
+      "baselineOs": {
+        "processes": 4,
+        "peakWorkingSetMiB": 101.7,
+        "sumWorkingSetMiB": 250.5
+      },
+      "os": {
+        "processes": 4,
+        "peakWorkingSetMiB": 417.7,
+        "sumWorkingSetMiB": 441.1
+      },
+      "ms": 299,
+      "heapBeforeMiB": 7.5,
+      "heapExtraMiB": 192.1,
+      "result": {
+        "status": "stored",
+        "snapshotMs": 78,
+        "storeMs": 198
+      },
+      "error": null,
+      "recall": {
+        "ms": 220,
+        "heapExtraMiB": 128,
+        "result": {
+          "status": "verified"
+        }
+      },
+      "osAfterPersist": {
+        "processes": 4,
+        "peakWorkingSetMiB": 417.7,
+        "sumWorkingSetMiB": 440.5
+      },
+      "extraOverSizeFactor": 3,
+      "run": 3,
+      "wallMs": 1534
+    },
+    {
+      "case": "backup:200",
+      "totalMiB": 200,
+      "records": 4,
+      "recordMiB": [
+        60,
+        40,
+        60,
+        40
+      ],
+      "crashed": false,
+      "baselineOs": {
+        "processes": 5,
+        "peakWorkingSetMiB": 108.8,
+        "sumWorkingSetMiB": 297.5
+      },
+      "os": {
+        "processes": 5,
+        "peakWorkingSetMiB": 588,
+        "sumWorkingSetMiB": 414.4
+      },
+      "ms": 2618,
+      "heapBeforeMiB": 6.7,
+      "heapExtraMiB": 440.7,
+      "result": {
+        "status": "verified",
+        "code": null,
+        "message": null,
+        "volumes": 2,
+        "volumeMiB": [
+          60,
+          100
+        ],
+        "totalMs": 2580
+      },
+      "error": null,
+      "extraOverSetFactor": 2.2,
+      "run": 1,
+      "wallMs": 5536
+    },
+    {
+      "case": "backup:200",
+      "totalMiB": 200,
+      "records": 4,
+      "recordMiB": [
+        60,
+        40,
+        60,
+        40
+      ],
+      "crashed": false,
+      "baselineOs": {
+        "processes": 5,
+        "peakWorkingSetMiB": 106.2,
+        "sumWorkingSetMiB": 295.4
+      },
+      "os": {
+        "processes": 5,
+        "peakWorkingSetMiB": 585.9,
+        "sumWorkingSetMiB": 412.4
+      },
+      "ms": 2616,
+      "heapBeforeMiB": 6.7,
+      "heapExtraMiB": 440.7,
+      "result": {
+        "status": "verified",
+        "code": null,
+        "message": null,
+        "volumes": 2,
+        "volumeMiB": [
+          60,
+          100
+        ],
+        "totalMs": 2582
+      },
+      "error": null,
+      "extraOverSetFactor": 2.2,
+      "run": 2,
+      "wallMs": 5807
+    },
+    {
+      "case": "backup:200",
+      "totalMiB": 200,
+      "records": 4,
+      "recordMiB": [
+        60,
+        40,
+        60,
+        40
+      ],
+      "crashed": false,
+      "baselineOs": {
+        "processes": 5,
+        "peakWorkingSetMiB": 106.6,
+        "sumWorkingSetMiB": 295.3
+      },
+      "os": {
+        "processes": 5,
+        "peakWorkingSetMiB": 585.8,
+        "sumWorkingSetMiB": 412.4
+      },
+      "ms": 2705,
+      "heapBeforeMiB": 6.7,
+      "heapExtraMiB": 440.7,
+      "result": {
+        "status": "verified",
+        "code": null,
+        "message": null,
+        "volumes": 2,
+        "volumeMiB": [
+          60,
+          100
+        ],
+        "totalMs": 2668
+      },
+      "error": null,
+      "extraOverSetFactor": 2.2,
+      "run": 3,
+      "wallMs": 5729
+    }
+  ]
+}

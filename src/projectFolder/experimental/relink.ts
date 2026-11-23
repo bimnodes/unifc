@@ -63,7 +63,8 @@ export async function applyRelink(
 
   // The browser store keeps one file per NAME and the editor shows it for every reference with that name: a name shared by several references is only given to a file when the
   // person says so, expressly
-  const sharing = options.siblings.filter(other => other.referenceId !== resource.referenceId && storeTargetOf(other) === target && other.name === resource.name)
+  // (a PLAN is no longer kept by name: its record is (Identification, hash), so a name shared by several references is no obstacle for plans, only for the linked model)
+  const sharing = target === 'plan' ? [] : options.siblings.filter(other => other.referenceId !== resource.referenceId && storeTargetOf(other) === target && other.name === resource.name)
   if (sharing.length > 0 && options.acceptSharedName !== true) {
     return { ok: false, refusal: 'name-shared', message: `${sharing.length + 1} references share this name and the store keeps one file per name: the editor would show this file for all of them; the person has to choose it expressly` }
   }
@@ -71,14 +72,15 @@ export async function applyRelink(
   const verification = fresh.status === 'verified' ? 'verified' : 'user-confirmed'
   const put = await access.putIfAbsent(projectId, {
     target,
-    // The name the editor looks the reference up by, not the name of the chosen file
+    identification: resource.identification,
+    // The name of the reference, not the name of the chosen file
     name: resource.name,
     bytes: candidate.bytes,
     type: mimeTypeOf(resource.name),
     provenance: { origin: 'relink', verification, sha256: fresh.candidateSha256, referenceId: resource.referenceId, identification: resource.identification, candidateName: candidate.name, expectedSha256: fresh.expectedSha256, ...(sharing.length > 0 ? { sharedNameWith: sharing.map(other => other.referenceId) } : {}) },
   })
   if (!put.ok) return { ok: false, refusal: put.code === 'unavailable' ? 'store-unavailable' : 'write-failed', message: put.message }
-  const back = await access.read(projectId, target, resource.name)
+  const back = await access.read(projectId, target, resource.name, { identification: resource.identification, sha256: fresh.candidateSha256 })
   if (!back.ok || !back.found) return { ok: false, refusal: 'verify-failed', message: 'the file could not be read back from the store' }
   if (back.sha256 === fresh.candidateSha256) return { ok: true, verification, status: put.status }
   return { ok: false, refusal: 'store-has-different-file', message: 'the store already holds another file under that name (it is never overwritten): only one reference per name can be stored until the plan identity is fixed' }

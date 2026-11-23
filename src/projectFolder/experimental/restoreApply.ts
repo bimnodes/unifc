@@ -45,6 +45,7 @@ export async function applyRestore(access: PlanStoreAccess, projectId: string, p
         name: resource.name,
         bytes: entry.bytes as Uint8Array,
         type: mimeTypeOf(resource.name),
+        identification: resource.identification,
         provenance: { origin: 'package', verification: 'package-hash', sha256: resource.sha256 as string, referenceId: resource.referenceId, identification: resource.identification },
       })
       if (!put.ok) {
@@ -52,7 +53,7 @@ export async function applyRestore(access: PlanStoreAccess, projectId: string, p
         continue
       }
       // Whatever the write said, the store decides: what is stored now must be exactly this file
-      const back = await access.read(projectId, entry.target as StoreTarget, resource.name)
+      const back = await access.read(projectId, entry.target as StoreTarget, resource.name, { identification: resource.identification, sha256: resource.sha256 as string })
       if (!back.ok || !back.found) remember(entry, { ...base, status: 'failed', reason: 'verify-failed' })
       else if (back.sha256 === resource.sha256) remember(entry, { ...base, status: put.status === 'written' ? 'restored' : 'unchanged' })
       // Someone stored another file under that name between the plan and the write: it stays untouched and this one stays pending

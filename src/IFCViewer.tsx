@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { BufferGeometry, Box3, Matrix4, Color as ThreeColor, Float32BufferAttribute, Group, Line, LineBasicMaterial, Plane, Points, PointsMaterial, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { loadBigGeometry, type BigGeometryHandle } from './bigGeometry/loadBigGeometry'
@@ -12,9 +12,14 @@ import { condenseForReading, decodeForReading, safeFileName, type SetupValues } 
 import { composeIfcBytes } from './projectSetup/composeIfc'
 import { needsOriginalCopy, originalCopyName, sha256Hex } from './projectSetup/catalogBackup'
 import { readCatalogSelection } from './projectSetup/ifcCatalog'
-import { readPlanRefs, readProjectId, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
+import { readPlanRefs, readProjectId, writePlanIdentity, type PlanPlacement, type PlanRef } from './projectSetup/ifcPlans'
 import { PlanDialog } from './newProject/underlay/PlanDialog'
-import { askLinked, noteHandle, recallLinked, recallPlan, rememberLinked, rememberPlan, type PlanHandle } from './newProject/underlay/planStore'
+import { askLinked, noteHandle, recallLinked, rememberLinked, type PlanHandle } from './newProject/underlay/planStore'
+import { PlanStatusPanel, type PlanEntryView } from './newProject/underlay/PlanStatusPanel'
+import { adoptOffered, offerFile, persistLevel, resolveReference, usableFile, type PlanState } from './newProject/underlay/planPersistence'
+import { createBackupGate, type GateStatus } from './newProject/underlay/backup/planGuarantee'
+import { createIdbSource } from './newProject/underlay/backup/planBackupIdb'
+import { browserStorage } from './newProject/underlay/backup/planBackupBrowser'
 import './newProject/new-project-journey.css'
 import { readUnits } from './projectSetup/ifcUnits'
 import { readViews } from './projectSetup/ifcViews'
@@ -197,7 +202,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   // project); the ones it cannot find get a notice to point at them. Scale and position are set here, afterwards.
   const projectId = useMemo(() => (hugeFile ? '' : readProjectId(ifcBytes)), [ifcBytes, hugeFile])
   const planRefs = useMemo(() => (hugeFile ? [] : readPlanRefs(ifcBytes)), [ifcBytes, hugeFile])
-  const [loadedPlans, setLoadedPlans] = useState<Record<string, File>>({})
+  // D-C1: what became of each plan reference (by reference id): shown from verified bytes, used for the session only, missing, damaged, or only OFFERED until the person confirms it. A plan is
+  // matched to its reference by Identification and hash, never by file name.
+  const [planStates, setPlanStates] = useState<Record<string, PlanState>>({})
   // Placements changed here (by plan id), and whether they still have to be saved
   const [planChanges, setPlanChanges] = useState<Record<string, PlanPlacement>>({})
   // The placements the last written file holds: a placement edited since then (or during the write) is still pending
@@ -205,7 +212,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const planDirty = !samePlans(planChanges, savedPlans)
   const [adjusting, setAdjusting] = useState<string | null>(null)
   const triedPlans = useRef(new Set<string>())
-  const planFile = (planRef: PlanRef): File | undefined => plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
+  const planFile = (planRef: PlanRef): File | undefined => usableFile(planStates[planRef.id])
   const placementOf = (planRef: PlanRef): PlanPlacement => planChanges[planRef.id] ?? planRef
   // The view of the Plans section on screen: a floor plan of one level, or 3D (null is plain 3D too)
   const [planView, setPlanView] = useState<PlanView | null>(null)
@@ -257,22 +264,78 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         ? NO_PLANS
         : planRefs.flatMap(planRef => {
             if (planRef.levelName !== planView.level.name || Math.abs(planRef.elevation - planView.level.elevation) > 1e-6) return []
-            const file = plans.find(plan => plan.file.name === planRef.name)?.file ?? loadedPlans[planRef.id]
+            const file = usableFile(planStates[planRef.id])
             const { page, scale, offset } = planChanges[planRef.id] ?? planRef
             return file ? [{ id: planRef.id, file, page, scale, offset, elevation: planRef.elevation }] : []
           }),
-    [plans, planRefs, loadedPlans, planChanges, planView]
+    [planRefs, planStates, planChanges, planView]
   )
+  // D-C1: the backup gate of the older plans (a closed gate keeps new plans in the session), checked when the editor opens and again whenever the page is activated after being hidden
+  const planGate = useMemo(() => createBackupGate({ source: createIdbSource(), storage: browserStorage() }), [])
+  const persistDeps = useMemo(() => ({ projectId, gate: planGate }), [projectId, planGate])
+  const [gateStatus, setGateStatus] = useState<GateStatus | null>(null)
+  const refreshGate = useCallback(async () => setGateStatus(await planGate.check({ deep: true })), [planGate])
   useEffect(() => {
-    for (const plan of plans) void rememberPlan(projectId, plan.file)
-  }, [plans, projectId])
-  useEffect(() => {
-    for (const planRef of planRefs) {
-      if (triedPlans.current.has(planRef.id) || plans.some(plan => plan.file.name === planRef.name)) continue
-      triedPlans.current.add(planRef.id)
-      void recallPlan(projectId, planRef.name).then(file => file && setLoadedPlans(current => ({ ...current, [planRef.id]: file })))
+    if (hugeFile) return
+    void refreshGate()
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      planGate.markStale()
+      void refreshGate()
     }
-  }, [planRefs, plans, projectId])
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [hugeFile, planGate, refreshGate])
+  // Each reference is resolved once: the file the journey has in hand for it (matched by Identification), or what the browser stores for its Identification and hash
+  useEffect(() => {
+    if (!projectId) return
+    for (const planRef of planRefs) {
+      if (triedPlans.current.has(planRef.id)) continue
+      triedPlans.current.add(planRef.id)
+      const sessionFile = planRef.identification ? plans.find(plan => plan.identification === planRef.identification)?.file : undefined
+      setPlanStates(current => ({ ...current, [planRef.id]: { kind: 'checking' } }))
+      void resolveReference(persistDeps, { ...planRef, sharedName: planRefs.some(other => other.id !== planRef.id && other.name === planRef.name) }, sessionFile).then(state => setPlanStates(current => ({ ...current, [planRef.id]: state })))
+    }
+  }, [planRefs, plans, projectId, persistDeps])
+  const choosePlanFile = (id: string, file: File) => {
+    const planRef = planRefs.find(item => item.id === id)
+    if (!planRef) return
+    setPlanStates(current => ({ ...current, [id]: { kind: 'checking' } }))
+    void offerFile(persistDeps, planRef, file).then(state => setPlanStates(current => ({ ...current, [id]: state })))
+  }
+  // The person confirmed an offered file: its bytes are stored FIRST; only then does the file say which bytes it means (an unsaved edit of the IFC, written by the next save)
+  // Makes the IFC (in memory) declare the hash (and the Identification, if it had none) of a reference; true only if the declaration is really there afterwards
+  const srcRef = useRef(src)
+  srcRef.current = src
+  const applyIdentityFix = (id: string, fix: { sha256: string; identification?: string }): boolean => {
+    const base = srcRef.current.bytes
+    const next = writePlanIdentity(base, { [id]: fix })
+    if (readPlanRefs(next).find(item => item.id === id)?.sha256 !== fix.sha256) return false
+    setSrc(current => ({ ...current, bytes: current.bytes === base ? next : writePlanIdentity(current.bytes, { [id]: fix }) }))
+    return true
+  }
+  const confirmPlanFile = (id: string) => {
+    const planRef = planRefs.find(item => item.id === id)
+    const state = planStates[id]
+    if (!planRef || !state || (state.kind !== 'legacy-candidate' && state.kind !== 'different')) return
+    setPlanStates(current => ({ ...current, [id]: { kind: 'checking' } }))
+    void adoptOffered(persistDeps, planRef, { kind: state.kind, file: state.file, sha256: state.sha256 }).then(result => {
+      // The bytes are stored; the IFC may refer to them only if the edit really took (an IFC written by another tool can have a form the edit does not find): if not, it is SAID and the file
+      // stays in the session — never «saved», never a plan that looks fine and is not
+      if (result.ok && !applyIdentityFix(id, result.fix)) return setPlanStates(current => ({ ...current, [id]: { kind: 'session', file: state.file, reason: 'ifc-fix-failed' } }))
+      setPlanStates(current => ({ ...current, [id]: result.state }))
+    })
+  }
+  // The backup was verified: the gate is looked at again and the plans that waited in the session are stored
+  const backupVerified = () => {
+    void refreshGate().then(() => {
+      for (const planRef of planRefs) {
+        const state = planStates[planRef.id]
+        if (state?.kind !== 'session' || state.reason !== 'gate-closed') continue
+        void resolveReference(persistDeps, planRef, state.file).then(next => setPlanStates(current => ({ ...current, [planRef.id]: next })))
+      }
+    })
+  }
   // The linked model's name: the file in hand, or the one the project says it was linked to
   const linkedName = useMemo(() => referenceFile?.name ?? readLinkedReference(ifcBytes), [referenceFile, ifcBytes])
   // The linked model is remembered by where it lies; a reopened project looks for it there by itself. If the
@@ -327,6 +390,16 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const [downloadPartial, setDownloadPartial] = useState(false)
   const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
   const [savedOnce, setSavedOnce] = useState(false)
+  // «Saved» is said only when the bytes are verified, are THE hash the reference declares, AND an IFC KNOWN to be on disk declares that hash. What is known to be on disk: the file as it was
+  // opened, and after that only what a write the browser confirmed wrote — a download is a copy handed to the browser, and nobody knows whether it was kept or where
+  const [diskKnown, setDiskKnown] = useState<{ source: Uint8Array; bytes: Uint8Array } | null>(null)
+  const knownOnDisk = diskKnown && diskKnown.source === sourceBytes ? diskKnown.bytes : isNewProject ? null : sourceBytes
+  const diskPlanShas = useMemo(() => new Map(knownOnDisk ? readPlanRefs(knownOnDisk).map(item => [item.id, item.sha256]) : []), [knownOnDisk])
+  const planEntries: PlanEntryView[] = planRefs.map(planRef => {
+    const state = planStates[planRef.id]
+    const ifcSaved = state?.kind === 'verified' && planRef.sha256 !== '' && state.sha256 === planRef.sha256 && diskPlanShas.get(planRef.id) === planRef.sha256
+    return { id: planRef.id, name: planRef.name, levelName: planRef.levelName, state, level: persistLevel(state, ifcSaved) }
+  })
   const [noChanges, setNoChanges] = useState(false)
   const [selectedElements, setSelectedElements] = useState<SelectedElement[]>([])
   // Last element picked in the 3D view, for the Objects section to show
@@ -571,6 +644,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       setSavedPlans(snap.groups.planChanges)
       setSrc(cur => adoptAfterSave(cur, { bytes: snap.src.bytes, origin: originOf(snap.groups) }, data))
       setSavedOnce(true)
+      if (physical === 'confirmed') setDiskKnown({ source: sourceBytes, bytes: data })
 
       // Saved under another name or place: continue working on that file, not on the old one. A failure here does NOT make the write a write that never happened.
       if (saved && target) {
@@ -1822,6 +1896,9 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         </div>
       </header>
 
+      <span hidden data-testid="plan-states" data-states={planEntries.map(entry => `${entry.state?.kind ?? 'none'}:${entry.level ?? ''}:${entry.state && 'sha256' in entry.state ? entry.state.sha256.slice(0, 8) : ''}`).join(',')} />
+      <PlanStatusPanel entries={planEntries} gate={gateStatus} t={t} onChoose={choosePlanFile} onConfirm={confirmPlanFile} onBackupVerified={backupVerified} />
+
       <ProgressForm stage={modelLoadStage || 'preparing'} isVisible={modelLoadStage !== null} />
 
       {adjusting && (() => {
@@ -1832,7 +1909,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
 
         return (
           <PlanDialog
-            plan={{ file, levelName: planRef.levelName, page: placement.page, scale: placement.scale, offset: placement.offset }}
+            plan={{ id: planRef.identification, file, levelName: planRef.levelName, page: placement.page, scale: placement.scale, offset: placement.offset, sha256: planRef.sha256 || null, hashed: true }}
             // The plan stays on its floor here: only its page, scale and position change
             levels={[{ name: planRef.levelName, elevation: planRef.elevation, height: 3 }]}
             t={t}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { generateProjectIfc, type Reference } from '../../newProject/generateProjectIfc.ts'
 import { build } from '../../newProject/levels.ts'
@@ -16,12 +17,14 @@ import { exportPackage } from '../storage/exportPackage.ts'
 import type { BrowserStores } from './browserResources.ts'
 import { createPlanStoreAccess } from './planStoreAccess.ts'
 import { maxContainerBytes, ZIP_DEFAULTS } from '../storage/zipStored.ts'
+import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
 import { exportFlow, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, type FlowDeps } from './packagesFlow.ts'
 
 // P1-06c.2 — the controller's `storageFor` / `importPackage` and the flow of the packages section: export from a bound folder, import into a NEW folder, the explicit adoption
 // (`advanced-by-other`) before the first save, the identities of the original commits, a partial recovery that never goes into a folder, cuts and refusals. In memory: a fake
 // folder system with permissions and faults, the real controller, the real engines and the REAL plan store over an in-memory IndexedDB.
 
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
 const PROJECT = '0AbCdEfGhIjKlMnOpQrStU'
 const OTHER = '3x$Y9zQ8mN1pL5kJ2hG7fD'
 const CREATED = '2026-11-22T10:00:00.000Z'
@@ -96,20 +99,25 @@ const phase = (w: World) => w.binding.getState(PROJECT).phase
 const unifc = (w: World) => w.root.children.get('unifc') as FakeDir
 
 const refs: Reference[] = [
-  { name: 'Grundriß Erdgeschoß.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 1, scale: 0.01, offset: { x: 1, y: 2 } } },
-  { name: 'Grundriss.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.02, offset: { x: 0, y: 0 } } },
+  { name: 'Grundriß Erdgeschoß.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 1, scale: 0.01, offset: { x: 1, y: 2 }, sha256: hashOf('plan of the ground floor') } },
+  { name: 'Grundriss.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.02, offset: { x: 0, y: 0 }, sha256: hashOf('twin EG') } },
   { name: 'Grundriss.pdf', kind: 'attachment', levelName: '1. Obergeschoss', plan: { page: null, scale: 0.03, offset: { x: 3, y: 3 } } },
   { name: 'Modelo.ifc', kind: 'linked-model' },
 ]
 const ifc = (label: string) => encodeText(generateProjectIfc({ name: label, language: 'de', levels: build(1, 2, 'de'), references: refs, catalog: [] }))
 
 // The files the editor's browser holds (the real plan store), per project
-async function deps(binding: FolderBinding, files: Record<string, string> = {}, linked: Record<string, string> = {}): Promise<FlowDeps> {
+// D-C1: the plans of the browser are kept by (Identification of their reference, hash): `plans` lists the files the browser holds, each for the Identification of one reference
+async function deps(binding: FolderBinding, plans: { identification: string; content: string }[] = [], linked: Record<string, string> = {}): Promise<FlowDeps> {
   ;(globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = createFakeIndexedDb()
   const planStore = await import('../../newProject/underlay/planStore.ts')
-  for (const [name, content] of Object.entries(files)) await planStore.rememberPlan(PROJECT, new File([bytes(content)], name, { type: 'application/pdf' }))
+  for (const { identification, content } of plans) {
+    const shot = await planStore.snapshotPlan(new File([bytes(content)], 'plan.pdf', { type: 'application/pdf' }), { estimate: async () => undefined })
+    assert.ok(shot.ok)
+    if (shot.ok) assert.ok((await planStore.storePlan(PROJECT, identification, shot.snapshot)).ok)
+  }
   for (const [name, content] of Object.entries(linked)) await planStore.rememberLinked(PROJECT, new File([bytes(content)], name))
-  const stores: BrowserStores = { recallPlan: planStore.recallPlan, recallLinked: planStore.recallLinked, askLinked: planStore.askLinked }
+  const stores: BrowserStores = { recallPlanCandidates: planStore.recallPlanCandidates, recallLinked: planStore.recallLinked, askLinked: planStore.askLinked }
   return { binding, stores, plans: createPlanStoreAccess() }
 }
 
@@ -117,11 +125,22 @@ async function deps(binding: FolderBinding, files: Record<string, string> = {}, 
 async function source() {
   const a = world('a1', 'a')
   assert.equal((await a.binding.choose(PROJECT)).ok, true)
-  for (const label of ['uno', 'dos', 'tres']) {
-    const saved = await a.binding.save(PROJECT, ifc(label))
+  const ifcs = ['uno', 'dos', 'tres'].map(label => ifc(label))
+  for (const bytesOfVersion of ifcs) {
+    const saved = await a.binding.save(PROJECT, bytesOfVersion)
     assert.equal(saved.ok, true, JSON.stringify(saved))
   }
-  const sourceDeps = await deps(a.binding, { 'Grundriß Erdgeschoß.pdf': 'plan of the ground floor' }, { 'Modelo.ifc': 'linked model' })
+  // The browser holds the plan of the ground floor and ONE of the two «Grundriss.pdf» (the one of the ground floor), each under the Identification of ITS reference in the IFC of HEAD
+  const tipRefs = readPlanRefs(ifcs[2])
+  const identOf = (name: string, level: string) => tipRefs.find(item => item.name === name && item.levelName === level)!.identification
+  const sourceDeps = await deps(
+    a.binding,
+    [
+      { identification: identOf('Grundriß Erdgeschoß.pdf', 'Erdgeschoss'), content: 'plan of the ground floor' },
+      { identification: identOf('Grundriss.pdf', 'Erdgeschoss'), content: 'twin EG' },
+    ],
+    { 'Modelo.ifc': 'linked model' }
+  )
   const versions = await exportFlow(sourceDeps, PROJECT, 'versions')
   assert.ok(versions.ok, JSON.stringify(versions))
   const project = await exportFlow(sourceDeps, PROJECT, 'project')
@@ -332,7 +351,7 @@ test('C7 · dos copias que divergen: un commit rival de otra instancia en la mis
   assert.equal(writesSince(b, mark).length, 0)
 })
 
-test('C8 · C11 · exportar desde la carpeta vinculada: rechazado si no está vinculada o la cadena no verifica; el paquete de proyecto declara scope, recursos pendientes por colisión de nombre y lo que no incluye', async () => {
+test('C8 · C11 · exportar desde la carpeta vinculada: rechazado si no está vinculada o la cadena no verifica; el paquete de proyecto declara scope, recursos pendientes (cada plano atribuido a su referencia, no a su nombre) y lo que no incluye', async () => {
   const idle = world('d4', 'd')
   const flow = await deps(idle.binding)
   const none = await exportFlow(flow, PROJECT, 'versions')
@@ -345,13 +364,14 @@ test('C8 · C11 · exportar desde la carpeta vinculada: rechazado si no está vi
   assert.equal(project.manifest.kind, 'project')
   assert.equal(project.manifest.completeness, 'with-missing-resources')
   const by = (name: string, level?: string | null) => (project.manifest.resources ?? []).find(resource => resource.name === name && (level === undefined || resource.levelName === level))!
-  // The plan that has a stored file is included; the two with the SAME name are not attributed to any floor; the attachment has no store; the stored linked model is included
+  // The plans that have a stored file are included, each by the Identification of its reference (two of the same name are two references); the one without is pending
   assert.equal(by('Grundriß Erdgeschoß.pdf').status, 'included')
-  assert.deepEqual([by('Grundriss.pdf', 'Erdgeschoss').reason, by('Grundriss.pdf', '1. Obergeschoss').reason], ['name-collision', 'name-collision'])
+  assert.equal(by('Grundriss.pdf', 'Erdgeschoss').status, 'included', 'each plan is attributed to ITS reference by Identification, whatever its name')
+  assert.deepEqual([by('Grundriss.pdf', '1. Obergeschoss').status, by('Grundriss.pdf', '1. Obergeschoss').reason], ['missing', 'no-copy'], 'the other one has no stored file: pending, not mistaken for its namesake')
   assert.equal(project.manifest.historicalReferences, 'not-included')
 })
 
-test('C7 · restaurar los archivos del proyecto importado: lo seguro se escribe, la colisión queda pendiente con su causa, y repetir no cambia nada', async () => {
+test('C7 · restaurar los archivos del proyecto importado: lo que el paquete lleva se escribe bajo la referencia de cada plano, lo pendiente queda pendiente, y repetir no cambia nada', async () => {
   const { project } = await source()
   const b = await emptyDestination()
   const flow = await deps(b.binding)
@@ -364,6 +384,7 @@ test('C7 · restaurar los archivos del proyecto importado: lo seguro se escribe,
   const status = (name: string, level?: string | null) => first.outcomes.find(item => item.resource.name === name && (level === undefined || item.resource.levelName === level))
   assert.equal(status('Grundriß Erdgeschoß.pdf')?.status, 'restored')
   assert.equal(status('Modelo.ifc')?.status, 'restored')
+  assert.equal(status('Grundriss.pdf', 'Erdgeschoss')?.status, 'restored', 'a plan of the same name as another is restored under ITS reference')
   const second = await restoreFlow(flow, PROJECT, imported.package)
   assert.ok(second.ok)
   if (second.ok) assert.ok(second.outcomes.every(item => item.status !== 'restored'), 'a second restore writes nothing')

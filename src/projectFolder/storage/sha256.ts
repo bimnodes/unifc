@@ -1,13 +1,2 @@
-// P1-04a — SHA-256 through the browser's own Web Crypto (also present in Node), as lower-case hexadecimal.
-// Needs a secure context (https or localhost) in the browser, like the File System Access API itself.
-// The whole content has to be in memory: very large files are a decision of P1-04b (plan D2), measured, not guessed.
-
-import { toHex } from './contract.ts'
-
-export async function sha256(bytes: Uint8Array): Promise<string> {
-  const subtle = globalThis.crypto?.subtle
-  if (!subtle) throw new Error('Web Crypto (crypto.subtle) is not available in this context')
-  return toHex(new Uint8Array(await subtle.digest('SHA-256', bytes as BufferSource)))
-}
-
-export const sha256Text = (text: string): Promise<string> => sha256(new TextEncoder().encode(text))
+// Moved to `src/shared/sha256.ts` (D-C1): the product needs it and may not import this directory (E20). Same code, same behaviour; this re-export keeps every import of the storage and the experimental zone as it was.
+export * from '../../shared/sha256.ts'

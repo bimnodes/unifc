@@ -8,6 +8,10 @@ import { renderPlan } from './planRender.ts'
 export interface ResolvedPlan {
   // Id of the plan reference in the IFC, when it has one (to tell which plan a click landed on)
   id?: string
+  // D-C1: the permanent Identification of the plan reference and the SHA-256 of the bytes it expects (absent: a plan for the session only, or an older caller). The editor matches the plan to
+  // its reference by these, never by the file name.
+  identification?: string
+  sha256?: string
   file: File
   page: number | null
   // Metres per drawing unit

@@ -9,6 +9,8 @@ import { exportPackage, exportProjectPackage, type ExportResult } from '../stora
 import { recreatableFiles, verifyPackage, type VerifiedPackage, type VerifyStage } from '../storage/importPackage.ts'
 import { openVerified, type OpenResult } from '../storage/openVerified.ts'
 import { maxContainerBytes, ZIP_DEFAULTS } from '../storage/zipStored.ts'
+import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
+import type { PackageResource } from '../storage/packageFormat.ts'
 import { describeProject, type ProjectDescription } from '../storage/resources.ts'
 import { createBrowserResourceSource, type BrowserStores } from './browserResources.ts'
 import { inspect, policyOf, type Inspection } from './partialPolicy.ts'
@@ -47,6 +49,16 @@ export async function exportFlow(deps: FlowDeps, projectId: string, kind: 'versi
   if (kind === 'versions') return exportPackage(storage, { projectId, signal: options.signal })
   return exportProjectPackage(storage, createBrowserResourceSource(projectId, deps.stores), { projectId, signal: options.signal })
 }
+
+// ---- The Identification of the plan references of a package (D-C1) -----------------------------------------------------------------------------------
+
+// The manifest of a package carries `identification` '' for a plan that has a document record (the inventory reads it from the document, not from the reference), and the format does not
+// change. The Identification IS written on the reference in the IFC of the package's tip: this reads it from there, by reference id. A plan with none (an IFC of before P1-02) has none here.
+export function identificationsOf(pack: VerifiedPackage): Map<string, string> {
+  const tip = pack.versions.find(version => version.generation === pack.tip.generation) ?? pack.versions[pack.versions.length - 1]
+  return new Map(tip ? readPlanRefs(tip.ifc).map(plan => [plan.id, plan.identification]) : [])
+}
+export const withIdentification = (resource: PackageResource, identifications: ReadonlyMap<string, string>): PackageResource => ({ ...resource, identification: resource.identification || identifications.get(resource.referenceId) || '' })
 
 // ---- Reading the file the person chose (TD-P1-06d-05) -----------------------------------------------------------------------------------------------
 
@@ -110,8 +122,11 @@ export type RestoreFlowResult = { ok: true; outcomes: RestoreOutcome[] } | { ok:
 
 // Plans against what the browser store holds NOW, then writes only what is safe; whatever is blocked stays pending with its reason and its bytes stay in the package.
 export async function restoreFlow(deps: FlowDeps, projectId: string, pack: VerifiedPackage, options: RestoreOptions & { signal?: AbortSignal } = {}): Promise<RestoreFlowResult> {
-  const files = await recreatableFiles(pack)
-  if (!files.ok) return { ok: false, cause: files.cause, message: files.message }
+  const listed = await recreatableFiles(pack)
+  if (!listed.ok) return { ok: false, cause: listed.cause, message: listed.message }
+  // Every plan is stored under the Identification of ITS reference (read from the IFC of the package), never under its name
+  const identifications = identificationsOf(pack)
+  const files = { ok: true as const, files: listed.files.map(item => ({ ...item, resource: withIdentification(item.resource, identifications) })) }
   // The files of a package are stored under the project they belong to, never under another
   if (pack.projectId !== projectId) return { ok: false, cause: 'other-project', message: 'this package belongs to another project: nothing was stored' }
   const snapshot = await deps.plans.snapshot(projectId)
