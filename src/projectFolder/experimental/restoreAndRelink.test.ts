@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { generateProjectIfc, type Reference } from '../../newProject/generateProjectIfc.ts'
 import { build } from '../../newProject/levels.ts'
@@ -402,7 +403,18 @@ test('D-C1 · el origen de recursos del navegador atribuye cada plano a SU refer
   const adapter = fs.adapter()
   const locks = sharedMemoryLocks()
   const store = createVersionStore(adapter, { blobs: createBlobStore(adapter, { locks }), locks, appVersion: 'test' })
-  const tip = encodeText(generateProjectIfc({ name: 'P', language: 'de', levels: build(1, 2, 'de'), references: refs, catalog: [] }))
+  // The IFC of HEAD DECLARES which bytes each plan reference means (D-C1): a stored file is attributed to a reference only if it has that hash
+  const hashOf = (content: string) => createHash('sha256').update(content).digest('hex')
+  const declaredRefs: Reference[] = [
+    { name: PLAN, kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 1, scale: 0.01, offset: { x: 1, y: 2 }, sha256: hashOf('plan eg') } },
+    { name: TWIN, kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.02, offset: { x: 0, y: 0 }, sha256: hashOf('twin EG') } },
+    { name: TWIN, kind: 'attachment', levelName: '1. Obergeschoss', plan: { page: null, scale: 0.03, offset: { x: 3, y: 3 }, sha256: hashOf('twin OG, second revision') } },
+    { name: 'Dach.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.04, offset: { x: 0, y: 0 }, sha256: hashOf('a roof the browser does not hold') } },
+    { name: 'Alt.pdf', kind: 'attachment', levelName: '1. Obergeschoss', plan: { page: null, scale: 0.05, offset: { x: 0, y: 0 } } },
+    { name: 'Prüfbericht.docx', kind: 'attachment', levelName: 'Erdgeschoss' },
+    { name: 'Modell.ifc', kind: 'linked-model' },
+  ]
+  const tip = encodeText(generateProjectIfc({ name: 'P', language: 'de', levels: build(1, 2, 'de'), references: declaredRefs, catalog: [] }))
   assert.ok((await store.save({ projectId: PROJECT, bytes: tip })).ok)
   // what the browser holds: the plan, ONE revision for the ground-floor twin, and TWO revisions for the first-floor twin
   const planRefs = readPlanRefs(tip)
@@ -420,8 +432,11 @@ test('D-C1 · el origen de recursos del navegador atribuye cada plano a SU refer
   assert.ok(result.ok, JSON.stringify(result))
   const by = (name: string, level?: string | null) => (result.manifest.resources as PackageResource[]).find(resource => resource.name === name && (level === undefined || resource.levelName === level))!
   assert.equal(by(PLAN).status, 'included')
-  assert.equal(by(TWIN, 'Erdgeschoss').status, 'included', 'each twin is its own reference: this one has exactly one stored revision')
-  assert.deepEqual([by(TWIN, '1. Obergeschoss').status, by(TWIN, '1. Obergeschoss').reason], ['missing', 'no-copy'], 'two stored revisions cannot be told apart here: none is exported, never a guess')
+  assert.equal(by(TWIN, 'Erdgeschoss').status, 'included', 'each twin is its own reference: this one has one stored revision, the one it declares')
+  // two revisions are stored for the first-floor twin: the one the IFC declares is exported, the other is not
+  assert.deepEqual([by(TWIN, '1. Obergeschoss').status, by(TWIN, '1. Obergeschoss').sha256], ['included', hashOf('twin OG, second revision')], 'the declared revision, not a guess')
+  assert.deepEqual([by('Dach.pdf').status, by('Dach.pdf').reason], ['missing', 'no-copy'], 'a declared hash the browser does not hold: no copy')
+  assert.deepEqual([by('Alt.pdf').status, by('Alt.pdf').reason], ['missing', 'no-copy'], 'an IFC that declares no hash names no bytes: nothing is attributed to the reference')
   assert.equal(by('Prüfbericht.docx').reason, 'no-copy')
   assert.equal(by('Modell.ifc').reason, 'no-copy')
   assert.equal(result.manifest.completeness, 'with-missing-resources')
@@ -429,7 +444,7 @@ test('D-C1 · el origen de recursos del navegador atribuye cada plano a SU refer
   // The edges, one by one
   const request = (name: string, kind: ResourceRef['kind'] = 'plan'): ResourceRef => ({ referenceId: '1', identification: IDENT, name, kind, levelName: null, placement: null })
   const limits = { maxBytes: 100 }
-  const none = { inventory: [] as ResourceRef[] }
+  const none = { inventory: [] as ResourceRef[], declaredHashOf: () => 'a'.repeat(64) }
   const one = (file: File) => async () => ({ status: 'ok' as const, files: [{ sha256: 'a'.repeat(64), file }] })
   const big = createBrowserResourceSource(PROJECT, { recallPlanCandidates: one(new File([new Uint8Array(1000)], 'a.pdf')), recallLinked: async () => ({}), askLinked: async () => null })
   assert.deepEqual(await big.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'too-large' })

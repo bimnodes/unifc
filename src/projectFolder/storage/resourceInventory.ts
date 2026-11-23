@@ -51,6 +51,7 @@ export interface ResourceSource {
   // `context.inventory`: every reference of the IFC of HEAD, so a source can tell that a name is shared by several of them
   // `context.identificationOf`: the permanent Identification of a plan reference (written on the reference itself, which the inventory does not carry for plans that have a document record), read
   // from the IFC of HEAD by reference id; '' when there is none. A source may use it to find the plan's file; it is not part of the manifest.
-  read: (request: ResourceRef, limits: { maxBytes: number }, context: { inventory: readonly ResourceRef[]; identificationOf?: (referenceId: string) => string }) => Promise<ResourceRead>
+  // `context.declaredHashOf`: the SHA-256 the IFC of HEAD declares for the reference's bytes ('' when it declares none): a file is the plan of a reference only if it has that hash.
+  read: (request: ResourceRef, limits: { maxBytes: number }, context: { inventory: readonly ResourceRef[]; identificationOf?: (referenceId: string) => string; declaredHashOf?: (referenceId: string) => string }) => Promise<ResourceRead>
 }
 

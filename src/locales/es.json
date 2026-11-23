@@ -743,5 +743,9 @@
   "backup.verified": "Copia comprobada y completa ({volumes} archivo(s)). Ya se pueden guardar planos nuevos.",
   "backup.needsReselect": "Se descargaron {count} archivo(s). Elígelos otra vez aquí para comprobarlos: hasta entonces la copia no cuenta.",
   "backup.cancelled": "Cancelado: no se cambió nada.",
-  "backup.failed": "La copia falló y no cuenta: {message}"
+  "backup.failed": "La copia falló y no cuenta: {message}",
+  "planStore.reason.ifc-fix-failed": "No se pudo actualizar el archivo del proyecto para que referencie este archivo, así que solo se usa en esta sesión.",
+  "backup.restore": "Restaurar desde una copia…",
+  "backup.restored": "Restaurados: {restored}. Ya estaban: {same}. No restaurados porque hay otro contenido guardado con ese nombre: {conflicts}. Fallidos: {failed}. Planos que estaban enlazados a un archivo de tu disco y lo necesitan otra vez: {relink}.",
+  "backup.restoreFailed": "No se pudo restaurar la copia: {message}"
 }

@@ -743,5 +743,9 @@
   "backup.verified": "Backup checked and complete ({volumes} file(s)). New plans can be kept now.",
   "backup.needsReselect": "{count} file(s) were downloaded. Choose them again here so they can be checked: until then the backup does not count.",
   "backup.cancelled": "Cancelled: nothing was changed.",
-  "backup.failed": "The backup failed and does not count: {message}"
+  "backup.failed": "The backup failed and does not count: {message}",
+  "planStore.reason.ifc-fix-failed": "The project file could not be updated to refer to this file, so it is used for this session only.",
+  "backup.restore": "Restore from a backup…",
+  "backup.restored": "Restored: {restored}. Already there: {same}. Not restored because other content is stored under that name: {conflicts}. Failed: {failed}. Plans that were linked to a file on your disk and need it again: {relink}.",
+  "backup.restoreFailed": "The backup could not be restored: {message}"
 }

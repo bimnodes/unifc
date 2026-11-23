@@ -458,9 +458,9 @@ scenario('D08', 'changed file', 'a file that changes on disk after it was attach
   await page.getByTestId('journey-finish').click()
   await page.getByRole('button', { name: message(E.env.lang, 'downloadIfc') }).waitFor({ timeout: 60000 })
   // The browser refuses to read a File whose file changed on the disk: the plan stays in the session, with the reason, and nothing is stored
-  const states = await waitStates(page, list => list.length === 1 && list[0].startsWith('session') || list[0].startsWith('different'), 'the changed file is not adopted')
+  const states = await waitStates(page, list => list.length === 1 && list[0].startsWith('session'), 'the changed file is not adopted')
   const reason = await attr(page, 'plan-status-panel', 'data-testid').then(() => page.locator('[data-testid^="plan-status-"][data-state]').first().getAttribute('data-reason'))
-  ok(states[0].startsWith('session') ? reason === 'unreadable' : true, `a file that changed on the disk is not readable (${states[0]} / ${reason})`)
+  same([states[0].split(':')[0], reason], ['session', 'unreadable'], 'the browser refuses a File whose file changed on the disk: session only, with that reason')
   same((await E.plansOf(page)).length, 0, 'nothing stored without the confirmation')
   const declared = refsOf(await E.downloadIfc(page))[0]
   same(declared.sha256, first, 'the IFC still declares the bytes that were attached')

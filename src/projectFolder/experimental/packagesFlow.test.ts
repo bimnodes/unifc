@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { generateProjectIfc, type Reference } from '../../newProject/generateProjectIfc.ts'
 import { build } from '../../newProject/levels.ts'
@@ -23,6 +24,7 @@ import { exportFlow, importFlow, importGate, inspectPackageFlow, listVersionsFlo
 // (`advanced-by-other`) before the first save, the identities of the original commits, a partial recovery that never goes into a folder, cuts and refusals. In memory: a fake
 // folder system with permissions and faults, the real controller, the real engines and the REAL plan store over an in-memory IndexedDB.
 
+const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
 const PROJECT = '0AbCdEfGhIjKlMnOpQrStU'
 const OTHER = '3x$Y9zQ8mN1pL5kJ2hG7fD'
 const CREATED = '2026-11-22T10:00:00.000Z'
@@ -97,8 +99,8 @@ const phase = (w: World) => w.binding.getState(PROJECT).phase
 const unifc = (w: World) => w.root.children.get('unifc') as FakeDir
 
 const refs: Reference[] = [
-  { name: 'Grundriß Erdgeschoß.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 1, scale: 0.01, offset: { x: 1, y: 2 } } },
-  { name: 'Grundriss.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.02, offset: { x: 0, y: 0 } } },
+  { name: 'Grundriß Erdgeschoß.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: 1, scale: 0.01, offset: { x: 1, y: 2 }, sha256: hashOf('plan of the ground floor') } },
+  { name: 'Grundriss.pdf', kind: 'attachment', levelName: 'Erdgeschoss', plan: { page: null, scale: 0.02, offset: { x: 0, y: 0 }, sha256: hashOf('twin EG') } },
   { name: 'Grundriss.pdf', kind: 'attachment', levelName: '1. Obergeschoss', plan: { page: null, scale: 0.03, offset: { x: 3, y: 3 } } },
   { name: 'Modelo.ifc', kind: 'linked-model' },
 ]

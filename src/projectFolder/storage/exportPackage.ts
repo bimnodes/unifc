@@ -201,6 +201,8 @@ async function exportCore(storage: ReadOnlyStorage, options: ExportOptions, sour
     // The Identification written on each plan reference of HEAD's IFC (a closure over a map: the source cannot change it)
     const identifications = new Map(readPlanRefs(tipIfc).map(plan => [plan.id, plan.identification]))
     const identificationOf = (referenceId: string): string => identifications.get(referenceId) ?? ''
+    const declared = new Map(readPlanRefs(tipIfc).map(plan => [plan.id, plan.sha256]))
+    const declaredHashOf = (referenceId: string): string => declared.get(referenceId) ?? ''
     // What the source is shown is a frozen copy: it cannot change what the loop is about to ask for
     const shown = Object.freeze(inventory.resources.map(resource => Object.freeze({ ...resource, placement: resource.placement && Object.freeze({ ...resource.placement, offset: Object.freeze({ ...resource.placement.offset }) }) })))
     // The manifest at its largest (every resource «included»), so the room left for files can only be underestimated
@@ -220,7 +222,7 @@ async function exportCore(storage: ReadOnlyStorage, options: ExportOptions, sour
       // Whatever the source does, a file that cannot be handled is `missing`, never an aborted export: its answer is read, judged and hashed inside one guard
       let judged: { data: Uint8Array; digest: string } | MissingReason
       try {
-        const answer = await source.read({ ...found, placement: found.placement && { ...found.placement, offset: { ...found.placement.offset } } }, { maxBytes }, { inventory: shown, identificationOf })
+        const answer = await source.read({ ...found, placement: found.placement && { ...found.placement, offset: { ...found.placement.offset } } }, { maxBytes }, { inventory: shown, identificationOf, declaredHashOf })
         if (typeof answer !== 'object' || answer === null) judged = 'unreadable'
         else if (answer.status === 'missing') judged = (MISSING_REASONS as readonly string[]).includes(answer.reason) ? answer.reason : 'unreadable'
         else if (answer.status !== 'ok' || !(answer.bytes instanceof Uint8Array)) judged = 'unreadable'

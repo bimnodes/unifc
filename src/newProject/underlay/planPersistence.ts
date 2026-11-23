@@ -14,7 +14,7 @@ import type { GateStatus } from './backup/planGuarantee.ts'
 import { recallLegacyPlan, recallPlanCandidates, recallPlanVersion, snapshotPlan, storePlan, type PlanSnapshot } from './planStore.ts'
 import { newPlanKey } from './planKeys.ts'
 
-export type PlanReason = 'over-budget' | 'quota' | 'gate-closed' | 'unreadable' | 'store-failed' | 'no-hash' | 'invalid-key'
+export type PlanReason = 'over-budget' | 'quota' | 'gate-closed' | 'unreadable' | 'store-failed' | 'no-hash' | 'invalid-key' | 'ifc-fix-failed'
 
 export type PlanState =
   | { kind: 'checking' }

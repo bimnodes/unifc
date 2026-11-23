@@ -182,6 +182,8 @@ export interface BackupPlan {
   manifestSha256: string
   // For each volume (1-based, index i-1): the unique data entries it holds, in order, and where their bytes come from
   volumes: { entries: { name: string; size: number; sha256: string; key: string; offset: number }[] }[]
+  // The originals of the person that this plan really uses: ONLY for records the store cannot read (a file supplied for a record that reads fine is ignored: the store's bytes are the backup)
+  supplied: ReadonlyMap<string, Uint8Array>
 }
 
 export type PlanResult = { ok: true; plan: BackupPlan } | { ok: false; code: 'unrecoverable' | 'inventory-failed' | 'manifest-too-large' | 'not-representable'; message: string; unrecoverable?: InventoryEntry[] }
@@ -211,12 +213,16 @@ export async function planBackup(
   options: { limits?: Partial<BackupLimits>; now?: () => string; newBackupId?: () => string; supplied?: ReadonlyMap<string, Uint8Array> } = {}
 ): Promise<PlanResult> {
   const limits = { ...BACKUP_LIMITS, ...options.limits }
-  const supplied = options.supplied ?? new Map<string, Uint8Array>()
-  // The inventory of the STORE as it is (what the gate compares against later); with supplied originals the plan is made over what the backup will hold
-  const live = supplied.size > 0 ? await scanLegacy(source) : null
+  const offered = options.supplied ?? new Map<string, Uint8Array>()
+  // The inventory of the STORE as it is (what the gate compares against later)
+  const live = offered.size > 0 ? await scanLegacy(source) : null
+  if (live && !live.ok) return { ok: false, code: 'inventory-failed', message: live.message }
+  // A file the person supplied is used ONLY for a record the store cannot read; for a record that reads fine the store's own bytes are the backup
+  const unreadable = new Set((live && live.ok ? live.entries : []).filter(entry => entry.copy !== 'present').map(entry => entry.key))
+  const supplied = new Map([...offered].filter(([key]) => unreadable.has(key)))
+  // With supplied originals the plan is made over what the backup will hold
   const scanned = await scanLegacy(supplied.size > 0 ? withSupplied(source, supplied) : source, { chunkBytes: limits.chunkBytes })
   if (!scanned.ok) return { ok: false, code: 'inventory-failed', message: scanned.message }
-  if (live && !live.ok) return { ok: false, code: 'inventory-failed', message: live.message }
   const liveEntries = live && live.ok ? live.entries : scanned.entries
   // What the store cannot recover must have been supplied: anything else leaves the set incomplete
   const covered = new Set(liveEntries.filter(entry => entry.copy !== 'present' && supplied.has(entry.key)).map(entry => entry.key))
@@ -280,7 +286,7 @@ export async function planBackup(
     return { ok: false, code: 'not-representable', message: `a name cannot be written in the manifest: ${error instanceof Error ? error.message : String(error)}` }
   }
   if (manifestBytes.length > manifestEstimate) return { ok: false, code: 'manifest-too-large', message: 'the manifest is bigger than its reserve' }
-  return { ok: true, plan: { manifest, manifestBytes, manifestSha256: await sha256(manifestBytes), volumes } }
+  return { ok: true, plan: { manifest, manifestBytes, manifestSha256: await sha256(manifestBytes), volumes, supplied } }
 }
 
 // ---- Building and checking ONE volume ------------------------------------------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 import { useRef, useState, type JSX } from 'react'
 import { completeReselect, createBackup, type PendingReselect } from './backup/planBackupFlow.ts'
+import { restoreBackup } from './backup/planBackup.ts'
 import { chooseFolderSink, canWriteFolder, downloadSink, filesToVolumeFiles } from './backup/planBackupBrowser.ts'
-import { createIdbSource } from './backup/planBackupIdb.ts'
+import { createIdbSource, createIdbWriter } from './backup/planBackupIdb.ts'
 import type { GateStatus } from './backup/planGuarantee.ts'
 import type { InventoryEntry } from './backup/planBackup.ts'
 import { browserStorage } from './backup/planBackupBrowser.ts'
@@ -155,6 +156,24 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
     }
   }
 
+  // Restoring a backup: its volumes are checked as a set and every record is added back WITHOUT replacing anything that is already there
+  const restore = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const result = await restoreBackup(filesToVolumeFiles(files), createIdbWriter())
+      if (!result.ok) return setMessage({ kind: 'error', text: fill(t('backup.restoreFailed'), { message: result.message }) })
+      const count = (status: string) => String(result.outcomes.filter(outcome => outcome.status === status).length)
+      setMessage({ kind: result.outcomes.some(outcome => outcome.status === 'failed' || outcome.status === 'conflict') ? 'error' : 'ok', text: fill(t('backup.restored'), { restored: count('restored'), same: count('exists-same'), conflicts: count('conflict'), failed: count('failed'), relink: String(result.outcomes.filter(outcome => outcome.relink).length) }) })
+      onVerified()
+    } catch (error) {
+      setMessage({ kind: 'error', text: fill(t('backup.restoreFailed'), { message: error instanceof Error ? error.message : String(error) }) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const supply = async (key: string, file: File | undefined) => {
     if (!file) return
     supplied.current.set(key, new Uint8Array(await file.arrayBuffer()))
@@ -188,6 +207,10 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
         <button type="button" style={button} disabled={busy} data-testid="backup-create-download" onClick={() => void create('download')}>
           {t('backup.createDownload')}
         </button>
+        <label style={{ ...button, display: 'inline-block' }}>
+          {t('backup.restore')}
+          <input type="file" accept=".zip" multiple hidden data-testid="backup-restore-input" onChange={event => void restore(event.target.files)} />
+        </label>
         {pending && (
           <label style={{ ...button, display: 'inline-block' }}>
             {t('backup.reselect')}

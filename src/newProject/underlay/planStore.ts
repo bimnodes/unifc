@@ -219,9 +219,11 @@ export async function snapshotPlan(file: Blob & { name?: string }, options: { bu
 
 // The hash of a file's bytes, taken when it is attached (the bytes are not kept: one file at a time passes through memory). null: no hash was taken (over the budget, unreadable): the plan is
 // for the session only. The size is checked before anything is read.
-export async function fingerprintPlan(file: Blob & { name?: string }, options: { budget?: number } = {}): Promise<string | null> {
-  const shot = await snapshotPlan(file, { budget: options.budget, estimate: async () => undefined })
-  return shot.ok ? shot.snapshot.sha256 : null
+export async function fingerprintPlan(file: Blob & { name?: string }, options: { budget?: number; timeoutMs?: number } = {}): Promise<string | null> {
+  // The attempt ALWAYS ends (the journey waits for it): a read that never settles is «no hash», and the plan is then used for the session only
+  const gone = new Promise<null>(resolve => setTimeout(() => resolve(null), options.timeoutMs ?? 30_000))
+  const shot = await Promise.race([snapshotPlan(file, { budget: options.budget, estimate: async () => undefined }), gone])
+  return shot && shot.ok ? shot.snapshot.sha256 : null
 }
 
 export type StorePlanResult =

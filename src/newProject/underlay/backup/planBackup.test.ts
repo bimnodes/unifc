@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createFakeIndexedDb } from '../../../shared/fakeIndexedDb.ts'
+import { canonicalBytes } from '../../../shared/canonicalJson.ts'
 import { sha256 } from '../../../shared/sha256.ts'
 import { readStoredZip, writeStoredZip } from '../../../shared/zipStored.ts'
 import { classifyKey, newPlanKey } from '../planKeys.ts'
@@ -546,4 +547,61 @@ test('supplied · a legacy record with no readable copy blocks the backup until 
   assert.equal(await writer.shaOf(key), await sha256(original))
   const manifest = (await verifyBackup(files))
   assert.ok(manifest.ok && manifest.manifest.records.find(record => record.key === key)?.origin === 'supplied')
+})
+
+// ---- Found by the audit ------------------------------------------------------------------------------------------------------------------------------
+
+test('audit · a hand-made, self-consistent set that keeps the backup id and the digest but LEAVES OUT a record is not accepted (the records must be exactly the store\'s); neither is a manifest other than the planned one', async () => {
+  const memory = sample()
+  const notes = storage()
+  const download = new Map<number, Uint8Array>()
+  const sink: VolumeSink = { start: async () => 'ok', write: async (index, _name, bytes) => (download.set(index, bytes.slice()), 'ok') }
+  const made = await createBackup({ source: memory, storage: notes, sink, limits: SMALL, newBackupId: idFactory('ab'), now: () => '2026-11-23T10:00:00.000Z' })
+  assert.equal(made.status, 'needs-reselect')
+  if (made.status !== 'needs-reselect') return
+  // a doctored plan: the same id and digest, one record fewer, and a manifest that is valid and canonical
+  const fullDigest = made.pending.inventoryDigest
+  const smaller = new Memory()
+  for (const [key, row] of memory.rows) if (classifyKey(key).kind === 'plan-legacy' && !key.endsWith('Dach.pdf')) smaller.rows.set(key, row)
+  const planned = await planBackup(smaller, { limits: SMALL, newBackupId: idFactory('ab'), now: () => '2026-11-23T10:00:00.000Z' })
+  assert.ok(planned.ok)
+  if (!planned.ok) return
+  const manifest = { ...planned.plan.manifest, inventoryDigest: fullDigest }
+  const manifestBytes = canonicalBytes(manifest)
+  const doctored = { ...planned.plan, manifest, manifestBytes, manifestSha256: await sha256(manifestBytes) }
+  const files: VolumeFile[] = []
+  for (let index = 1; index <= manifest.volumes; index++) {
+    const built = await buildVolume(doctored, index, smaller)
+    assert.ok(built.ok)
+    if (built.ok) files.push(fileOf(volumeFileName(manifest.backupId, index, manifest.volumes), built.bytes))
+  }
+  const deps = { source: memory, storage: notes, now: () => '2026-11-23T11:00:00.000Z' }
+  // it is a valid set by itself…
+  assert.ok((await verifyBackup(files)).ok)
+  // …and it is refused against the real pending (not the planned manifest) and against its own manifest hash (it does not cover the store)
+  const real = await completeReselect(deps, made.pending, files)
+  assert.equal(real.status === 'failed' && real.code, 'other-backup')
+  const own = await completeReselect(deps, { ...made.pending, manifestSha256: doctored.manifestSha256, count: manifest.volumes }, files)
+  assert.equal(own.status === 'failed' && own.code, 'incomplete')
+  assert.equal(readGuarantee(notes), null, 'no guarantee from either')
+  // the genuine files still count
+  const genuine = made.pending.names.map((name, at) => fileOf(name, download.get(at + 1) as Uint8Array))
+  assert.equal((await completeReselect(deps, made.pending, genuine)).status, 'verified')
+})
+
+test('audit · a file supplied for a record the store CAN read is ignored: the store\'s own bytes are the backup, and nothing is called «supplied»', async () => {
+  const memory = sample()
+  const key = `${P1}|Schnitt.pdf`
+  const stale = bytesOf(30_000, 123)
+  const sink = readBackSink()
+  const made = await createBackup({ source: memory, storage: storage(), sink, limits: SMALL, supplied: new Map([[key, stale]]), newBackupId: idFactory('7c') })
+  assert.equal(made.status, 'verified', made.status === 'failed' ? made.message : '')
+  assert.deepEqual(made.status === 'verified' && made.guarantee.supplied, [])
+  const files = [...sink.written.entries()].map(([index, bytes]) => fileOf(volumeFileName('7c'.repeat(16), index, sink.written.size), bytes))
+  const verified = await verifyBackup(files)
+  assert.ok(verified.ok)
+  assert.equal(verified.ok && verified.manifest.records.find(record => record.key === key)?.origin, 'store')
+  const writer = new MemoryWriter()
+  await restoreBackup(files, writer)
+  assert.equal(await writer.shaOf(key), await sha256(bytesOf(30_000, 2)), 'the store\'s bytes, not the supplied ones')
 })

@@ -743,5 +743,9 @@
   "backup.verified": "Sicherung geprüft und vollständig ({volumes} Datei(en)). Neue Pläne können jetzt aufbewahrt werden.",
   "backup.needsReselect": "{count} Datei(en) wurden heruntergeladen. Wählen Sie sie hier erneut, damit sie geprüft werden können: Bis dahin zählt die Sicherung nicht.",
   "backup.cancelled": "Abgebrochen: Es wurde nichts geändert.",
-  "backup.failed": "Die Sicherung ist fehlgeschlagen und zählt nicht: {message}"
+  "backup.failed": "Die Sicherung ist fehlgeschlagen und zählt nicht: {message}",
+  "planStore.reason.ifc-fix-failed": "Die Projektdatei konnte nicht so geändert werden, dass sie auf diese Datei verweist; sie wird nur in dieser Sitzung verwendet.",
+  "backup.restore": "Aus einer Sicherung wiederherstellen…",
+  "backup.restored": "Wiederhergestellt: {restored}. Schon vorhanden: {same}. Nicht wiederhergestellt, weil unter diesem Namen anderer Inhalt liegt: {conflicts}. Fehlgeschlagen: {failed}. Pläne, die mit einer Datei auf Ihrer Festplatte verknüpft waren und sie erneut brauchen: {relink}.",
+  "backup.restoreFailed": "Die Sicherung konnte nicht wiederhergestellt werden: {message}"
 }

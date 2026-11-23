@@ -6,6 +6,8 @@
 // WHOLE set is read back and every record reassembled (the check that a restoration would work), and the live inventory must still have the digest the backup was planned with. Only then is the
 // guarantee written. A sink that cannot read back (a download) leaves the set «written, not verified»: the person chooses the files again and `completeReselect` does the same checks.
 
+import { canonicalBytes } from '../../../shared/canonicalJson.ts'
+import { sha256 } from '../../../shared/sha256.ts'
 import { buildVolume, planBackup, scanLegacy, unrecoverable, verifyBackup, verifyVolume, withSupplied, type BackupLimits, type InventoryEntry, type Manifest, type RecordSource, type VolumeFile } from './planBackup.ts'
 import { guaranteeFor, writeGuarantee, type Guarantee, type KeyValueStorage } from './planGuarantee.ts'
 
@@ -49,11 +51,11 @@ export interface BackupDeps {
 const stamp = (deps: { now?: () => string }): string => (deps.now ?? (() => new Date().toISOString()))()
 
 export async function createBackup(deps: BackupDeps): Promise<BackupOutcome> {
-  const supplied = deps.supplied ?? new Map<string, Uint8Array>()
-  const planned = await planBackup(deps.source, { limits: deps.limits, now: deps.now, newBackupId: deps.newBackupId, supplied })
-  const readable = supplied.size > 0 ? withSupplied(deps.source, supplied) : deps.source
+  const planned = await planBackup(deps.source, { limits: deps.limits, now: deps.now, newBackupId: deps.newBackupId, supplied: deps.supplied })
   if (!planned.ok) return { status: 'blocked', reason: planned.code, message: planned.message, unrecoverable: planned.unrecoverable }
   const plan = planned.plan
+  // Volumes are built from what the PLAN decided to use (supplied files only for records the store cannot read)
+  const readable = plan.supplied.size > 0 ? withSupplied(deps.source, plan.supplied) : deps.source
   const count = plan.manifest.volumes
   const names = Array.from({ length: count }, (_, at) => volumeFileName(plan.manifest.backupId, at + 1, count))
   const started = await deps.sink.start({ backupId: plan.manifest.backupId, count, names })
@@ -96,6 +98,8 @@ async function seal(deps: { source: RecordSource; storage: KeyValueStorage | nul
   if (!checked.ok) return { status: 'failed', code: checked.code, message: checked.message }
   const manifest: Manifest = checked.manifest
   if (manifest.backupId !== expected.backupId || manifest.inventoryDigest !== expected.inventoryDigest || manifest.volumes !== expected.count) return { status: 'failed', code: 'other-backup', message: 'these files are not the backup that was just made' }
+  // The very manifest that was planned (byte for byte), not just one that says the same id and digest
+  if ((await sha256(canonicalBytes(manifest))) !== expected.manifestSha256) return { status: 'failed', code: 'other-backup', message: 'the manifest of these files is not the one of the backup that was just made' }
   // The protected set must still be what was backed up
   const scanned = await scanLegacy(deps.source)
   if (!scanned.ok) return { status: 'failed', code: 'inventory-failed', message: scanned.message }
@@ -104,6 +108,15 @@ async function seal(deps: { source: RecordSource; storage: KeyValueStorage | nul
   if (unrecoverable(scanned.entries).some(entry => !suppliedKeys.includes(entry.key))) return { status: 'failed', code: 'unrecoverable', message: 'a legacy record cannot be read any more' }
   const guarantee = await guaranteeFor(scanned.entries, manifest.backupId, manifest.volumes, method, stamp(deps), suppliedKeys)
   if (guarantee.deepDigest !== manifest.inventoryDigest) return { status: 'failed', code: 'changed', message: 'the legacy plan records changed while the backup was made: it does not cover them' }
+  // And the records of the manifest must be EXACTLY the legacy records of the store now (key, size, hash): a set that leaves one out, or holds another, is not a backup of this store.
+  // (A record whose original was supplied is not readable in the store: it is compared by key only.)
+  const held = new Map(manifest.records.map(record => [record.key, record]))
+  const live = scanned.entries.filter(entry => entry.copy === 'present')
+  const covered = live.every(entry => {
+    const record = held.get(entry.key)
+    return record !== undefined && record.origin === 'store' && record.size === entry.size && record.sha256 === entry.sha256
+  })
+  if (!covered || manifest.records.length !== scanned.entries.length || scanned.entries.some(entry => !held.has(entry.key))) return { status: 'failed', code: 'incomplete', message: 'the records of these files are not the older plans the browser holds: they do not cover them' }
   if (!writeGuarantee(deps.storage, guarantee)) return { status: 'failed', code: 'guarantee-not-stored', message: 'the note that the backup exists could not be stored: new plans stay unsaved' }
   return { status: 'verified', guarantee }
 }

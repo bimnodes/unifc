@@ -304,14 +304,26 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     void offerFile(persistDeps, planRef, file).then(state => setPlanStates(current => ({ ...current, [id]: state })))
   }
   // The person confirmed an offered file: its bytes are stored FIRST; only then does the file say which bytes it means (an unsaved edit of the IFC, written by the next save)
+  // Makes the IFC (in memory) declare the hash (and the Identification, if it had none) of a reference; true only if the declaration is really there afterwards
+  const srcRef = useRef(src)
+  srcRef.current = src
+  const applyIdentityFix = (id: string, fix: { sha256: string; identification?: string }): boolean => {
+    const base = srcRef.current.bytes
+    const next = writePlanIdentity(base, { [id]: fix })
+    if (readPlanRefs(next).find(item => item.id === id)?.sha256 !== fix.sha256) return false
+    setSrc(current => ({ ...current, bytes: current.bytes === base ? next : writePlanIdentity(current.bytes, { [id]: fix }) }))
+    return true
+  }
   const confirmPlanFile = (id: string) => {
     const planRef = planRefs.find(item => item.id === id)
     const state = planStates[id]
     if (!planRef || !state || (state.kind !== 'legacy-candidate' && state.kind !== 'different')) return
     setPlanStates(current => ({ ...current, [id]: { kind: 'checking' } }))
     void adoptOffered(persistDeps, planRef, { kind: state.kind, file: state.file, sha256: state.sha256 }).then(result => {
+      // The bytes are stored; the IFC may refer to them only if the edit really took (an IFC written by another tool can have a form the edit does not find): if not, it is SAID and the file
+      // stays in the session — never «saved», never a plan that looks fine and is not
+      if (result.ok && !applyIdentityFix(id, result.fix)) return setPlanStates(current => ({ ...current, [id]: { kind: 'session', file: state.file, reason: 'ifc-fix-failed' } }))
       setPlanStates(current => ({ ...current, [id]: result.state }))
-      if (result.ok) setSrc(current => ({ ...current, bytes: writePlanIdentity(current.bytes, { [id]: result.fix }) }))
     })
   }
   // The backup was verified: the gate is looked at again and the plans that waited in the session are stored
@@ -378,11 +390,14 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   const [downloadPartial, setDownloadPartial] = useState(false)
   const [target, setTarget] = useState<IfcFileHandle | null>(fileHandle)
   const [savedOnce, setSavedOnce] = useState(false)
-  // «Saved» is said only when the bytes are verified AND the IFC on disk declares their hash for the reference
-  const diskPlanShas = useMemo(() => new Map(readPlanRefs(src.diskBytes).map(item => [item.id, item.sha256])), [src.diskBytes])
+  // «Saved» is said only when the bytes are verified, are THE hash the reference declares, AND an IFC KNOWN to be on disk declares that hash. What is known to be on disk: the file as it was
+  // opened, and after that only what a write the browser confirmed wrote — a download is a copy handed to the browser, and nobody knows whether it was kept or where
+  const [diskKnown, setDiskKnown] = useState<{ source: Uint8Array; bytes: Uint8Array } | null>(null)
+  const knownOnDisk = diskKnown && diskKnown.source === sourceBytes ? diskKnown.bytes : isNewProject ? null : sourceBytes
+  const diskPlanShas = useMemo(() => new Map(knownOnDisk ? readPlanRefs(knownOnDisk).map(item => [item.id, item.sha256]) : []), [knownOnDisk])
   const planEntries: PlanEntryView[] = planRefs.map(planRef => {
     const state = planStates[planRef.id]
-    const ifcSaved = (!isNewProject || savedOnce) && planRef.sha256 !== '' && diskPlanShas.get(planRef.id) === planRef.sha256
+    const ifcSaved = state?.kind === 'verified' && planRef.sha256 !== '' && state.sha256 === planRef.sha256 && diskPlanShas.get(planRef.id) === planRef.sha256
     return { id: planRef.id, name: planRef.name, levelName: planRef.levelName, state, level: persistLevel(state, ifcSaved) }
   })
   const [noChanges, setNoChanges] = useState(false)
@@ -629,6 +644,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       setSavedPlans(snap.groups.planChanges)
       setSrc(cur => adoptAfterSave(cur, { bytes: snap.src.bytes, origin: originOf(snap.groups) }, data))
       setSavedOnce(true)
+      if (physical === 'confirmed') setDiskKnown({ source: sourceBytes, bytes: data })
 
       // Saved under another name or place: continue working on that file, not on the old one. A failure here does NOT make the write a write that never happened.
       if (saved && target) {
