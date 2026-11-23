@@ -11,6 +11,15 @@ Lo que sí se ejecutó de forma automática (Chromium con carpeta privada del na
 - Proyecto de ensayo: «Nuevo proyecto» con nombre «Ensayo manual», con un plano PDF cualquiera en la planta baja (cualquier PDF propio **sin datos privados**).
 - Abrir la sección **Exportar**. Debe verse la tarjeta «Carpeta con versiones (experimental)» y debajo «Paquetes (experimental)».
 
+## 0.1 Reglas de la sesión (añadidas tras el dictamen del arquitecto)
+Versión corregida según el [dictamen](https://github.com/bimnodes/unifc/issues/100#issuecomment-7085645011). Cambia el protocolo, no el motor; el acta sigue en blanco.
+- **Una carpeta por finalidad.** `A` es la fuente de M-01…M-03, M-05 y M-08 y **no se daña** (M-04 usa una copia aislada). `B` recibe M-06/M-07 y queda **no vacía**: no se reutiliza como destino vacío. M-11 usa carpetas nuevas. Una carpeta usada se deja como está y se crea otra; no se borran resultados ni se «restablece» a mano.
+- **Se separan** las pruebas que importan en vacío (M-06, M-11 partes 1 y 3) de las que guardan o crean ramas (M-02, M-07, M-11 parte 2).
+- **Restauración tras M-04:** no termina hasta repetir M-03 sobre `A` y anotar «comprobado». Si `A` no se pudiera verificar, M-05…M-08 se marcan BLOCKED y no se ejecutan sobre una `A` dudosa.
+- Solo datos de ensayo; M-12 puede usar un IFC real **fuera del repositorio** y con permiso de su dueño.
+- Lo no ejecutado se anota `NO EJECUTADO` o `BLOCKED`, nunca PASS. Un defecto ya conocido que se reproduce es `FINDING` (con su TD), no PASS.
+- Mínimo para dar la validación manual por completa: Windows con Edge y/o Chrome, selector nativo, permisos, reinicio real, paquete/copia y reanudación (esta última, solo con TD-P1-06d-02 corregido).
+
 ## 1. Escenarios
 
 | Id | Qué hacer | Qué debe ocurrir (PASS) | Qué anotar |
@@ -18,21 +27,21 @@ Lo que sí se ejecutó de forma automática (Chromium con carpeta privada del na
 | M-01 | «Elegir carpeta» → elegir `A` con el **diálogo nativo**; conceder el permiso del navegador | La tarjeta pasa a «conectada»; en `A\unifc\` aparece `unifc.json`; nada más | Texto del diálogo y del permiso, versión del navegador |
 | M-02 | Cambiar el «Número de proyecto» tres veces y «Guardar versión» tras cada cambio; en el Explorador mirar `A\unifc\` | Tres carpetas de `commits\`, blobs, un `HEAD.a.json`/`HEAD.b.json` con contenido | Captura del árbol (sin datos privados) |
 | M-03 | «Verificar el historial» | «El historial entero hasta la generación 3 se comprobó» y tres versiones listadas | — |
-| M-04 | **Alterar a mano** un archivo `.bin` de `A\unifc\blobs\…` (cambiar un byte con un editor hexadecimal, en una copia de la carpeta si se prefiere) y pulsar «Verificar el historial» | NO dice «comprobado»; indica que no se pudo verificar y no abre la versión dañada | Texto exacto mostrado |
-| M-05 | «Exportar las versiones y los archivos» → se descarga un `.unifc.zip`. **Abrirlo con 7-Zip o con el Explorador de Windows** | Se abre sin error; contiene `unifc-package.json`, `commits/…`, `ifc/…`, `resources/…` | Herramienta y versión; si dio algún aviso |
+| M-04 | **Solo sobre una copia aislada.** Cerrar la pestaña y copiar la carpeta `A\unifc` entera a `C:\UniFC-ensayo\A-copia-M04\unifc` con el Explorador; anotar el SHA-256 del `.bin` que se vaya a tocar. Conectar **esa copia** (no `A`) con «Elegir carpeta», alterar un byte de un `.bin` de `A-copia-M04\unifc\blobs\…` con un editor hexadecimal y pulsar «Verificar el historial». **`A` no se toca**: M-05 exporta `A` íntegra | NO dice «comprobado»; indica que no se pudo verificar y no abre la versión dañada. `A` sigue intacta | Texto exacto mostrado; SHA-256 del `.bin` antes y después en la copia; SHA-256 del mismo `.bin` en `A` (debe ser el original). **Restauración:** volver a conectar `A` y repetir M-03; debe decir «comprobado». Anotarlo como evidencia de la restauración |
+| M-05 | Con `A` conectada e íntegra (M-03 vuelve a pasar): «Exportar las versiones y los archivos» → se descarga un `.unifc.zip`. **Abrirlo con 7-Zip o con el Explorador de Windows** | Se abre sin error. Entradas esperadas, con nombres **generados** por `packageFormat.ts` (no son los de la carpeta física): `unifc-package.json` (manifiesto); por cada versión `versions/<generación de 10 dígitos>/commit.json` y `versions/<generación>/model.ifc`; y `resources/<sha256>` por cada archivo vinculado de HEAD (solo en un paquete `project`; el de solo versiones no lleva `resources/`). **No** hay `commits/` ni `ifc/`: eso es la disposición física de `A\unifc\`, que es otra cosa | Herramienta y versión; lista literal de las entradas del ZIP; si dio algún aviso |
 | M-06 | En otra carpeta `B` vacía: «Elegir paquete» → el `.zip`, «Elegir carpeta vacía e importar» → elegir `B` con el diálogo nativo. Si la tarjeta dice «adoptar esta carpeta», adoptar y repetir el importar | La carpeta queda en «avanzada por otro»; los 3 commits en `B\unifc\commits\` con los **mismos nombres de carpeta (generación + id)** que en `A` | Comparar los nombres de `commits\` de A y B |
 | M-07 | Sin guardar nada: «Confirmar» la carpeta importada → «Guardar versión» | Solo tras confirmar se puede guardar; aparece una cuarta versión; las tres anteriores no cambian (misma fecha y tamaño en el Explorador) | Fechas de los archivos antiguos |
 | M-08 | **Cerrar el navegador por completo** (todas las ventanas) y volver a abrir `http://localhost:5173`; abrir el mismo IFC (el descargado por «Descargar IFC») | La tarjeta pide «Reconectar» y solo pregunta el permiso al pulsar; sin permiso no lee ni escribe | ¿Chrome pide permiso otra vez? ¿cuántas veces? |
 | M-09 | Con el permiso concedido, abrir **Configuración del sitio** de Chrome/Edge → Archivos y revocar el permiso de `localhost`; volver a la pestaña y guardar versión | No escribe nada; la tarjeta no dice «guardado». (Chrome puede pedir recargar para aplicar la revocación: anotar qué pasa antes y después de recargar) | Comportamiento exacto |
-| M-10 | Durante la importación de un paquete **grande** (ver M-12) cerrar la pestaña con la importación en marcha; reabrir el IFC | La carpeta no aparece como proyecto completo (sin HEAD); el aviso es honesto | Estado de la tarjeta; si se puede reanudar (ver TD-P1-06d-02) |
-| M-11 | Dos copias A/B: repetir M-06 en `B` y en `C` con el mismo paquete; luego en `B` cambiar el número de proyecto y guardar; en `C` otro cambio distinto y guardar; exportar el paquete de cada una e intentar importar el de `B` en una carpeta vacía `D` y el de `C` en `E` | Cada importación conserva sus commits; ninguna sobrescribe el plano de la otra en el navegador (si ambas llevan el mismo nombre de archivo con bytes distintos, solo se guarda uno y el otro queda «pendiente») | Qué se guardó y qué quedó pendiente |
+| M-10 | Durante la importación de un paquete **grande** (ver M-12) cerrar la pestaña con la importación en marcha; reabrir el IFC. Solo datos y carpetas de ensayo, nunca de trabajo | La carpeta no aparece como proyecto completo (sin HEAD); el aviso es honesto. **Mientras TD-P1-06d-02 siga abierto se espera que la interfaz NO permita reanudar** (`blocked`, `head-no-valid-head`; importar responde «elige una carpeta vacía») | Estado de la tarjeta y texto exacto. Si no se puede reanudar: **FAIL/FINDING reproducible (TD-P1-06d-02)**; no se declara PASS por reanudar con otra vía. La capacidad del **motor** se comprueba aparte (API del controlador; arnés `p1-06d-resilience.mjs`, F03/F04) y se anota como evidencia distinta, nunca como resultado de M-10 |
+| M-11 | **Carpetas frescas y vacías, distintas de A y B** (p. ej. `C:\UniFC-ensayo\M11\B2`, `C2`, `D`, `E`); no se reutiliza nada de M-06/M-07 ni se borran sus resultados. *Parte 1 (importar en vacío):* importar el mismo paquete en `B2` y en `C2`. *Parte 2 (crear ramas):* en `B2` cambiar el número de proyecto y guardar; en `C2` otro cambio distinto y guardar. *Parte 3 (importar en vacío):* exportar el paquete de cada una e importar el de `B2` en `D` y el de `C2` en `E` | Cada importación conserva sus commits; ninguna sobrescribe el plano de la otra en el navegador (si ambas llevan el mismo nombre de archivo con bytes distintos, solo se guarda uno y el otro queda «pendiente») | Qué se guardó y qué quedó pendiente; confirmar que `D` y `E` estaban vacías al empezar la parte 3 |
 | M-12 | Un IFC real **grande** (el mayor que se pueda; no se copia al repositorio): guardar 2–3 versiones, exportar y reimportar | Anotar tamaño del archivo, tiempo, si la pestaña lo soportó y la memoria del Administrador de tareas (proceso «Navegador: Pestaña») | Tamaños y tiempos |
 | M-13 | Idioma DE, EN y ES: repetir M-03, M-05, M-06 y mirar todos los textos | Sin textos sin traducir, sin llaves `{…}` ni claves tipo `packages.xxx` | Capturas |
 | M-14 | Safari/macOS o Chrome macOS (si hay Mac): M-01…M-08 | En Safari NO hay diálogo de carpeta: la tarjeta debe decir que no está disponible y la sección de paquetes no romper | Resultado por navegador |
 
 ## 2. Acta (rellenar a mano; no se rellena automáticamente)
 
-| Id | Fecha | Navegador y versión | Sistema | SHA evaluado (`git rev-parse HEAD`) | Resultado (PASS / FAIL / NO EJECUTADO) | Observaciones | Quién |
+| Id | Fecha | Navegador y versión | Sistema | SHA evaluado (`git rev-parse HEAD`) | Resultado (PASS / FAIL / FINDING / BLOCKED / NO EJECUTADO) | Observaciones | Quién |
 |---|---|---|---|---|---|---|---|
 | M-01 | | | | | | | |
 | M-02 | | | | | | | |
@@ -48,5 +57,7 @@ Lo que sí se ejecutó de forma automática (Chromium con carpeta privada del na
 | M-12 | | | | | | | |
 | M-13 | | | | | | | |
 | M-14 | | | | | | | |
+
+Valores de «Resultado»: `PASS`, `FAIL`, `FINDING` (defecto conocido reproducido), `BLOCKED` (falta hardware, archivo o permiso), `NO EJECUTADO`. Las filas están vacías a propósito: este documento no contiene resultados de nadie.
 
 Un FAIL se abre como deuda `TD-P1-06d-NN` con los pasos para reproducirlo; no se repite hasta que pase sin anotar el primer fallo.
