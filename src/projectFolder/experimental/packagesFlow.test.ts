@@ -15,7 +15,8 @@ import { memoryLocks } from '../storage/locks.ts'
 import { exportPackage } from '../storage/exportPackage.ts'
 import type { BrowserStores } from './browserResources.ts'
 import { createPlanStoreAccess } from './planStoreAccess.ts'
-import { exportFlow, importFlow, inspectPackageFlow, listVersionsFlow, openVersionFlow, restoreFlow, type FlowDeps } from './packagesFlow.ts'
+import { maxContainerBytes, ZIP_DEFAULTS } from '../storage/zipStored.ts'
+import { exportFlow, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, type FlowDeps } from './packagesFlow.ts'
 
 // P1-06c.2 — the controller's `storageFor` / `importPackage` and the flow of the packages section: export from a bound folder, import into a NEW folder, the explicit adoption
 // (`advanced-by-other`) before the first save, the identities of the original commits, a partial recovery that never goes into a folder, cuts and refusals. In memory: a fake
@@ -464,4 +465,219 @@ test('revisión · no se restauran los archivos de un paquete de otro proyecto',
   const result = await restoreFlow(await deps(b.binding), PROJECT, looked.package)
   assert.equal(result.ok, false)
   assert.equal(!result.ok && result.cause, 'other-project')
+})
+
+// ---- TD-P1-06d-02 — the section's door (`importGate`) and the resumption of an interrupted import ----------------------------------------------------------------
+
+const cut = async (versions: { bytes: Uint8Array }) => {
+  const b = await emptyDestination()
+  b.faults.failWrite = 'HEAD.a.json'
+  const failed = await b.binding.importPackage(PROJECT, versions.bytes)
+  assert.equal(failed.ok, false)
+  b.faults.failWrite = undefined
+  const state = b.binding.getState(PROJECT)
+  assert.deepEqual([state.phase, state.head, state.blockers], ['blocked', null, ['head-no-valid-head']])
+  return b
+}
+const snapshot = (w: World) => JSON.stringify([...unifc(w).children.keys()].sort())
+
+test('TD-02 · importGate: solo «connected» sin HEAD o el único estado recuperable (blocked/head-no-valid-head sin HEAD, con el diálogo de este clic resuelto) pasan; todo lo demás se rechaza', () => {
+  const head = { generation: 1, commitId: 'a'.repeat(64), clientId: null, instanceId: null }
+  const ok = { ok: true }
+  assert.deepEqual(importGate({ phase: 'connected', head: null, blockers: [] }, ok), { ok: true, resume: false })
+  assert.deepEqual(importGate({ phase: 'blocked', head: null, blockers: ['head-no-valid-head'] }, ok), { ok: true, resume: true })
+  // The dialog of this click did not return a folder: the old state is not a choice, for the empty folder AND for the recoverable one
+  assert.deepEqual(importGate({ phase: 'blocked', head: null, blockers: ['head-no-valid-head'] }, { ok: false }), { ok: false, cause: 'not-ready' })
+  assert.deepEqual(importGate({ phase: 'connected', head: null, blockers: [] }, { ok: false }), { ok: false, cause: 'not-ready' })
+  assert.deepEqual(importGate({ phase: 'connected', head: null, blockers: [] }, { ok: false, status: 'cancelled' }), { ok: false, cause: 'cancelled' })
+  assert.deepEqual(importGate({ phase: 'blocked', head: null, blockers: ['head-no-valid-head'] }, { ok: false, status: 'cancelled' }), { ok: false, cause: 'cancelled' })
+  for (const status of ['denied', 'failed', 'busy', 'stale', 'unsupported']) assert.deepEqual(importGate({ phase: 'connected', head: null, blockers: [] }, { ok: false, status }), { ok: false, cause: 'not-ready' }, status)
+  // Never another reason, a second blocker, or an empty list
+  for (const blockers of [[], ['fork'], ['head-no-valid-head', 'fork'], ['fork', 'head-no-valid-head'], ['pending-commit'], ['head-blocked'], ['head-no-valid-head-x']]) {
+    assert.deepEqual(importGate({ phase: 'blocked', head: null, blockers }, ok), { ok: false, cause: 'not-ready' }, blockers.join())
+  }
+  // Never with a HEAD, whatever the phase
+  for (const phase of ['connected', 'blocked', 'advanced-by-other'] as const) assert.deepEqual(importGate({ phase, head, blockers: ['head-no-valid-head'] }, ok), { ok: false, cause: 'not-empty' }, phase)
+  // Never from any other phase, even with the same blocker in the list
+  for (const phase of ['idle', 'working', 'needs-permission', 'denied', 'needs-adoption', 'advanced-by-other', 'read-only', 'failed', 'observing', 'unsupported', 'no-project'] as const) {
+    assert.deepEqual(importGate({ phase, head: null, blockers: ['head-no-valid-head'] }, ok), { ok: false, cause: 'not-ready' }, phase)
+  }
+})
+
+test('TD-02 · una importación interrumpida se reanuda con el MISMO paquete: commits originales, HEAD el último, historial verificado y sin duplicar nada', async () => {
+  const { versions } = await source()
+  const b = await cut(versions)
+  const flow = await deps(b.binding)
+  const gate = importGate(b.binding.getState(PROJECT), { ok: true })
+  assert.deepEqual(gate, { ok: true, resume: true })
+  const resumed = await importFlow(flow, PROJECT, versions.bytes)
+  assert.equal(resumed.ok, true, JSON.stringify(resumed))
+  assert.equal(resumed.ok && resumed.op.data?.resumed, true)
+  assert.equal(phase(b), 'advanced-by-other')
+  const listed = await listVersionsFlow(flow, PROJECT, { verifyChain: true })
+  assert.ok(listed && listed.status === 'opened' && listed.chain === 'verified')
+  assert.equal((listed as { versions: unknown[] }).versions.length, 3)
+  // Still unseen by this browser: nothing is saved until the person confirms
+  assert.equal((await b.binding.save(PROJECT, ifc('x'))).status, 'needs-confirmation')
+})
+
+test('TD-02 · reanudar con un paquete DISTINTO (otra historia) se rechaza sin escribir; la carpeta sigue recuperable y el paquete correcto la completa después', async () => {
+  const { versions } = await source()
+  const other = world('9f', '9')
+  assert.equal((await other.binding.choose(PROJECT)).ok, true)
+  assert.equal((await other.binding.save(PROJECT, ifc('otra historia'))).ok, true)
+  const otherPackage = await exportPackage(other.binding.storageFor(PROJECT)!, { projectId: PROJECT })
+  assert.ok(otherPackage.ok)
+  const b = await cut(versions)
+  const flow = await deps(b.binding)
+  const mark = b.log.length
+  const before = snapshot(b)
+  const refused = await importFlow(flow, PROJECT, otherPackage.bytes)
+  assert.equal(refused.ok, false)
+  assert.equal(writesSince(b, mark).length, 0, 'nothing was written')
+  assert.equal(snapshot(b), before)
+  assert.deepEqual(importGate(b.binding.getState(PROJECT), { ok: true }), { ok: true, resume: true }, 'the folder is still recoverable')
+  assert.equal((await importFlow(flow, PROJECT, versions.bytes)).ok, true)
+  assert.equal(b.binding.getState(PROJECT).head?.generation, 3)
+})
+
+test('TD-02 · un paquete de otro proyecto o alterado no reanuda; una recuperación parcial NUNCA llega al controlador, tampoco en una carpeta interrumpida', async () => {
+  const { a, versions } = await source()
+  const b = await cut(versions)
+  const flow = await deps(b.binding)
+  const mark = b.log.length
+  const tampered = new Uint8Array(versions.bytes)
+  tampered[300] ^= 1
+  const bad = await importFlow(flow, PROJECT, tampered)
+  assert.equal(bad.ok, false)
+  // Partial recovery: inspection only, the controller is never called
+  const listed = await listVersionsFlow(await deps(a.binding), PROJECT)
+  assert.ok(listed && listed.status === 'opened')
+  const first = (listed as { versions: { generation: number; commitId: string }[] }).versions[0]
+  const partial = await exportPackage(a.binding.storageFor(PROJECT)!, { projectId: PROJECT, kind: 'recovery-partial', tip: { generation: first.generation, commitId: first.commitId } })
+  assert.ok(partial.ok)
+  let calls = 0
+  const spy = { storageFor: b.binding.storageFor, importPackage: async (...args: Parameters<FolderBinding['importPackage']>) => (calls++, b.binding.importPackage(...args)) }
+  const refused = await importFlow({ ...flow, binding: spy }, PROJECT, partial.bytes)
+  assert.equal(!refused.ok && refused.cause, 'partial-read-only')
+  assert.equal(calls, 0)
+  // The controller refuses it on its own too
+  const direct = await b.binding.importPackage(PROJECT, partial.bytes)
+  assert.deepEqual([direct.ok, direct.code], [false, 'partial-read-only'])
+  // Another project
+  const foreign = await importFlow(flow, OTHER, versions.bytes)
+  assert.equal(foreign.ok, false)
+  assert.equal(writesSince(b, mark).length, 0, 'nothing was written by any of the refusals')
+  assert.deepEqual(b.binding.getState(PROJECT).blockers, ['head-no-valid-head'])
+})
+
+test('TD-02 · reanudar con el permiso perdido no escribe; con un HEAD ya publicado o la carpeta en otro estado «blocked» no hay puerta; tras volver el permiso se completa', async () => {
+  const { versions } = await source()
+  const b = await cut(versions)
+  const flow = await deps(b.binding)
+  unifc(b).setPermission('denied')
+  const mark = b.log.length
+  const denied = await importFlow(flow, PROJECT, versions.bytes)
+  assert.deepEqual([denied.ok, !denied.ok && denied.cause], [false, 'denied'])
+  assert.equal(writesSince(b, mark).length, 0)
+  assert.notEqual(phase(b), 'advanced-by-other')
+  unifc(b).setPermission('granted')
+  await b.binding.reconnect(PROJECT)
+  // A published HEAD is never a destination
+  const done = await emptyDestination('c3', 'c')
+  assert.equal((await done.binding.importPackage(PROJECT, versions.bytes)).ok, true)
+  assert.deepEqual(importGate(done.binding.getState(PROJECT), { ok: true }), { ok: false, cause: 'not-empty' })
+  const again = await done.binding.importPackage(PROJECT, versions.bytes)
+  assert.deepEqual([again.ok, again.status], [false, 'not-ready'], 'a folder that already has its HEAD is not a destination')
+})
+
+test('TD-02 · reintento tras «reiniciar» (nuevo controlador sobre la misma carpeta): sigue recuperable y se completa con el mismo paquete, sin saltarse el permiso', async () => {
+  const { versions } = await source()
+  const b = await cut(versions)
+  // A new controller (a new tab / browser session) over the same folder and the same binding store
+  const restarted = createFolderBinding({
+    store: b.store,
+    locks: memoryLocks(),
+    canPick: () => true,
+    pickFolder: async () => ({ ok: true, root: asDir(b.root) }),
+    createAdapter: createFsaAdapter as never,
+    now: () => CREATED,
+    newInstanceId: ids('d'),
+    appVersion: 'test',
+  })
+  const chosen = await restarted.choose(PROJECT)
+  const state = restarted.getState(PROJECT)
+  assert.ok(chosen.ok, JSON.stringify(chosen))
+  assert.equal(importGate(state, chosen).ok, state.phase === 'connected' || (state.phase === 'blocked' && state.blockers[0] === 'head-no-valid-head'), JSON.stringify(state))
+  if (state.phase === 'blocked') {
+    unifc(b).setPermission('prompt')
+    const asks = await restarted.importPackage(PROJECT, versions.bytes)
+    assert.deepEqual([asks.ok, asks.status], [false, 'needs-permission'], 'a permission that is not granted is not asked for or skipped')
+    // The card now asks for the permission (a gesture): until it is granted again nothing is imported, and when it is, the folder is recoverable again
+    assert.equal(restarted.getState(PROJECT).phase, 'needs-permission')
+    assert.deepEqual(importGate(restarted.getState(PROJECT), { ok: true }), { ok: false, cause: 'not-ready' })
+    unifc(b).setPermission('granted')
+    await restarted.reconnect(PROJECT)
+    assert.deepEqual(importGate(restarted.getState(PROJECT), { ok: true }), { ok: true, resume: true }, JSON.stringify(restarted.getState(PROJECT)))
+    const flow = await deps(restarted)
+    const resumed = await importFlow(flow, PROJECT, versions.bytes)
+    assert.equal(resumed.ok, true, JSON.stringify(resumed))
+    assert.equal(restarted.getState(PROJECT).head?.generation, 3)
+  }
+})
+
+// ---- TD-P1-06d-05 — the size is checked before the file is read -----------------------------------------------------------------------------------------------
+
+function fakeFile(size: unknown, content = new Uint8Array([1, 2, 3])) {
+  const calls = { arrayBuffer: 0 }
+  const file = { size: size as number, arrayBuffer: async () => (calls.arrayBuffer++, content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer) }
+  return { file, calls }
+}
+
+test('TD-05 · readPackageFile: en el límite exacto lee; un byte por encima rechaza SIN leer (cero llamadas a arrayBuffer); coincide con la primera comprobación del lector ZIP', async () => {
+  const bound = maxContainerBytes(ZIP_DEFAULTS)
+  assert.ok(bound !== null && bound > 128 * 1024 * 1024 && bound < 129 * 1024 * 1024, `the effective budget is the 128 MiB of data plus headers (${bound})`)
+  const at = fakeFile(bound)
+  const admitted = await readPackageFile(at.file)
+  assert.equal(admitted.ok, true)
+  assert.equal(at.calls.arrayBuffer, 1)
+  for (const size of [bound! + 1, bound! + 1024, 256 * 1024 * 1024, 2 ** 40, Number.MAX_SAFE_INTEGER]) {
+    const over = fakeFile(size)
+    const result = await readPackageFile(over.file)
+    assert.deepEqual([result.ok, !result.ok && result.stage, !result.ok && result.cause], [false, 'container', 'too-large'], String(size))
+    assert.equal(over.calls.arrayBuffer, 0, `a file of ${size} bytes was never read`)
+  }
+})
+
+test('TD-05 · readPackageFile: tamaños inválidos (NaN, negativo, decimal, infinito, no numérico, inseguro) se rechazan sin leer; 0 pasa a la verificación, que lo rechaza como siempre', async () => {
+  for (const size of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, undefined, null, '10', 2 ** 53]) {
+    const f = fakeFile(size)
+    const result = await readPackageFile(f.file)
+    assert.deepEqual([result.ok, !result.ok && result.cause], [false, 'invalid-size'], String(size))
+    assert.equal(f.calls.arrayBuffer, 0)
+  }
+  const empty = fakeFile(0, new Uint8Array(0))
+  const read = await readPackageFile(empty.file)
+  assert.equal(read.ok, true)
+  const looked = await inspectPackageFlow(read.ok ? read.bytes : new Uint8Array(0))
+  assert.equal(!looked.ok && looked.cause, 'too-short', 'the verification still answers for an empty file')
+})
+
+test('TD-05 · un archivo admitido por tamaño se verifica por completo: File.size no sustituye la comprobación interna (un paquete alterado o con tamaño declarado falso se rechaza igual)', async () => {
+  const { versions } = await source()
+  const good = await readPackageFile(fakeFile(versions.bytes.length, versions.bytes).file)
+  assert.ok(good.ok)
+  assert.equal((await inspectPackageFlow(good.ok ? good.bytes : new Uint8Array(0))).ok, true)
+  // The declared size says «small», the content is damaged: size admitted, verification refuses
+  const damaged = new Uint8Array(versions.bytes)
+  damaged[300] ^= 1
+  const admitted = await readPackageFile(fakeFile(damaged.length, damaged).file)
+  assert.ok(admitted.ok)
+  assert.equal((await inspectPackageFlow(admitted.ok ? admitted.bytes : new Uint8Array(0))).ok, false)
+  // A file that LIES about its size (declares little, delivers a lot) is read as delivered and the engine's own bound still refuses it
+  const bound = maxContainerBytes(ZIP_DEFAULTS)!
+  const lying = await readPackageFile(fakeFile(10, new Uint8Array(bound + 1)).file)
+  assert.ok(lying.ok)
+  const refused = await inspectPackageFlow(lying.ok ? lying.bytes : new Uint8Array(0))
+  assert.deepEqual([refused.ok, !refused.ok && refused.cause], [false, 'too-large'])
 })

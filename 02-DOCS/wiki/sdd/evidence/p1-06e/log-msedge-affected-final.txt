@@ -1,0 +1,25 @@
+PASS F03 (F-03 F-04) import cut by a revoked permission in the middle: no HEAD is published (never a complete project), and importing the same package again completes it with the original commits
+     cut after 2 of 3 commit dir(s); card "denied" then settled at "blocked"; resume through the interface: completed; HEAD slots after the cut: none
+PASS F04 (F-04) tab closed while the HEAD is being written: the new session finds a folder without HEAD (not a complete project) and the same package completes it
+     new session first saw card "blocked", settled at "blocked"; HEAD slots before the resume: unifc/HEAD.a.json:0B (a 0 B slot is no publication); resume through the interface: completed
+PASS R01 (TD-02) interrupted import (permission cut in the middle): the SAME package resumes it THROUGH THE INTERFACE; HEAD last, original commits, unseen until confirmed (no save before the confirmation)
+     resumed from the interface: 3 commit dirs, HEAD present, phase advanced-by-other, saveVersion not offered until confirmAdvance
+PASS R02 (TD-02) resume with a DIFFERENT package: refused with a visible cause, nothing written, the folder is still recoverable, and the right package completes it afterwards
+     different package refused (nothing written, folder unchanged byte for byte); the right one completed it
+PASS R03 (TD-02) resume with the permission lost, a cancelled dialog, a second click while busy and ANOTHER empty folder: nothing is written; with the permission back it completes
+     permission lost / dialog cancelled / other folder / double click: no write until the right folder with permission; the resume then published HEAD (generation 3), phase advanced-by-other
+PASS R04 (TD-02) a folder with a published HEAD, or a partial-recovery package: no resume (nothing written); partial recovery stays inspection only
+     published HEAD refused (nothing written); partial recovery has no import button
+PASS R06 (TD-02) a corrupt HEAD slot in a cut import is not resumed: the click writes nothing and the card does not present an import
+     corrupt HEAD slot: card blocked [head-damaged-slot], head null; the click wrote nothing
+PASS R07 (TD-02) empty folder already linked (connected) and the folder dialog of the click CANCELLED: no import starts, nothing is written, the card stays connected; with the dialog answering it imports
+     cancelled dialog with a connected empty folder: nothing written, still connected; then the normal import works
+PASS R05 (TD-02) tab closed during the import: the new session offers the resume; it completes with the same package; the permission is the browser's, not skipped
+     new session first saw "blocked"; resumed through the interface; HEAD present; no save before confirmation
+PASS P01 (TD-05) a file one byte over the budget (and the 138,7 MiB of the P1-06d measurement) is refused WITHOUT being read: zero calls to arrayBuffer, a visible cause, no import offered
+     over-by-one 134705175 B: reads=0 «The package is not valid and nothing was done (container: to» | p1-06d-40x3r 145437491 B: reads=0 «The package is not valid and nothing was done (container: to» | huge-300mib 314572800 B: reads=0 «The package is not valid and nothing was done (container: to»
+PASS P02 (TD-05) at the exact bound the file IS read (once) and the whole verification still decides (not a package → refused by the engine, not by the preflight); an empty file reaches the verification
+     exact-bound 134705174 B: reads=1 «The package is not valid and nothing was done (container: bad-end).» | empty 0 B: reads=1 «The package is not valid and nothing was done (container: too-short).» | tiny-garbage 10 B: reads=1 «The package is not valid and nothing was done (container: too-short).»
+PASS P03 (TD-05) a normal package is still inspected and imported after the preflight (regression of the happy path through the same input)
+     normal package: inspected, imported, three commits
+12/12 passed

@@ -1,0 +1,17 @@
+{
+  "url": "http://localhost:4198",
+  "lang": "en",
+  "browser": "playwright-chromium 158.0.8127.18",
+  "date": "2026-11-23T08:05:56.745Z",
+  "results": [
+    {
+      "id": "R07",
+      "covers": "TD-02",
+      "title": "empty folder already linked (connected) and the folder dialog of the click CANCELLED: no import starts, nothing is written, the card stays connected; with the dialog answering it imports",
+      "lang": "en",
+      "status": "FAIL",
+      "detail": "a cancelled dialog wrote nothing to the linked empty folder: {\"unifc/unifc.json\":\"5c3f9125da126a918fb830019dda1cfa08d79b1ebf3ca31eeddaa713ddb620c1\",\"unifc/commits/0000000003-44f3029dab383dfe2dd9e21c2b396941f0da7cd15b9608605838bdd0a1e84312/8882cb9b10d7a0a7c63ce16530077d52.json\":\"44f3029dab383dfe2dd9e21c2b396941f0da7cd15b9608605838bdd0a1e84312\",\"unifc/commits/0000000002-8a23513aa9c85fae6204accfe7bb55399f08918e1577eb23b3147bc13d321f66/ada5ff619e0702fe74dc03679ae04fbd.json\":\"8a23513aa9c85fae6204accf @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)",
+      "ms": 8649
+    }
+  ]
+}
