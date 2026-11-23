@@ -22,7 +22,15 @@ export interface Reference {
   // with IfcRelAssociatesDocument. Without a floor (or a floor that does not exist) it hangs on the project.
   levelName?: string
   // A PDF or DXF drawn behind its floor: how it lies there, so a reopened project can place it again
-  plan?: { page: number | null; scale: number; offset: { x: number; y: number } }
+  plan?: {
+    page: number | null
+    scale: number
+    offset: { x: number; y: number }
+    // D-C1: the permanent Identification the journey gave the plan when it was attached (kept, never regenerated here) and the SHA-256 of its bytes. Without them (older callers) a new
+    // Identification is made and no hash is declared.
+    identification?: string
+    sha256?: string
+  }
 }
 
 // One person of the project: an organisation with the role it plays and its contact details
@@ -117,9 +125,9 @@ export function generateProjectIfc({ name, language, levels, references, team = 
       const info = add(
         `IFCDOCUMENTINFORMATION(${text(reference.name)},${text(reference.name)},${text(mark)},${text(reference.name)},$,$,$,$,$,$,$,$,$,$,$,$,$)`
       )
-      const description = reference.plan ? planDescription(reference.plan) : mark
-      // A plan gets a permanent Identification: a document reference has no GlobalId, and its #number changes if another tool renumbers the file
-      const identification = reference.plan ? text(newGuid()) : '$'
+      const description = reference.plan ? planDescription(reference.plan, reference.plan.sha256) : mark
+      // A plan gets a permanent Identification: a document reference has no GlobalId, and its #number changes if another tool renumbers the file. The one the journey gave is kept.
+      const identification = reference.plan ? text(reference.plan.identification && /^[0-9A-Za-z_$]{22}$/.test(reference.plan.identification) ? reference.plan.identification : newGuid()) : '$'
       const file = add(`IFCDOCUMENTREFERENCE(${text(reference.name)},${identification},${text(reference.name)},${text(description)},#${info})`)
       add(`IFCRELASSOCIATESDOCUMENT('${newGuid()}',$,$,$,(#${floor}),#${file})`)
       continue

@@ -9,11 +9,21 @@ import { entities, ref, refs } from './ifcStructure.ts'
 
 export const PLAN_MARK = 'unifc:attachment plan'
 
+// D-C1: the exact bytes a plan reference expects, as the SHA-256 of the file, in the description after the placement ("... y=0.3 sha256=<64 hex>"). Together with the permanent Identification
+// it says WHICH bytes of WHICH plan this IFC means; readers that do not know the token read the placement as before (every key is read by name).
+const SHA_TOKEN = / sha256=([0-9a-f]{64})(?=\s|$)/
+const SHA_ANY = / sha256=\S*/g
+export const isPlanSha = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+// The valid hash a description carries, or '' (a malformed token is not a hash)
+export const shaOfDescription = (description: string): string => SHA_TOKEN.exec(description)?.[1] ?? ''
+
 export interface PlanRef {
   // Id of the document reference in the file (tells two plans with the same file name apart)
   id: string
   // Permanent Identification of the reference, written for plans created since P1-02; '' in older files
   identification: string
+  // D-C1: the SHA-256 of the bytes this IFC expects for the plan, '' when it declares none (files written before D-C1: never associated by name or by Identification alone)
+  sha256: string
   // File name of the plan
   name: string
   levelName: string
@@ -24,11 +34,11 @@ export interface PlanRef {
   offset: { x: number; y: number }
 }
 
-// What goes in the description of the reference
-export function planDescription(plan: { page: number | null; scale: number; offset: { x: number; y: number } }): string {
+// What goes in the description of the reference. `sha256`, when given and valid, is written after the placement; an invalid value is never written.
+export function planDescription(plan: { page: number | null; scale: number; offset: { x: number; y: number } }, sha256?: string): string {
   // Ten significant digits: a scale is small (metres per drawing unit), so decimals alone would cut it short
   const number = (value: number) => String(Number(value.toPrecision(10)))
-  return `${PLAN_MARK} page=${plan.page ?? ''} scale=${number(plan.scale)} x=${number(plan.offset.x)} y=${number(plan.offset.y)}`
+  return `${PLAN_MARK} page=${plan.page ?? ''} scale=${number(plan.scale)} x=${number(plan.offset.x)} y=${number(plan.offset.y)}${isPlanSha(sha256) ? ` sha256=${sha256}` : ''}`
 }
 
 function parse(description: string): Pick<PlanRef, 'page' | 'scale' | 'offset'> | null {
@@ -70,7 +80,7 @@ export function readPlanRefsFromText(text: string): PlanRef[] {
     const placement = parse(str(args[3]))
     const floor = storeys.get(floorOf.get(id) ?? '')
     const name = str(args[2]) || str(args[0])
-    if (placement && floor && name) plans.push({ id, identification: str(args[1]), name, levelName: floor.name, elevation: floor.elevation, ...placement })
+    if (placement && floor && name) plans.push({ id, identification: str(args[1]), sha256: shaOfDescription(str(args[3])), name, levelName: floor.name, elevation: floor.elevation, ...placement })
   }
 
   return plans
@@ -89,7 +99,9 @@ export interface PlanPlacement {
   offset: { x: number; y: number }
 }
 
-// Writes new placements (scale, position, page) into the plan references, by the id readPlanRefs gave
+// Writes new placements (scale, position, page) into the plan references, by the id readPlanRefs gave.
+// The Identification (the second argument) is never touched, and the SHA-256 token of the description is carried over EXACTLY: editing the page, the scale or the position must not lose
+// which bytes the reference expects (D-C1). A malformed token is not carried: it was never a hash.
 export function writePlanPlacements(bytes: Uint8Array, changes: Record<string, PlanPlacement>): Uint8Array {
   let text = decodeBytes(bytes)
   let changed = false
@@ -98,9 +110,36 @@ export function writePlanPlacements(bytes: Uint8Array, changes: Record<string, P
     if (!/^\d+$/.test(id)) continue
     // A STEP argument is a quoted text ('' inside stands for a quote) or $ (not given)
     const quoted = "(?:'(?:[^']|'')*'|[$])"
-    const pattern = new RegExp(`(#${id}=IFCDOCUMENTREFERENCE[(]${quoted},${quoted},${quoted},)'${PLAN_MARK}[^']*'`)
+    const pattern = new RegExp(`(#${id}=IFCDOCUMENTREFERENCE[(]${quoted},${quoted},${quoted},)'(${PLAN_MARK}[^']*)'`)
     if (!pattern.test(text)) continue
-    text = text.replace(pattern, (_all, head: string) => `${head}'${planDescription(placement)}'`)
+    text = text.replace(pattern, (_all, head: string, old: string) => `${head}'${planDescription(placement, shaOfDescription(old))}'`)
+    changed = true
+  }
+
+  return changed ? encodeText(text) : bytes
+}
+
+// D-C1: fixes WHICH bytes a plan reference expects (and, for a reference of an older file that has none, its permanent Identification). Only by an explicit action of the person: replacing the
+// file of a reference, or confirming a legacy one. An Identification that already exists is never changed (it must stay stable); the placement of the description is kept as it is.
+export interface PlanIdentityFix {
+  sha256: string
+  // Written only when the reference has no Identification yet ($ or empty)
+  identification?: string
+}
+export function writePlanIdentity(bytes: Uint8Array, fixes: Record<string, PlanIdentityFix>): Uint8Array {
+  let text = decodeBytes(bytes)
+  let changed = false
+
+  for (const [id, fix] of Object.entries(fixes)) {
+    if (!/^\d+$/.test(id) || !isPlanSha(fix.sha256)) continue
+    const quoted = "(?:'(?:[^']|'')*'|[$])"
+    const pattern = new RegExp(`(#${id}=IFCDOCUMENTREFERENCE[(]${quoted},)(${quoted})(,${quoted},)'(${PLAN_MARK}[^']*)'`)
+    if (!pattern.test(text)) continue
+    text = text.replace(pattern, (_all, head: string, ident: string, middle: string, description: string) => {
+      const current = ident === '$' || ident === "''"
+      const next = current && typeof fix.identification === 'string' && /^[0-9A-Za-z_$]{22}$/.test(fix.identification) ? `'${fix.identification}'` : ident
+      return `${head}${next}${middle}'${description.replace(SHA_ANY, '')} sha256=${fix.sha256}'`
+    })
     changed = true
   }
 
