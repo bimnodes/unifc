@@ -6,7 +6,7 @@
 // Everything lives in this browser (IndexedDB); another computer asks for the plan once.
 
 import type { IfcFileHandle } from '../../fileAccess.ts'
-import { sha256 } from '../../projectFolder/storage/sha256.ts'
+import { sha256 } from '../../shared/sha256.ts'
 import { classifyKey, isIdentification, newPlanKey } from './planKeys.ts'
 
 const DATABASE = 'unifc-plans'

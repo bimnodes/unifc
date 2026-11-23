@@ -11,9 +11,9 @@
 // What it cannot do: a file handle (permission and path) cannot be exported. A record only says it HAD a handle; restoring it asks for the file again (`relink`). A legacy record whose bytes
 // cannot be read (no copy, an unreadable blob, an empty copy that has a handle) has no recoverable content: the inventory lists it and no backup of that set is produced.
 
-import { canonicalBytes } from '../../../projectFolder/storage/canonicalJson.ts'
-import { sha256, sha256Text } from '../../../projectFolder/storage/sha256.ts'
-import { readStoredZip, writeStoredZip } from '../../../projectFolder/storage/zipStored.ts'
+import { canonicalBytes } from '../../../shared/canonicalJson.ts'
+import { sha256, sha256Text } from '../../../shared/sha256.ts'
+import { readStoredZip, writeStoredZip } from '../../../shared/zipStored.ts'
 import { classifyKey, isSha256 } from '../planKeys.ts'
 
 const MiB = 1024 * 1024

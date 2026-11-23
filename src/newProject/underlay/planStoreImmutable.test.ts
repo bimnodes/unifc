@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createFakeIndexedDb } from '../../projectFolder/binding/fakeIndexedDb.ts'
-import { sha256 } from '../../projectFolder/storage/sha256.ts'
+import { createFakeIndexedDb } from '../../shared/fakeIndexedDb.ts'
+import { sha256 } from '../../shared/sha256.ts'
 import { PLAN_PERSIST_BUDGET, recallLegacyPlan, recallPlan, recallPlanVersion, rememberPlan, snapshotPlan, storePlan } from './planStore.ts'
 import { newPlanKey } from './planKeys.ts'
 

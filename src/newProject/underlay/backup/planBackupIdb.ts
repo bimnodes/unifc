@@ -2,7 +2,7 @@
 // same schema) and does nothing else: it lists keys, reads rows, and writes with `add` (a key that exists is NEVER overwritten: `add` fails with ConstraintError and the row stays).
 // It throws on a store that cannot be opened or read: the callers turn that into a visible, fail-closed answer.
 
-import { sha256 } from '../../../projectFolder/storage/sha256.ts'
+import { sha256 } from '../../../shared/sha256.ts'
 import { classifyKey } from '../planKeys.ts'
 import type { RecordSource, RecordWriter, StoredLegacy } from './planBackup.ts'
 

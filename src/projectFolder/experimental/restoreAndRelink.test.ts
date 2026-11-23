@@ -22,7 +22,7 @@ import { sha256 } from '../storage/sha256.ts'
 import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
 import { applyRelink, judgeRelink } from './relink.ts'
 import { applyRestore } from './restoreApply.ts'
-import { planRestore, restoreKey } from './restorePlan.ts'
+import { planRestore } from './restorePlan.ts'
 
 // P1-06c.1 — the pure and store-facing modules of the integration: restoring the files of a package without ever overwriting (ADR-P1-06-03), the three-state relink (plan §3.2), the
 // read-only policy of a partial recovery (plan §3.4) and the browser's resource source. The plan store of the product is the REAL one (`planStore.ts`) over an in-memory IndexedDB.
