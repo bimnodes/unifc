@@ -5,7 +5,7 @@
 export interface FakeIdbFaults {
   failOpen?: boolean
   blockOpen?: boolean
-  // 'get' | 'put' | 'delete' | 'getAll': that operation fails
+  // 'get' | 'put' | 'add' | 'delete' | 'getAll' | 'getAllKeys': that operation fails
   failOp?: string
 }
 
@@ -81,6 +81,15 @@ class FakeTransaction {
           store.rows.set(k, copy(value))
           return k
         }),
+      // `add` never replaces: a key that exists fails with ConstraintError, like the real thing (D-C1)
+      add: (value: unknown, key?: string) =>
+        schedule('add', () => {
+          const k = store.keyPath ? String((value as Record<string, unknown>)[store.keyPath]) : String(key)
+          if (store.rows.has(k)) throw new DOMException('the key already exists', 'ConstraintError')
+          store.rows.set(k, copy(value))
+          return k
+        }),
+      getAllKeys: () => schedule('getAllKeys', () => [...store.rows.keys()]),
       delete: (key: string) => schedule('delete', () => void store.rows.delete(key)),
       getAll: () => schedule('getAll', () => [...store.rows.values()].map(copy)),
       index: (name: string) => ({
