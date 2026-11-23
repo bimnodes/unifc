@@ -151,6 +151,8 @@ export interface ManifestRecord {
   size: number
   sha256: string
   handle: 'none' | 'present'
+  // store: the bytes of the record · supplied: the store had no readable copy and the person gave the original file for the backup (the record itself is not touched)
+  origin: 'store' | 'supplied'
   parts: ManifestPart[]
 }
 export interface Manifest {
@@ -184,6 +186,19 @@ export interface BackupPlan {
 
 export type PlanResult = { ok: true; plan: BackupPlan } | { ok: false; code: 'unrecoverable' | 'inventory-failed' | 'manifest-too-large' | 'not-representable'; message: string; unrecoverable?: InventoryEntry[] }
 
+// A source in which the records the person supplied read as the file they gave (the store is never written)
+export function withSupplied(source: RecordSource, supplied: ReadonlyMap<string, Uint8Array>): RecordSource {
+  return {
+    keys: () => source.keys(),
+    async read(key) {
+      const bytes = supplied.get(key)
+      const row = await source.read(key)
+      if (!bytes || !row) return row
+      return { key: row.key, name: row.name, type: row.type, handle: row.handle, copy: bytes.slice().buffer as ArrayBuffer }
+    },
+  }
+}
+
 const newId = (): string => {
   const bytes = new Uint8Array(16)
   globalThis.crypto.getRandomValues(bytes)
@@ -191,11 +206,21 @@ const newId = (): string => {
 }
 const entryName = (sha: string, index: number): string => `data/${sha}.${String(index).padStart(4, '0')}`
 
-export async function planBackup(source: RecordSource, options: { limits?: Partial<BackupLimits>; now?: () => string; newBackupId?: () => string } = {}): Promise<PlanResult> {
+export async function planBackup(
+  source: RecordSource,
+  options: { limits?: Partial<BackupLimits>; now?: () => string; newBackupId?: () => string; supplied?: ReadonlyMap<string, Uint8Array> } = {}
+): Promise<PlanResult> {
   const limits = { ...BACKUP_LIMITS, ...options.limits }
-  const scanned = await scanLegacy(source, { chunkBytes: limits.chunkBytes })
+  const supplied = options.supplied ?? new Map<string, Uint8Array>()
+  // The inventory of the STORE as it is (what the gate compares against later); with supplied originals the plan is made over what the backup will hold
+  const live = supplied.size > 0 ? await scanLegacy(source) : null
+  const scanned = await scanLegacy(supplied.size > 0 ? withSupplied(source, supplied) : source, { chunkBytes: limits.chunkBytes })
   if (!scanned.ok) return { ok: false, code: 'inventory-failed', message: scanned.message }
-  const missing = unrecoverable(scanned.entries)
+  if (live && !live.ok) return { ok: false, code: 'inventory-failed', message: live.message }
+  const liveEntries = live && live.ok ? live.entries : scanned.entries
+  // What the store cannot recover must have been supplied: anything else leaves the set incomplete
+  const covered = new Set(liveEntries.filter(entry => entry.copy !== 'present' && supplied.has(entry.key)).map(entry => entry.key))
+  const missing = unrecoverable(liveEntries).filter(entry => !covered.has(entry.key))
   if (missing.length > 0) return { ok: false, code: 'unrecoverable', message: `${missing.length} legacy plan record(s) have no recoverable content`, unrecoverable: missing }
 
   // Reserve for what every volume also holds: the manifest (bounded from the data) and volume.json
@@ -234,7 +259,7 @@ export async function planBackup(source: RecordSource, options: { limits?: Parti
       }
       parts.push({ index: part.index, size: part.size, sha256: part.sha256, volume: where.volume, entry: name })
     }
-    records.push({ key: entry.key, name: entry.name, type: entry.type, size: entry.size, sha256: entry.sha256 as string, handle: entry.handle, parts })
+    records.push({ key: entry.key, name: entry.name, type: entry.type, size: entry.size, sha256: entry.sha256 as string, handle: entry.handle, origin: covered.has(entry.key) ? 'supplied' : 'store', parts })
   }
   const manifest: Manifest = {
     format: MANIFEST_FORMAT,
@@ -244,7 +269,7 @@ export async function planBackup(source: RecordSource, options: { limits?: Parti
     volumes: volumes.length,
     scope: 'legacy-plans',
     excluded: ['linked-model'],
-    inventoryDigest: await deepDigest(scanned.entries),
+    inventoryDigest: await deepDigest(liveEntries),
     totalBytes: scanned.entries.reduce((sum, entry) => sum + entry.size, 0),
     records,
   }
@@ -338,7 +363,7 @@ export function parseManifest(bytes: Uint8Array): { ok: true; manifest: Manifest
   const entries = new Map<string, { size: number; sha256: string; volume: number }>()
   let total = 0
   for (const record of m.records as ManifestRecord[]) {
-    if (!record || !isText(record.key) || !isText(record.name) || !isText(record.type) || !isInt(record.size) || !isSha256(record.sha256) || (record.handle !== 'none' && record.handle !== 'present') || !Array.isArray(record.parts)) return { ok: false, message: 'a record is not valid' }
+    if (!record || !isText(record.key) || !isText(record.name) || !isText(record.type) || !isInt(record.size) || !isSha256(record.sha256) || (record.handle !== 'none' && record.handle !== 'present') || (record.origin !== 'store' && record.origin !== 'supplied') || !Array.isArray(record.parts)) return { ok: false, message: 'a record is not valid' }
     if (classifyKey(record.key).kind !== 'plan-legacy' || seenKeys.has(record.key)) return { ok: false, message: `the key ${JSON.stringify(record.key)} is not a legacy plan key or is repeated` }
     seenKeys.add(record.key)
     total += record.size

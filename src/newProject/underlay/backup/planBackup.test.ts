@@ -508,3 +508,42 @@ test('idb · lists only legacy plan keys, adds without ever replacing, reads bac
   assert.equal((await scanLegacy(createIdbSource(failing))).ok, false)
   void deepDigest
 })
+
+// ---- Supplying the original of a record the store cannot read ----------------------------------------------------------------------------------
+
+test('supplied · a legacy record with no readable copy blocks the backup until the person supplies its original; the backup then holds it (origin «supplied»), the store is not touched, and the gate opens only for THAT record', async () => {
+  const memory = sample()
+  memory.put(`${P1}|SinCopia.pdf`, null)
+  const key = `${P1}|SinCopia.pdf`
+  const notes = storage()
+  const original = bytesOf(4000, 42)
+  // without it: blocked, nothing written
+  const sink0 = readBackSink()
+  assert.equal((await createBackup({ source: memory, storage: notes, sink: sink0, limits: SMALL })).status, 'blocked')
+  assert.equal(sink0.written.size, 0)
+  // a file supplied for ANOTHER key does not cover it
+  const wrong = await createBackup({ source: memory, storage: notes, sink: readBackSink(), limits: SMALL, supplied: new Map([[`${P1}|Otro.pdf`, original]]) })
+  assert.equal(wrong.status, 'blocked')
+
+  const sink = readBackSink()
+  const before = JSON.stringify([...memory.rows.entries()].map(([k, row]) => [k, row.copy ? (row.copy as ArrayBuffer).byteLength : -1]))
+  const made = await createBackup({ source: memory, storage: notes, sink, limits: SMALL, supplied: new Map([[key, original]]), newBackupId: idFactory('5a') })
+  assert.equal(made.status, 'verified', made.status === 'failed' ? made.message : '')
+  assert.deepEqual(made.status === 'verified' && made.guarantee.supplied, [key])
+  assert.equal(JSON.stringify([...memory.rows.entries()].map(([k, row]) => [k, row.copy ? (row.copy as ArrayBuffer).byteLength : -1])), before, 'the store was not touched')
+  const gate = createBackupGate({ source: memory, storage: notes })
+  assert.deepEqual(await gate.check(), { open: true, reason: 'guarantee-valid' })
+  // another record becomes unreadable later: the gate closes (only the supplied one is covered)
+  memory.put(`${P2}|Dach.pdf`, null)
+  gate.markStale()
+  assert.equal((await gate.check()).open, false)
+  memory.put(`${P2}|Dach.pdf`, bytesOf(5, 4))
+  // restoring: the supplied record comes back with the bytes that were supplied
+  const files = [...sink.written.entries()].map(([index, bytes]) => fileOf(volumeFileName('5a'.repeat(16), index, sink.written.size), bytes))
+  const writer = new MemoryWriter()
+  const restored = await restoreBackup(files, writer)
+  assert.ok(restored.ok)
+  assert.equal(await writer.shaOf(key), await sha256(original))
+  const manifest = (await verifyBackup(files))
+  assert.ok(manifest.ok && manifest.manifest.records.find(record => record.key === key)?.origin === 'supplied')
+})
