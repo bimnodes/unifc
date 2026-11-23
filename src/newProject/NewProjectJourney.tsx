@@ -40,7 +40,7 @@ export interface NewProjectJourneyProps {
 function resolvePlans(plans: PlanEntry[], levels: Level[]): ResolvedPlan[] {
   return plans.flatMap(plan => {
     const floor = levels.find(level => level.name === plan.levelName)
-    return floor ? [{ file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
+    return floor ? [{ identification: plan.id, ...(plan.sha256 ? { sha256: plan.sha256 } : {}), file: plan.file as File, page: plan.page, scale: plan.scale, offset: plan.offset, elevation: floor.elevation }] : []
   })
 }
 
@@ -51,7 +51,8 @@ function buildResult(state: JourneyState, t: (key: string) => string): JourneyRe
   // Every file of a floor is tied to that floor in the IFC; the linked model hangs on the project
   const references: Reference[] = [
     ...(state.linkedIfc ? [{ name: state.linkedIfc.name, kind: 'linked-model' as const }] : []),
-    ...state.plans.map(plan => ({ name: plan.file.name, kind: 'attachment' as const, levelName: plan.levelName, plan: { page: plan.page, scale: plan.scale, offset: plan.offset } })),
+    // The Identification made when the plan was attached is written as it is, with the hash of its bytes when one was taken (D-C1)
+    ...state.plans.map(plan => ({ name: plan.file.name, kind: 'attachment' as const, levelName: plan.levelName, plan: { page: plan.page, scale: plan.scale, offset: plan.offset, identification: plan.id, ...(plan.sha256 ? { sha256: plan.sha256 } : {}) } })),
     ...state.attachments.map(item => ({ name: item.file.name, kind: 'attachment' as const, levelName: item.levelName })),
   ]
   const team: TeamMember[] = TEAM_ROLES.flatMap(role => {
@@ -102,12 +103,18 @@ export function NewProjectJourney({ onFinish, onExit }: NewProjectJourneyProps) 
   const step = state.steps[state.index]
   const last = step === 'summary'
 
+  // The journey ends once, with the state of the moment — but not before every attached plan has finished taking its hash (a few moments at most: the attempt always ends), so the IFC
+  // declares the hash of every plan that has one instead of leaving it out for a click that came too fast
+  const finished = useRef(false)
+  const hashing = state.plans.some(plan => !plan.hashed)
   useEffect(() => {
     if (state.done === 'exit') onExit()
-    else if (state.done === 'finish') onFinish(buildResult(state, t))
-    // The result is built once, from the state at the moment the journey ends
+    else if (state.done === 'finish' && !hashing && !finished.current) {
+      finished.current = true
+      onFinish(buildResult(state, t))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done])
+  }, [state.done, hashing])
 
   // The floors of a model just linked become the list of floors (asking first if the user edited theirs)
   useEffect(() => {

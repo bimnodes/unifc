@@ -6,6 +6,8 @@ import { DEFAULT_ABOVE, DEFAULT_BELOW, STEPS_WITH_FILES, STEPS_WITHOUT_FILES, DE
 const run = (events: JourneyEvent[], state: JourneyState = initialState('de')) => events.reduce(reduce, state)
 const named = (name = 'Casa') => run([{ type: 'set', field: 'name', value: name }])
 const file = (name: string) => ({ name })
+// D-C1: a plan carries the permanent Identification made when it was attached (22 characters of IFC's alphabet); the tests make it from a seed
+const ident = (seed: string) => `${seed.replace(/[^0-9A-Za-z_$]/g, '_')}${'x'.repeat(22)}`.slice(0, 22)
 
 test('starts on the name step; 8 steps until the files screen exists, 9 with it (the address is on the first screen)', () => {
   const plain = initialState('de')
@@ -153,15 +155,15 @@ test('an unreadable file is not added, leaves an error message and the journey s
   assert.equal(reduce(before, { type: 'fileFailed', file: file('x.txt'), reason: 'unsupported' }).errorKey, 'journey.error.unsupported')
 })
 
-test('a file of the same name moves to the new floor; plans start at scale 1 on the origin', () => {
+test('an ATTACHMENT of the same name moves to the new floor; plans start at scale 1 on the origin, without a hash yet', () => {
   const state = run([
     { type: 'addAttachment', file: file('a.dwg'), levelName: 'EG' },
     { type: 'addAttachment', file: file('a.dwg'), levelName: '1. Obergeschoss' },
-    { type: 'addPlan', file: file('c.pdf'), levelName: 'EG', page: 2 },
+    { type: 'addPlan', id: ident('c'), file: file('c.pdf'), levelName: 'EG', page: 2 },
   ])
 
   assert.deepEqual(state.attachments.map(item => [item.file.name, item.levelName]), [['a.dwg', '1. Obergeschoss']])
-  assert.deepEqual(state.plans, [{ file: file('c.pdf'), levelName: 'EG', page: 2, scale: 1, offset: { x: 0, y: 0 } }])
+  assert.deepEqual(state.plans, [{ id: ident('c'), file: file('c.pdf'), levelName: 'EG', page: 2, scale: 1, offset: { x: 0, y: 0 }, sha256: null, hashed: false }])
 })
 
 test('contact details are set one by one for each role', () => {
@@ -204,7 +206,7 @@ test('renaming a floor keeps its files; removing the floor drops them; linking a
   const start = run([
     { type: 'editLevel', index: 0, patch: { name: 'Dachgeschoss' } },
     { type: 'addAttachment', file: file('a.dwg'), levelName: 'Dachgeschoss' },
-    { type: 'addPlan', file: file('p.pdf'), levelName: '1. Obergeschoss', page: 1 },
+    { type: 'addPlan', id: ident('p'), file: file('p.pdf'), levelName: '1. Obergeschoss', page: 1 },
   ])
   const renamed = reduce(start, { type: 'editLevel', index: 0, patch: { name: 'Dach' } })
   assert.equal(renamed.attachments[0].levelName, 'Dach')
@@ -385,29 +387,53 @@ test('removing the linked model clears the notice about its missing floors', () 
   assert.equal(reduce(state, { type: 'unlinkIfc' }).notice, null)
 })
 
-test('a plan is added once per file name, with scale 1 at the floor origin', () => {
+test('D-C1 · two floors keep two plans with the SAME file name (nothing is dropped for its name); one floor still holds one file; each plan keeps its own Identification', () => {
   const state = run([
-    { type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 },
-    { type: 'addPlan', file: file('p.pdf'), levelName: '1.OG', page: 2 },
+    { type: 'addPlan', id: ident('A'), file: file('Grundriss.pdf'), levelName: 'EG', page: 1 },
+    { type: 'addPlan', id: ident('B'), file: file('Grundriss.pdf'), levelName: '1.OG', page: 2 },
   ])
+  assert.equal(state.plans.length, 2)
+  assert.deepEqual(state.plans.map(plan => [plan.id, plan.levelName, plan.page, plan.scale, plan.offset, plan.sha256, plan.hashed]), [
+    [ident('A'), 'EG', 1, 1, { x: 0, y: 0 }, null, false],
+    [ident('B'), '1.OG', 2, 1, { x: 0, y: 0 }, null, false],
+  ])
+  // changing one never touches the other, though they share a name
+  const scaled = reduce(state, { type: 'updatePlan', id: ident('B'), patch: { scale: 0.5 } })
+  assert.deepEqual(scaled.plans.map(plan => plan.scale), [1, 0.5])
+  assert.deepEqual(reduce(state, { type: 'suggestPlanScale', id: ident('A'), scale: 0.25 }).plans.map(plan => plan.scale), [0.25, 1])
+  assert.deepEqual(reduce(state, { type: 'removePlan', id: ident('A') }).plans.map(plan => plan.id), [ident('B')])
+  // a second file on the SAME floor takes the place of the first (one file per floor), with its own new Identification
+  const replaced = reduce(state, { type: 'addPlan', id: ident('C'), file: file('Grundriss.pdf'), levelName: 'EG', page: 1 })
+  assert.deepEqual(replaced.plans.map(plan => [plan.id, plan.levelName]), [[ident('B'), '1.OG'], [ident('C'), 'EG']])
+})
 
-  assert.equal(state.plans.length, 1)
-  assert.deepEqual(state.plans[0], { file: file('p.pdf'), levelName: '1.OG', page: 2, scale: 1, offset: { x: 0, y: 0 } })
+test('D-C1 · the hash arrives later and by Identification: a bad hash is ignored; none (null) also ends the attempt; an unknown plan changes nothing', () => {
+  const start = run([
+    { type: 'addPlan', id: ident('A'), file: file('p.pdf'), levelName: 'EG', page: 1 },
+    { type: 'addPlan', id: ident('B'), file: file('p.pdf'), levelName: '1.OG', page: 1 },
+  ])
+  const sha = 'a'.repeat(64)
+  const one = reduce(start, { type: 'planFingerprint', id: ident('B'), sha256: sha })
+  assert.deepEqual(one.plans.map(plan => [plan.sha256, plan.hashed]), [[null, false], [sha, true]])
+  const none = reduce(one, { type: 'planFingerprint', id: ident('A'), sha256: null })
+  assert.deepEqual(none.plans.map(plan => [plan.sha256, plan.hashed]), [[null, true], [sha, true]])
+  for (const bad of ['nothex', 'A'.repeat(64), 'a'.repeat(63)]) assert.equal(reduce(start, { type: 'planFingerprint', id: ident('A'), sha256: bad }), start)
+  assert.deepEqual(reduce(start, { type: 'planFingerprint', id: ident('zzz'), sha256: sha }).plans, start.plans)
 })
 
 test('a plan can be moved to another floor and page, scaled and shifted; bad values are ignored', () => {
-  const start = run([{ type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 }])
-  const moved = reduce(start, { type: 'updatePlan', name: 'p.pdf', patch: { levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 } } })
+  const start = run([{ type: 'addPlan', id: ident('p'), file: file('p.pdf'), levelName: 'EG', page: 1 }])
+  const moved = reduce(start, { type: 'updatePlan', id: ident('p'), patch: { levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 } } })
 
-  assert.deepEqual(moved.plans[0], { file: file('p.pdf'), levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 } })
+  assert.deepEqual(moved.plans[0], { id: ident('p'), file: file('p.pdf'), levelName: '1.OG', page: 3, scale: 0.02, offset: { x: 1, y: -2 }, sha256: null, hashed: false })
   for (const patch of [{ scale: 0 }, { scale: -1 }, { scale: Number.NaN }, { page: 0 }, { page: 1.5 }]) {
-    assert.deepEqual(reduce(moved, { type: 'updatePlan', name: 'p.pdf', patch }), moved)
+    assert.deepEqual(reduce(moved, { type: 'updatePlan', id: ident('p'), patch }), moved)
   }
-  assert.deepEqual(reduce(moved, { type: 'updatePlan', name: 'nope.pdf', patch: { scale: 2 } }), moved)
+  assert.deepEqual(reduce(moved, { type: 'updatePlan', id: ident('nope'), patch: { scale: 2 } }), moved)
 })
 
 test('a plan can be removed', () => {
-  const state = run([{ type: 'addPlan', file: file('p.pdf'), levelName: 'EG', page: 1 }, { type: 'removePlan', name: 'p.pdf' }])
+  const state = run([{ type: 'addPlan', id: ident('p'), file: file('p.pdf'), levelName: 'EG', page: 1 }, { type: 'removePlan', id: ident('p') }])
   assert.equal(state.plans.length, 0)
 })
 
@@ -584,7 +610,7 @@ test('the planner comes filled in with the office details, and that is not an an
 test('a floor holds one file at most, whatever its type: a new one takes the place of the old one', () => {
   const state = run([
     { type: 'addAttachment', file: file('a.dwg'), levelName: 'EG' },
-    { type: 'addPlan', file: file('b.pdf'), levelName: 'EG', page: 1 },
+    { type: 'addPlan', id: ident('b'), file: file('b.pdf'), levelName: 'EG', page: 1 },
   ])
   assert.deepEqual(state.attachments, [])
   assert.deepEqual(state.plans.map(plan => plan.file.name), ['b.pdf'])
@@ -594,16 +620,16 @@ test('a floor holds one file at most, whatever its type: a new one takes the pla
   assert.deepEqual(back.attachments.map(item => item.file.name), ['c.dwg'])
 
   // The files of other floors stay
-  const other = reduce(back, { type: 'addPlan', file: file('d.pdf'), levelName: 'OG1', page: 1 })
+  const other = reduce(back, { type: 'addPlan', id: ident('d'), file: file('d.pdf'), levelName: 'OG1', page: 1 })
   assert.equal(other.attachments.length + other.plans.length, 2)
 })
 
 test('a suggested plan scale applies only while the scale is still the default', () => {
-  const start = run([{ type: 'addPlan', file: file('p.dwg'), levelName: 'EG', page: null }])
-  const suggested = reduce(start, { type: 'suggestPlanScale', name: 'p.dwg', scale: 0.001 })
+  const start = run([{ type: 'addPlan', id: ident('p'), file: file('p.dwg'), levelName: 'EG', page: null }])
+  const suggested = reduce(start, { type: 'suggestPlanScale', id: ident('p'), scale: 0.001 })
   assert.equal(suggested.plans[0].scale, 0.001)
   // the user set it by hand before a slower suggestion came in
-  const manual = reduce(reduce(start, { type: 'updatePlan', name: 'p.dwg', patch: { scale: 0.02 } }), { type: 'suggestPlanScale', name: 'p.dwg', scale: 0.001 })
+  const manual = reduce(reduce(start, { type: 'updatePlan', id: ident('p'), patch: { scale: 0.02 } }), { type: 'suggestPlanScale', id: ident('p'), scale: 0.001 })
   assert.equal(manual.plans[0].scale, 0.02)
-  assert.equal(reduce(start, { type: 'suggestPlanScale', name: 'p.dwg', scale: -1 }).plans[0].scale, 1)
+  assert.equal(reduce(start, { type: 'suggestPlanScale', id: ident('p'), scale: -1 }).plans[0].scale, 1)
 })

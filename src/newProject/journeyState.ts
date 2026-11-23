@@ -39,12 +39,19 @@ export interface AttachmentEntry {
 }
 
 export interface PlanEntry {
+  // D-C1: the permanent Identification of the plan reference, made when the file is attached and kept until the project is created (the generator writes it, never makes another). Plans are told
+  // apart, changed and removed by it, never by the file name: two floors may hold two different files with one name.
+  id: string
   file: JourneyFile
   levelName: string
   page: number | null
   // Metres per drawing unit (1 until calibrated) and shift from the floor's origin, in metres
   scale: number
   offset: { x: number; y: number }
+  // D-C1: the SHA-256 of the exact bytes attached, once taken. `hashed` says the attempt is over: null with hashed true means none was taken (a file over the persistence budget, one that could
+  // not be read): the plan is then used for the session only and the IFC declares no hash for it.
+  sha256: string | null
+  hashed: boolean
 }
 
 export type Pending =
@@ -129,10 +136,11 @@ export type JourneyEvent =
   | { type: 'addAttachment'; file: JourneyFile; levelName: string }
   | { type: 'removeAttachment'; name: string }
   | { type: 'unlinkIfc' }
-  | { type: 'addPlan'; file: JourneyFile; levelName: string; page: number | null }
-  | { type: 'suggestPlanScale'; name: string; scale: number }
-  | { type: 'updatePlan'; name: string; patch: Partial<Pick<PlanEntry, 'levelName' | 'page' | 'scale' | 'offset'>> }
-  | { type: 'removePlan'; name: string }
+  | { type: 'addPlan'; id: string; file: JourneyFile; levelName: string; page: number | null }
+  | { type: 'planFingerprint'; id: string; sha256: string | null }
+  | { type: 'suggestPlanScale'; id: string; scale: number }
+  | { type: 'updatePlan'; id: string; patch: Partial<Pick<PlanEntry, 'levelName' | 'page' | 'scale' | 'offset'>> }
+  | { type: 'removePlan'; id: string }
   | { type: 'fileFailed'; file: JourneyFile; reason: 'unreadable' | 'unsupported' | 'unsupportedLevel' }
   | { type: 'clearError' }
   | { type: 'requestExit' }
@@ -410,27 +418,33 @@ export function reduce(state: JourneyState, event: JourneyEvent): JourneyState {
       return {
         ...state,
         attachments: state.attachments.filter(item => item.levelName !== event.levelName),
+        // A floor has one file; a file of another floor is NEVER dropped because its name is the same (D-C1)
         plans: [
-          ...state.plans.filter(plan => plan.file.name !== event.file.name && plan.levelName !== event.levelName),
-          { file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 } },
+          ...state.plans.filter(plan => plan.levelName !== event.levelName && plan.id !== event.id),
+          { id: event.id, file: event.file, levelName: event.levelName, page: event.page, scale: 1, offset: { x: 0, y: 0 }, sha256: null, hashed: false },
         ],
       }
+
+    // The hash of the bytes attached, or none (null) when it was not taken: either way the attempt is over
+    case 'planFingerprint':
+      if (event.sha256 !== null && !/^[0-9a-f]{64}$/.test(event.sha256)) return state
+      return { ...state, plans: state.plans.map(plan => (plan.id === event.id ? { ...plan, sha256: event.sha256, hashed: true } : plan)) }
 
     case 'suggestPlanScale':
       // A suggestion arrives after the file is read: a scale the user already set by hand stays
       if (!(Number.isFinite(event.scale) && event.scale > 0)) return state
-      return { ...state, plans: state.plans.map(plan => (plan.file.name === event.name && plan.scale === 1 ? { ...plan, scale: event.scale } : plan)) }
+      return { ...state, plans: state.plans.map(plan => (plan.id === event.id && plan.scale === 1 ? { ...plan, scale: event.scale } : plan)) }
 
     case 'updatePlan': {
       const { scale, page } = event.patch
       // A scale that is not a positive number would flatten the plan; a page below 1 does not exist
       if (scale !== undefined && !(Number.isFinite(scale) && scale > 0)) return state
       if (page !== undefined && page !== null && !(Number.isInteger(page) && page >= 1)) return state
-      return { ...state, plans: state.plans.map(plan => (plan.file.name === event.name ? { ...plan, ...event.patch } : plan)) }
+      return { ...state, plans: state.plans.map(plan => (plan.id === event.id ? { ...plan, ...event.patch } : plan)) }
     }
 
     case 'removePlan':
-      return { ...state, plans: state.plans.filter(plan => plan.file.name !== event.name) }
+      return { ...state, plans: state.plans.filter(plan => plan.id !== event.id) }
 
     case 'fileFailed':
       return { ...state, errorKey: event.reason === 'unsupported' ? 'journey.error.unsupported' : event.reason === 'unsupportedLevel' ? 'journey.error.unsupportedLevel' : 'journey.error.unreadable' }

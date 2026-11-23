@@ -1832,7 +1832,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
 
         return (
           <PlanDialog
-            plan={{ file, levelName: planRef.levelName, page: placement.page, scale: placement.scale, offset: placement.offset }}
+            plan={{ id: planRef.identification, file, levelName: planRef.levelName, page: placement.page, scale: placement.scale, offset: placement.offset, sha256: planRef.sha256 || null, hashed: true }}
             // The plan stays on its floor here: only its page, scale and position change
             levels={[{ name: planRef.levelName, elevation: planRef.elevation, height: 3 }]}
             t={t}

@@ -8,7 +8,8 @@ import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
 import { ACCEPTED_FILES, kindOfFile, readLinkedFile } from './linkedFile.ts'
 import { canUsePickers, pickFiles, pickIfcFile, type IfcFileHandle } from '../fileAccess.ts'
-import { noteHandle } from './underlay/planStore.ts'
+import { newGuid } from '../ifcGuid.ts'
+import { fingerprintPlan, noteHandle } from './underlay/planStore.ts'
 import { suggestPlanScale } from './underlay/planRender.ts'
 
 interface StepProps {
@@ -374,9 +375,16 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
 
     // Where the file came from is kept, so the project can find it again when it is reopened
     if (handle) noteHandle(file, handle)
-    dispatch({ type: 'addPlan', file, levelName, page: kind === 'pdf' ? 1 : null })
+    // D-C1: the plan gets its permanent Identification NOW and keeps it; every later change finds the plan by it, never by the file name
+    const id = newGuid()
+    dispatch({ type: 'addPlan', id, file, levelName, page: kind === 'pdf' ? 1 : null })
+    // The hash of the exact bytes attached (the size is checked before reading: a file over the persistence budget gets none and is used for the session only). The attempt always ends.
+    void fingerprintPlan(file).then(
+      sha256 => dispatch({ type: 'planFingerprint', id, sha256 }),
+      () => dispatch({ type: 'planFingerprint', id, sha256: null })
+    )
     // A DXF or DWG starts at the size its own unit gives (a drawing in millimetres would otherwise be a thousand times too big)
-    if (kind !== 'pdf') void suggestPlanScale(file).then(scale => scale && dispatch({ type: 'suggestPlanScale', name: file.name, scale }))
+    if (kind !== 'pdf') void suggestPlanScale(file).then(scale => scale && dispatch({ type: 'suggestPlanScale', id, scale }))
   }
 
   // With the browser's own file dialog the file comes with a handle; without it, a plain file box
@@ -391,7 +399,7 @@ function LevelFiles({ state, dispatch, t, levelName }: StepProps & { levelName: 
   }
 
   const remove = () => {
-    if (plan) dispatch({ type: 'removePlan', name: plan.file.name })
+    if (plan) dispatch({ type: 'removePlan', id: plan.id })
     if (attached) dispatch({ type: 'removeAttachment', name: attached.file.name })
   }
 
