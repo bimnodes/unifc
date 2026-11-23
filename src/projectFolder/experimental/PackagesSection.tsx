@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import { useLanguage } from '../../hooks/useLanguage'
 import type { VersionSource } from '../../projectSetup/versionSource.ts'
 import type { PackageResource } from '../storage/packageFormat.ts'
@@ -6,7 +6,7 @@ import type { OpenResult } from '../storage/openVerified.ts'
 import { controller, versions as versionModule } from './controller.ts'
 import { renderLine } from './locales/index.ts'
 import { experimentalText } from './locales/index.ts'
-import { exportFlow, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, type InspectResult } from './packagesFlow.ts'
+import { exportFlow, identificationsOf, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, withIdentification, type InspectResult } from './packagesFlow.ts'
 import { flowDeps } from './packagesDeps.ts'
 import { describeExport, describeImport, describePackage, describeRelink, describeRestore, describeVerdict, describeVersions, inspectFailure, relinkActions, versionRow, type Line } from './packagesView.ts'
 import { applyRelink, judgeRelink, storeTargetOf, type RelinkVerdict } from './relink.ts'
@@ -53,6 +53,8 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
   const [candidates, setCandidates] = useState<Record<string, Candidate>>({})
   const [relinkLines, setRelinkLines] = useState<Record<string, Line[]>>({})
   const [failure, setFailure] = useState<Line[]>([])
+  // D-C1: a plan is stored under the Identification of its reference, read from the IFC of the package (the manifest does not carry it for plans)
+  const identifications = useMemo(() => (loaded ? identificationsOf(loaded.looked.package) : new Map<string, string>()), [loaded])
 
   // Whatever throws is SHOWN (and never left as an unhandled rejection): the person is told to check the folder and the files
   const run = async (work: () => Promise<void>) => {
@@ -151,7 +153,7 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
     run(async () => {
       const candidate = candidates[resource.referenceId]
       if (!candidate || !loaded) return
-      const result = await applyRelink(flowDeps.plans, projectId, resource, { name: candidate.name, bytes: candidate.bytes }, candidate.verdict, {
+      const result = await applyRelink(flowDeps.plans, projectId, withIdentification(resource, identifications), { name: candidate.name, bytes: candidate.bytes }, candidate.verdict, {
         siblings: (loaded.looked.package.manifest.resources ?? []) as PackageResource[],
         confirmed: candidate.confirmed,
         // A name that several references share is given to a file only with its OWN, separate consent

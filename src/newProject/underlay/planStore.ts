@@ -7,7 +7,7 @@
 
 import type { IfcFileHandle } from '../../fileAccess.ts'
 import { sha256 } from '../../projectFolder/storage/sha256.ts'
-import { classifyKey, newPlanKey } from './planKeys.ts'
+import { classifyKey, isIdentification, newPlanKey } from './planKeys.ts'
 
 const DATABASE = 'unifc-plans'
 const STORE = 'files'
@@ -298,6 +298,34 @@ export async function recallPlanVersion(projectId: string, identification: strin
     const bytes = await copyBytes(record.copy)
     if ((await sha256(bytes)) !== sha) return { status: 'damaged', message: 'the stored bytes do not have the hash of their key' }
     return { status: 'verified', file: new File([bytes.slice().buffer], record.name, { type: record.type }), sha256: sha }
+  } catch (error) {
+    return { status: 'unavailable', message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+export type CandidatesResult = { status: 'ok'; files: { sha256: string; file: File }[] } | { status: 'unavailable'; message: string }
+
+// The stored revisions of ONE plan reference (project + Identification), each with bytes that have exactly the hash of their key (a damaged record is left out). More than one is normal
+// (a replaced file, two copies of a project): which one a reference means is said by the hash its IFC declares, never guessed from this list.
+export async function recallPlanCandidates(projectId: string, identification: string): Promise<CandidatesResult> {
+  if (!projectId || !isIdentification(identification)) return { status: 'ok', files: [] }
+  try {
+    const database = await open()
+    const files: { sha256: string; file: File }[] = []
+    try {
+      const keys = (await done(database.transaction(STORE).objectStore(STORE).getAllKeys())) as unknown[]
+      for (const key of keys.map(String)) {
+        const classified = classifyKey(key)
+        if (classified.kind !== 'plan-new' || classified.projectId !== projectId || classified.identification !== identification) continue
+        const record = (await done(database.transaction(STORE).objectStore(STORE).get(key))) as Stored | undefined
+        if (!record) continue
+        const bytes = await copyBytes(record.copy)
+        if ((await sha256(bytes)) === classified.sha256) files.push({ sha256: classified.sha256, file: new File([bytes.slice().buffer], record.name, { type: record.type }) })
+      }
+    } finally {
+      database.close()
+    }
+    return { status: 'ok', files }
   } catch (error) {
     return { status: 'unavailable', message: error instanceof Error ? error.message : String(error) }
   }

@@ -17,6 +17,9 @@ import { createBrowserResourceSource } from './browserResources.ts'
 import { inspect, policyOf } from './partialPolicy.ts'
 import { exportProjectPackage as exportProject } from '../storage/exportPackage.ts'
 import { createPlanStoreAccess, type PlanStoreAccess } from './planStoreAccess.ts'
+import { identificationsOf, withIdentification } from './packagesFlow.ts'
+import { sha256 } from '../storage/sha256.ts'
+import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
 import { applyRelink, judgeRelink } from './relink.ts'
 import { applyRestore } from './restoreApply.ts'
 import { planRestore, restoreKey } from './restorePlan.ts'
@@ -86,41 +89,6 @@ const ALL = (): Record<string, Uint8Array> => ({
 
 // ---- Conformance with the product's plan store -----------------------------------------------------------------------------------------
 
-test('C2 · lo que escribe el acceso experimental lo lee el almacén REAL del producto, y lo que escribe el producto lo ve el acceso; el esquema no cambia', async () => {
-  const { access, planStore } = await freshStore()
-  const written = await access.putIfAbsent(PROJECT, { target: 'plan', name: PLAN, bytes: bytes('plan eg'), type: 'application/pdf', provenance: { origin: 'package', verification: 'package-hash', sha256: 'a'.repeat(64), referenceId: '29', identification: 'id' } })
-  assert.deepEqual(written.ok && written.status, 'written')
-  const recalled = await planStore.recallPlan(PROJECT, PLAN)
-  assert.ok(recalled)
-  assert.equal(recalled.name, PLAN)
-  assert.equal(text(new Uint8Array(await recalled.arrayBuffer())), 'plan eg')
-  assert.equal(recalled.type, 'application/pdf')
-  // The linked model the same way
-  assert.ok((await access.putIfAbsent(PROJECT, { target: 'linked-model', name: 'Modell.ifc', bytes: bytes('ifc'), type: 'application/x-step', provenance: { origin: 'package', verification: 'package-hash', sha256: 'b'.repeat(64), referenceId: '30', identification: '' } })).ok)
-  const linked = await planStore.recallLinked(PROJECT, 'Modell.ifc')
-  assert.ok(linked.file)
-  assert.equal(text(new Uint8Array(await linked.file.arrayBuffer())), 'ifc')
-  // And the other way: what the product stores, the access sees, with its SHA-256
-  await planStore.rememberPlan(PROJECT, file('Otro.pdf', 'otro'))
-  const snapshot = await access.snapshot(PROJECT)
-  assert.ok(snapshot.ok)
-  assert.deepEqual(snapshot.records.map(record => [record.target, record.name]).sort(), [['linked-model', 'Modell.ifc'], ['plan', PLAN], ['plan', 'Otro.pdf']].sort())
-  // Another project's records are not seen
-  await planStore.rememberPlan('OTRO-PROYECTO', file('Ajeno.pdf', 'x'))
-  const again = await access.snapshot(PROJECT)
-  assert.ok(again.ok && again.records.length === 3)
-  // The provenance is in the record and the product does not mind
-  const raw = await new Promise<Record<string, unknown>>((resolve, reject) => {
-    const open = (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB.open('unifc-plans', 1)
-    open.onsuccess = () => {
-      const get = open.result.transaction('files').objectStore('files').get(`${PROJECT}|${PLAN}`)
-      get.onsuccess = () => resolve(get.result as Record<string, unknown>)
-      get.onerror = () => reject(get.error)
-    }
-  })
-  assert.equal((raw.unifcProvenance as { origin: string }).origin, 'package')
-})
-
 test('C2 · sin IndexedDB el acceso no lanza: dice que no está disponible', async () => {
   ;(globalThis as unknown as { indexedDB?: IDBFactory }).indexedDB = undefined
   const access = createPlanStoreAccess()
@@ -131,92 +99,6 @@ test('C2 · sin IndexedDB el acceso no lanza: dice que no está disponible', asy
 })
 
 // ---- C1 · the collision -----------------------------------------------------------------------------------------------------------------
-
-test('C1 · dos «Grundriss.pdf» de plantas distintas con bytes distintos: no se escribe ninguno, el almacén queda intacto, el paquete conserva los dos y se explica', async () => {
-  const { access, puts } = await freshStore()
-  const pack = await projectPackage(ALL())
-  const listed = await recreatableFiles(pack)
-  assert.ok(listed.ok)
-  const snapshot = await access.snapshot(PROJECT)
-  assert.ok(snapshot.ok)
-  const plan = planRestore(listed.files, snapshot.records)
-  const twins = plan.filter(entry => entry.resource.name === TWIN)
-  assert.equal(twins.length, 2)
-  assert.ok(twins.every(entry => entry.action === 'blocked' && entry.reason === 'name-collision'), JSON.stringify(twins.map(entry => [entry.action, entry.reason])))
-  // The ones with a unique name go, the attachment has no store
-  assert.equal(plan.find(entry => entry.resource.name === PLAN)?.action, 'write')
-  assert.equal(plan.find(entry => entry.resource.name === 'Modell.ifc')?.action, 'write')
-  assert.equal(plan.find(entry => entry.resource.name === 'Prüfbericht.docx')?.action, 'no-store')
-
-  const outcome = await applyRestore(access, PROJECT, plan)
-  assert.deepEqual(outcome.filter(item => item.resource.name === TWIN).map(item => [item.status, item.reason]), [['blocked', 'name-collision'], ['blocked', 'name-collision']])
-  const after = await access.snapshot(PROJECT)
-  assert.ok(after.ok)
-  assert.deepEqual(after.records.map(record => record.name).sort(), ['Modell.ifc', PLAN].sort(), 'nothing was stored under the shared name')
-  assert.equal(puts(), 2, 'exactly the two files with a unique name were written')
-  // Nothing was lost: both twins are still in the package, byte for byte
-  const stillThere = (pack.resources ?? []).filter(item => item.resource.name === TWIN)
-  assert.deepEqual(stillThere.map(item => text(item.bytes as Uint8Array)).sort(), ['twin EG', 'twin OG'])
-})
-
-test('C1 · con una elección expresa se guarda UNA de las dos (la que la persona decide) y la otra sigue pendiente; recarga e importación repetida dan el mismo estado', async () => {
-  const { access, planStore, puts } = await freshStore()
-  const pack = await projectPackage(ALL())
-  const listed = await recreatableFiles(pack)
-  assert.ok(listed.ok)
-  const og = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!
-  const choose = { [restoreKey('plan', TWIN)]: og.referenceId }
-  const first = planRestore(listed.files, (await access.snapshot(PROJECT)).ok ? ((await access.snapshot(PROJECT)) as { records: never[] }).records : [], { choose })
-  assert.deepEqual(first.filter(entry => entry.resource.name === TWIN).map(entry => [entry.resource.levelName, entry.action, entry.reason]), [['Erdgeschoss', 'blocked', 'name-collision'], ['1. Obergeschoss', 'write', undefined]])
-  await applyRestore(access, PROJECT, first)
-  const recalled = await planStore.recallPlan(PROJECT, TWIN)
-  assert.equal(text(new Uint8Array(await (recalled as File).arrayBuffer())), 'twin OG', 'the chosen one is what the store holds')
-
-  // A reload (a new access over the same database) sees the same, and importing again changes nothing
-  const reloaded = createPlanStoreAccess()
-  const before = await reloaded.snapshot(PROJECT)
-  assert.ok(before.ok)
-  const putsBefore = puts()
-  const second = planRestore(listed.files, before.records, { choose })
-  assert.deepEqual(second.filter(entry => entry.resource.name === TWIN).map(entry => entry.action), ['blocked', 'unchanged'])
-  assert.deepEqual(second.filter(entry => entry.resource.name === PLAN).map(entry => entry.action), ['unchanged'])
-  const outcome = await applyRestore(access, PROJECT, second)
-  assert.equal(puts(), putsBefore, 'a repeated import writes nothing')
-  assert.ok(outcome.every(item => item.status !== 'restored'))
-  assert.deepEqual((await reloaded.snapshot(PROJECT) as { records: unknown[] }).records, before.records)
-})
-
-test('C1 · el almacén ya tiene OTRO archivo con ese nombre: nunca se sobrescribe; con los mismos bytes es idempotente; una carrera entre plan y escritura tampoco pisa', async () => {
-  const { access, planStore, puts } = await freshStore()
-  await planStore.rememberPlan(PROJECT, file(PLAN, 'a DIFFERENT file the person already had'))
-  const pack = await projectPackage(ALL())
-  const listed = await recreatableFiles(pack)
-  assert.ok(listed.ok)
-  const plan = planRestore(listed.files, ((await access.snapshot(PROJECT)) as { records: never[] }).records)
-  assert.deepEqual([plan.find(entry => entry.resource.name === PLAN)?.action, plan.find(entry => entry.resource.name === PLAN)?.reason], ['blocked', 'store-has-different-file'])
-  const outcome = await applyRestore(access, PROJECT, plan)
-  assert.equal(outcome.find(item => item.resource.name === PLAN)?.status, 'blocked')
-  const kept = await planStore.recallPlan(PROJECT, PLAN)
-  assert.equal(text(new Uint8Array(await (kept as File).arrayBuffer())), 'a DIFFERENT file the person already had')
-
-  // Same bytes already there: unchanged, and no write is attempted for it
-  const second = await freshStore()
-  await second.planStore.rememberPlan(PROJECT, file(PLAN, 'plan eg'))
-  const again = planRestore(listed.files, ((await second.access.snapshot(PROJECT)) as { records: never[] }).records)
-  assert.equal(again.find(entry => entry.resource.name === PLAN)?.action, 'unchanged')
-  await applyRestore(second.access, PROJECT, again)
-  assert.equal(second.puts(), 1, 'only the linked model, which was not there, was written')
-
-  // A race: planned on an empty store, and somebody stores another file before the write
-  const raced = await freshStore()
-  const empty = planRestore(listed.files, [])
-  await raced.planStore.rememberPlan(PROJECT, file(PLAN, 'the other tab got there first'))
-  const result = await applyRestore(raced.access, PROJECT, empty)
-  assert.deepEqual([result.find(item => item.resource.name === PLAN)?.status, result.find(item => item.resource.name === PLAN)?.reason], ['blocked', 'store-has-different-file'])
-  const winner = await raced.planStore.recallPlan(PROJECT, PLAN)
-  assert.equal(text(new Uint8Array(await (winner as File).arrayBuffer())), 'the other tab got there first')
-  void puts
-})
 
 test('C1 · un registro con asa y copia vacía (modelo enlazado que se lee donde está) no se pisa: su contenido es desconocido', async () => {
   const { access } = await freshStore()
@@ -237,32 +119,16 @@ test('C1 · un registro con asa y copia vacía (modelo enlazado que se lee donde
   assert.deepEqual([plan.find(entry => entry.resource.name === 'Modell.ifc')?.action, plan.find(entry => entry.resource.name === 'Modell.ifc')?.reason], ['blocked', 'store-content-unknown'])
 })
 
-test('C1 · el mismo contenido para dos referencias se guarda una vez y las dos quedan resueltas; los bloqueos se propagan a las referencias con el mismo contenido', async () => {
-  const { access, planStore, puts } = await freshStore()
-  const files = ALL()
-  files['Erdgeschoss|Grundriss.pdf'] = bytes('identical')
-  files['1. Obergeschoss|Grundriss.pdf'] = bytes('identical')
-  const pack = await projectPackage(files)
-  const listed = await recreatableFiles(pack)
-  assert.ok(listed.ok)
-  const plan = planRestore(listed.files, [])
-  assert.deepEqual(plan.filter(entry => entry.resource.name === TWIN).map(entry => entry.action), ['write', 'unchanged'])
-  await applyRestore(access, PROJECT, plan)
-  assert.equal(puts(), 3, 'the plan, the twin once and the linked model')
-  assert.ok(await planStore.recallPlan(PROJECT, TWIN))
-  // Blocked by the store: both references of that content are blocked, with the same reason
-  const blocked = planRestore(listed.files, [{ target: 'plan', name: TWIN, sha256: 'f'.repeat(64) }])
-  assert.deepEqual(blocked.filter(entry => entry.resource.name === TWIN).map(entry => [entry.action, entry.reason]), [['blocked', 'store-has-different-file'], ['blocked', 'store-has-different-file']])
-})
-
 // ---- C3 · relink -----------------------------------------------------------------------------------------------------------------------
 
-test('C3 · revinculación: tres veredictos; el nombre no acredita el contenido; sin huella nunca «verified»; mismatch y vacío no se asocian; sin confirmación no se asocia', async () => {
+test('D-C1 · C3 · revinculación: tres veredictos; el nombre no acredita el contenido; sin huella nunca «verified»; mismatch y vacío no se asocian; sin confirmación no se asocia', async () => {
   const { access, planStore } = await freshStore()
   const pack = await projectPackage({ [PLAN]: bytes('plan eg') })
-  const pending = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!
+  const idents = identificationsOf(pack)
+  const pending = withIdentification((pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!, idents)
   assert.equal(pending.status, 'missing')
-  const included = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === PLAN)!
+  assert.ok(pending.identification, 'the Identification of the reference is read from the IFC of the package')
+  const included = withIdentification((pack.manifest.resources as PackageResource[]).find(resource => resource.name === PLAN)!, idents)
   assert.equal(included.status, 'included')
 
   // unverifiable: a pending resource has no hash, and the same name changes nothing
@@ -271,12 +137,13 @@ test('C3 · revinculación: tres veredictos; el nombre no acredita el contenido;
   assert.deepEqual([verdict.status, verdict.reasons, verdict.expectedSha256], ['unverifiable', ['no-reference-hash'], null])
   const refused = await applyRelink(access, PROJECT, pending, candidate, verdict, { siblings: everyResource(pack) })
   assert.deepEqual(refused.ok === false && refused.refusal, 'needs-confirmation')
-  assert.equal(await planStore.recallPlan(PROJECT, TWIN), null, 'nothing was stored without the confirmation')
-  const done = await applyRelink(access, PROJECT, pending, candidate, verdict, { confirmed: true, siblings: everyResource(pack), acceptSharedName: true })
+  assert.deepEqual(await planStore.recallPlanCandidates(PROJECT, pending.identification), { status: 'ok', files: [] }, 'nothing was stored without the confirmation')
+  const done = await applyRelink(access, PROJECT, pending, candidate, verdict, { confirmed: true, siblings: everyResource(pack) })
   assert.ok(done.ok)
   assert.equal(done.verification, 'user-confirmed', 'never «verified»')
-  const stored = await planStore.recallPlan(PROJECT, TWIN)
-  assert.equal(text(new Uint8Array(await (stored as File).arrayBuffer())), 'some file')
+  const stored = await planStore.recallPlanCandidates(PROJECT, pending.identification)
+  assert.ok(stored.status === 'ok' && stored.files.length === 1)
+  assert.equal(stored.status === 'ok' && text(new Uint8Array(await stored.files[0].file.arrayBuffer())), 'some file')
 
   // A different name is stored under the REFERENCE's name, with the original name in the provenance
   const other = await applyRelink(access, PROJECT, (pack.manifest.resources as PackageResource[]).find(resource => resource.name === 'Modell.ifc')!, { name: 'copia de modelo.ifc', bytes: bytes('ifc') }, await judgeRelink((pack.manifest.resources as PackageResource[]).find(resource => resource.name === 'Modell.ifc')!, { name: 'copia de modelo.ifc', bytes: bytes('ifc') }), { confirmed: true, siblings: everyResource(pack) })
@@ -301,63 +168,11 @@ test('C3 · revinculación: tres veredictos; el nombre no acredita el contenido;
   const docx = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === 'Prüfbericht.docx')!
   const docxResult = await applyRelink(access, PROJECT, docx, { name: docx.name, bytes: bytes('x') }, await judgeRelink(docx, { name: docx.name, bytes: bytes('x') }), { confirmed: true, siblings: everyResource(pack) })
   assert.equal(docxResult.ok === false && docxResult.refusal, 'no-browser-store')
-  const stale = await applyRelink(access, PROJECT, pending, { name: TWIN, bytes: bytes('other bytes') }, verdict, { confirmed: true, siblings: everyResource(pack), acceptSharedName: true })
+  const stale = await applyRelink(access, PROJECT, pending, { name: TWIN, bytes: bytes('other bytes') }, verdict, { confirmed: true, siblings: everyResource(pack) })
   assert.deepEqual(stale.ok === false && stale.refusal, 'mismatch', 'a verdict made for other bytes is not honoured')
 })
 
-test('C3 · revincular el segundo de dos planos con el mismo nombre: la tienda ya guarda otro archivo con ese nombre y NO se pisa; se explica', async () => {
-  const { access, planStore } = await freshStore()
-  const pack = await projectPackage({ [PLAN]: bytes('x') })
-  const [eg, og] = [(pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === 'Erdgeschoss')!, (pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!]
-  const a = { name: TWIN, bytes: bytes('plan of the ground floor') }
-  const b = { name: TWIN, bytes: bytes('plan of the first floor') }
-  assert.ok((await applyRelink(access, PROJECT, eg, a, await judgeRelink(eg, a), { confirmed: true, siblings: everyResource(pack), acceptSharedName: true })).ok)
-  const second = await applyRelink(access, PROJECT, og, b, await judgeRelink(og, b), { confirmed: true, siblings: everyResource(pack), acceptSharedName: true })
-  assert.equal(second.ok === false && second.refusal, 'store-has-different-file')
-  const kept = await planStore.recallPlan(PROJECT, TWIN)
-  assert.equal(text(new Uint8Array(await (kept as File).arrayBuffer())), 'plan of the ground floor')
-})
-
 // ---- The browser source ----------------------------------------------------------------------------------------------------------------
-
-test('el origen de recursos del navegador: nombre compartido → name-collision en TODAS; único → el archivo; ausente, enorme, asa denegada, lectura que falla y adjuntos con su causa', async () => {
-  const { access, planStore } = await freshStore()
-  void access
-  await planStore.rememberPlan(PROJECT, file(PLAN, 'plan eg'))
-  await planStore.rememberPlan(PROJECT, file(TWIN, 'the last twin written'))
-  const source = createBrowserResourceSource(PROJECT, { recallPlan: planStore.recallPlan, recallLinked: planStore.recallLinked, askLinked: planStore.askLinked })
-  const fs = new SimFs()
-  const adapter = fs.adapter()
-  const locks = sharedMemoryLocks()
-  const store = createVersionStore(adapter, { blobs: createBlobStore(adapter, { locks }), locks, appVersion: 'test' })
-  assert.ok((await store.save({ projectId: PROJECT, bytes: encodeText(generateProjectIfc({ name: 'P', language: 'de', levels: build(1, 2, 'de'), references: refs, catalog: [] })) })).ok)
-  const result = await exportProjectPackage(readOnly(fs.adapter('x')), source, { projectId: PROJECT })
-  assert.ok(result.ok, JSON.stringify(result))
-  const by = (name: string, level?: string | null) => (result.manifest.resources as PackageResource[]).find(resource => resource.name === name && (level === undefined || resource.levelName === level))!
-  assert.equal(by(PLAN).status, 'included')
-  assert.deepEqual([by(TWIN, 'Erdgeschoss').reason, by(TWIN, '1. Obergeschoss').reason], ['name-collision', 'name-collision'], 'the stored file is attributed to neither floor')
-  assert.equal(by('Prüfbericht.docx').reason, 'no-copy')
-  assert.equal(by('Modell.ifc').reason, 'no-copy')
-  assert.equal(result.manifest.completeness, 'with-missing-resources')
-
-  // The edges, one by one
-  const request = (name: string, kind: ResourceRef['kind'] = 'plan'): ResourceRef => ({ referenceId: '1', identification: '', name, kind, levelName: null, placement: null })
-  const limits = { maxBytes: 100 }
-  const none = { inventory: [] as ResourceRef[] }
-  const big = createBrowserResourceSource(PROJECT, { recallPlan: async () => new File([new Uint8Array(1000)], 'a.pdf'), recallLinked: async () => ({}), askLinked: async () => null })
-  assert.deepEqual(await big.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'too-large' })
-  const throwing = createBrowserResourceSource(PROJECT, { recallPlan: async () => { throw new Error('boom') }, recallLinked: async () => { throw new Error('boom') }, askLinked: async () => null })
-  assert.deepEqual(await throwing.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'unreadable' })
-  const unreadableFile = new File(['x'], 'b.pdf')
-  Object.defineProperty(unreadableFile, 'arrayBuffer', { value: async () => { throw new Error('denied') } })
-  const unreadable = createBrowserResourceSource(PROJECT, { recallPlan: async () => unreadableFile, recallLinked: async () => ({}), askLinked: async () => null })
-  assert.deepEqual(await unreadable.read(request('b.pdf'), limits, none), { status: 'missing', reason: 'unreadable' })
-  const handle = createBrowserResourceSource(PROJECT, { recallPlan: async () => null, recallLinked: async () => ({ handle: { name: 'm.ifc' } as never }), askLinked: async () => null })
-  assert.deepEqual(await handle.read(request('m.ifc', 'linked-model'), limits, none), { status: 'missing', reason: 'handle-denied' })
-  const granted = createBrowserResourceSource(PROJECT, { recallPlan: async () => null, recallLinked: async () => ({ handle: { name: 'm.ifc' } as never }), askLinked: async () => new File(['ok'], 'm.ifc') })
-  const answer = await granted.read(request('m.ifc', 'linked-model'), limits, none)
-  assert.ok(answer.status === 'ok' && same(answer.bytes, bytes('ok')))
-})
 
 // ---- C4 · the read-only policy of a partial recovery -----------------------------------------------------------------------------------
 
@@ -383,38 +198,6 @@ test('C4 · una recuperación parcial solo se inspecciona: no se importa a carpe
 
 // ---- Review of the audit ----------------------------------------------------------------------------------------------------------------------
 
-test('revisión · una referencia con el MISMO archivo que otra comparte su destino: si la primera falla, se bloquea o se aborta, la segunda NUNCA figura como «unchanged»', async () => {
-  const files = ALL()
-  files['Erdgeschoss|Grundriss.pdf'] = bytes('identical')
-  files['1. Obergeschoss|Grundriss.pdf'] = bytes('identical')
-  const pack = await projectPackage(files)
-  const listed = await recreatableFiles(pack)
-  assert.ok(listed.ok)
-  const plan = planRestore(listed.files, [])
-  const statuses = (outcome: Awaited<ReturnType<typeof applyRestore>>) => outcome.filter(item => item.resource.name === TWIN).map(item => [item.status, item.reason])
-
-  // The write fails
-  const failing = await freshStore()
-  const failed = await applyRestore({ ...failing.access, putIfAbsent: async () => ({ ok: false, code: 'failed', message: 'disk full' }) }, PROJECT, plan)
-  assert.deepEqual(statuses(failed), [['failed', 'write-failed'], ['failed', 'write-failed']])
-  // The store is unavailable
-  const gone = await applyRestore({ ...failing.access, putIfAbsent: async () => ({ ok: false, code: 'unavailable', message: 'no db' }) }, PROJECT, plan)
-  assert.deepEqual(statuses(gone), [['failed', 'store-unavailable'], ['failed', 'store-unavailable']])
-  // Another tab got there first with another file
-  const raced = await freshStore()
-  await raced.planStore.rememberPlan(PROJECT, file(TWIN, 'somebody else'))
-  const blocked = await applyRestore(raced.access, PROJECT, plan)
-  assert.deepEqual(statuses(blocked), [['blocked', 'store-has-different-file'], ['blocked', 'store-has-different-file']])
-  // Aborted before the first write
-  const controller = new AbortController()
-  controller.abort()
-  const aborted = await applyRestore((await freshStore()).access, PROJECT, plan, { signal: controller.signal })
-  assert.deepEqual(statuses(aborted), [['failed', 'write-failed'], ['failed', 'write-failed']])
-  // And when all goes well the second is «unchanged»
-  const fine = await applyRestore((await freshStore()).access, PROJECT, plan)
-  assert.deepEqual(statuses(fine), [['restored', undefined], ['unchanged', undefined]])
-})
-
 test('revisión · la política es una lista permitida: lo desconocido, mal escrito o falsificado es de solo lectura', () => {
   for (const kind of ['Recovery-Partial', 'recovery-partial ', '', 'versions ', 'PROJECT', undefined, null, 3, {}] as unknown[]) {
     const policy = policyOf(kind as never)
@@ -423,45 +206,6 @@ test('revisión · la política es una lista permitida: lo desconocido, mal escr
   assert.equal(policyOf('recovery-partial').blockedReason, 'partial-read-only')
   assert.equal(policyOf('weird').blockedReason, 'unknown-kind')
   assert.equal(policyOf('versions').canImportToFolder, true)
-})
-
-test('revisión · revincular un archivo para un nombre que comparten varias referencias exige elegirlo expresamente; un archivo vacío que reproduce el hash de un recurso vacío sí se acepta', async () => {
-  const { access, planStore } = await freshStore()
-  const files = ALL()
-  files['Prüfbericht.docx'] = new Uint8Array(0)
-  const pack = await projectPackage({ [PLAN]: bytes('x'), ...{ 'Modell.ifc': new Uint8Array(0) } })
-  const resources = everyResource(pack)
-  const eg = resources.find(resource => resource.name === TWIN && resource.levelName === 'Erdgeschoss')!
-  const candidate = { name: TWIN, bytes: bytes('plan of one of the floors') }
-  const verdict = await judgeRelink(eg, candidate)
-  const refused = await applyRelink(access, PROJECT, eg, candidate, verdict, { confirmed: true, siblings: resources })
-  assert.equal(refused.ok === false && refused.refusal, 'name-shared')
-  assert.equal(await planStore.recallPlan(PROJECT, TWIN), null, 'nothing was stored')
-  const accepted = await applyRelink(access, PROJECT, eg, candidate, verdict, { confirmed: true, siblings: resources, acceptSharedName: true })
-  assert.ok(accepted.ok)
-  // The provenance says which other references share the name
-  const raw = await new Promise<Record<string, any>>((resolve, reject) => {
-    const open = (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB.open('unifc-plans', 1)
-    open.onsuccess = () => {
-      const get = open.result.transaction('files').objectStore('files').get(`${PROJECT}|${TWIN}`)
-      get.onsuccess = () => resolve(get.result as Record<string, any>)
-      get.onerror = () => reject(get.error)
-    }
-  })
-  assert.equal(raw.unifcProvenance.sharedNameWith.length, 1)
-  // An empty file that reproduces the reliable hash of an empty included resource
-  const emptyModel = resources.find(resource => resource.name === 'Modell.ifc')!
-  assert.equal(emptyModel.status, 'included')
-  const empty = { name: 'Modell.ifc', bytes: new Uint8Array(0) }
-  const emptyVerdict = await judgeRelink(emptyModel, empty)
-  assert.equal(emptyVerdict.status, 'verified')
-  assert.ok((await applyRelink(access, PROJECT, emptyModel, empty, emptyVerdict, { siblings: resources })).ok)
-  // …but never an empty file for a resource whose content is unknown
-  const pending = resources.find(resource => resource.status === 'missing')!
-  const emptyPending = { name: pending.name, bytes: new Uint8Array(0) }
-  const refusedEmpty = await applyRelink(access, PROJECT, pending, emptyPending, await judgeRelink(pending, emptyPending), { confirmed: true, siblings: resources, acceptSharedName: true })
-  assert.equal(refusedEmpty.ok === false && refusedEmpty.refusal, 'empty-file')
-  void files
 })
 
 test('revisión · un identificador de proyecto con «|» no comparte claves con otros proyectos: el acceso lo rechaza', async () => {
@@ -475,7 +219,7 @@ test('revisión · un identificador de proyecto con «|» no comparte claves con
 
 test('revisión · dos referencias al modelo enlazado con el mismo nombre también son name-collision; y la fuente no puede cambiar el inventario que se le enseña', async () => {
   const { planStore } = await freshStore()
-  const source = createBrowserResourceSource(PROJECT, { recallPlan: planStore.recallPlan, recallLinked: async () => ({ file: new File(['x'], 'm.ifc') }), askLinked: async () => null })
+  const source = createBrowserResourceSource(PROJECT, { recallPlanCandidates: planStore.recallPlanCandidates, recallLinked: async () => ({ file: new File(['x'], 'm.ifc') }), askLinked: async () => null })
   const twin = (id: string): ResourceRef => ({ referenceId: id, identification: '', name: 'm.ifc', kind: 'linked-model', levelName: null, placement: null })
   assert.deepEqual(await source.read(twin('1'), { maxBytes: 100 }, { inventory: [twin('1'), twin('2')] }), { status: 'missing', reason: 'name-collision' })
   assert.equal((await source.read(twin('1'), { maxBytes: 100 }, { inventory: [twin('1')] })).status, 'ok')
@@ -500,16 +244,206 @@ test('revisión · dos referencias al modelo enlazado con el mismo nombre tambi�
   assert.ok((hostile.manifest.resources as PackageResource[]).every(resource => resource.name !== 'tampered.pdf'))
 })
 
-test('revisión · planificar otra vez tras una elección: lo que el almacén ya guarda no vuelve a figurar como «bloqueado», y solo las otras referencias del nombre siguen pendientes', async () => {
-  const { access } = await freshStore()
+
+
+// ---- D-C1 · plans are kept by (Identification, hash), never by name ------------------------------------------------------------------------------
+
+const IDENT = 'aBcDeFgHiJkLmNoPqRsTuV'
+const enrich = (pack: VerifiedPackage, files: Awaited<ReturnType<typeof recreatableFiles>> extends infer R ? (R extends { ok: true; files: infer F } ? F : never) : never) => (files as { resource: PackageResource }[]).map(item => ({ ...item, resource: withIdentification(item.resource, identificationsOf(pack)) })) as never
+const provenance = (sha: string, identification = IDENT) => ({ origin: 'package' as const, verification: 'package-hash' as const, sha256: sha, referenceId: '1', identification })
+const verifiedText = async (planStore: typeof import('../../newProject/underlay/planStore.ts'), identification: string, sha: string) => {
+  const found = await planStore.recallPlanVersion(PROJECT, identification, sha)
+  return found.status === 'verified' ? text(new Uint8Array(await found.file.arrayBuffer())) : found.status
+}
+const planEntriesOf = (pack: VerifiedPackage, name: string) => everyResource(pack).filter(resource => resource.name === name).map(resource => withIdentification(resource, identificationsOf(pack)))
+
+test('D-C1 · C2 · lo que escribe el acceso experimental lo lee el almacén REAL del producto por Identification y hash; el acceso no lista ni toca las claves antiguas; sin Identification no escribe', async () => {
+  const { access, planStore } = await freshStore()
+  const planBytes = bytes('plan eg')
+  const sha = await sha256(planBytes)
+  const written = await access.putIfAbsent(PROJECT, { target: 'plan', name: PLAN, bytes: planBytes, type: 'application/pdf', identification: IDENT, provenance: provenance(sha) })
+  assert.deepEqual(written.ok && written.status, 'written')
+  assert.equal(await verifiedText(planStore, IDENT, sha), 'plan eg')
+  // never under a name: no Identification, no write
+  const refused = await access.putIfAbsent(PROJECT, { target: 'plan', name: 'x.pdf', bytes: bytes('x'), type: '', provenance: provenance(await sha256(bytes('x'))) })
+  assert.equal(refused.ok, false)
+  const badIdent = await access.putIfAbsent(PROJECT, { target: 'plan', name: 'x.pdf', bytes: bytes('x'), type: '', identification: 'short', provenance: provenance(await sha256(bytes('x'))) })
+  assert.equal(badIdent.ok, false)
+  // the linked model stays as it was (by name, outside D-C1)
+  assert.ok((await access.putIfAbsent(PROJECT, { target: 'linked-model', name: 'Modell.ifc', bytes: bytes('ifc'), type: 'application/x-step', provenance: provenance('b'.repeat(64)) })).ok)
+  const linked = await planStore.recallLinked(PROJECT, 'Modell.ifc')
+  assert.equal(text(new Uint8Array(await (linked.file as File).arrayBuffer())), 'ifc')
+  // a build WITHOUT D-C1 writes by name: the access does not list it as a plan (it is not touched either)
+  await planStore.rememberPlan(PROJECT, file('Otro.pdf', 'otro'))
+  const snapshot = await access.snapshot(PROJECT)
+  assert.ok(snapshot.ok)
+  assert.deepEqual(snapshot.records.map(record => [record.target, record.name, record.identification ?? null]).sort(), [['linked-model', 'Modell.ifc', null], ['plan', PLAN, IDENT]].sort())
+  assert.ok(await planStore.recallPlan(PROJECT, 'Otro.pdf'), 'the legacy record is still there')
+  // read back by (Identification, hash): found with the right hash, not found with another
+  const back = await access.read(PROJECT, 'plan', PLAN, { identification: IDENT, sha256: sha })
+  assert.deepEqual(back.ok && [back.found, back.sha256], [true, sha])
+  assert.deepEqual((await access.read(PROJECT, 'plan', PLAN, { identification: IDENT, sha256: 'c'.repeat(64) })) as { found: boolean }, { ok: true, found: false, sha256: null })
+  // another project's records are not seen
+  await access.putIfAbsent('OTRO-PROYECTO', { target: 'plan', name: 'Ajeno.pdf', bytes: bytes('x'), type: '', identification: IDENT, provenance: provenance(await sha256(bytes('x'))) })
+  assert.equal(((await access.snapshot(PROJECT)) as { records: unknown[] }).records.length, 2)
+})
+
+test('D-C1 · C1 · dos «Grundriss.pdf» de plantas distintas con bytes distintos: los DOS se guardan, cada uno con SU referencia; nada se sobrescribe; repetir la importación no escribe nada', async () => {
+  const { access, planStore, puts } = await freshStore()
+  const pack = await projectPackage(ALL())
+  const listed = await recreatableFiles(pack)
+  assert.ok(listed.ok)
+  const plan = planRestore(enrich(pack, listed.files), ((await access.snapshot(PROJECT)) as { records: never[] }).records)
+  const twins = plan.filter(entry => entry.resource.name === TWIN)
+  assert.deepEqual(twins.map(entry => entry.action), ['write', 'write'], 'no name collision for plans any more')
+  assert.equal(plan.find(entry => entry.resource.name === 'Prüfbericht.docx')?.action, 'no-store')
+  const outcome = await applyRestore(access, PROJECT, plan)
+  assert.deepEqual(outcome.filter(item => item.resource.name === TWIN).map(item => item.status), ['restored', 'restored'])
+  assert.equal(puts(), 4, 'the plan, both twins and the linked model')
+  const [eg, og] = [planEntriesOf(pack, TWIN).find(resource => resource.levelName === 'Erdgeschoss')!, planEntriesOf(pack, TWIN).find(resource => resource.levelName === '1. Obergeschoss')!]
+  assert.notEqual(eg.identification, og.identification)
+  assert.equal(await verifiedText(planStore, eg.identification, eg.sha256 as string), 'twin EG')
+  assert.equal(await verifiedText(planStore, og.identification, og.sha256 as string), 'twin OG')
+  // the package still holds both, byte for byte
+  assert.deepEqual((pack.resources ?? []).filter(item => item.resource.name === TWIN).map(item => text(item.bytes as Uint8Array)).sort(), ['twin EG', 'twin OG'])
+  // a repeated import writes nothing
+  const before = puts()
+  const again = planRestore(enrich(pack, listed.files), ((await access.snapshot(PROJECT)) as { records: never[] }).records)
+  assert.ok(again.filter(entry => entry.target === 'plan').every(entry => entry.action === 'unchanged'))
+  const second = await applyRestore(access, PROJECT, again)
+  assert.equal(puts(), before)
+  assert.ok(second.every(item => item.status !== 'restored' || item.target === 'linked-model'))
+})
+
+test('D-C1 · C1 · el almacén ya guarda OTRA revisión de la misma referencia: coexisten y la otra no se toca; los mismos bytes son idempotentes; una carrera con los mismos bytes se resuelve como «unchanged»', async () => {
+  const { access, planStore, puts } = await freshStore()
+  const pack = await projectPackage(ALL())
+  const listed = await recreatableFiles(pack)
+  assert.ok(listed.ok)
+  const resource = planEntriesOf(pack, PLAN)[0]
+  const other = bytes('another revision of the same reference')
+  const otherSha = await sha256(other)
+  await access.putIfAbsent(PROJECT, { target: 'plan', name: PLAN, bytes: other, type: '', identification: resource.identification, provenance: provenance(otherSha, resource.identification) })
+  const plan = planRestore(enrich(pack, listed.files), ((await access.snapshot(PROJECT)) as { records: never[] }).records)
+  assert.equal(plan.find(entry => entry.resource.name === PLAN)?.action, 'write', 'another revision is another record: this one is not blocked')
+  await applyRestore(access, PROJECT, plan)
+  assert.equal(await verifiedText(planStore, resource.identification, otherSha), 'another revision of the same reference', 'the other revision was not touched')
+  assert.equal(await verifiedText(planStore, resource.identification, resource.sha256 as string), 'plan eg')
+  // the same bytes again: nothing to write
+  const again = planRestore(enrich(pack, listed.files), ((await access.snapshot(PROJECT)) as { records: never[] }).records)
+  assert.equal(again.find(entry => entry.resource.name === PLAN)?.action, 'unchanged')
+  const before = puts()
+  await applyRestore(access, PROJECT, again)
+  assert.equal(puts() - before, 0, 'nothing is written again')
+  // a race: planned on an empty store, and another tab stores THE SAME bytes first: verified and «unchanged», never overwritten
+  const raced = await freshStore()
+  const empty = planRestore(enrich(pack, listed.files), [])
+  await raced.access.putIfAbsent(PROJECT, { target: 'plan', name: PLAN, bytes: bytes('plan eg'), type: '', identification: resource.identification, provenance: provenance(resource.sha256 as string, resource.identification) })
+  const result = await applyRestore(raced.access, PROJECT, empty)
+  assert.equal(result.find(item => item.resource.name === PLAN)?.status, 'unchanged')
+})
+
+test('D-C1 · C1 · el mismo contenido en dos referencias son dos registros, uno por referencia; un recurso sin Identification bien formada NO se guarda y queda en el paquete', async () => {
+  const { access, planStore, puts } = await freshStore()
   const files = ALL()
+  files['Erdgeschoss|Grundriss.pdf'] = bytes('identical')
+  files['1. Obergeschoss|Grundriss.pdf'] = bytes('identical')
   const pack = await projectPackage(files)
   const listed = await recreatableFiles(pack)
   assert.ok(listed.ok)
-  const og = (pack.manifest.resources as PackageResource[]).find(resource => resource.name === TWIN && resource.levelName === '1. Obergeschoss')!
-  // The choice was made and written
-  await applyRestore(access, PROJECT, planRestore(listed.files, [], { choose: { [restoreKey('plan', TWIN)]: og.referenceId } }))
-  // Planned again with NO choice at all (a second click, a reload): the stored one is what it is, the other stays pending
-  const again = planRestore(listed.files, ((await access.snapshot(PROJECT)) as { records: never[] }).records)
-  assert.deepEqual(again.filter(entry => entry.resource.name === TWIN).map(entry => [entry.resource.levelName, entry.action, entry.reason]), [['Erdgeschoss', 'blocked', 'name-collision'], ['1. Obergeschoss', 'unchanged', undefined]])
+  const plan = planRestore(enrich(pack, listed.files), [])
+  assert.deepEqual(plan.filter(entry => entry.resource.name === TWIN).map(entry => entry.action), ['write', 'write'])
+  await applyRestore(access, PROJECT, plan)
+  assert.equal(puts(), 4)
+  for (const resource of planEntriesOf(pack, TWIN)) assert.equal(await verifiedText(planStore, resource.identification, resource.sha256 as string), 'identical')
+  // no well-formed Identification: nothing can be stored for it
+  const broken = enrich(pack, listed.files).map(item => (item.resource.name === TWIN && item.resource.levelName === 'Erdgeschoss' ? { ...item, resource: { ...item.resource, identification: '' } } : item))
+  const planned = planRestore(broken, [])
+  assert.deepEqual(planned.filter(entry => entry.resource.name === TWIN).map(entry => [entry.action, entry.reason]), [['blocked', 'no-identification'], ['write', undefined]])
+  const fresh = await freshStore()
+  const outcome = await applyRestore(fresh.access, PROJECT, planned)
+  assert.deepEqual(outcome.filter(item => item.resource.name === TWIN).map(item => [item.status, item.reason]), [['blocked', 'no-identification'], ['restored', undefined]])
+})
+
+test('D-C1 · revisión · si la escritura falla, cada referencia responde por sí misma: nunca «unchanged» por el fallo de otra', async () => {
+  const files = ALL()
+  files['Erdgeschoss|Grundriss.pdf'] = bytes('identical')
+  files['1. Obergeschoss|Grundriss.pdf'] = bytes('identical')
+  const pack = await projectPackage(files)
+  const listed = await recreatableFiles(pack)
+  assert.ok(listed.ok)
+  const plan = planRestore(enrich(pack, listed.files), [])
+  const statuses = (outcome: Awaited<ReturnType<typeof applyRestore>>) => outcome.filter(item => item.resource.name === TWIN).map(item => [item.status, item.reason])
+  const failing = await freshStore()
+  assert.deepEqual(statuses(await applyRestore({ ...failing.access, putIfAbsent: async () => ({ ok: false, code: 'failed', message: 'disk full' }) }, PROJECT, plan)), [['failed', 'write-failed'], ['failed', 'write-failed']])
+  assert.deepEqual(statuses(await applyRestore({ ...failing.access, putIfAbsent: async () => ({ ok: false, code: 'unavailable', message: 'no db' }) }, PROJECT, plan)), [['failed', 'store-unavailable'], ['failed', 'store-unavailable']])
+  const controller = new AbortController()
+  controller.abort()
+  assert.deepEqual(statuses(await applyRestore((await freshStore()).access, PROJECT, plan, { signal: controller.signal })), [['failed', 'write-failed'], ['failed', 'write-failed']])
+  assert.deepEqual(statuses(await applyRestore((await freshStore()).access, PROJECT, plan)), [['restored', undefined], ['restored', undefined]])
+})
+
+test('D-C1 · C3 · revincular los DOS planos del mismo nombre: cada uno queda con su archivo bajo su referencia; el nombre compartido ya no impide nada', async () => {
+  const { access, planStore } = await freshStore()
+  const pack = await projectPackage({ [PLAN]: bytes('x') })
+  const [eg, og] = [planEntriesOf(pack, TWIN).find(resource => resource.levelName === 'Erdgeschoss')!, planEntriesOf(pack, TWIN).find(resource => resource.levelName === '1. Obergeschoss')!]
+  const a = { name: TWIN, bytes: bytes('plan of the ground floor') }
+  const b = { name: TWIN, bytes: bytes('plan of the first floor') }
+  assert.ok((await applyRelink(access, PROJECT, eg, a, await judgeRelink(eg, a), { confirmed: true, siblings: everyResource(pack) })).ok)
+  assert.ok((await applyRelink(access, PROJECT, og, b, await judgeRelink(og, b), { confirmed: true, siblings: everyResource(pack) })).ok)
+  assert.equal(await verifiedText(planStore, eg.identification, await sha256(a.bytes)), 'plan of the ground floor')
+  assert.equal(await verifiedText(planStore, og.identification, await sha256(b.bytes)), 'plan of the first floor')
+})
+
+test('D-C1 · el origen de recursos del navegador atribuye cada plano a SU referencia por Identification: uno guardado se incluye, varias revisiones no se adivinan, ausente, enorme, lectura que falla y adjuntos con su causa', async () => {
+  const { planStore } = await freshStore()
+  const source = createBrowserResourceSource(PROJECT, { recallPlanCandidates: planStore.recallPlanCandidates, recallLinked: planStore.recallLinked, askLinked: planStore.askLinked })
+  const fs = new SimFs()
+  const adapter = fs.adapter()
+  const locks = sharedMemoryLocks()
+  const store = createVersionStore(adapter, { blobs: createBlobStore(adapter, { locks }), locks, appVersion: 'test' })
+  const tip = encodeText(generateProjectIfc({ name: 'P', language: 'de', levels: build(1, 2, 'de'), references: refs, catalog: [] }))
+  assert.ok((await store.save({ projectId: PROJECT, bytes: tip })).ok)
+  // what the browser holds: the plan, ONE revision for the ground-floor twin, and TWO revisions for the first-floor twin
+  const planRefs = readPlanRefs(tip)
+  const refOf = (name: string, level: string) => planRefs.find(item => item.name === name && item.levelName === level)!
+  const keep = async (identification: string, content: string) => {
+    const shot = await planStore.snapshotPlan(file('x.pdf', content), { estimate: async () => undefined })
+    assert.ok(shot.ok)
+    if (shot.ok) assert.ok((await planStore.storePlan(PROJECT, identification, shot.snapshot)).ok)
+  }
+  await keep(refOf(PLAN, 'Erdgeschoss').identification, 'plan eg')
+  await keep(refOf(TWIN, 'Erdgeschoss').identification, 'twin EG')
+  await keep(refOf(TWIN, '1. Obergeschoss').identification, 'twin OG, first revision')
+  await keep(refOf(TWIN, '1. Obergeschoss').identification, 'twin OG, second revision')
+  const result = await exportProjectPackage(readOnly(fs.adapter('x')), source, { projectId: PROJECT })
+  assert.ok(result.ok, JSON.stringify(result))
+  const by = (name: string, level?: string | null) => (result.manifest.resources as PackageResource[]).find(resource => resource.name === name && (level === undefined || resource.levelName === level))!
+  assert.equal(by(PLAN).status, 'included')
+  assert.equal(by(TWIN, 'Erdgeschoss').status, 'included', 'each twin is its own reference: this one has exactly one stored revision')
+  assert.deepEqual([by(TWIN, '1. Obergeschoss').status, by(TWIN, '1. Obergeschoss').reason], ['missing', 'no-copy'], 'two stored revisions cannot be told apart here: none is exported, never a guess')
+  assert.equal(by('Prüfbericht.docx').reason, 'no-copy')
+  assert.equal(by('Modell.ifc').reason, 'no-copy')
+  assert.equal(result.manifest.completeness, 'with-missing-resources')
+
+  // The edges, one by one
+  const request = (name: string, kind: ResourceRef['kind'] = 'plan'): ResourceRef => ({ referenceId: '1', identification: IDENT, name, kind, levelName: null, placement: null })
+  const limits = { maxBytes: 100 }
+  const none = { inventory: [] as ResourceRef[] }
+  const one = (file: File) => async () => ({ status: 'ok' as const, files: [{ sha256: 'a'.repeat(64), file }] })
+  const big = createBrowserResourceSource(PROJECT, { recallPlanCandidates: one(new File([new Uint8Array(1000)], 'a.pdf')), recallLinked: async () => ({}), askLinked: async () => null })
+  assert.deepEqual(await big.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'too-large' })
+  const throwing = createBrowserResourceSource(PROJECT, { recallPlanCandidates: async () => { throw new Error('boom') }, recallLinked: async () => { throw new Error('boom') }, askLinked: async () => null })
+  assert.deepEqual(await throwing.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'unreadable' })
+  const down = createBrowserResourceSource(PROJECT, { recallPlanCandidates: async () => ({ status: 'unavailable' as const, message: 'x' }), recallLinked: async () => ({}), askLinked: async () => null })
+  assert.deepEqual(await down.read(request('a.pdf'), limits, none), { status: 'missing', reason: 'unreadable' })
+  const unreadableFile = new File(['x'], 'b.pdf')
+  Object.defineProperty(unreadableFile, 'arrayBuffer', { value: async () => { throw new Error('denied') } })
+  const unreadable = createBrowserResourceSource(PROJECT, { recallPlanCandidates: one(unreadableFile), recallLinked: async () => ({}), askLinked: async () => null })
+  assert.deepEqual(await unreadable.read(request('b.pdf'), limits, none), { status: 'missing', reason: 'unreadable' })
+  const handle = createBrowserResourceSource(PROJECT, { recallPlanCandidates: async () => ({ status: 'ok' as const, files: [] }), recallLinked: async () => ({ handle: { name: 'm.ifc' } as never }), askLinked: async () => null })
+  assert.deepEqual(await handle.read(request('m.ifc', 'linked-model'), limits, none), { status: 'missing', reason: 'handle-denied' })
+  const granted = createBrowserResourceSource(PROJECT, { recallPlanCandidates: async () => ({ status: 'ok' as const, files: [] }), recallLinked: async () => ({ handle: { name: 'm.ifc' } as never }), askLinked: async () => new File(['ok'], 'm.ifc') })
+  const answer = await granted.read(request('m.ifc', 'linked-model'), limits, none)
+  assert.ok(answer.status === 'ok' && same(answer.bytes, bytes('ok')))
 })

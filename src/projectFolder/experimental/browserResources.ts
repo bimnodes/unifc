@@ -9,7 +9,8 @@ import type { PlanHandle } from '../../newProject/underlay/planStore.ts'
 import type { ResourceRead, ResourceRef, ResourceSource } from '../storage/resourceInventory.ts'
 
 export interface BrowserStores {
-  recallPlan: (projectId: string, name: string) => Promise<File | null>
+  // The stored revisions of the plan reference with this Identification (D-C1): a plan is never looked up by its name
+  recallPlanCandidates: (projectId: string, identification: string) => Promise<{ status: 'ok'; files: { sha256: string; file: File }[] } | { status: 'unavailable'; message: string }>
   recallLinked: (projectId: string, name: string) => Promise<{ file?: File; handle?: PlanHandle }>
   askLinked: (handle: PlanHandle) => Promise<File | null>
 }
@@ -26,15 +27,15 @@ async function bytesOf(file: File, maxBytes: number): Promise<ResourceRead> {
 
 export function createBrowserResourceSource(projectId: string, stores: BrowserStores): ResourceSource {
   return {
-    async read(request: ResourceRef, { maxBytes }, { inventory }): Promise<ResourceRead> {
+    async read(request: ResourceRef, { maxBytes }, { inventory, identificationOf }): Promise<ResourceRead> {
       if (request.kind === 'attachment') return { status: 'missing', reason: 'no-copy' }
       try {
         if (request.kind === 'plan') {
-          // One stored file per name: if the name is shared, the stored file cannot be attributed to any one reference
-          const sharing = inventory.filter(other => other.kind === 'plan' && other.name === request.name).length
-          if (sharing > 1) return { status: 'missing', reason: 'name-collision' }
-          const file = await stores.recallPlan(projectId, request.name)
-          return file ? bytesOf(file, maxBytes) : { status: 'missing', reason: 'no-copy' }
+          // By the Identification of the reference, never by the name. Exactly one stored revision is the plan; none is no copy; SEVERAL (a replaced file, two copies of the project) cannot be
+          // told apart here (the hash the IFC declares is not part of the inventory), so none is exported and the plan is reported as having no copy — never a guess.
+          const found = await stores.recallPlanCandidates(projectId, identificationOf?.(request.referenceId) || request.identification)
+          if (found.status !== 'ok') return { status: 'missing', reason: 'unreadable' }
+          return found.files.length === 1 ? bytesOf(found.files[0].file, maxBytes) : { status: 'missing', reason: 'no-copy' }
         }
         // The same for the linked model: one stored file per name
         if (inventory.filter(other => other.kind === 'linked-model' && other.name === request.name).length > 1) return { status: 'missing', reason: 'name-collision' }

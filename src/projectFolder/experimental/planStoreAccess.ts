@@ -8,6 +8,7 @@
 //     that the product ignores. A conformance test writes with this module and reads with the real `planStore`, and the other way round, so a change of schema is noticed.
 // It never throws: a store that cannot be opened (private window, blocked data) answers `{ ok: false }`.
 
+import { classifyKey, newPlanKey } from '../../newProject/underlay/planKeys.ts'
 import { sha256 } from '../storage/sha256.ts'
 import type { ExistingRecord, StoreTarget } from './restorePlan.ts'
 
@@ -30,7 +31,8 @@ export interface Provenance {
   sharedNameWith?: string[]
 }
 
-export const keyOf = (projectId: string, target: StoreTarget, name: string): string => (target === 'plan' ? `${projectId}|${name}` : `${projectId}|${LINKED}|${name}`)
+// The key of the LINKED MODEL (name based, outside D-C1). A plan is never keyed by name any more: its key is `newPlanKey(project, Identification, sha256)` (D-C1) and the legacy key is read-only.
+export const linkedKeyOf = (projectId: string, name: string): string => `${projectId}|${LINKED}|${name}`
 
 export type AccessResult<T> = ({ ok: true } & T) | { ok: false; code: 'unavailable' | 'failed'; message: string }
 export type PutResult = AccessResult<{ status: 'written' | 'exists' }>
@@ -38,10 +40,11 @@ export type PutResult = AccessResult<{ status: 'written' | 'exists' }>
 export interface PlanStoreAccess {
   // The stored files of one project, with the SHA-256 of their copy (null: no copy to compare)
   snapshot: (projectId: string) => Promise<AccessResult<{ records: ExistingRecord[] }>>
-  // Writes only if nothing is stored under the key, in one transaction; otherwise leaves everything as it was
-  putIfAbsent: (projectId: string, entry: { target: StoreTarget; name: string; bytes: Uint8Array; type: string; provenance: Provenance }) => Promise<PutResult>
-  // What is stored under a key now, as read back (for verification after a write)
-  read: (projectId: string, target: StoreTarget, name: string) => Promise<AccessResult<{ sha256: string | null; found: boolean }>>
+  // Writes only if nothing is stored under the key, in one transaction; otherwise leaves everything as it was. A PLAN is stored under (project, Identification, SHA-256 of these bytes): `identification`
+  // is required for it, and without a well-formed one nothing is written (never under a name).
+  putIfAbsent: (projectId: string, entry: { target: StoreTarget; name: string; bytes: Uint8Array; type: string; provenance: Provenance; identification?: string }) => Promise<PutResult>
+  // What is stored under a key now, as read back (for verification after a write). For a plan: the record of (Identification, hash) given in `plan`.
+  read: (projectId: string, target: StoreTarget, name: string, plan?: { identification: string; sha256: string }) => Promise<AccessResult<{ sha256: string | null; found: boolean }>>
 }
 
 const mimeOf = (name: string): string => {
@@ -111,9 +114,10 @@ export function createPlanStoreAccess(factory?: IDBFactory): PlanStoreAccess {
         const records: ExistingRecord[] = []
         for (const row of rows) {
           if (typeof row?.key !== 'string' || !row.key.startsWith(`${projectId}|`)) continue
-          const rest = row.key.slice(projectId.length + 1)
-          const linked = rest.startsWith(`${LINKED}|`)
-          records.push({ target: linked ? 'linked-model' : 'plan', name: linked ? rest.slice(LINKED.length + 1) : rest, sha256: await shaOf(row) })
+          const classified = classifyKey(row.key)
+          // Legacy plan keys are of no interest to a restoration any more (and are never touched); records of D-C1 are listed with the Identification they belong to
+          if (classified.kind === 'linked') records.push({ target: 'linked-model', name: classified.name, sha256: await shaOf(row) })
+          else if (classified.kind === 'plan-new') records.push({ target: 'plan', name: row.name, identification: classified.identification, sha256: await shaOf(row) })
         }
         return { ok: true, records }
       } catch (error) {
@@ -124,7 +128,12 @@ export function createPlanStoreAccess(factory?: IDBFactory): PlanStoreAccess {
     async putIfAbsent(projectId, entry) {
       if (separatorInId(projectId)) return refused
       try {
-        const key = keyOf(projectId, entry.target, entry.name)
+        let key: string
+        if (entry.target === 'plan') {
+          const planKey = newPlanKey(projectId, entry.identification ?? '', await sha256(entry.bytes))
+          if (!planKey) return { ok: false, code: 'failed', message: 'a plan is stored only under a well-formed Identification: nothing was written' }
+          key = planKey
+        } else key = linkedKeyOf(projectId, entry.name)
         // A plain ArrayBuffer of its own (what the product stores; Safari does not take a view or a Blob that points at the disk)
         const copy = entry.bytes.slice().buffer
         const record: Stored = { key, name: entry.name, copy, type: entry.type, unifcProvenance: entry.provenance }
@@ -152,10 +161,12 @@ export function createPlanStoreAccess(factory?: IDBFactory): PlanStoreAccess {
       }
     },
 
-    async read(projectId, target, name) {
+    async read(projectId, target, name, plan) {
       if (separatorInId(projectId)) return refused
       try {
-        const row = (await withDatabase(database => done(database.transaction(STORE).objectStore(STORE).get(keyOf(projectId, target, name))))) as Stored | undefined
+        const key = target === 'plan' ? newPlanKey(projectId, plan?.identification ?? '', plan?.sha256 ?? '') : linkedKeyOf(projectId, name)
+        if (!key) return { ok: true, found: false, sha256: null }
+        const row = (await withDatabase(database => done(database.transaction(STORE).objectStore(STORE).get(key)))) as Stored | undefined
         if (!row) return { ok: true, found: false, sha256: null }
         return { ok: true, found: true, sha256: await shaOf(row) }
       } catch (error) {

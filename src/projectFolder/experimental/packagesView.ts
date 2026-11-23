@@ -25,7 +25,7 @@ export interface Line {
 const line = (key: string, values?: Record<string, string>, alert = false, translate?: string[]): Line => ({ key, ...(values ? { values } : {}), ...(translate ? { translate } : {}), ...(alert ? { alert } : {}) })
 const short = (id: string) => id.slice(0, 8)
 // The key of the text of a reason (always one of this module's own keys, never a value from a package)
-const REASONS = ['no-copy', 'handle-denied', 'too-large', 'over-budget', 'unreadable', 'not-found', 'name-collision', 'store-has-different-file', 'store-content-unknown', 'write-failed', 'verify-failed', 'store-unavailable']
+const REASONS = ['no-copy', 'handle-denied', 'too-large', 'over-budget', 'unreadable', 'not-found', 'name-collision', 'store-has-different-file', 'store-content-unknown', 'no-identification', 'write-failed', 'verify-failed', 'store-unavailable']
 const reasonOf = (reason: string | undefined): string => `packages.reason.${reason && REASONS.includes(reason) ? reason : 'unreadable'}`
 
 // ---- A package, as it is read (inspection) ---------------------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 
 import { newGuid } from '../../ifcGuid.ts'
 import type { GateStatus } from './backup/planGuarantee.ts'
-import { recallLegacyPlan, recallPlanVersion, snapshotPlan, storePlan, type PlanSnapshot } from './planStore.ts'
+import { recallLegacyPlan, recallPlanCandidates, recallPlanVersion, snapshotPlan, storePlan, type PlanSnapshot } from './planStore.ts'
 import { newPlanKey } from './planKeys.ts'
 
 export type PlanReason = 'over-budget' | 'quota' | 'gate-closed' | 'unreadable' | 'store-failed' | 'no-hash' | 'invalid-key'
@@ -81,7 +81,12 @@ export async function resolveReference(deps: PersistDeps, ref: PlanRefLike, sess
     if (recalled.status === 'damaged') return { kind: 'damaged' }
     return { kind: 'missing' }
   }
-  // No hash (a file of before D-C1, or one whose plan was never hashed): the old record, if any, is a CANDIDATE
+  // No hash (a file of before D-C1, or one whose plan was never hashed). If the browser holds EXACTLY ONE stored revision for the Identification (a plan restored from a package, say) it is a
+  // candidate; several are not guessed between. Otherwise the old record by name, if any, is a candidate. A candidate is only offered, never used until the person confirms.
+  if (ref.identification) {
+    const stored = await recallPlanCandidates(deps.projectId, ref.identification)
+    if (stored.status === 'ok' && stored.files.length === 1) return { kind: 'legacy-candidate', file: stored.files[0].file, sha256: stored.files[0].sha256 }
+  }
   const legacy = await recallLegacyPlan(deps.projectId, ref.name)
   if (legacy.status === 'found') return { kind: 'legacy-candidate', file: legacy.file, sha256: legacy.sha256 }
   return { kind: 'missing' }
