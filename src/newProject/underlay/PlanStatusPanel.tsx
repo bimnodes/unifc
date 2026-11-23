@@ -38,8 +38,12 @@ const needsAttention = (entry: PlanEntryView): boolean => entry.state !== undefi
 export function PlanStatusPanel({ entries, gate, t, onChoose, onConfirm, onBackupVerified }: Props): JSX.Element | null {
   const shown = entries.filter(needsAttention)
   // The backup is asked for only when a plan is waiting in the session because of it (people with older plans who add no new ones are not asked)
-  const gateClosed = gate !== null && !gate.open && entries.some(entry => entry.state?.kind === 'session' && entry.state.reason === 'gate-closed')
-  if (shown.length === 0 && !gateClosed) return null
+  const waitingForBackup = (entry: PlanEntryView): boolean => (entry.state?.kind === 'session' && entry.state.reason === 'gate-closed') || ((entry.state?.kind === 'legacy-candidate' || entry.state?.kind === 'different') && entry.state.gateClosed === true)
+  const gateClosed = gate !== null && !gate.open && entries.some(waitingForBackup)
+  // Once the backup was asked for, its section stays (with what became of it) after the gate opens: a success must be seen, not vanish with the section
+  const [lastClosed, setLastClosed] = useState<Extract<GateStatus, { open: false }> | null>(null)
+  if (gateClosed && gate !== null && !gate.open && lastClosed !== gate) setLastClosed(gate)
+  if (shown.length === 0 && !gateClosed && lastClosed === null) return null
 
   return (
     <section style={box} data-testid="plan-status-panel" aria-label={t('planStore.title')}>
@@ -91,7 +95,7 @@ export function PlanStatusPanel({ entries, gate, t, onChoose, onConfirm, onBacku
           </p>
         )
       })}
-      {gateClosed && <BackupSection gate={gate} t={t} onVerified={onBackupVerified} />}
+      {lastClosed !== null && <BackupSection gate={lastClosed} t={t} onVerified={onBackupVerified} />}
     </section>
   )
 }
@@ -105,10 +109,12 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
   const [missing, setMissing] = useState<InventoryEntry[]>(gate.unrecoverable ?? [])
   const supplied = useRef(new Map<string, Uint8Array>())
   const [suppliedNames, setSuppliedNames] = useState<Record<string, string>>({})
+  const [done, setDone] = useState(false)
 
   const finish = (outcome: Awaited<ReturnType<typeof createBackup>>) => {
     if (outcome.status === 'verified') {
       setPending(null)
+      setDone(true)
       setMessage({ kind: 'ok', text: fill(t('backup.verified'), { volumes: String(outcome.guarantee.volumes) }) })
       onVerified()
     } else if (outcome.status === 'needs-reselect') {
@@ -139,6 +145,7 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
   const reselect = async (files: FileList | null) => {
     if (!files || files.length === 0 || !pending) return
     setBusy(true)
+    setMessage(null)
     try {
       finish(await completeReselect({ source: createIdbSource(), storage: browserStorage() }, pending, filesToVolumeFiles(files)))
     } catch (error) {
@@ -158,9 +165,9 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
   return (
     <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)' }} data-testid="backup-section" data-gate={gate.reason}>
       <strong>{t('backup.title')}</strong>
-      <p style={{ margin: '6px 0' }}>{why}</p>
+      {!done && <p style={{ margin: '6px 0' }}>{why}</p>}
       <p style={{ margin: '6px 0', opacity: 0.8 }}>{t('backup.handleNote')} {t('backup.linkedNote')}</p>
-      {missing.length > 0 && (
+      {!done && missing.length > 0 && (
         <div data-testid="backup-unrecoverable">
           <p role="alert" style={{ margin: '6px 0' }}>{t('backup.unrecoverable')}</p>
           {missing.map(entry => (
@@ -172,7 +179,7 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
           ))}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: done ? 'none' : 'flex', gap: 8, flexWrap: 'wrap' }}>
         {canWriteFolder() && (
           <button type="button" style={button} disabled={busy} data-testid="backup-create-folder" onClick={() => void create('folder')}>
             {t('backup.createFolder')}

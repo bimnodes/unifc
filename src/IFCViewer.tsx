@@ -294,7 +294,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
       triedPlans.current.add(planRef.id)
       const sessionFile = planRef.identification ? plans.find(plan => plan.identification === planRef.identification)?.file : undefined
       setPlanStates(current => ({ ...current, [planRef.id]: { kind: 'checking' } }))
-      void resolveReference(persistDeps, planRef, sessionFile).then(state => setPlanStates(current => ({ ...current, [planRef.id]: state })))
+      void resolveReference(persistDeps, { ...planRef, sharedName: planRefs.some(other => other.id !== planRef.id && other.name === planRef.name) }, sessionFile).then(state => setPlanStates(current => ({ ...current, [planRef.id]: state })))
     }
   }, [planRefs, plans, projectId, persistDeps])
   const choosePlanFile = (id: string, file: File) => {
@@ -309,7 +309,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
     const state = planStates[id]
     if (!planRef || !state || (state.kind !== 'legacy-candidate' && state.kind !== 'different')) return
     setPlanStates(current => ({ ...current, [id]: { kind: 'checking' } }))
-    void adoptOffered(persistDeps, planRef, { file: state.file, sha256: state.sha256 }).then(result => {
+    void adoptOffered(persistDeps, planRef, { kind: state.kind, file: state.file, sha256: state.sha256 }).then(result => {
       setPlanStates(current => ({ ...current, [id]: result.state }))
       if (result.ok) setSrc(current => ({ ...current, bytes: writePlanIdentity(current.bytes, { [id]: result.fix }) }))
     })
@@ -1880,6 +1880,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
         </div>
       </header>
 
+      <span hidden data-testid="plan-states" data-states={planEntries.map(entry => `${entry.state?.kind ?? 'none'}:${entry.level ?? ''}:${entry.state && 'sha256' in entry.state ? entry.state.sha256.slice(0, 8) : ''}`).join(',')} />
       <PlanStatusPanel entries={planEntries} gate={gateStatus} t={t} onChoose={choosePlanFile} onConfirm={confirmPlanFile} onBackupVerified={backupVerified} />
 
       <ProgressForm stage={modelLoadStage || 'preparing'} isVisible={modelLoadStage !== null} />

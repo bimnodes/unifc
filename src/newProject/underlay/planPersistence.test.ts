@@ -125,13 +125,13 @@ test('changed · a file that is not the bytes the IFC declares (changed after it
   const other = await offerFile(deps(), ref, fileOf('p.pdf', changed))
   assert.equal(other.kind, 'different')
   // confirmed: stored first; the fix for the IFC carries the new hash and keeps the Identification
-  const adopted = await adoptOffered(deps(), ref, { file: (other as { file: File }).file, sha256: (other as { sha256: string }).sha256 })
+  const adopted = await adoptOffered(deps(), ref, { kind: 'different', file: (other as { file: File }).file, sha256: (other as { sha256: string }).sha256 })
   assert.equal(adopted.ok, true)
   assert.deepEqual(adopted.ok && adopted.fix, { sha256: await shaOf(changed) })
   assert.deepEqual(await keysIn(factory), [newPlanKey(PROJECT, IDENT_1, ref.sha256) as string, newPlanKey(PROJECT, IDENT_1, await shaOf(changed)) as string].sort())
   assert.equal((await recallPlanVersion(PROJECT, IDENT_1, ref.sha256)).status, 'verified', 'the previous revision is kept')
   // the file changes AGAIN between the offer and the confirmation: not adopted
-  const wobbling = await adoptOffered(deps(), ref, { file: fileOf('p.pdf', bytesOf(2500, 6)), sha256: await shaOf(changed) })
+  const wobbling = await adoptOffered(deps(), ref, { kind: 'different', file: fileOf('p.pdf', bytesOf(2500, 6)), sha256: await shaOf(changed) })
   assert.equal(wobbling.ok, false)
   assert.equal(wobbling.state.kind, 'different')
 })
@@ -149,7 +149,7 @@ test('legacy · an old record is a CANDIDATE: never shown on its own; confirmed,
   // another name has no candidate
   assert.equal((await resolveReference(deps(), { ...ref, name: 'Otro.pdf' })).kind, 'missing')
   const offered = state as { file: File; sha256: string }
-  const adopted = await adoptOffered(deps(), ref, offered)
+  const adopted = await adoptOffered(deps(), ref, { kind: 'legacy-candidate', ...offered })
   assert.equal(adopted.ok, true)
   assert.deepEqual(adopted.ok && adopted.fix, { sha256: offered.sha256, identification: IDENT_2 }, 'the Identification is made once and written with the hash')
   assert.deepEqual(await keysIn(factory), [`${PROJECT}|Grundriss.pdf`, newPlanKey(PROJECT, IDENT_2, offered.sha256) as string].sort())
@@ -157,9 +157,9 @@ test('legacy · an old record is a CANDIDATE: never shown on its own; confirmed,
   const factory2 = useDatabase()
   await rememberPlan(PROJECT, fileOf('Grundriss.pdf', bytesOf(3000, 20)))
   const candidate = (await resolveReference(deps(), ref)) as { file: File; sha256: string }
-  const blocked = await adoptOffered(deps({ open: false, reason: 'backup-needed' }), ref, candidate)
+  const blocked = await adoptOffered(deps({ open: false, reason: 'backup-needed' }), ref, { kind: 'legacy-candidate', ...candidate })
   assert.equal(blocked.ok, false)
-  assert.equal(blocked.state.kind, 'session')
+  assert.deepEqual([blocked.state.kind, blocked.state.kind === 'legacy-candidate' && blocked.state.gateClosed], ['legacy-candidate', true], 'the offer is not lost: it stays, waiting for the backup')
   assert.deepEqual(await keysIn(factory2), [`${PROJECT}|Grundriss.pdf`])
 })
 
@@ -182,4 +182,22 @@ test('reopened · a reference with a hash is found, missing or damaged — never
     }
   })
   assert.equal((await resolveReference(deps(), ref)).kind, 'damaged')
+})
+
+test('legacy · when other references share the file name, the old record by name is NOT even offered (it cannot be attributed to any one); a unique stored revision by Identification still is', async () => {
+  useDatabase()
+  await rememberPlan(PROJECT, fileOf('Grundriss.pdf', bytesOf(3000, 30)))
+  const ref = { identification: IDENT_1, sha256: '', name: 'Grundriss.pdf', sharedName: true }
+  assert.equal((await resolveReference(deps(), ref)).kind, 'missing')
+  assert.equal((await resolveReference(deps(), { ...ref, sharedName: false })).kind, 'legacy-candidate')
+  // exactly one stored revision for the Identification (a plan restored from a package): offered; two: not guessed between
+  const one = await snapshotPlan(fileOf('x.pdf', bytesOf(1000, 31)), { estimate: async () => undefined })
+  assert.ok(one.ok)
+  if (!one.ok) return
+  assert.equal((await persistSnapshot(deps(), IDENT_2, one.snapshot, fileOf('x.pdf', bytesOf(1000, 31)))).kind, 'verified')
+  const byIdentification = await resolveReference(deps(), { identification: IDENT_2, sha256: '', name: 'Otro.pdf', sharedName: true })
+  assert.equal(byIdentification.kind, 'legacy-candidate')
+  const two = await snapshotPlan(fileOf('y.pdf', bytesOf(1000, 32)), { estimate: async () => undefined })
+  if (two.ok) await persistSnapshot(deps(), IDENT_2, two.snapshot, fileOf('y.pdf', bytesOf(1000, 32)))
+  assert.equal((await resolveReference(deps(), { identification: IDENT_2, sha256: '', name: 'Otro.pdf', sharedName: true })).kind, 'missing')
 })

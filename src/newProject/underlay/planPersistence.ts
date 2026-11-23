@@ -22,8 +22,9 @@ export type PlanState =
   | { kind: 'session'; file: File; reason: PlanReason; message?: string }
   | { kind: 'missing' }
   | { kind: 'damaged' }
-  | { kind: 'legacy-candidate'; file: File; sha256: string }
-  | { kind: 'different'; file: File; sha256: string; expected: string }
+  // `gateClosed`: the person confirmed it but the older plans are not backed up yet, so nothing was stored: the offer stays and the backup is asked for
+  | { kind: 'legacy-candidate'; file: File; sha256: string; gateClosed?: true }
+  | { kind: 'different'; file: File; sha256: string; expected: string; gateClosed?: true }
 
 export type PersistLevel = 'memory' | 'bytes-verified' | 'ifc-saved'
 
@@ -37,6 +38,8 @@ export interface PlanRefLike {
   identification: string
   sha256: string
   name: string
+  // Another reference of the same project has the same file name: the old record by name (one per name) cannot be attributed to this one, so it is not even offered
+  sharedName?: boolean
 }
 
 // The file that can be shown: verified bytes, or a session file. Nothing that is only offered.
@@ -67,7 +70,7 @@ export async function persistSnapshot(deps: PersistDeps, identification: string,
 // A reference, when the project is opened or a plan was just attached. `sessionFile` is a file the journey (or the person) has in hand for it.
 export async function resolveReference(deps: PersistDeps, ref: PlanRefLike, sessionFile?: File): Promise<PlanState> {
   if (sessionFile) {
-    const shot = await snapshotPlan(sessionFile, { estimate: async () => undefined })
+    const shot = await snapshotPlan(sessionFile)
     if (!shot.ok) return sessionOf(sessionFile, shot.code === 'over-budget' ? 'over-budget' : shot.code === 'quota-low' ? 'quota' : 'unreadable', shot.message)
     // No hash declared: this IFC does not say which bytes it means, so nothing is stored under a reference that cannot name them
     if (!ref.sha256) return sessionOf(sessionFile, 'no-hash')
@@ -87,6 +90,7 @@ export async function resolveReference(deps: PersistDeps, ref: PlanRefLike, sess
     const stored = await recallPlanCandidates(deps.projectId, ref.identification)
     if (stored.status === 'ok' && stored.files.length === 1) return { kind: 'legacy-candidate', file: stored.files[0].file, sha256: stored.files[0].sha256 }
   }
+  if (ref.sharedName) return { kind: 'missing' }
   const legacy = await recallLegacyPlan(deps.projectId, ref.name)
   if (legacy.status === 'found') return { kind: 'legacy-candidate', file: legacy.file, sha256: legacy.sha256 }
   return { kind: 'missing' }
@@ -94,7 +98,7 @@ export async function resolveReference(deps: PersistDeps, ref: PlanRefLike, sess
 
 // A file the person chose for a reference. The same hash as declared: it is the plan (and is stored). Another: it is offered, not adopted. Over the budget: used for the session, the IFC unchanged.
 export async function offerFile(deps: PersistDeps, ref: PlanRefLike, file: File): Promise<PlanState> {
-  const shot = await snapshotPlan(file, { estimate: async () => undefined })
+  const shot = await snapshotPlan(file)
   if (!shot.ok) return sessionOf(file, shot.code === 'over-budget' ? 'over-budget' : shot.code === 'quota-low' ? 'quota' : 'unreadable', shot.message)
   if (ref.sha256 && ref.identification && shot.snapshot.sha256 === ref.sha256) return persistSnapshot(deps, ref.identification, shot.snapshot, file)
   return { kind: 'different', file, sha256: shot.snapshot.sha256, expected: ref.sha256 }
@@ -109,13 +113,23 @@ export type AdoptResult = { ok: true; state: PlanState; fix: IdentityFix } | { o
 
 // The person confirmed an offered file (a legacy candidate, another revision, a file that changed). The bytes are read AGAIN and must still be the ones that were offered; they are stored first
 // (backup gate permitting) and only then is the IFC fix returned for the editor to apply. If they cannot be stored, nothing about the IFC changes and the file is used for the session.
-export async function adoptOffered(deps: PersistDeps, ref: PlanRefLike, offered: { file: File; sha256: string }): Promise<AdoptResult> {
-  const shot = await snapshotPlan(offered.file, { estimate: async () => undefined })
+export async function adoptOffered(deps: PersistDeps, ref: PlanRefLike, offeredState: { kind: 'legacy-candidate' | 'different'; file: File; sha256: string }): Promise<AdoptResult> {
+  // What it was before (so it can be offered again): a legacy candidate, or another revision of a reference that declares a hash
+  const offered = {
+    file: offeredState.file,
+    sha256: offeredState.sha256,
+    kind: (sha256: string, reference: PlanRefLike): Extract<PlanState, { kind: 'legacy-candidate' | 'different' }> => (offeredState.kind === 'legacy-candidate' ? { kind: 'legacy-candidate', file: offeredState.file, sha256 } : { kind: 'different', file: offeredState.file, sha256, expected: reference.sha256 }),
+  }
+  const shot = await snapshotPlan(offered.file)
   if (!shot.ok) return { ok: false, state: sessionOf(offered.file, shot.code === 'over-budget' ? 'over-budget' : shot.code === 'quota-low' ? 'quota' : 'unreadable', shot.message) }
   if (shot.snapshot.sha256 !== offered.sha256) return { ok: false, state: { kind: 'different', file: offered.file, sha256: shot.snapshot.sha256, expected: offered.sha256 } }
   // A reference of an older file has no Identification: one is made now, once, and written with the hash
   const identification = ref.identification || (deps.newIdentification ?? newGuid)()
   const state = await persistSnapshot(deps, identification, shot.snapshot, offered.file)
-  if (state.kind !== 'verified') return { ok: false, state }
+  if (state.kind !== 'verified') {
+    // The backup gate is closed: the offer is NOT lost (the person asked for it and will confirm again once the backup is done); anything else leaves the file in the session
+    if (state.kind === 'session' && state.reason === 'gate-closed') return { ok: false, state: { ...offered.kind(shot.snapshot.sha256, ref), gateClosed: true } }
+    return { ok: false, state }
+  }
   return { ok: true, state, fix: { sha256: shot.snapshot.sha256, ...(ref.identification ? {} : { identification }) } }
 }
