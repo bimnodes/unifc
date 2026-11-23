@@ -102,7 +102,7 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadV
   })
 
   // ---- C00: the same defect in the real journey (production code, not touched): a second plan with the same file name takes the first one's place
-  scenario('C00', 'C-01 D-C1', 'DEFECT in the production journey: attaching a second plan with the same file name to another floor removes the first from its floor', async () => {
+  scenario('C00', 'C-01 D-C1', 'D-C1 (a DEFECT before the fix): attaching a second plan with the same file name to another floor must keep the first on its floor; FINDING if the defect is reproduced', async () => {
     const t = await twins()
     const app = await E.context()
     const page = app.page
@@ -128,11 +128,11 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadV
     const records = await E.plansOf(page)
     const planCount = await page.getByTestId('journey-plan').count()
     const defect = shown === 1 && planCount === 1
-    return { status: defect ? 'FINDING' : 'PASS', detail: `after attaching a plan named Grundriss.pdf to floor 1 and another one (different bytes, same name) to floor 2, the levels step lists the name ${shown} time(s) and shows ${planCount} plan(s): ${defect ? 'floor 1 lost its plan when floor 2 got the same-name file (the journey keys plans by name: D-C1, production, not corrected)' : 'both plans are kept'}. (The plan store holds ${records.filter(r => r.name === 'Grundriss.pdf').length} record(s) at this step: plans are written to it when the project is created, so the store is not what this scenario shows.)` }
+    return { status: defect ? 'FINDING' : 'PASS', detail: `after attaching a plan named Grundriss.pdf to floor 1 and another one (different bytes, same name) to floor 2, the levels step lists the name ${shown} time(s) and shows ${planCount} plan(s): ${defect ? 'floor 1 lost its plan when floor 2 got the same-name file (the journey keys plans by name: D-C1 NOT fixed)' : 'both plans are kept (D-C1 closed in the journey)'}. (The plan store holds ${records.filter(r => r.name === 'Grundriss.pdf').length} record(s) at this step: plans are written to it when the project is created, so the store is not what this scenario shows.)` }
   })
 
   // ---- C01: a project that already has two references with the same name on two floors (from an IFC made elsewhere): what the packages do about it
-  scenario('C01', 'C-01 C-02 D-C1', 'two floors, one file name, different bytes (project opened from an IFC): the export reports the collision; a package holding both restores NONE without a choice, one with a choice, never overwriting', async () => {
+  scenario('C01', 'C-01 C-02 D-C1', 'two floors, one file name, different bytes (project opened from an IFC): D-C1 — a package holding both restores BOTH, each under ITS reference (no name collision, no choice to make), never overwriting; a repeated import writes nothing', async () => {
     const { generateProjectIfc } = await import('../../src/newProject/generateProjectIfc.ts')
     const { build } = await import('../../src/newProject/levels.ts')
     const { encodeText } = await import('../../src/projectSetup/ifcSetup.ts')
@@ -175,26 +175,21 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadV
     await a.c.waitPhase('connected', 'adopted')
     await a.pk.importInto('c01b')
     await a.c.waitPhase('advanced-by-other', 'imported')
-    same(await E.plansOf(a.page), [], 'name-collision: NOTHING of that name was stored without a choice')
-    const choices = a.page.locator('[data-packages-action="chooseForName"]')
-    same(await choices.count(), 2, 'one explicit choice offered per colliding file')
-    await choices.first().click()
-    await a.pk.waitIdle()
-    const afterChoice = await E.plansOf(a.page)
-    same(afterChoice.length, 1, 'only the chosen file was stored')
-    ok([sha(bytesEg), sha(bytesOg)].includes(afterChoice[0].sha), 'the stored file is one of the two, byte-identical')
-    // the other file is still offered as a choice (it is still a collision by name); choosing IT now must not write over the file already stored
-    same(await choices.count(), 1, 'the other colliding file is still offered as a choice')
-    await choices.first().click()
-    await a.pk.waitIdle()
-    same((await E.plansOf(a.page)).map(p => p.sha), afterChoice.map(p => p.sha), 'choosing the other file did NOT overwrite the one already stored')
-    ok((await a.pk.text()).includes('NOT stored'), 'the other file is listed as not stored')
+    // D-C1: plans are kept by (Identification of their reference, hash): two plans with one name are two records, so there is no collision and nothing to choose
+    same(await a.page.locator('[data-packages-action="chooseForName"]').count(), 0, 'no choice is offered any more: nothing collides')
+    const stored = await E.plansOf(a.page)
+    same(stored.map(p => p.sha).sort(), [sha(bytesEg), sha(bytesOg)].sort(), 'BOTH files were stored, byte-identical')
+    ok(stored.every(record => /\|plan\|[0-9A-Za-z_$]{22}\|[0-9a-f]{64}$/.test(record.key)), 'each under (project, Identification, hash), none under its name')
+    // importing again changes nothing
+    await a.pk.pickPackage(both.bytes, both.fileNameSuffix)
+    await E.emptyFolder(a.page, 'c01c')
+    same((await E.plansOf(a.page)).map(p => p.sha).sort(), stored.map(p => p.sha).sort(), 'the store is as it was')
     noConsoleErrors(a)
-    return 'both missing in the browser export; with both in the package: none restored, one chosen, the other stays blocked, never overwritten'
+    return 'both missing in the browser export; with both in the package: both restored, each under its own reference; nothing overwritten'
   })
 
   // ---- C04: two copies A/B of one project (same project id, same references, different file bytes) in the SAME browser
-  scenario('C04', 'C-04 D-C1', 'two copies of one project with different bytes for the same file, same browser: restoring A then B never overwrites A (store-has-different-file); B\'s file is reported pending, not lost', async () => {
+  scenario('C04', 'C-04 D-C1', 'two copies of one project with different bytes for the same file, same browser: D-C1 — restoring A then B keeps BOTH (same Identification, other hash): neither overwrites the other', async () => {
     const f = await files()
     const a = await E.linked('c04a', { plans: [{ path: f.vectorPdf }] })
     await E.saveVersions(a, 1)
@@ -228,9 +223,9 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadV
     same((await E.plansOf(a.page)).map(p => p.sha), [sha(bytesA)], 'copy A stored its file')
     await bring(copyB, 'c04-b2')
     const afterB = await E.plansOf(a.page)
-    same(afterB.map(p => p.sha), [sha(bytesA)], 'copy B did NOT overwrite A\'s file')
-    ok(/different file|already|pending|blocked/i.test(await a.pk.text()), 'the section reports that B\'s file was not stored')
+    same(afterB.map(p => p.sha).sort(), [sha(bytesA), sha(bytesB)].sort(), 'copy B did NOT overwrite A: both revisions are kept')
+    same(new Set(afterB.map(p => p.key.split('|').slice(0, 3).join('|'))).size, 1, 'under the SAME project and Identification (two hashes)')
     noConsoleErrors(a)
-    return 'A stored, B blocked: no contamination; B\'s file stays in its package (limit of R0, needs D-C1 to coexist)'
+    return 'A and B stored under one Identification with two hashes: no contamination, nothing lost'
   })
 }

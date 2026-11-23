@@ -248,7 +248,9 @@ export async function storePlan(projectId: string, identification: string, snaps
     return { ok: false, code: 'unavailable', message: error instanceof Error ? error.message : String(error) }
   }
   try {
-    const record = { key, name: snapshot.name, copy: snapshot.bytes.slice().buffer, type: snapshot.type, unifcPlan: { schema: 1, identification, sha256: snapshot.sha256 } }
+    // The snapshot owns its buffer (it was read for this purpose and nothing else holds it), so it is stored as it is: no second copy of a file that can be tens of MiB
+    const owned = snapshot.bytes.byteOffset === 0 && snapshot.bytes.byteLength === snapshot.bytes.buffer.byteLength
+    const record = { key, name: snapshot.name, copy: owned ? snapshot.bytes.buffer : snapshot.bytes.slice().buffer, type: snapshot.type, unifcPlan: { schema: 1, identification, sha256: snapshot.sha256 } }
     const status = await new Promise<'stored' | 'exists'>((resolve, reject) => {
       const transaction = database.transaction(STORE, 'readwrite')
       let result: 'stored' | 'exists' = 'stored'
@@ -297,7 +299,7 @@ export async function recallPlanVersion(projectId: string, identification: strin
     if (!record) return { status: 'absent' }
     const bytes = await copyBytes(record.copy)
     if ((await sha256(bytes)) !== sha) return { status: 'damaged', message: 'the stored bytes do not have the hash of their key' }
-    return { status: 'verified', file: new File([bytes.slice().buffer], record.name, { type: record.type }), sha256: sha }
+    return { status: 'verified', file: new File([bytes as BlobPart], record.name, { type: record.type }), sha256: sha }
   } catch (error) {
     return { status: 'unavailable', message: error instanceof Error ? error.message : String(error) }
   }
@@ -320,7 +322,7 @@ export async function recallPlanCandidates(projectId: string, identification: st
         const record = (await done(database.transaction(STORE).objectStore(STORE).get(key))) as Stored | undefined
         if (!record) continue
         const bytes = await copyBytes(record.copy)
-        if ((await sha256(bytes)) === classified.sha256) files.push({ sha256: classified.sha256, file: new File([bytes.slice().buffer], record.name, { type: record.type }) })
+        if ((await sha256(bytes)) === classified.sha256) files.push({ sha256: classified.sha256, file: new File([bytes as BlobPart], record.name, { type: record.type }) })
       }
     } finally {
       database.close()
@@ -358,7 +360,7 @@ export async function recallLegacyPlan(projectId: string, name: string): Promise
     }
     // A copy that is empty next to a handle may mean the copy is what is missing: not a file to offer
     if (bytes.length === 0 && record.handle) return { status: 'unreadable', message: 'the record has no copy of the file, only a link to it' }
-    return { status: 'found', file: new File([bytes.slice().buffer], record.name, { type: record.type }), sha256: await sha256(bytes), fromHandle: Boolean(record.handle) }
+    return { status: 'found', file: new File([bytes as BlobPart], record.name, { type: record.type }), sha256: await sha256(bytes), fromHandle: Boolean(record.handle) }
   } catch (error) {
     return { status: 'unavailable', message: error instanceof Error ? error.message : String(error) }
   }
