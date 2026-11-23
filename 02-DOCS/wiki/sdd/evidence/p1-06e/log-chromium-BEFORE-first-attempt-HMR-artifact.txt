@@ -1,0 +1,13 @@
+FAIL F03 (F-03 F-04) import cut by a revoked permission in the middle: no HEAD is published (never a complete project), and importing the same package again completes it with the original commits
+     the three original commits are in the folder (api: {"ok":false,"status":"not-ready","code":"idle","message":"nothing is imported while the folder is \"idle\"","busyRetries":0}; card "blocked"; ui: refused by the section with «Choose an empty folder for this project first. Nothing was written.» (card "blocked", blocked reason: head-no-valid-head)): 2 is not 3 @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL F04 (F-04) tab closed while the HEAD is being written: the new session finds a folder without HEAD (not a complete project) and the same package completes it
+     a HEAD exists after the resume (api: {"ok":false,"status":"not-ready","code":"idle","message":"nothing is imported while the folder is \"idle\"","busyRetries":0}; card "blocked"; slots: unifc/HEAD.a.json:0B): false is not true @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL R01 (TD-02) interrupted import (permission cut in the middle): the SAME package resumes it THROUGH THE INTERFACE; HEAD last, original commits, unseen until confirmed (no save before the confirmation)
+     the card is in the one recoverable state: ["idle",[]] is not ["blocked",["head-no-valid-head"]] @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL R02 (TD-02) resume with a DIFFERENT package: refused with a visible cause, nothing written, the folder is still recoverable, and the right package completes it afterwards
+     the card is in the one recoverable state: ["idle",[]] is not ["blocked",["head-no-valid-head"]] @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL R05 (TD-02) tab closed during the import: the new session offers the resume; it completes with the same package; the permission is the browser's, not skipped
+     the card is in the one recoverable state: ["idle",[]] is not ["blocked",["head-no-valid-head"]] @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL P01 (TD-05) a file one byte over the budget (and the 138,7 MiB of the P1-06d measurement) is refused WITHOUT being read: zero calls to arrayBuffer, a visible cause, no import offered
+     over-by-one: arrayBuffer was never called (134705175 bytes): 1 is not 0 @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+0/6 passed

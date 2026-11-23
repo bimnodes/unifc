@@ -11,6 +11,7 @@ import { historyOf, manifestOf, partialPackage, versionsPackage } from './p1-06d
 import { scenarios as more } from './p1-06d-resources.mjs'
 import { scenarios as resilience, browsersScenarios } from './p1-06d-resilience.mjs'
 import { scenarios as languages } from './p1-06d-languages.mjs'
+import { scenarios as corrections } from './p1-06e-correcciones.mjs'
 import { mkdir } from 'node:fs/promises'
 
 const args = process.argv.slice(2)
@@ -159,6 +160,7 @@ browsersScenarios(E, { scenario })
 const screenshotDir = option('--screens', null)
 if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
 languages(E, { scenario, noConsoleErrors, screenshotDir })
+corrections(E, { scenario, noConsoleErrors, folderState })
 
 // ---- run --------------------------------------------------------------------------------------------------------------------------------
 await E.launch()

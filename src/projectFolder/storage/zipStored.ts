@@ -230,13 +230,21 @@ export function writeStoredZip(entries: { name: string; data: Uint8Array }[], li
 
 // ---- Reader --------------------------------------------------------------------------------------------------------------------
 
+// The most a file can weigh and still be looked at: the data limit plus the most the headers of the allowed entries could take. It is the FIRST check of `readStoredZip`, exported so a
+// caller can ask it of a file's size BEFORE reading the file (TD-P1-06d-05). It is a bound on the size, never proof that a file within it is a valid package.
+const containerBound = (lim: ZipLimits): number => lim.maxTotalBytes + END_SIZE + lim.maxEntries * (LOCAL_FIXED + CENTRAL_FIXED + 2 * MAX_NAME)
+export function maxContainerBytes(limits?: Partial<ZipLimits>): number | null {
+  const lim = resolveLimits(limits)
+  return lim ? containerBound(lim) : null
+}
+
 export function readStoredZip(bytes: Uint8Array, limits?: Partial<ZipLimits>): ZipResult<{ entries: ZipEntry[] }> {
   const lim = resolveLimits(limits)
   if (!lim) return fail('invalid-limits', 'limits must be non-negative integers')
   if (!(bytes instanceof Uint8Array)) return fail('invalid-input', 'the package must be bytes')
   if (bytes.length < END_SIZE) return fail('too-short', 'too short to be a ZIP file')
   // Before anything is parsed: the file cannot be bigger than the data limit plus the most the headers of the allowed entries could take
-  if (bytes.length > lim.maxTotalBytes + END_SIZE + lim.maxEntries * (LOCAL_FIXED + CENTRAL_FIXED + 2 * MAX_NAME)) return fail('too-large', `the file is ${bytes.length} bytes, over what the limits allow`)
+  if (bytes.length > containerBound(lim)) return fail('too-large', `the file is ${bytes.length} bytes, over what the limits allow`)
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const end = bytes.length - END_SIZE

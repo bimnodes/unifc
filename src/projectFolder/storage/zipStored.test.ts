@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { ZIP_CEILINGS, ZIP_DEFAULTS, crc32, entryNameProblem, readStoredZip, writeStoredZip, type ZipProblem } from './zipStored.ts'
+import { ZIP_CEILINGS, ZIP_DEFAULTS, crc32, entryNameProblem, maxContainerBytes, readStoredZip, writeStoredZip, type ZipProblem } from './zipStored.ts'
 
 // P1-06b — the strict ZIP «STORED» profile: writer, reader, every gate of the plan addendum v0.3 §3 with its negative test, independent readers, malformed corpus and
 // seeded random mutation.
@@ -382,4 +382,18 @@ test('mutación aleatoria con semilla fija: el lector nunca lanza, y lo que acep
   }
     assert.ok(rejectedCount > 5000, `${rejectedCount} rejected`)
   void accepted
+})
+
+test('maxContainerBytes (TD-P1-06d-05) es exactamente la primera comprobación del lector: en el límite ya no es «too-large», un byte por encima sí; límites inválidos → null', () => {
+  for (const limits of [undefined, { maxTotalBytes: 1000, maxEntries: 3 }, ZIP_CEILINGS]) {
+    const bound = maxContainerBytes(limits)
+    assert.ok(bound !== null)
+    if (bound === null || bound > 300 * 1024 * 1024) continue
+    const over = readStoredZip(new Uint8Array(bound + 1), limits)
+    assert.deepEqual([over.ok, !over.ok && over.code], [false, 'too-large'])
+    const at = readStoredZip(new Uint8Array(bound), limits)
+    assert.equal(!at.ok && at.code === 'too-large', false, 'at the bound the size is not what refuses it')
+  }
+  assert.equal(maxContainerBytes({ maxTotalBytes: -1 }), null)
+  assert.equal(maxContainerBytes(ZIP_DEFAULTS)! < maxContainerBytes(ZIP_CEILINGS)!, true, 'the operating budget is below the ceiling of the format')
 })

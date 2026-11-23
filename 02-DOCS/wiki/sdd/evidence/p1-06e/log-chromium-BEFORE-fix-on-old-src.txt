@@ -1,0 +1,13 @@
+FINDING F03 (F-03 F-04) import cut by a revoked permission in the middle: no HEAD is published (never a complete project), and importing the same package again completes it with the original commits
+     cut after 2 of 3 commit dir(s); card "denied" then settled at "blocked"; resume through the interface: refused by the section with «Choose an empty folder for this project first. Nothing was written.» (card "blocked", blocked reason: head-no-valid-head); through the controller API: completed (busy retries: 0); HEAD slots after the cut: none — TD-P1-06d-02: the engine resumes, the section's own gate (phase must be «connected») does not let the person try
+FINDING F04 (F-04) tab closed while the HEAD is being written: the new session finds a folder without HEAD (not a complete project) and the same package completes it
+     new session first saw card "blocked", settled at "blocked"; HEAD slots before the resume: unifc/HEAD.a.json:0B (a 0 B slot is no publication); resume through the interface: refused by the section with «Choose an empty folder for this project first. Nothing was written.» (card "blocked", blocked reason: head-no-valid-head); through the controller API: completed (busy retries: 0) — TD-P1-06d-02 (same gate as F03)
+FAIL R01 (TD-02) interrupted import (permission cut in the middle): the SAME package resumes it THROUGH THE INTERFACE; HEAD last, original commits, unseen until confirmed (no save before the confirmation)
+     the resume imports through the interface: the card is in "blocked", not "advanced-by-other" @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:278:9)
+FAIL R02 (TD-02) resume with a DIFFERENT package: refused with a visible cause, nothing written, the folder is still recoverable, and the right package completes it afterwards
+     the right package completes it: the card is in "blocked", not "advanced-by-other" @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:278:9)
+FAIL R05 (TD-02) tab closed during the import: the new session offers the resume; it completes with the same package; the permission is the browser's, not skipped
+     the three original commits: 2 is not 3 @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+FAIL P01 (TD-05) a file one byte over the budget (and the 138,7 MiB of the P1-06d measurement) is refused WITHOUT being read: zero calls to arrayBuffer, a visible cause, no import offered
+     over-by-one: arrayBuffer was never called (134705175 bytes): 1 is not 0 @ /p1-06d-lib.mjs:15:9) <- /p1-06d-lib.mjs:21:60)
+0/6 passed

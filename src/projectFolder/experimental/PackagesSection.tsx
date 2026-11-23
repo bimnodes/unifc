@@ -6,7 +6,7 @@ import type { OpenResult } from '../storage/openVerified.ts'
 import { controller, versions as versionModule } from './controller.ts'
 import { renderLine } from './locales/index.ts'
 import { experimentalText } from './locales/index.ts'
-import { exportFlow, importFlow, inspectPackageFlow, listVersionsFlow, openVersionFlow, restoreFlow, type InspectResult } from './packagesFlow.ts'
+import { exportFlow, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, type InspectResult } from './packagesFlow.ts'
 import { flowDeps } from './packagesDeps.ts'
 import { describeExport, describeImport, describePackage, describeRelink, describeRestore, describeVerdict, describeVersions, inspectFailure, relinkActions, versionRow, type Line } from './packagesView.ts'
 import { applyRelink, judgeRelink, storeTargetOf, type RelinkVerdict } from './relink.ts'
@@ -94,7 +94,14 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
       setRestoreLines([])
       setCandidates({})
       setRelinkLines({})
-      const bytes = new Uint8Array(await file.arrayBuffer())
+      // The size is checked BEFORE the file is read (an oversized file is never read), then the whole package is verified as always
+      const read = await readPackageFile(file)
+      if (!read.ok) {
+        setLoaded(null)
+        setLoadLines([inspectFailure(read)])
+        return
+      }
+      const bytes = read.bytes
       const looked = await inspectPackageFlow(bytes)
       if (!looked.ok) {
         setLoaded(null)
@@ -111,9 +118,10 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
     const chosen = versionModule.choose(versionSource)
     void run(async () => {
       if (chosen === null) return setImportLines(describeImport({ ok: false, cause: 'busy' }))
-      await chosen
-      const state = controller.binding.getState(projectId)
-      if (state.phase !== 'connected' || state.head !== null) return setImportLines(describeImport({ ok: false, cause: state.head !== null ? 'not-empty' : 'not-ready' }))
+      const picked = await chosen
+      // An empty bound folder, or the one recoverable state (an earlier import of this folder that was interrupted: `blocked`, `head-no-valid-head`): the controller decides the rest
+      const gate = importGate(controller.binding.getState(projectId), picked)
+      if (!gate.ok) return setImportLines(describeImport({ ok: false, cause: gate.cause }))
       const result = await importFlow(flowDeps, projectId, loaded.bytes)
       setImportLines(describeImport(result.ok ? { ok: true } : { ok: false, cause: result.cause }, loaded.looked.package.versions.length))
       if (result.ok && loaded.looked.inspection.kind === 'project') await restoreWith({})

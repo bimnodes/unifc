@@ -4,10 +4,11 @@
 // What it never does: write the IFC, write to a folder other than through the controller's `importPackage`, give a package a word stronger than its manifest has (the
 // descriptions come from `inspect` and `describeProject`), or import a partial recovery (the policy is asked here AND the controller refuses it again).
 
-import type { FolderBinding, OpResult } from '../binding/folderBinding.ts'
+import type { FolderBinding, FolderState, OpResult } from '../binding/folderBinding.ts'
 import { exportPackage, exportProjectPackage, type ExportResult } from '../storage/exportPackage.ts'
 import { recreatableFiles, verifyPackage, type VerifiedPackage, type VerifyStage } from '../storage/importPackage.ts'
 import { openVerified, type OpenResult } from '../storage/openVerified.ts'
+import { maxContainerBytes, ZIP_DEFAULTS } from '../storage/zipStored.ts'
 import { describeProject, type ProjectDescription } from '../storage/resources.ts'
 import { createBrowserResourceSource, type BrowserStores } from './browserResources.ts'
 import { inspect, policyOf, type Inspection } from './partialPolicy.ts'
@@ -45,6 +46,45 @@ export async function exportFlow(deps: FlowDeps, projectId: string, kind: 'versi
   if (!storage) return { ok: false, cause: 'not-ready', message: 'the folder of this project is not bound and verified: nothing can be exported', detail: null }
   if (kind === 'versions') return exportPackage(storage, { projectId, signal: options.signal })
   return exportProjectPackage(storage, createBrowserResourceSource(projectId, deps.stores), { projectId, signal: options.signal })
+}
+
+// ---- Reading the file the person chose (TD-P1-06d-05) -----------------------------------------------------------------------------------------------
+
+// What the section needs of a `File`: its size, and the one call that reads all of it
+export interface PackageFile {
+  size: number
+  arrayBuffer: () => Promise<ArrayBuffer>
+}
+
+export type ReadPackageResult = { ok: true; bytes: Uint8Array } | { ok: false; stage: 'container'; cause: 'too-large' | 'invalid-size'; message: string }
+
+// The size of the file is compared with the operating budget (the engine's default, 128 MiB of data plus what the headers of the allowed entries can take: the very first check of the
+// ZIP reader) BEFORE the file is read: an oversized file is never given to `arrayBuffer()`, so nothing of it is reserved. `File.size` is a bound, not a verification: a file within it
+// is still read whole by `verifyPackage`, which checks the container, every entry and every hash, and the ceilings of the FORMAT are not raised. A size that is not a non-negative
+// integer is refused unread; an empty file is let through so the verification gives its usual answer.
+export async function readPackageFile(file: PackageFile): Promise<ReadPackageResult> {
+  const size = file.size
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) return { ok: false, stage: 'container', cause: 'invalid-size', message: 'the size of the file is not valid: it was not read' }
+  const limit = maxContainerBytes(ZIP_DEFAULTS)
+  if (limit === null || size > limit) return { ok: false, stage: 'container', cause: 'too-large', message: `the file is ${size} bytes, over the ${limit ?? 0} bytes this version reads: it was not read` }
+  return { ok: true, bytes: new Uint8Array(await file.arrayBuffer()) }
+}
+
+// ---- Which folder states let «import» go on (TD-P1-06d-02) --------------------------------------------------------------------------------------------
+
+export type ImportGate = { ok: true; resume: boolean } | { ok: false; cause: 'not-empty' | 'not-ready' | 'cancelled' }
+
+// The section only lets the click reach the controller from a folder that is bound and verified and still EMPTY (`connected`, no HEAD) or from the single recoverable state: the trace of
+// an earlier, interrupted import (`blocked` with exactly the blocker `head-no-valid-head`, no HEAD). In BOTH cases the folder dialog of THIS click must have returned a folder: a
+// cancelled or failed dialog leaves the old state in place and is not a choice, so no import starts from it. Any other `blocked` reason, a second blocker, a HEAD, or any other phase
+// stays refused. This is only the door: the controller checks again the project, the binding, the permission, that no HEAD exists, and that every commit in the folder belongs to the
+// package, and writes HEAD last.
+export function importGate(state: Pick<FolderState, 'phase' | 'head' | 'blockers'>, picked: Pick<OpResult, 'ok'> & { status?: string }): ImportGate {
+  if (state.head !== null) return { ok: false, cause: 'not-empty' }
+  const recoverable = state.phase === 'blocked' && state.blockers.length === 1 && state.blockers[0] === 'head-no-valid-head'
+  if (state.phase !== 'connected' && !recoverable) return { ok: false, cause: 'not-ready' }
+  if (!picked.ok) return { ok: false, cause: picked.status === 'cancelled' ? 'cancelled' : 'not-ready' }
+  return { ok: true, resume: recoverable }
 }
 
 // ---- Importing into the empty folder this project was just bound to ---------------------------------------------------------------------------------
