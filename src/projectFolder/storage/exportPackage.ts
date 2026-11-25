@@ -1,7 +1,7 @@
 // P1-06b / P1-06b′ — `exportPackage()` and `exportProjectPackage()`: a project package from a store, READ-ONLY (plan addenda v0.3 and v0.4; ADR-P1-06-02).
 //
 // Three operations that are never confused:
-//  - `versions` (the normal export): only when the whole chain up to the official HEAD verifies in this call (`openVerified` with `verifyChain: true` says `opened`, the version
+//  - `versions` (the normal export): only when the whole chain up to the official HEAD verifies in this call (`openVerifiedWithoutBytes` says `verified-without-bytes`, the version
 //    is official, the chain `verified`, and no read failed). Otherwise it is REFUSED with the cause and no file is produced. Its words are `chain-to-head`: the verified chain from
 //    generation 1 to HEAD and NOTHING ELSE; every valid commit of the folder that is not in it is listed in `outsideChain` (A of the architect's review), never silently dropped.
 //  - `recovery-partial` (D-3): a separate call, with the tip chosen expressly among versions whose chain verifies down to generation 1. Its manifest says `partial-recovery`, records
@@ -12,12 +12,15 @@
 //
 // The package carries the original canonical bytes of each commit (re-encoded from the verified commit and compared with its id) and the IFC of each version. The source is
 // only read; before it is returned, the package just built is read back with `verifyPackage` and must say the same chain (and, for a project, the same resources).
+//
+// The verdict on the chain comes from `openVerifiedWithoutBytes`: the export never used the bytes `openVerified` hands over, because it reads and verifies the IFC of EVERY version
+// itself, below (`reader.get`: length and SHA-256 against the commit, at the moment of reading). A blob that changes after the verdict is refused there, not trusted from before.
 
 import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
 import { canonicalBytes } from './canonicalJson.ts'
 import { encodeCommit, validProjectId, type CommitV1 } from './commitFormat.ts'
 import { createCommitStore } from './commitStore.ts'
-import { blobReader, openVerified, refusingWrites } from './openVerified.ts'
+import { blobReader, openVerifiedWithoutBytes, refusingWrites } from './openVerified.ts'
 import {
   MANIFEST_ENTRY,
   MANIFEST_MAX_BYTES,
@@ -102,18 +105,18 @@ async function exportCore(storage: ReadOnlyStorage, options: ExportOptions, sour
   let origin: PackageManifest['origin']
   let known: { generation: number; commitId: string }[]
   if (kind !== 'recovery-partial') {
-    const opened = await openVerified(storage, { projectId, verifyChain: true, maxBytes: limits.maxEntryBytes, signal })
+    const opened = await openVerifiedWithoutBytes(storage, { projectId, verifyChain: true, maxBytes: limits.maxEntryBytes, signal })
     if (opened.status === 'cannot-open' && opened.cause === 'aborted') return fail('aborted', 'the export was cancelled', 'aborted')
-    if (opened.status !== 'opened') return fail('not-verifiable', `the chain up to the official version cannot be verified (${opened.cause}): nothing was exported`, opened.cause)
+    if (opened.status !== 'verified-without-bytes') return fail('not-verifiable', `the chain up to the official version cannot be verified (${opened.cause}): nothing was exported`, opened.cause)
     if (!opened.isOfficial || opened.chain !== 'verified' || !opened.diagnosisComplete) return fail('not-verifiable', `the whole chain could not be verified (chain: ${opened.chain}${opened.diagnosisComplete ? '' : ', some reads failed'}): nothing was exported`, opened.chain)
     tip = { generation: opened.version.generation, commitId: opened.version.commitId }
     origin = { headGeneration: tip.generation, headCommit: tip.commitId, headVerified: true, unverifiedAbove: 0 }
     known = opened.versions
   } else {
     const wanted = options.tip as { generation: number; commitId: string }
-    const opened = await openVerified(storage, { projectId, verifyChain: true, maxBytes: limits.maxEntryBytes, version: wanted, signal })
+    const opened = await openVerifiedWithoutBytes(storage, { projectId, verifyChain: true, maxBytes: limits.maxEntryBytes, version: wanted, signal })
     if (opened.status === 'cannot-open' && opened.cause === 'aborted') return fail('aborted', 'the export was cancelled', 'aborted')
-    if (opened.status !== 'opened' || opened.chain !== 'verified') return fail('tip-not-verified', `the chosen version does not verify down to generation 1 (${opened.status === 'opened' ? `chain: ${opened.chain}` : opened.cause}): nothing was exported`, opened.status === 'opened' ? opened.chain : opened.cause)
+    if (opened.status !== 'verified-without-bytes' || opened.chain !== 'verified') return fail('tip-not-verified', `the chosen version does not verify down to generation 1 (${opened.status === 'verified-without-bytes' ? `chain: ${opened.chain}` : opened.cause}): nothing was exported`, opened.status === 'verified-without-bytes' ? opened.chain : opened.cause)
     const official = opened.versions.find(version => version.isOfficial)
     if (official && official.generation === wanted.generation && official.commitId === wanted.commitId && opened.diagnosisComplete) return fail('not-partial', 'the chosen version is the verified official one and nothing is missing: use the normal export, a recovery export is only for a damaged chain')
     tip = wanted
