@@ -107,7 +107,7 @@ export async function recallPlan(projectId: string, name: string): Promise<File 
 // clashes with a plan of the same name.
 const linkedKey = (projectId: string, name: string) => `${projectId}|linked-model|${name}`
 // The copy goes through memory (see snapshot), so it is kept for files up to the size the app reads whole
-const MAX_LINKED_COPY = 256 * 1024 * 1024
+export const MAX_LINKED_COPY = 256 * 1024 * 1024
 
 // Asks the browser not to clear what is kept here when space runs low (it may say no; nothing depends on it)
 const keepStorage = () => void navigator.storage?.persist?.().catch(() => undefined)

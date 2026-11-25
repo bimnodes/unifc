@@ -84,18 +84,19 @@ export async function readPackageFile(file: PackageFile): Promise<ReadPackageRes
 
 // ---- Which folder states let «import» go on (TD-P1-06d-02) --------------------------------------------------------------------------------------------
 
-export type ImportGate = { ok: true; resume: boolean } | { ok: false; cause: 'not-empty' | 'not-ready' | 'cancelled' }
+export type ImportGate = { ok: true; resume: boolean } | { ok: false; cause: 'not-empty' | 'not-ready' | 'cancelled' | 'needs-adoption' }
 
 // The section only lets the click reach the controller from a folder that is bound and verified and still EMPTY (`connected`, no HEAD) or from the single recoverable state: the trace of
 // an earlier, interrupted import (`blocked` with exactly the blocker `head-no-valid-head`, no HEAD). In BOTH cases the folder dialog of THIS click must have returned a folder: a
 // cancelled or failed dialog leaves the old state in place and is not a choice, so no import starts from it. Any other `blocked` reason, a second blocker, a HEAD, or any other phase
 // stays refused. This is only the door: the controller checks again the project, the binding, the permission, that no HEAD exists, and that every commit in the folder belongs to the
 // package, and writes HEAD last.
-export function importGate(state: Pick<FolderState, 'phase' | 'head' | 'blockers'>, picked: Pick<OpResult, 'ok'> & { status?: string }): ImportGate {
+export function importGate(state: Pick<FolderState, 'phase' | 'head' | 'blockers'>, picked: Pick<OpResult, 'ok'> & Partial<Pick<OpResult, 'status' | 'stale'>>): ImportGate {
   if (state.head !== null) return { ok: false, cause: 'not-empty' }
+  if (state.phase === 'needs-adoption' && picked.ok && !picked.stale) return { ok: false, cause: 'needs-adoption' }
   const recoverable = state.phase === 'blocked' && state.blockers.length === 1 && state.blockers[0] === 'head-no-valid-head'
   if (state.phase !== 'connected' && !recoverable) return { ok: false, cause: 'not-ready' }
-  if (!picked.ok) return { ok: false, cause: picked.status === 'cancelled' ? 'cancelled' : 'not-ready' }
+  if (!picked.ok || picked.stale) return { ok: false, cause: picked.status === 'cancelled' ? 'cancelled' : 'not-ready' }
   return { ok: true, resume: recoverable }
 }
 

@@ -8,6 +8,7 @@
 // Associating a file never writes the IFC: page, scale, offset and the reference (`referenceId`, `identification`) are in the IFC and do not change; only the file goes to the
 // browser store, under the name the editor looks for (the REFERENCE's name), with its provenance in the record.
 
+import { MAX_LINKED_COPY, PLAN_PERSIST_BUDGET } from '../../newProject/underlay/planStore.ts'
 import type { PackageResource } from '../storage/packageFormat.ts'
 import { sha256 } from '../storage/sha256.ts'
 import type { PlanStoreAccess } from './planStoreAccess.ts'
@@ -35,6 +36,21 @@ export async function judgeRelink(resource: PackageResource, candidate: { name: 
 
 export type RelinkRefusal = 'mismatch' | 'needs-confirmation' | 'empty-file' | 'name-shared' | 'no-browser-store' | 'store-has-different-file' | 'store-unavailable' | 'write-failed' | 'verify-failed'
 export type RelinkResult = { ok: true; verification: 'verified' | 'user-confirmed'; status: 'written' | 'exists' } | { ok: false; refusal: RelinkRefusal; message: string }
+
+// This path persists a full copy, so the existing copy budgets apply to the resource kind.
+export async function readRelinkFile(resource: PackageResource, file: Pick<File, 'size' | 'arrayBuffer'>): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; cause: 'too-large' | 'unreadable'; maxMiB: string }> {
+  const max = resource.kind === 'plan' ? PLAN_PERSIST_BUDGET : MAX_LINKED_COPY
+  const maxMiB = String(max / (1024 * 1024))
+  if (storeTargetOf(resource) === null || !Number.isSafeInteger(file.size) || file.size < 0) return { ok: false, cause: 'unreadable', maxMiB }
+  if (file.size > max) return { ok: false, cause: 'too-large', maxMiB }
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (bytes.length === file.size) return { ok: true, bytes }
+  } catch {
+    // Stale or inaccessible File snapshots cannot be associated.
+  }
+  return { ok: false, cause: 'unreadable', maxMiB }
+}
 
 export const storeTargetOf = (resource: PackageResource): StoreTarget | null => (resource.kind === 'plan' ? 'plan' : resource.kind === 'linked-model' ? 'linked-model' : null)
 

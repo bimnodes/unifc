@@ -605,3 +605,57 @@ test('audit · a file supplied for a record the store CAN read is ignored: the s
   await restoreBackup(files, writer)
   assert.equal(await writer.shaOf(key), await sha256(bytesOf(30_000, 2)), 'the store\'s bytes, not the supplied ones')
 })
+
+test('P1-06f · supplied originals are read only in bounded slices, preserve whole hashes and restore byte-for-byte across volumes', async () => {
+  const source = new Memory()
+  const key = P1 + '|Original grande.pdf'
+  source.rows.set(key, { key, name: 'Original grande.pdf', type: 'application/pdf', handle: {} })
+  const chunkBytes = 32_000
+  const limits = { chunkBytes, volumeBytes: 55_000, maxEntriesPerVolume: 8 }
+  const original = bytesOf(110_005, 23)
+  const sizes: number[] = []
+  class Original extends File {
+    override arrayBuffer(): Promise<ArrayBuffer> { throw new Error('whole original was read') }
+    override slice(start = 0, end = this.size): Blob {
+      sizes.push(end - start)
+      assert.ok(end - start <= chunkBytes, 'the part size bounds each read')
+      return super.slice(start, end)
+    }
+  }
+  const file = new Original([original], 'original.pdf')
+  const sink = readBackSink()
+  const notes = storage()
+  const outcome = await createBackup({ source, storage: notes, sink, limits, supplied: new Map([[key, file]]) })
+  assert.equal(outcome.status, 'verified')
+  assert.ok(sizes.length >= 4)
+  const external = [...sink.written].map(([index, content]) => ({ name: 'volume-' + index + '.zip', read: async () => content }))
+  assert.ok(external.length > 1)
+  const verified = await verifyBackup(external)
+  assert.ok(verified.ok)
+  assert.equal(verified.manifest.records[0].sha256, await sha256(original))
+  const target = new MemoryWriter()
+  const restored = await restoreBackup(external, target)
+  assert.ok(restored.ok)
+  assert.equal(restored.outcomes[0].status, 'restored')
+  assert.equal(await target.shaOf(key), await sha256(original))
+  assert.equal(source.rows.get(key)?.copy, undefined)
+})
+
+test('P1-06f · an unreadable or empty supplied original cannot write volumes or qualify as a verified backup', async () => {
+  const source = new Memory()
+  const key = P1 + '|Ausente.pdf'
+  source.rows.set(key, { key, name: 'Ausente.pdf', type: 'application/pdf', handle: {} })
+  class Gone extends File {
+    override slice(): Blob { throw new Error('original disappeared') }
+  }
+  for (const file of [new Gone(['original'], 'gone.pdf'), new File([], 'empty.pdf')]) {
+    const notes = storage()
+    let writes = 0
+    const sink: VolumeSink = { start: async () => 'ok', write: async () => { writes++; return 'ok' } }
+    const outcome = await createBackup({ source, storage: notes, sink, limits: SMALL, supplied: new Map([[key, file]]) })
+    assert.equal(outcome.status, 'blocked')
+    assert.equal(writes, 0)
+    assert.equal(readGuarantee(notes), null)
+    assert.equal((await createBackupGate({ source, storage: notes }).check()).open, false)
+  }
+})

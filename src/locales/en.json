@@ -736,6 +736,8 @@
   "backup.linkedNote": "Linked IFC models are not part of this backup.",
   "backup.unrecoverable": "These older plans cannot be read from the browser. Choose the original file of each one so it goes into the backup:",
   "backup.supply": "Original file for {name}",
+  "backup.originalInvalid": "The original file is empty or its size is invalid. Choose the original again.",
+  "backup.originalSelected": "{name} selected. The file will be checked during backup.",
   "backup.createFolder": "Choose a folder and make the backup",
   "backup.createDownload": "Download the backup",
   "backup.reselect": "Choose the saved backup files to check them",

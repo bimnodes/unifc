@@ -209,27 +209,35 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState }) {
     return ui === 'completed' ? detail : { status: 'FINDING', detail: `${detail} — TD-P1-06d-02 (same gate as F03)` }
   })
 
-  // ---- U01: TD-P1-06d-01 — importing while another folder is already linked: the first click does not import
-  scenario('U01', 'F-01 TD-01', 'with another folder already linked, the first click on «import» imports nothing and says «choose an empty folder first» although one was chosen (observed, not corrected)', async () => {
-    const a = await prepared('P1-06d primer clic')
+  // ---- U01: selecting a replacement neither creates the folder structure nor imports until explicit adoption
+  scenario('U01', 'F-01 TD-01', 'a replacement is explained and untouched until explicit adoption; the same folder can then import', async () => {
+    const a = await prepared('P1-06f adoption')
     await E.emptyFolder(a.page, 'u01a')
     await E.pick(a.page, 'u01a')
     await a.c.click('choose')
     await a.c.waitPhase('connected', 'the first folder is linked')
+    const source = await folderState(E, a.page, 'u01a')
     await E.emptyFolder(a.page, 'u01b')
     await a.pk.pickPackage(a.pack.bytes, a.pack.fileNameSuffix)
     await a.pk.importInto('u01b')
-    const phase = await a.c.phase()
-    const message = await lastMessage(a.pk)
-    const written = Object.keys(await E.filesOf(a.page, 'u01b')).filter(path => /(blobs|commits)\//.test(path))
-    same(written, [], 'nothing was written to the new folder by the first click')
-    const asked = message === E.t('packages.fail.import.not-ready')
-    // what the person has to do: adopt the folder, then click again (and that works)
+    await a.c.waitPhase('needs-adoption', 'an explicit confirmation is required')
+    same(await lastMessage(a.pk), E.t('packages.fail.import.needs-adoption'), 'localized instructions explain both steps')
+    const untouched = await a.page.evaluate(async () => {
+      const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('u01b')
+      const names = []
+      for await (const name of folder.keys()) names.push(name)
+      return names
+    })
+    same(untouched, [], 'no files or directories were created before confirmation')
+    same(await folderState(E, a.page, 'u01a'), source, 'the original folder is unchanged')
     await a.c.click('adopt')
     await a.c.waitPhase('connected', 'the empty folder is adopted')
+    same(Object.keys(await E.filesOf(a.page, 'u01b')).sort(), ['unifc/unifc.json'], 'adoption prepares only the manifest, without importing')
     await a.pk.importInto('u01b')
     await a.c.waitPhase('advanced-by-other', 'the second click imports')
-    return { status: asked && phase === 'needs-adoption' ? 'FINDING' : 'PASS', detail: `first click: card "${phase}", section says «${message}», nothing written; after adopting the folder the second click imports (TD-P1-06d-01, low, UX)` }
+    same(await folderState(E, a.page, 'u01a'), source, 'the original folder is unchanged after import')
+    noConsoleErrors(a)
+    return 'localized guidance; zero writes before adoption; manifest only after adoption; import on a separate click'
   })
 
   // ---- F02/F05: permission refused at the dialog, and a folder that is not empty
@@ -277,7 +285,6 @@ export function browsersScenarios(E, { scenario }) {
   scenario('N01', 'N-01', 'Firefox and WebKit (no folder picker): the packages section renders without errors; exporting says the folder is not linked and downloads nothing; a package can still be inspected (read only); no folder is ever written', async () => {
     const { firefox, webkit } = await import('playwright')
     const lines = []
-    let importOffered = false
     for (const [name, type] of [['firefox', firefox], ['webkit', webkit]]) {
       let browser
       try {
@@ -286,11 +293,11 @@ export function browsersScenarios(E, { scenario }) {
         return { status: 'BLOCKED', detail: `${name} is not installed here: ${String(error).split('\n')[0]}` }
       }
       try {
-        const L = (await import('./p1-06d-lib.mjs')).makeEnv({ url: E.env.url, lang: 'en', browserType: type })
+        const L = (await import('./p1-06d-lib.mjs')).makeEnv({ url: E.env.url, lang: E.env.lang, browserType: type })
         L.env.browser = browser
         L.env.fakes = false
         const app = await L.ready({ name: `P1-06d ${name}` })
-        const phase = await app.c.waitPhase('unsupported', `${name}: the card says the browser cannot link a folder`)
+        await app.c.waitPhase('unsupported', `${name}: the card says the browser cannot link a folder`)
         const section = await app.pk.root.count()
         ok(section === 1, `${name}: the packages section is present (${section})`)
         // exporting without a folder: a message, no download
@@ -310,22 +317,16 @@ export function browsersScenarios(E, { scenario }) {
         ok((await app.pk.text()).includes(E.t('packages.scope.chain-to-head', { generations: '1', tip: '1' })), `${name}: a package is inspected (its scope line is shown)`)
         const errors = app.errors.filter(text => !/^Failed to load IFC: /.test(text))
         same(errors, [], `${name}: console errors`)
-        const offered = (await app.pk.actions()).includes('import')
-        if (offered) importOffered = true
-        let afterClick = 'not offered'
-        if (offered) {
-          await app.pk.action('import').click()
-          await app.pk.waitIdle()
-          afterClick = `clicked: card "${await app.c.phase()}", section says «${(await app.pk.root.locator('p').last().innerText()).replace(/\s+/g, ' ').slice(0, 90)}»`
-          same(await app.c.phase(), 'unsupported', `${name}: importing did not change the card`)
-          same(app.errors.filter(text => !/^Failed to load IFC: /.test(text)), [], `${name}: console errors after clicking import`)
-        }
-        lines.push(`${name}: card "${phase}", section present, export refused with a message, inspection works, import button ${offered ? `offered (${afterClick})` : 'not offered'}`)
+        const button = app.pk.action('import')
+        same(await button.isDisabled(), true, `${name}: import is disabled`)
+        ok((await app.pk.text()).includes(E.t('packages.import.noFolderPicker')), `${name}: inspection remains available and the reason is localized`)
+        same(await app.c.phase(), 'unsupported', `${name}: inspection did not bind a folder`)
+        lines.push(`${name}: inspection works, import disabled with an explanation`)
         await app.context.close()
       } finally {
         await browser.close()
       }
     }
-    return importOffered ? { status: 'FINDING', detail: `${lines.join(' | ')} — TD-P1-06d-03 (low, UX): the import button is offered where the browser cannot pick a folder` } : lines.join(' | ')
+    return lines.join(' | ')
   })
 }

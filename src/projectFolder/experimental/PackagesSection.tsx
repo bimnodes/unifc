@@ -1,6 +1,7 @@
 import { useMemo, useState, type JSX } from 'react'
 import { useLanguage } from '../../hooks/useLanguage'
 import type { VersionSource } from '../../projectSetup/versionSource.ts'
+import { canPickFolder } from '../folderAccess.ts'
 import type { PackageResource } from '../storage/packageFormat.ts'
 import type { OpenResult } from '../storage/openVerified.ts'
 import { controller, versions as versionModule } from './controller.ts'
@@ -9,7 +10,7 @@ import { experimentalText } from './locales/index.ts'
 import { exportFlow, identificationsOf, importFlow, importGate, inspectPackageFlow, listVersionsFlow, openVersionFlow, readPackageFile, restoreFlow, withIdentification, type InspectResult } from './packagesFlow.ts'
 import { flowDeps } from './packagesDeps.ts'
 import { describeExport, describeImport, describePackage, describeRelink, describeRestore, describeVerdict, describeVersions, inspectFailure, relinkActions, versionRow, type Line } from './packagesView.ts'
-import { applyRelink, judgeRelink, storeTargetOf, type RelinkVerdict } from './relink.ts'
+import { applyRelink, judgeRelink, readRelinkFile, storeTargetOf, type RelinkVerdict } from './relink.ts'
 import type { RestoreOutcome } from './restoreApply.ts'
 import { restoreKey } from './restorePlan.ts'
 
@@ -18,7 +19,7 @@ import { restoreKey } from './restorePlan.ts'
 // `choose` is called FIRST in the click that imports, with nothing awaited before it: the browser's folder dialog needs the user's gesture.
 
 type Loaded = { name: string; bytes: Uint8Array; looked: Extract<InspectResult, { ok: true }> }
-type Candidate = { name: string; bytes: Uint8Array; verdict: RelinkVerdict; confirmed: boolean; sharedName: boolean; sharedAccepted: boolean }
+type Candidate = { file: File; verdict: RelinkVerdict; confirmed: boolean; sharedName: boolean; sharedAccepted: boolean }
 
 function download(data: Uint8Array, fileName: string) {
   const blob = new Blob([data as BlobPart], { type: 'application/octet-stream' })
@@ -42,6 +43,7 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
       </p>
     ))
   const projectId = versionSource.projectId
+  const folderPickerAvailable = canPickFolder()
   const [busy, setBusy] = useState(false)
   const [versionList, setVersionList] = useState<OpenResult | null | undefined>(undefined)
   const [exportLines, setExportLines] = useState<Line[]>([])
@@ -116,8 +118,8 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
 
   // ---- import into an empty folder: the folder is chosen FIRST, in the gesture of this click
   const importIt = () => {
-    if (!loaded) return
-    const chosen = versionModule.choose(versionSource)
+    if (!loaded?.looked.inspection.policy.canImportToFolder || !canPickFolder()) return
+    const chosen = versionModule.choose(versionSource, { deferReplacement: true })
     void run(async () => {
       if (chosen === null) return setImportLines(describeImport({ ok: false, cause: 'busy' }))
       const picked = await chosen
@@ -142,18 +144,32 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
   const chooseFile = (resource: PackageResource, file: File | undefined) =>
     run(async () => {
       if (!file) return
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const verdict = await judgeRelink(resource, { name: file.name, bytes })
+      const read = await readRelinkFile(resource, file)
+      if (!read.ok) {
+        setCandidates(current => {
+          const remaining = { ...current }
+          delete remaining[resource.referenceId]
+          return remaining
+        })
+        setRelinkLines(current => ({ ...current, [resource.referenceId]: [{ key: `packages.relink.${read.cause}`, values: { max: read.maxMiB }, alert: true }] }))
+        return
+      }
+      const verdict = await judgeRelink(resource, { name: file.name, bytes: read.bytes })
       const resources = (loaded?.looked.package.manifest.resources ?? []) as PackageResource[]
       const sharedName = resources.some(other => other.referenceId !== resource.referenceId && storeTargetOf(other) === storeTargetOf(resource) && other.name === resource.name)
-      setCandidates(current => ({ ...current, [resource.referenceId]: { name: file.name, bytes, verdict, confirmed: false, sharedName, sharedAccepted: false } }))
+      setCandidates(current => ({ ...current, [resource.referenceId]: { file, verdict, confirmed: false, sharedName, sharedAccepted: false } }))
       setRelinkLines(current => ({ ...current, [resource.referenceId]: describeVerdict(verdict) }))
     })
   const associate = (resource: PackageResource) =>
     run(async () => {
       const candidate = candidates[resource.referenceId]
       if (!candidate || !loaded) return
-      const result = await applyRelink(flowDeps.plans, projectId, withIdentification(resource, identifications), { name: candidate.name, bytes: candidate.bytes }, candidate.verdict, {
+      const read = await readRelinkFile(resource, candidate.file)
+      if (!read.ok) {
+        setRelinkLines(current => ({ ...current, [resource.referenceId]: [{ key: `packages.relink.${read.cause}`, values: { max: read.maxMiB }, alert: true }] }))
+        return
+      }
+      const result = await applyRelink(flowDeps.plans, projectId, withIdentification(resource, identifications), { name: candidate.file.name, bytes: read.bytes }, candidate.verdict, {
         siblings: (loaded.looked.package.manifest.resources ?? []) as PackageResource[],
         confirmed: candidate.confirmed,
         // A name that several references share is given to a file only with its OWN, separate consent
@@ -203,9 +219,12 @@ export default function PackagesSection({ versionSource }: { versionSource: Vers
       </label>
       {show(loadLines)}
       {loaded && canImport && (
-        <button type="button" className="ps-folder-btn" disabled={busy || projectId === ''} data-packages-action="import" onClick={importIt}>
-          {text('packages.import.button')}
-        </button>
+        <>
+          <button type="button" className="ps-folder-btn" disabled={busy || projectId === '' || !folderPickerAvailable} aria-describedby={!folderPickerAvailable ? 'packages-import-unavailable' : undefined} data-packages-action="import" onClick={importIt}>
+            {text('packages.import.button')}
+          </button>
+          {!folderPickerAvailable && <p id="packages-import-unavailable" className="ps-folder-msg">{text('packages.import.noFolderPicker')}</p>}
+        </>
       )}
       {show(importLines)}
 

@@ -137,7 +137,7 @@ export interface FolderBinding {
   // The project on screen changed: every operation of the old one is invalidated
   switchProject: (projectId: string | null) => void
   open: (projectId: string) => Promise<OpResult>
-  choose: (projectId: string) => Promise<OpResult>
+  choose: (projectId: string, options?: { deferReplacement?: boolean }) => Promise<OpResult>
   // MUST be called from the user's gesture: the permission is asked for before anything else
   reconnect: (projectId: string) => Promise<OpResult>
   confirmAdoption: (projectId: string, options: { confirmed: boolean }) => Promise<OpResult>
@@ -158,6 +158,8 @@ export interface FolderBinding {
 }
 
 interface Entry {
+  // A new import destination with an existing binding: selection alone authorizes no disk writes.
+  pendingImportRoot?: { root: DirHandle; active: Pick<BindingRecord, 'instanceId' | 'boundAt'> }
   state: FolderState
   record: BindingRecord | null
   // The `unifc/` folder in hand: the registered one, or the one just chosen
@@ -541,6 +543,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         return settle(token, no('store-unavailable', { code: listed.code }))
       }
       const active = listed.value.find(record => record.active) ?? null
+      entry.pendingImportRoot = undefined
       if (!active) {
         entry.record = null
         entry.dir = null
@@ -570,7 +573,7 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
 
   // ---- choose: the folder dialog and the preparation of `unifc/` ----------------------------------------------------------------------------
 
-  async function choose(projectId: string): Promise<OpResult> {
+  async function choose(projectId: string, opts: { deferReplacement?: boolean } = {}): Promise<OpResult> {
     activate(projectId)
     const entry = entryOf(projectId)
     if (!validProjectId(projectId)) {
@@ -601,77 +604,109 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         return settle(token, no(picked.code === 'denied' ? 'denied' : 'failed', { code: picked.code }))
       }
 
-      // The permission is queried again before the first write
-      const permission = await queryWrite(picked.root)
-      if (!alive(token)) return settle(token, no('stale'))
-      if (permission !== 'granted') {
-        show(token, entry, { phase: permissionPhase(permission), reason: permission, folderName: picked.root.name })
-        return settle(token, no(permission === 'denied' ? 'denied' : 'needs-permission'))
-      }
-
-      // `unifc/` inside the chosen folder: the first thing that can be written
-      let dir: DirHandle
-      let createdFolder = false
-      try {
-        try {
-          dir = await picked.root.getDirectoryHandle(PROJECT_FOLDER)
-        } catch (error) {
-          if (errorName(error) === 'TypeMismatchError') throw error
-          if (errorName(error) !== 'NotFoundError') throw error
-          if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before anything was created' }))
-          dir = await picked.root.getDirectoryHandle(PROJECT_FOLDER, { create: true })
-          createdFolder = true
-        }
-      } catch (error) {
-        const name = errorName(error)
-        const phase: Phase = name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'failed'
-        show(token, entry, { phase, reason: name === 'TypeMismatchError' ? 'name-taken' : name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'write-failed', folderName: picked.root.name })
-        return settle(token, no(phase === 'denied' ? 'denied' : 'failed', { code: name }))
-      }
-
-      const clientId = await clientIdOf()
-      const adapter = createAdapter(dir)
-      const read = await readManifest(adapter)
-      if (!alive(token)) return settle(token, no('stale'))
-      if (!read.ok) {
-        show(token, entry, { phase: read.code === 'denied' ? 'denied' : 'unavailable', reason: read.code, folderName: dir.name })
-        return settle(token, no(read.code === 'denied' ? 'denied' : 'unavailable'))
-      }
-
-      // A manifest-less (or empty, with no backups anywhere) `unifc/` is NOT proof of a new folder: HEAD, commits, blobs or backups beside it say it was used
-      // (a lost or emptied manifest, an interrupted creation, a copy that lost it). A new identity is written ONLY over a folder with no sign of earlier use;
-      // otherwise nothing is written, and the person is told why.
-      let createdIdentity: string | null = null
-      if (read.kind.kind === 'absent' || read.kind.kind === 'empty') {
-        const backups = read.kind.kind === 'empty' ? await scanManifestBackups(readOnly(adapter)) : null
-        const restorable = backups !== null && (backups.candidates.length > 0 || backups.verdict !== 'none')
-        if (!restorable) {
-          const used = await signsOfUse(adapter)
-          if (!alive(token)) return settle(token, no('stale'))
-          if (!used.ok || used.names.length > 0) {
-            const reason = used.ok ? 'existing-storage' : 'storage-unverified'
-            show(token, entry, { phase: 'blocked', reason, blockers: [reason], folderName: dir.name, message: used.ok ? `unifc/ has data (${used.names.slice(0, 5).join(', ')}) but no usable manifest: no identity was created` : 'unifc/ could not be inspected: no identity was created' })
-            return settle(token, no('blocked', { code: reason, message: 'the folder has signs of earlier use and no verifiable manifest: nothing was written', data: { entries: used.ok ? used.names : [] } }))
-          }
-          if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before the manifest was written' }))
-          const generated = newInstanceId()
-          const bytes = encodeManifestV2({ createdAt: now(), instanceId: generated, projectId })
-          const written = read.kind.kind === 'absent' ? await adapter.createIfAbsent(MANIFEST_PATH, bytes) : await adapter.writeAtomic(MANIFEST_PATH, bytes)
-          // Whatever the write reported, the read decides
-          const back = await adapter.read(MANIFEST_PATH, { maxBytes: MANIFEST_MAX_BYTES })
-          if (!back.ok || back.value.length !== bytes.length || back.value.some((byte, index) => byte !== bytes[index])) {
-            show(token, entry, { phase: 'failed', reason: 'manifest-unverified', folderName: dir.name })
-            return settle(token, no(written.ok ? 'not-created' : 'unknown', { code: written.ok ? null : written.code, message: 'the manifest could not be verified after writing it' }))
-          }
-          createdIdentity = generated
-        }
-      }
-
-      await evaluate(token, entry, dir, createdIdentity, clientId)
-      return settle(token, ok(entry.state.phase, { data: { phase: entry.state.phase, createdNow: createdIdentity !== null, createdFolder } }))
+      entry.pendingImportRoot = undefined
+      return await prepareChosenFolder(token, entry, picked.root, opts.deferReplacement === true)
     } finally {
       end(token)
     }
+  }
+
+  async function deferImportPreparation(token: Token, entry: Entry, root: DirHandle): Promise<OpResult> {
+    const listed = await store.listByProject(token.projectId)
+    if (!alive(token)) return settle(token, no('stale'))
+    if (!listed.ok) {
+      show(token, entry, { phase: 'failed', reason: 'store-unavailable', folderName: root.name })
+      return settle(token, no('store-unavailable'))
+    }
+    const active = listed.value.find(record => record.active)
+    if (!active) return prepareChosenFolder(token, entry, root, false)
+    entry.pendingImportRoot = { root, active }
+    entry.decision = null
+    show(token, entry, { phase: 'needs-adoption', reason: 'import-destination', folderName: root.name })
+    return settle(token, ok('needs-adoption'))
+  }
+
+  async function prepareChosenFolder(token: Token, entry: Entry, root: DirHandle, deferReplacement: boolean, requireFresh = false): Promise<OpResult> {
+    const projectId = token.projectId
+    // The permission is queried again before the first write
+    const permission = await queryWrite(root)
+    if (!alive(token)) return settle(token, no('stale'))
+    if (permission !== 'granted') {
+      show(token, entry, { phase: permissionPhase(permission), reason: permission, folderName: root.name })
+      return settle(token, no(permission === 'denied' ? 'denied' : 'needs-permission'))
+    }
+
+    // `unifc/` inside the chosen folder: the first thing that can be written
+    let dir: DirHandle
+    let createdFolder = false
+    try {
+      try {
+        dir = await root.getDirectoryHandle(PROJECT_FOLDER)
+      } catch (error) {
+        if (errorName(error) === 'TypeMismatchError') throw error
+        if (errorName(error) !== 'NotFoundError') throw error
+        if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before anything was created' }))
+        if (deferReplacement) return await deferImportPreparation(token, entry, root)
+        dir = await root.getDirectoryHandle(PROJECT_FOLDER, { create: true })
+        createdFolder = true
+      }
+    } catch (error) {
+      const name = errorName(error)
+      const phase: Phase = name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'failed'
+      show(token, entry, { phase, reason: name === 'TypeMismatchError' ? 'name-taken' : name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'write-failed', folderName: root.name })
+      return settle(token, no(phase === 'denied' ? 'denied' : 'failed', { code: name }))
+    }
+
+    const adapter = createAdapter(dir)
+    const read = await readManifest(adapter)
+    if (!alive(token)) return settle(token, no('stale'))
+    if (!read.ok) {
+      show(token, entry, { phase: read.code === 'denied' ? 'denied' : 'unavailable', reason: read.code, folderName: dir.name })
+      return settle(token, no(read.code === 'denied' ? 'denied' : 'unavailable'))
+    }
+
+    // A manifest-less (or empty, with no backups anywhere) `unifc/` is NOT proof of a new folder: HEAD, commits, blobs or backups beside it say it was used
+    // (a lost or emptied manifest, an interrupted creation, a copy that lost it). A new identity is written ONLY over a folder with no sign of earlier use;
+    // otherwise nothing is written, and the person is told why.
+    if (requireFresh && read.kind.kind !== 'absent' && read.kind.kind !== 'empty') {
+      show(token, entry, { phase: 'failed', reason: 'stale-decision', folderName: root.name })
+      return settle(token, no('stale-decision'))
+    }
+    let createdIdentity: string | null = null
+    if (read.kind.kind === 'absent' || read.kind.kind === 'empty') {
+      const backups = read.kind.kind === 'empty' ? await scanManifestBackups(readOnly(adapter)) : null
+      const restorable = backups !== null && (backups.candidates.length > 0 || backups.verdict !== 'none')
+      if (!restorable) {
+        const used = await signsOfUse(adapter)
+        if (!alive(token)) return settle(token, no('stale'))
+        if (!used.ok || used.names.length > 0) {
+          const reason = used.ok ? 'existing-storage' : 'storage-unverified'
+          show(token, entry, { phase: 'blocked', reason, blockers: [reason], folderName: dir.name, message: used.ok ? `unifc/ has data (${used.names.slice(0, 5).join(', ')}) but no usable manifest: no identity was created` : 'unifc/ could not be inspected: no identity was created' })
+          return settle(token, no('blocked', { code: reason, message: 'the folder has signs of earlier use and no verifiable manifest: nothing was written', data: { entries: used.ok ? used.names : [] } }))
+        }
+        if (!alive(token)) return settle(token, no('stale', { message: 'the project changed before the manifest was written' }))
+        if (deferReplacement) return await deferImportPreparation(token, entry, root)
+        const generated = newInstanceId()
+        const bytes = encodeManifestV2({ createdAt: now(), instanceId: generated, projectId })
+        const written = read.kind.kind === 'absent' ? await adapter.createIfAbsent(MANIFEST_PATH, bytes) : await adapter.writeAtomic(MANIFEST_PATH, bytes)
+        // Whatever the write reported, the read decides
+        const back = await adapter.read(MANIFEST_PATH, { maxBytes: MANIFEST_MAX_BYTES })
+        if (!back.ok || back.value.length !== bytes.length || back.value.some((byte, index) => byte !== bytes[index])) {
+          show(token, entry, { phase: 'failed', reason: 'manifest-unverified', folderName: dir.name })
+          return settle(token, no(written.ok ? 'not-created' : 'unknown', { code: written.ok ? null : written.code, message: 'the manifest could not be verified after writing it' }))
+        }
+        createdIdentity = generated
+      }
+    }
+
+    if (requireFresh && createdIdentity === null) {
+      show(token, entry, { phase: 'failed', reason: 'stale-decision', folderName: root.name })
+      return settle(token, no('stale-decision'))
+    }
+    const clientId = await clientIdOf()
+    if (!alive(token)) return settle(token, no('stale'))
+    await evaluate(token, entry, dir, requireFresh ? null : createdIdentity, clientId)
+    return settle(token, ok(entry.state.phase, { data: { phase: entry.state.phase, createdNow: createdIdentity !== null, createdFolder } }))
   }
 
   // ---- reconnect: the permission, asked for in the user's gesture ---------------------------------------------------------------------------------
@@ -728,12 +763,29 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
   async function confirmAdoption(projectId: string, opts: { confirmed: boolean }): Promise<OpResult> {
     if (busy.has(projectId)) return no('busy')
     const entry = entryOf(projectId)
-    const decision = entry.decision
-    if (!decision || entry.state.phase !== 'needs-adoption') return no('nothing-to-adopt')
+    const pending = entry.pendingImportRoot
+    if ((!entry.decision && !pending) || entry.state.phase !== 'needs-adoption') return no('nothing-to-adopt')
     if (opts.confirmed !== true) return no('not-confirmed', { code: 'not-confirmed' })
     const token = begin(projectId, 'adopt')
     if (!token) return no('busy')
     try {
+      const matchesPendingBinding = async () => {
+        if (!pending) return true
+        const listed = await store.listByProject(projectId)
+        const active = listed.ok ? listed.value.find(record => record.active) : undefined
+        return active?.instanceId === pending.active.instanceId && active.boundAt === pending.active.boundAt
+      }
+      if (pending) {
+        entry.pendingImportRoot = undefined
+        if (!(await matchesPendingBinding()) || !alive(token)) {
+          show(token, entry, { phase: 'failed', reason: 'stale-decision', folderName: pending.root.name })
+          return settle(token, no('stale-decision'))
+        }
+        const prepared = await prepareChosenFolder(token, entry, pending.root, false, true)
+        if (!prepared.ok || prepared.stale || prepared.status !== 'needs-adoption') return prepared
+      }
+      const decision = entry.decision
+      if (!decision) return settle(token, no('nothing-to-adopt'))
       const candidate = decision.input.selected as unknown as DirHandle
       const folderName = candidate.name
       const refuse = (status: string, code: string, message: string, phase?: Phase, blockers: string[] = []): OpResult => {
@@ -754,8 +806,11 @@ export function createFolderBinding(options: FolderBindingOptions): FolderBindin
         const reshow = checked.code === 'prompt' || checked.code === 'denied' || checked.code === 'error' ? undefined : checked.phase
         return refuse(checked.status, checked.code, checked.message, reshow, checked.blockers)
       }
-      // 5. Only now the binding changes, under the registry lock, if the decision still holds against the registry as it is NOW
-      const adopted = await locks.run(bindingLockKey(projectId), () => (alive(token) ? adoptBinding(store, decision, { confirmed: true, now, compareTimeoutMs }) : Promise.resolve(null)))
+      // 5. Only now the binding changes, under the registry lock, if the decision still holds.
+      const adopted = await locks.run(bindingLockKey(projectId), async () => {
+        if (!(await matchesPendingBinding())) return { ok: false as const, code: 'stale-decision' as const }
+        return alive(token) ? adoptBinding(store, decision, { confirmed: true, now, compareTimeoutMs }) : null
+      })
       if (adopted === null) return settle(token, no('stale', { message: 'the project changed: nothing was adopted' }))
       if (!adopted.ok) {
         // Obsolete: the registry moved on; start again from `choose` or `open`.

@@ -317,6 +317,74 @@ scenario('D03', 'backup', 'with older plans in the browser, a new plan stays in 
   return `gate closed → backup read back from the folder (${written.length} volume) → plan stored; restored ${back.length} records into a clean browser`
 })
 
+scenario('D10', 'TD-D-C1-01', 'original selection reads nothing; backup reads only slices, and a failed slice keeps the gate closed', async () => {
+  const t = await twins()
+  const app = await E.context()
+  const page = app.page
+  const legacy = await seedLegacy(page, 1)
+  await page.evaluate(async key => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('unifc-plans', 1)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = database.transaction('files', 'readwrite')
+        tx.objectStore('files').put({ key, name: 'Antiguo-0.pdf', type: 'application/pdf', copy: null })
+        tx.oncomplete = resolve
+        tx.onerror = () => reject(tx.error)
+      })
+    } finally { database.close() }
+  }, legacy[0].key)
+  await journeyWithPlan(page, 'P1-06f respaldo', t.eg)
+  // A first backup attempt discovers which records lack readable copies.
+  await E.emptyFolder(page, 'p106f-backup')
+  await E.pick(page, 'p106f-backup')
+  await page.getByTestId('backup-create-folder').click()
+  await waitBackup(page, 'error')
+  await page.getByTestId('backup-supply-input').waitFor()
+  await page.evaluate(() => {
+    window.__originalTrace = { whole: 0, slices: [], fail: true }
+    const read = File.prototype.arrayBuffer
+    const slice = File.prototype.slice
+    File.prototype.arrayBuffer = function () {
+      if (this.name === 'original-p106f.pdf') {
+        window.__originalTrace.whole++
+        throw new Error('unexpected whole read')
+      }
+      return read.call(this)
+    }
+    File.prototype.slice = function (start, end) {
+      if (this.name === 'original-p106f.pdf') {
+        window.__originalTrace.slices.push(end - start)
+        if (window.__originalTrace.fail) throw new Error('original unavailable')
+      }
+      return slice.call(this, start, end)
+    }
+  })
+  const original = await tmpFile('original-p106f.pdf', Buffer.alloc(33 * 1024 * 1024 + 19, 41))
+  const choose = page.getByTestId('backup-supply-input')
+  await choose.setInputFiles(original)
+  same(await page.evaluate(() => [window.__originalTrace.whole, window.__originalTrace.slices.length]), [0, 0], 'no bytes are read at selection')
+  await E.pick(page, 'p106f-backup')
+  await page.getByTestId('backup-create-folder').click()
+  await waitBackup(page, 'error')
+  same(Object.keys(await E.filesOf(page, 'p106f-backup')), [], 'failed original writes no volumes')
+  same((await keysOf(page)).filter(key => /\|plan\|/.test(key)), [], 'failed original opens no persistence gate')
+  await page.evaluate(() => { window.__originalTrace.fail = false })
+  await choose.setInputFiles(original)
+  await E.pick(page, 'p106f-backup')
+  await page.getByTestId('backup-create-folder').click()
+  await waitBackup(page)
+  const trace = await page.evaluate(() => window.__originalTrace)
+  same(trace.whole, 0, 'original was never read whole')
+  ok(trace.slices.length >= 4 && trace.slices.every(size => size <= 32 * 1024 * 1024), 'bounded slices in planning and writing')
+  await waitStates(page, list => list[0].startsWith('verified:bytes-verified:'), 'verified external backup opens the gate')
+  noConsoleErrors(app)
+  return 'failed read stayed closed; the valid 33 MiB original was verified with slices at most 32 MiB'
+})
+
 scenario('D04', 'backup', 'download path: the backup counts only after the saved files are chosen again; a tampered file, a missing file and a foreign file do not count; the right ones do; then the gate is revoked when an older build changes a record', async () => {
   const t = await twins()
   const app = await E.context()

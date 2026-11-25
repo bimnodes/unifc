@@ -108,22 +108,30 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
   const [message, setMessage] = useState<Message | null>(null)
   const [pending, setPending] = useState<PendingReselect | null>(null)
   const [missing, setMissing] = useState<InventoryEntry[]>(gate.unrecoverable ?? [])
-  const supplied = useRef(new Map<string, Uint8Array>())
+  const supplied = useRef(new Map<string, File>())
   const [suppliedNames, setSuppliedNames] = useState<Record<string, string>>({})
   const [done, setDone] = useState(false)
 
   const finish = (outcome: Awaited<ReturnType<typeof createBackup>>) => {
     if (outcome.status === 'verified') {
       setPending(null)
+      supplied.current.clear()
+      setSuppliedNames({})
       setDone(true)
       setMessage({ kind: 'ok', text: fill(t('backup.verified'), { volumes: String(outcome.guarantee.volumes) }) })
       onVerified()
     } else if (outcome.status === 'needs-reselect') {
+      supplied.current.clear()
+      setSuppliedNames({})
       setPending(outcome.pending)
       setMessage({ kind: 'info', text: fill(t('backup.needsReselect'), { count: String(outcome.pending.count) }) })
     } else if (outcome.status === 'cancelled') setMessage({ kind: 'info', text: t('backup.cancelled') })
     else if (outcome.status === 'blocked') {
-      setMissing(outcome.unrecoverable ?? [])
+      if (outcome.unrecoverable) {
+        setMissing(outcome.unrecoverable)
+        for (const entry of outcome.unrecoverable) supplied.current.delete(entry.key)
+        setSuppliedNames(Object.fromEntries([...supplied.current].map(([key, file]) => [key, file.name])))
+      }
       setMessage({ kind: 'error', text: fill(t('backup.failed'), { message: outcome.message }) })
     } else setMessage({ kind: 'error', text: fill(t('backup.failed'), { message: outcome.message }) })
   }
@@ -174,10 +182,18 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
     }
   }
 
-  const supply = async (key: string, file: File | undefined) => {
-    if (!file) return
-    supplied.current.set(key, new Uint8Array(await file.arrayBuffer()))
+  const supply = (key: string, file: File | undefined) => {
+    if (!file || busy) return
+    if (!Number.isSafeInteger(file.size) || file.size <= 0) {
+      supplied.current.delete(key)
+      setSuppliedNames(Object.fromEntries([...supplied.current].map(([id, original]) => [id, original.name])))
+      setMessage({ kind: 'error', text: t('backup.originalInvalid') })
+      return
+    }
+    // Keep the original File as a lazy reference. The backup reads and checks bounded slices.
+    supplied.current.set(key, file)
     setSuppliedNames(current => ({ ...current, [key]: file.name }))
+    setMessage(null)
   }
 
   const why = gate.reason === 'guarantee-revoked' ? t('backup.revoked') : gate.reason === 'inventory-failed' ? t('backup.inventoryFailed') : t('backup.intro')
@@ -192,8 +208,11 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
           {missing.map(entry => (
             <label key={entry.key} style={{ display: 'block', margin: '4px 0' }}>
               {fill(t('backup.supply'), { name: entry.name })}{' '}
-              <input type="file" data-testid="backup-supply-input" onChange={event => void supply(entry.key, event.target.files?.[0])} />
-              {suppliedNames[entry.key] ? ` ✓ ${suppliedNames[entry.key]}` : ''}
+              <input type="file" data-testid="backup-supply-input" disabled={busy} onChange={event => {
+                supply(entry.key, event.currentTarget.files?.[0])
+                event.currentTarget.value = ''
+              }} />
+              {suppliedNames[entry.key] ? ` — ${fill(t('backup.originalSelected'), { name: suppliedNames[entry.key] })}` : ''}
             </label>
           ))}
         </div>
@@ -209,12 +228,12 @@ function BackupSection({ gate, t, onVerified }: { gate: Extract<GateStatus, { op
         </button>
         <label style={{ ...button, display: 'inline-block' }}>
           {t('backup.restore')}
-          <input type="file" accept=".zip" multiple hidden data-testid="backup-restore-input" onChange={event => void restore(event.target.files)} />
+          <input type="file" accept=".zip" multiple hidden disabled={busy} data-testid="backup-restore-input" onChange={event => void restore(event.target.files)} />
         </label>
         {pending && (
           <label style={{ ...button, display: 'inline-block' }}>
             {t('backup.reselect')}
-            <input type="file" accept=".zip" multiple hidden data-testid="backup-reselect-input" onChange={event => void reselect(event.target.files)} />
+            <input type="file" accept=".zip" multiple hidden disabled={busy} data-testid="backup-reselect-input" onChange={event => void reselect(event.target.files)} />
           </label>
         )}
       </div>

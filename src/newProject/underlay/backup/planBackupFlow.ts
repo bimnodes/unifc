@@ -8,7 +8,7 @@
 
 import { canonicalBytes } from '../../../shared/canonicalJson.ts'
 import { sha256 } from '../../../shared/sha256.ts'
-import { buildVolume, planBackup, scanLegacy, unrecoverable, verifyBackup, verifyVolume, withSupplied, type BackupLimits, type InventoryEntry, type Manifest, type RecordSource, type VolumeFile } from './planBackup.ts'
+import { buildVolume, planBackup, scanLegacy, unrecoverable, verifyBackup, verifyVolume, withSupplied, type BackupLimits, type InventoryEntry, type Manifest, type RecordSource, type SuppliedOriginal, type VolumeFile } from './planBackup.ts'
 import { guaranteeFor, writeGuarantee, type Guarantee, type KeyValueStorage } from './planGuarantee.ts'
 
 export interface VolumeSink {
@@ -45,7 +45,7 @@ export interface BackupDeps {
   now?: () => string
   newBackupId?: () => string
   // The original files the person gave for legacy records the store cannot read (by key): they go into the backup, the store is not touched
-  supplied?: ReadonlyMap<string, Uint8Array>
+  supplied?: ReadonlyMap<string, SuppliedOriginal>
 }
 
 const stamp = (deps: { now?: () => string }): string => (deps.now ?? (() => new Date().toISOString()))()

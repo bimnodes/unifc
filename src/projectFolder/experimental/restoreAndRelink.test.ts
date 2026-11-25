@@ -21,7 +21,7 @@ import { createPlanStoreAccess, type PlanStoreAccess } from './planStoreAccess.t
 import { identificationsOf, withIdentification } from './packagesFlow.ts'
 import { sha256 } from '../storage/sha256.ts'
 import { readPlanRefs } from '../../projectSetup/ifcPlans.ts'
-import { applyRelink, judgeRelink } from './relink.ts'
+import { applyRelink, judgeRelink, readRelinkFile } from './relink.ts'
 import { applyRestore } from './restoreApply.ts'
 import { planRestore } from './restorePlan.ts'
 
@@ -461,4 +461,22 @@ test('D-C1 · el origen de recursos del navegador atribuye cada plano a SU refer
   const granted = createBrowserResourceSource(PROJECT, { recallPlanCandidates: async () => ({ status: 'ok' as const, files: [] }), recallLinked: async () => ({ handle: { name: 'm.ifc' } as never }), askLinked: async () => new File(['ok'], 'm.ifc') })
   const answer = await granted.read(request('m.ifc', 'linked-model'), limits, none)
   assert.ok(answer.status === 'ok' && same(answer.bytes, bytes('ok')))
+})
+
+test('P1-06f · relink preflights the existing resource copy budgets with zero reads for oversize and invalid size', async () => {
+  const { MAX_LINKED_COPY, PLAN_PERSIST_BUDGET } = await import('../../newProject/underlay/planStore.ts')
+  for (const [kind, budget] of [['plan', PLAN_PERSIST_BUDGET], ['linked-model', MAX_LINKED_COPY]] as const) {
+    const resource = { kind } as import('../storage/packageFormat.ts').PackageResource
+    let reads = 0
+    const arrayBuffer = async () => { reads++; return new ArrayBuffer(2) }
+    assert.equal((await readRelinkFile(resource, { size: budget + 1, arrayBuffer })).ok, false)
+    assert.equal((await readRelinkFile(resource, { size: Number.NaN, arrayBuffer })).ok, false)
+    assert.equal(reads, 0)
+    const exact = await readRelinkFile(resource, { size: budget, arrayBuffer })
+    assert.equal(reads, 1, 'the exact limit is admitted to reading')
+    assert.equal(exact.ok, false, 'a short read is refused')
+    const valid = await readRelinkFile(resource, { size: 2, arrayBuffer })
+    assert.deepEqual(valid, { ok: true, bytes: new Uint8Array(2) })
+    assert.equal((await readRelinkFile(resource, { size: 2, arrayBuffer: async () => { throw new Error('file changed') } })).ok, false)
+  }
 })
