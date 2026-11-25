@@ -1,6 +1,8 @@
 # ADR-P1-06-03 — Identidad de los recursos en el almacén de planos del navegador
 
-Estado: **propuesta** (pendiente de decisión del propietario D-C1/D-C2 y de la revisión del arquitecto). No autoriza implementación. Relacionada con: plan P1-06c v0.1 §2.1 y §3.1; ADR-P1-06-02; hallazgo del arquitecto en la revisión de P1-06b′ ([comentario](https://github.com/bimnodes/unifc/issues/100#issuecomment-7079055887)).
+Estado histórico (2026-11-22): **propuesta** (pendiente de decisión del propietario D-C1/D-C2 y de la revisión del arquitecto). No autoriza implementación. Relacionada con: plan P1-06c v0.1 §2.1 y §3.1; ADR-P1-06-02; hallazgo del arquitecto en la revisión de P1-06b′ ([comentario](https://github.com/bimnodes/unifc/issues/100#issuecomment-7079055887)).
+
+> **Estado vigente de D-C1 (2026-11-25).** El propietario autorizó D-C1 y su implementación se fusionó y aceptó en el PR #127 dentro de su alcance. La **adenda 3** recoge la solución implementada y prevalece para D-C1 sobre la propuesta y las adendas anteriores cuando difieren. Las secciones siguientes conservan la evolución de la decisión. El respaldo protege los registros antiguos de planos recuperables, con el alcance de la adenda 3. Los datos sobrescritos antes de D-C1 quedan fuera de toda garantía de recuperación. [Autorización del propietario](https://github.com/bimnodes/unifc/issues/100#issuecomment-7097093020) · [Dictamen post-fusión del #127](https://github.com/bimnodes/unifc/issues/100#issuecomment-7099913176)
 
 ## Contexto [H]
 - `planStore.ts` (producción): `keyOf(projectId, name) = ${projectId}|${name}`; `rememberPlan` hace `put` con esa clave y `recallPlan(projectId, name)` la lee. Tienen un registro `{ key, name, copy, type, handle? }` en IndexedDB `unifc-plans`, almacén `files` (versión 1).

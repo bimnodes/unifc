@@ -74,3 +74,30 @@ Varias ejecuciones completas hasta dejar un registro limpio; **las anteriores se
 
 ## Pendiente
 Sesión manual M-01…M-14 (propietario); IFC reales para medir; decisiones D-C1 y ADR-P1-06-04 (sin cambios); autorización de las correcciones TD-P1-06d-01/02/03 (código de producto, otra entrega); P1-07 y P2 sin autorizar.
+
+## Actualización posterior a la evaluación — 2026-11-25
+
+La evaluación original registró 9 PASS, 5 FINDING y 0 FAIL por navegador en Chromium y Edge. Las conclusiones y limitaciones anteriores corresponden a aquella ejecución. Los estados de esta sección corresponden a entregas y observaciones posteriores. [Dictamen de P1-06d](https://github.com/bimnodes/unifc/issues/100#issuecomment-7085645011)
+
+### Correcciones posteriores
+
+- **TD-02 y TD-05 (#126):** reanudación desde la interfaz para la carpeta recuperable y el mismo paquete, y comprobación del tamaño del ZIP antes de leer sus bytes. El PR documenta la verificación automatizada y conserva la verificación completa del ZIP. [Dictamen del #126](https://github.com/bimnodes/unifc/issues/100#issuecomment-7095616493)
+- **TD-04 / D-C1 (#127):** implementación aceptada en su alcance. La referencia y la huella del contenido distinguen planos homónimos y copias divergentes. La guía incorporó en #128 el nuevo resultado esperado de M-11. [Dictamen del #127](https://github.com/bimnodes/unifc/issues/100#issuecomment-7099913176) · [PR #128](https://github.com/bimnodes/unifc/pull/128)
+- **MEM-4 etapa 1 (#129):** fusionada y aceptada para la ruta de exportación. El resultado de memoria con recolección de basura (GC) condicionada se limita a la carga ensayada. El efecto sobre el pico con GC natural sigue sin cuantificar. [Auditoría post-fusión](https://github.com/bimnodes/unifc/pull/129#issuecomment-7160699106)
+
+### Cobertura manual informada
+
+| Escenario | Observación publicada y cobertura pendiente |
+|---|---|
+| M-01–M-08 | Recorridos funcionales observados en Windows. Faltan acta formal y datos por caso, entre ellos navegador exacto, SHA local ejecutado y hashes donde correspondan. |
+| M-09 | **FINDING** de propagación de la revocación hasta recarga. Pendiente de triage con comprobación de escrituras antes y después de recargar. |
+| M-10 | Se observó reanudación del paquete original e historial de tres generaciones tras una interrupción. Las variantes negativas siguen pendientes de ejecución manual. |
+| M-11 | Se observó coexistencia de planos homónimos y recuperación de ramas separadas. La divergencia de contenido bajo la misma Identification se cubrió mediante pruebas automatizadas de D-C1. |
+| M-12 | Se informó el ciclo funcional con un IFC real de aproximadamente 25,4 MiB. Las lecturas fotografiadas son puntuales y dejan pendiente la validación instrumentada de ese escenario manual. |
+| M-13 y M-14 | Cobertura parcial de DE/EN/ES y de Chrome y Safari en macOS. Queda pendiente completar las repeticiones que prescribe la guía. |
+
+El acta de la guía sigue en blanco. Estas observaciones quedan pendientes de formalización y del SHA realmente ejecutado. En un ensayo distinto se verificó la restauración de dos volúmenes con cuatro registros sintéticos (200 MiB) en un perfil limpio de Chrome, sin medición del pico de memoria. [Síntesis manual](https://github.com/bimnodes/unifc/issues/100#issuecomment-7141759467) · [Restauración multivolumen](https://github.com/bimnodes/unifc/issues/100#issuecomment-7142993784)
+
+### Validaciones y decisiones abiertas
+
+Quedan la validación manual descrita arriba, TD-01, TD-03, el control previo de tamaño en `chooseFile` y el riesgo `TD-D-C1-01` al aportar originales para el respaldo. La evaluación general de memoria sigue abierta y 128 MiB es un presupuesto experimental provisional. D-C3/P4 sigue pendiente y `recovery-partial` permanece sin escritura persistente. **P1-07 sigue en NO-GO.** [Pendientes manuales y deudas](https://github.com/bimnodes/unifc/issues/100#issuecomment-7141759467) · [ADR-P1-06-04](../sdd/p1-06/ADR-P1-06-04-procedencia-persistente-de-recuperacion-parcial.md) · [Cierre del #129](https://github.com/bimnodes/unifc/pull/129#issuecomment-7160699106)
