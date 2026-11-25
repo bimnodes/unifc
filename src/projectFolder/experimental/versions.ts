@@ -215,7 +215,7 @@ export interface Versions {
   activate: (source: Pick<VersionSource, 'sessionId' | 'projectId'>) => () => void
   isCurrent: (source: Pick<VersionSource, 'sessionId' | 'projectId'>) => boolean
   // The operations. `choose` and `reconnect` call the controller WITHOUT any await before it (the user's gesture)
-  choose: (source: VersionSource) => Promise<OpResult> | null
+  choose: (source: VersionSource, options?: { deferReplacement?: boolean }) => Promise<OpResult> | null
   reconnect: (source: VersionSource) => Promise<OpResult> | null
   check: (source: VersionSource) => Promise<OpResult> | null
   adopt: (source: VersionSource) => Promise<OpResult> | null
@@ -441,14 +441,14 @@ export function createVersions(options: VersionsOptions): Versions {
     }
     return watch(source, 'reconnect', () => binding.reconnect(source.projectId)).then(result => show(source, result))
   }
-  function choose(source: VersionSource): Promise<OpResult> | null {
+  function choose(source: VersionSource, options?: { deferReplacement?: boolean }): Promise<OpResult> | null {
     const blocked = gate(source)
     if (blocked) return refuse(source, blocked)
     if (read(source.projectId, source.sessionId).recovery !== null) {
       if (!release(source)) return refuse(source, 'busy')
       write(source.projectId, source.sessionId, { recovery: null, notice: null })
     }
-    return binding.choose(source.projectId).then(result => show(source, result))
+    return binding.choose(source.projectId, options).then(result => show(source, result))
   }
   function check(source: VersionSource): Promise<OpResult> | null {
     const blocked = gate(source)

@@ -736,6 +736,8 @@
   "backup.linkedNote": "Verknüpfte IFC-Modelle gehören nicht zu dieser Sicherung.",
   "backup.unrecoverable": "Diese älteren Pläne lassen sich aus dem Browser nicht lesen. Wählen Sie jeweils die Originaldatei, damit sie in die Sicherung kommt:",
   "backup.supply": "Originaldatei für {name}",
+  "backup.originalInvalid": "Die Originaldatei ist leer oder ihre Größe ist ungültig. Wählen Sie die Originaldatei erneut.",
+  "backup.originalSelected": "{name} ausgewählt. Die Datei wird beim Sichern geprüft.",
   "backup.createFolder": "Ordner wählen und Sicherung erstellen",
   "backup.createDownload": "Sicherung herunterladen",
   "backup.reselect": "Gespeicherte Sicherungsdateien wählen, um sie zu prüfen",

@@ -92,7 +92,7 @@ export function describeImport(result: { ok: boolean; cause?: string; message?: 
   return [line(`packages.fail.import.${knownImportCause(result.cause)}`, { cause: result.cause ?? '' }, true)]
 }
 
-const IMPORT_CAUSES = ['partial-read-only', 'unknown-kind', 'other-project', 'invalid-package', 'refused', 'not-empty', 'not-ready', 'denied', 'needs-permission', 'unknown', 'not-imported', 'busy', 'stale', 'cancelled', 'destination-not-empty', 'has-versions']
+const IMPORT_CAUSES = ['partial-read-only', 'unknown-kind', 'other-project', 'invalid-package', 'refused', 'not-empty', 'not-ready', 'needs-adoption', 'denied', 'needs-permission', 'unknown', 'not-imported', 'busy', 'stale', 'cancelled', 'destination-not-empty', 'has-versions']
 const knownImportCause = (cause: string | undefined): string => (cause && IMPORT_CAUSES.includes(cause) ? cause : 'generic')
 
 // ---- Restoring files -----------------------------------------------------------------------------------------------------------------------------------------

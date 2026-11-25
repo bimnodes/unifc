@@ -736,6 +736,8 @@
   "backup.linkedNote": "Los modelos IFC vinculados no forman parte de esta copia.",
   "backup.unrecoverable": "Estos planos antiguos no se pueden leer desde el navegador. Elige el archivo original de cada uno para que entre en la copia:",
   "backup.supply": "Archivo original de {name}",
+  "backup.originalInvalid": "El archivo original está vacío o su tamaño no es válido. Vuelve a elegir el original.",
+  "backup.originalSelected": "{name} seleccionado. El archivo se comprobará al realizar la copia.",
   "backup.createFolder": "Elegir una carpeta y hacer la copia",
   "backup.createDownload": "Descargar la copia",
   "backup.reselect": "Elegir los archivos de la copia guardada para comprobarlos",

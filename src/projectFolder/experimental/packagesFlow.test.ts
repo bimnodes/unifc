@@ -520,9 +520,16 @@ test('TD-02 · importGate: solo «connected» sin HEAD o el único estado recupe
   // Never with a HEAD, whatever the phase
   for (const phase of ['connected', 'blocked', 'advanced-by-other'] as const) assert.deepEqual(importGate({ phase, head, blockers: ['head-no-valid-head'] }, ok), { ok: false, cause: 'not-empty' }, phase)
   // Never from any other phase, even with the same blocker in the list
-  for (const phase of ['idle', 'working', 'needs-permission', 'denied', 'needs-adoption', 'advanced-by-other', 'read-only', 'failed', 'observing', 'unsupported', 'no-project'] as const) {
+  for (const phase of ['idle', 'working', 'needs-permission', 'denied', 'advanced-by-other', 'read-only', 'failed', 'observing', 'unsupported', 'no-project'] as const) {
     assert.deepEqual(importGate({ phase, head: null, blockers: ['head-no-valid-head'] }, ok), { ok: false, cause: 'not-ready' }, phase)
   }
+})
+
+test('P1-06f · a chosen folder requiring adoption is surfaced but cannot import yet', () => {
+  const state = { phase: 'needs-adoption', head: null, blockers: [] } as const
+  assert.deepEqual(importGate({ ...state, blockers: [] }, { ok: true }), { ok: false, cause: 'needs-adoption' })
+  assert.deepEqual(importGate({ ...state, blockers: [] }, { ok: true, stale: true }), { ok: false, cause: 'not-ready' })
+  assert.deepEqual(importGate({ ...state, blockers: [] }, { ok: false, status: 'cancelled' }), { ok: false, cause: 'not-ready' })
 })
 
 test('TD-02 · una importación interrumpida se reanuda con el MISMO paquete: commits originales, HEAD el último, historial verificado y sin duplicar nada', async () => {

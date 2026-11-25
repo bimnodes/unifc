@@ -91,6 +91,27 @@ export function scenarios(E, { scenario, noConsoleErrors, folderState, downloadV
     ok(!/verified as the same/i.test(verdict.replace(/cannot be verified/gi, '')), 'no claim of verification')
     const associate = row.locator('[data-packages-action="associate"]')
     ok(await associate.isDisabled(), 'associating is disabled until the person confirms')
+    await a.page.evaluate(() => {
+      const originalSize = Object.getOwnPropertyDescriptor(Blob.prototype, 'size').get
+      const originalRead = File.prototype.arrayBuffer
+      window.__oversizeResourceReads = 0
+      Object.defineProperty(File.prototype, 'size', {
+        configurable: true,
+        get() { return this.name === 'over-budget.pdf' ? 64 * 1024 * 1024 + 1 : originalSize.call(this) },
+      })
+      File.prototype.arrayBuffer = function () {
+        if (this.name === 'over-budget.pdf') window.__oversizeResourceReads++
+        return originalRead.call(this)
+      }
+    })
+    await input.setInputFiles({ name: 'over-budget.pdf', mimeType: 'application/pdf', buffer: Buffer.from('size instrument') })
+    await a.pk.waitIdle()
+    ok((await row.innerText()).includes(E.t('packages.relink.too-large', { max: '64' })), 'the plan budget is shown')
+    same(await a.page.evaluate(() => window.__oversizeResourceReads), 0, 'the oversized plan was not read')
+    same(await associate.count(), 0, 'a rejected replacement clears the previously selected candidate')
+    same(await E.plansOf(a.page), [], 'nothing was stored for the oversized file')
+    await input.setInputFiles(f.vectorPdf)
+    await a.pk.waitIdle()
     await row.locator('input[type=checkbox]').first().check()
     await associate.click()
     await a.pk.waitIdle()

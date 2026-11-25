@@ -11,6 +11,8 @@
 // What it cannot do: a file handle (permission and path) cannot be exported. A record only says it HAD a handle; restoring it asks for the file again (`relink`). A legacy record whose bytes
 // cannot be read (no copy, an unreadable blob, an empty copy that has a handle) has no recoverable content: the inventory lists it and no backup of that set is produced.
 
+import { sha256 as incrementalSha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import { canonicalBytes } from '../../../shared/canonicalJson.ts'
 import { sha256, sha256Text } from '../../../shared/sha256.ts'
 import { readStoredZip, writeStoredZip } from '../../../shared/zipStored.ts'
@@ -66,16 +68,24 @@ export interface InventoryEntry {
   copy: 'present' | 'absent' | 'unreadable'
 }
 
-async function bytesOf(copy: StoredLegacy['copy']): Promise<{ state: 'present'; bytes: Uint8Array } | { state: 'absent' | 'unreadable' }> {
-  if (copy === undefined || copy === null) return { state: 'absent' }
-  try {
-    if (copy instanceof ArrayBuffer) return { state: 'present', bytes: new Uint8Array(copy) }
-    if (ArrayBuffer.isView(copy)) return { state: 'present', bytes: new Uint8Array(copy.buffer, copy.byteOffset, copy.byteLength) }
-    if (typeof (copy as Blob).arrayBuffer === 'function') return { state: 'present', bytes: new Uint8Array(await (copy as Blob).arrayBuffer()) }
-  } catch {
-    return { state: 'unreadable' }
+type CopyReader = { size: number; read: (offset: number, size: number) => Promise<Uint8Array> }
+export type SuppliedOriginal = Blob | Uint8Array
+
+function copyReader(copy: StoredLegacy['copy'] | Uint8Array): CopyReader | null {
+  if (copy instanceof Blob) {
+    return {
+      size: copy.size,
+      async read(offset, size) {
+        const bytes = new Uint8Array(await copy.slice(offset, offset + size).arrayBuffer())
+        if (bytes.length !== size) throw new Error('the file returned a shorter or longer slice than requested')
+        return bytes
+      },
+    }
   }
-  return { state: 'unreadable' }
+  const bytes = copy instanceof ArrayBuffer
+    ? new Uint8Array(copy)
+    : ArrayBuffer.isView(copy) ? new Uint8Array(copy.buffer, copy.byteOffset, copy.byteLength) : null
+  return bytes && { size: bytes.length, read: async (offset, size) => bytes.slice(offset, offset + size) }
 }
 
 export interface ScanPart {
@@ -88,36 +98,37 @@ export interface ScanEntry extends InventoryEntry {
   parts: ScanPart[]
 }
 
-// Reads the legacy records ONE AT A TIME (only one in memory). `chunkBytes` cuts every record in the parts of the backup; omitted, only the whole is hashed (the inventory of the gate).
+// A Blob is read one part at a time. The same SHA-256 is maintained over the complete sequence without keeping the file in memory.
 export async function scanLegacy(source: RecordSource, options: { chunkBytes?: number } = {}): Promise<{ ok: true; entries: ScanEntry[] } | { ok: false; message: string }> {
   try {
     const keys = [...(await source.keys())].filter(key => classifyKey(key).kind === 'plan-legacy').sort()
+    const chunk = options.chunkBytes ?? BACKUP_LIMITS.chunkBytes
+    if (!Number.isSafeInteger(chunk) || chunk < 1 || chunk > BACKUP_LIMITS.chunkBytes) return { ok: false, message: 'invalid backup part size' }
     const entries: ScanEntry[] = []
     for (const key of keys) {
       const row = await source.read(key)
       if (!row) return { ok: false, message: `the record ${JSON.stringify(key)} disappeared while it was being read` }
-      const read = await bytesOf(row.copy)
+      const content = copyReader(row.copy)
       const handle = row.handle ? ('present' as const) : ('none' as const)
       const base = { key: row.key, name: String(row.name ?? ''), type: String(row.type ?? ''), handle }
-      if (read.state !== 'present') {
-        entries.push({ ...base, size: 0, sha256: null, copy: read.state, parts: [] })
+      const absent = row.copy == null || (content?.size === 0 && handle === 'present')
+      if (!content || absent) {
+        entries.push({ ...base, size: 0, sha256: null, copy: absent ? 'absent' : 'unreadable', parts: [] })
         continue
       }
-      // An empty copy that has a handle is not proof of an empty file: the copy may be what is missing
-      if (read.bytes.length === 0 && handle === 'present') {
-        entries.push({ ...base, size: 0, sha256: null, copy: 'absent', parts: [] })
-        continue
-      }
-      const whole = await sha256(read.bytes)
+      const whole = incrementalSha256.create()
       const parts: ScanPart[] = []
-      const chunk = options.chunkBytes
-      if (chunk !== undefined && read.bytes.length > 0) {
-        for (let offset = 0, index = 0; offset < read.bytes.length; offset += chunk, index++) {
-          const size = Math.min(chunk, read.bytes.length - offset)
-          parts.push({ index, offset, size, sha256: size === read.bytes.length ? whole : await sha256(read.bytes.subarray(offset, offset + size)) })
+      try {
+        for (let offset = 0, index = 0; offset < content.size; offset += chunk, index++) {
+          const size = Math.min(chunk, content.size - offset)
+          const bytes = await content.read(offset, size)
+          whole.update(bytes)
+          if (options.chunkBytes !== undefined) parts.push({ index, offset, size, sha256: await sha256(bytes) })
         }
+        entries.push({ ...base, size: content.size, sha256: bytesToHex(whole.digest()), copy: 'present', parts })
+      } catch {
+        entries.push({ ...base, size: 0, sha256: null, copy: 'unreadable', parts: [] })
       }
-      entries.push({ ...base, size: read.bytes.length, sha256: whole, copy: 'present', parts })
     }
     return { ok: true, entries }
   } catch (error) {
@@ -183,20 +194,19 @@ export interface BackupPlan {
   // For each volume (1-based, index i-1): the unique data entries it holds, in order, and where their bytes come from
   volumes: { entries: { name: string; size: number; sha256: string; key: string; offset: number }[] }[]
   // The originals of the person that this plan really uses: ONLY for records the store cannot read (a file supplied for a record that reads fine is ignored: the store's bytes are the backup)
-  supplied: ReadonlyMap<string, Uint8Array>
+  supplied: ReadonlyMap<string, SuppliedOriginal>
 }
 
 export type PlanResult = { ok: true; plan: BackupPlan } | { ok: false; code: 'unrecoverable' | 'inventory-failed' | 'manifest-too-large' | 'not-representable'; message: string; unrecoverable?: InventoryEntry[] }
 
 // A source in which the records the person supplied read as the file they gave (the store is never written)
-export function withSupplied(source: RecordSource, supplied: ReadonlyMap<string, Uint8Array>): RecordSource {
+export function withSupplied(source: RecordSource, supplied: ReadonlyMap<string, SuppliedOriginal>): RecordSource {
   return {
     keys: () => source.keys(),
     async read(key) {
-      const bytes = supplied.get(key)
+      const original = supplied.get(key)
       const row = await source.read(key)
-      if (!bytes || !row) return row
-      return { key: row.key, name: row.name, type: row.type, handle: row.handle, copy: bytes.slice().buffer as ArrayBuffer }
+      return original && row ? { ...row, copy: original } : row
     },
   }
 }
@@ -210,10 +220,10 @@ const entryName = (sha: string, index: number): string => `data/${sha}.${String(
 
 export async function planBackup(
   source: RecordSource,
-  options: { limits?: Partial<BackupLimits>; now?: () => string; newBackupId?: () => string; supplied?: ReadonlyMap<string, Uint8Array> } = {}
+  options: { limits?: Partial<BackupLimits>; now?: () => string; newBackupId?: () => string; supplied?: ReadonlyMap<string, SuppliedOriginal> } = {}
 ): Promise<PlanResult> {
   const limits = { ...BACKUP_LIMITS, ...options.limits }
-  const offered = options.supplied ?? new Map<string, Uint8Array>()
+  const offered = options.supplied ?? new Map<string, SuppliedOriginal>()
   // The inventory of the STORE as it is (what the gate compares against later)
   const live = offered.size > 0 ? await scanLegacy(source) : null
   if (live && !live.ok) return { ok: false, code: 'inventory-failed', message: live.message }
@@ -225,9 +235,9 @@ export async function planBackup(
   if (!scanned.ok) return { ok: false, code: 'inventory-failed', message: scanned.message }
   const liveEntries = live && live.ok ? live.entries : scanned.entries
   // What the store cannot recover must have been supplied: anything else leaves the set incomplete
-  const covered = new Set(liveEntries.filter(entry => entry.copy !== 'present' && supplied.has(entry.key)).map(entry => entry.key))
+  const covered = new Set(scanned.entries.filter(entry => entry.copy === 'present' && entry.size > 0 && supplied.has(entry.key)).map(entry => entry.key))
   const missing = unrecoverable(liveEntries).filter(entry => !covered.has(entry.key))
-  if (missing.length > 0) return { ok: false, code: 'unrecoverable', message: `${missing.length} legacy plan record(s) have no recoverable content`, unrecoverable: missing }
+  if (missing.length > 0) return { ok: false, code: 'unrecoverable', message: `${missing.length} legacy plan record(s) have no recoverable content; choose their original files again`, unrecoverable: missing }
 
   // Reserve for what every volume also holds: the manifest (bounded from the data) and volume.json
   let manifestEstimate = 2048
@@ -299,20 +309,22 @@ export async function buildVolume(plan: BackupPlan, index: number, source: Recor
   if (!spec) return { ok: false, code: 'unavailable', message: `there is no volume ${index}` }
   try {
     const files: { name: string; data: Uint8Array }[] = []
-    let cache: { key: string; bytes: Uint8Array } | null = null
+    const owners = new Map(plan.manifest.records.map(record => [record.key, record]))
+    const current: { key?: string; copy?: CopyReader } = {}
     for (const wanted of spec.entries) {
-      if (!cache || cache.key !== wanted.key) {
+      if (current.key !== wanted.key || !current.copy) {
         const row = await source.read(wanted.key)
-        const read = row ? await bytesOf(row.copy) : null
-        if (!read || read.state !== 'present') return { ok: false, code: 'changed', message: `the record ${JSON.stringify(wanted.key)} can no longer be read` }
-        const owner = plan.manifest.records.find(record => record.key === wanted.key)
-        if (!owner || read.bytes.length !== owner.size || (await sha256(read.bytes)) !== owner.sha256) return { ok: false, code: 'changed', message: `the record ${JSON.stringify(wanted.key)} changed since the backup was planned` }
-        cache = { key: wanted.key, bytes: read.bytes }
+        const copy = row && copyReader(row.copy)
+        const owner = owners.get(wanted.key)
+        if (!copy || !owner || copy.size !== owner.size) return { ok: false, code: 'changed', message: `the record ${JSON.stringify(wanted.key)} changed or can no longer be read` }
+        current.key = wanted.key
+        current.copy = copy
       }
-      const data = cache.bytes.slice(wanted.offset, wanted.offset + wanted.size)
+      // The planned part hash protects the actual bytes of this volume. Sealing also checks each whole record across volumes.
+      const data = await current.copy.read(wanted.offset, wanted.size)
+      if (data.length !== wanted.size || (await sha256(data)) !== wanted.sha256) return { ok: false, code: 'changed', message: `the record ${JSON.stringify(wanted.key)} changed since the backup was planned` }
       files.push({ name: wanted.name, data })
     }
-    cache = null
     const info: VolumeInfo = {
       format: VOLUME_FORMAT,
       backupId: plan.manifest.backupId,
