@@ -70,3 +70,9 @@ Hoy la invariante se cumple en dos sitios independientes (la política `partialP
 | **P4** | **preferencia del arquitecto**; implementación **aplazable**, no autorizada |
 | Invariante I-04 (parcial solo lectura, sin escritura) | **vigente y exigible**; prueba permanente a mantener |
 | Decisión D-C3 del propietario | pendiente: aplazar P4 (recomendado) o autorizar su ADR de implementación |
+
+## Adenda del 26-11-2026 · Decisión del propietario
+
+El propietario decide **aplazar D-C3/P4** para el cierre administrativo de P1-06 como entrega experimental de alcance limitado. Se mantiene **I-04** y su regresión permanente en interfaz y controlador. `recovery-partial` sigue limitado a inspección en una sesión no persistente. Cualquier ruta de escritura desde un parcial sigue siendo bloqueante.
+
+La necesidad futura de persistir un parcial requiere revisar esta ADR y obtener autorización específica para cambiar el contrato. El aplazamiento conserva la obligación de tratar defectos de integridad y mantiene **P1-07 en NO-GO**. [Cierre administrativo y decisión](../UniFC_Cierre_P1-06_y_Preparacion_P2.md)
