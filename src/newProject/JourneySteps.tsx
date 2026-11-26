@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { EMPTY_ADDRESS, postalCityLine, stateCountryLine, streetLine, type AddressParts } from './address.ts'
 import { CatalogTree } from '../projectSetup/CatalogTree'
+import { AnlagenTree } from '../anlagen/AnlagenTree'
+
+// Prototype P2.0: the flag is read here, as a build-time constant, so a production build drops every use of it (and with it the prototype)
+const FLAG_ON = import.meta.env.VITE_UNIFC_P2_ANLAGEN === '1'
+import { anlTexts } from '../anlagen/texts'
 import { EMPTY_CONTACT, includedLevels, type ContactField, type JourneyEvent, type JourneyState, type TeamRole } from './journeyState.ts'
 import type { LinkStatus } from './useMapsLink.ts'
 import { MAX_ABOVE, MAX_BELOW } from './levels.ts'
@@ -784,6 +789,18 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
       )
 
     case 'catalog':
+      if (FLAG_ON) {
+        const tx = anlTexts(state.language)
+        return (
+          <div className="journey-catalog-body">
+            <Heading id={step}>{tx.stepTitle}</Heading>
+            <p className="journey-sub">{tx.stepHint}</p>
+            <div className="journey-card journey-catalog" data-testid="journey-anlagen">
+              <AnlagenTree rooms={[]} canPlace={false} testId="journey-anlagen-tree" />
+            </div>
+          </div>
+        )
+      }
       return (
         <div className="journey-catalog-body">
           <Heading id={step}>{t('journey.catalog.title')}</Heading>

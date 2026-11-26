@@ -6,6 +6,13 @@ import { Tabs } from './Tabs'
 import { readStructure, type StructureNode } from './ifcStructure'
 import { decodeForReading } from './ifcSetup'
 import { lengthUnitToMetre } from '../newProject/linkedLevels'
+import { AnlagenTree } from '../anlagen/AnlagenTree'
+
+// Prototype P2.0: the flag is read here, as a build-time constant, so a production build drops every use of it (and with it the prototype)
+const FLAG_ON = import.meta.env.VITE_UNIFC_P2_ANLAGEN === '1'
+import { DemoRooms, RoomInstances } from '../anlagen/RoomInstances'
+import { roomsOf } from '../anlagen/rooms'
+import { anlTexts } from '../anlagen/texts'
 
 interface NodeProps {
   node: StructureNode
@@ -69,6 +76,7 @@ function Node({ node, active, onSelect, opened, flip, onRemove }: NodeProps) {
           </button>
         )}
       </div>
+      {FLAG_ON && node.type === 'IFCSPACE' && <RoomInstances roomId={`ifc:${node.id}`} depth={1} />}
       {open && folds && (
         <ul className="ps-tree ps-obj-children">
           {node.children.map(child => (
@@ -158,8 +166,9 @@ function AddLevel({ top, count, onAdd }: { top: number; count: number; onAdd: (n
 }
 
 export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSelect, onAddLevel, onRemoveLevel }: StructureViewProps) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const roots = useMemo(() => readStructure(ifcBytes), [ifcBytes])
+  const rooms = useMemo(() => roomsOf(roots), [roots])
   // Two tabs on top, one body below that takes all the room there is
   const [tab, setTab] = useState<'levels' | 'catalog'>('levels')
   // Everything above the levels starts unfolded; the levels fold their rooms away. A different structure (the linked
@@ -188,7 +197,7 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSe
   const retained = useMemo(() => readRetainedGroups(ifcBytes, catalog), [ifcBytes, catalog])
   const tabs = [
     { id: 'levels', label: t('structure.tab.levels') },
-    { id: 'catalog', label: t('structure.catalog') },
+    { id: 'catalog', label: FLAG_ON ? anlTexts(language).tab : t('structure.catalog') },
   ] as const
 
   return (
@@ -203,10 +212,15 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSe
               ))}
             </ul>
             {onAddLevel && <AddLevel top={levelInfo.top} count={levelInfo.count} onAdd={onAddLevel} />}
+            {FLAG_ON && <DemoRooms rooms={rooms} />}
           </div>
         ) : (
           <p className="ps-empty">{t('structure.empty')}</p>
         )
+      ) : FLAG_ON ? (
+        <div className="ps-card ps-full" data-testid="structure-anlagen">
+          <AnlagenTree rooms={rooms} canPlace testId="anlagen" />
+        </div>
       ) : (
         <div className="ps-card ps-full" data-testid="structure-catalog">
           {retained.length > 0 && (

@@ -1,0 +1,48 @@
+/* P2.0 prototype: Anlagenstruktur tree */
+.anl { font-size: 14px; color: var(--text-primary, #111827); }
+.anl-proto { margin: 0 0 8px; padding: 6px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; }
+.anl-bar { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.anl-bar label, .anl-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-secondary, #6b7280); flex: 1; }
+.anl select, .anl input { font: inherit; padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: inherit; }
+.anl-list { list-style: none; margin: 0; padding: 0; }
+.anl-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; min-height: 28px; }
+.anl-row:hover { background: rgba(0, 0, 0, 0.04); }
+.anl-fold { flex: none; width: 18px; border: 0; background: transparent; cursor: pointer; color: var(--text-secondary, #6b7280); padding: 0; font: inherit; }
+.anl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anl-kind { flex: none; width: 18px; height: 18px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.anl-kind-category { background: #0d9488; }
+.anl-kind-system { background: #2563eb; }
+.anl-kind-group { background: #6b7280; }
+.anl-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin: 0 2px; }
+.anl-dot.is-empty { background: #9ca3af; }
+.anl-dot.is-placed { background: #16a34a; }
+.anl-count { flex: none; min-width: 20px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 10px; padding: 0 6px; background: #e5e7eb; }
+.anl-tools { display: inline-flex; align-items: center; gap: 2px; }
+.anl-plus { width: 24px; height: 24px; border-radius: 6px; border: 1px solid #16a34a; background: #fff; color: #16a34a; font-weight: 700; cursor: pointer; line-height: 1; }
+.anl-plus:disabled { border-color: #d1d5db; color: #9ca3af; cursor: not-allowed; }
+.anl-icon { border: 0; background: transparent; cursor: pointer; padding: 2px 4px; font-size: 13px; color: var(--text-secondary, #6b7280); opacity: 0.55; }
+.anl-row:hover .anl-icon, .anl-icon:focus-visible { opacity: 1; }
+.anl-menu { position: relative; display: inline-block; }
+.anl-menu-list { position: absolute; right: 0; top: 28px; z-index: 5; display: flex; flex-direction: column; min-width: 130px; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); padding: 4px; }
+.anl-menu-list button { border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
+.anl-menu-list button:hover { background: #f3f4f6; }
+.anl-panel { margin: 4px 0 6px 24px; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; display: flex; flex-direction: column; gap: 6px; }
+.anl-danger { border-color: #dc2626; background: #fef2f2; }
+.anl-danger ul { margin: 0; padding-left: 18px; }
+.anl-danger p { margin: 0; }
+.anl-actions { display: flex; gap: 6px; }
+.anl-btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+.anl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.anl-btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.anl-add-root { margin-top: 8px; }
+.anl-link { align-self: flex-start; border: 0; background: transparent; color: #2563eb; cursor: pointer; font: inherit; padding: 0; }
+.anl-note { margin: 0; font-size: 12px; color: var(--text-secondary, #6b7280); }
+.anl-error { margin: 4px 0; color: #b91c1c; font-size: 13px; }
+.anl-rooms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.anl-storey { font-weight: 600; min-width: 44px; }
+.anl-room { border: 1px solid #d1d5db; background: #fff; border-radius: 14px; padding: 3px 10px; cursor: pointer; font: inherit; }
+.anl-room:hover { border-color: #16a34a; background: #f0fdf4; }
+.anl-instance { display: flex; align-items: center; gap: 6px; padding-top: 2px; padding-bottom: 2px; }
+.anl-room-label { flex: none; font-size: 12px; color: var(--text-secondary, #6b7280); }
+.anl-room-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+.anl-room-section h4 { margin: 0 0 4px; font-size: 13px; }

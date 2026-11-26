@@ -32,6 +32,9 @@ const MARKERS = [
   'folderStore.',
   'VITE_UNIFC_EXPERIMENTAL_FOLDER_STORE',
   'unifc-experimental-f2',
+  // P2.0: the Anlagenstruktur prototype and the flag that switches it on (never in production)
+  'VITE_UNIFC_P2_ANLAGEN',
+  'unifc-p2-anlagen-prototype',
   // P1-06: the package engine and the experimental integration (restoring files, relinking, partial recoveries)
   // (string literals and property names: identifiers do not survive the minifier, so those would guard nothing)
   'content-hashes-only-not-authenticity',
