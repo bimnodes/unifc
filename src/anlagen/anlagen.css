@@ -102,3 +102,26 @@
 .anl-modal p { margin: 0 0 6px; }
 .anl-row.is-dragging { opacity: 0.45; }
 .anl-row.is-drop-target { background: rgba(37, 99, 235, 0.12); outline: 2px dashed #2563eb; outline-offset: -2px; border-radius: 4px; }
+
+/* «Vorlage» view (home screen): the empty Anlagenstruktur on its own */
+.vorlage-view { text-align: left; width: 80%; margin: 0 auto; padding: 24px 16px 40px; color: var(--text-primary, #111827); }
+.vorlage-title { margin: 0 0 4px; font-size: 24px; }
+.vorlage-hint { margin: 0 0 16px; color: var(--text-secondary, #6b7280); }
+.vorlage-card { border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 16px; background: var(--bg, #fff); min-height: 360px; display: flex; flex-direction: column; }
+.vorlage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.vorlage-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.vorlage-message { font-size: 13px; }
+.vorlage-message.is-ok { color: #15803d; }
+.vorlage-message.is-error { color: #b91c1c; }
+/* The buttons sit outside the tree (.anl, 14px): same size as the card's content; the fold buttons go to the right edge of the card */
+.vorlage-head-actions, .vorlage-fold { font-size: 14px; }
+.vorlage-fold { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.vorlage-fold-buttons { display: inline-flex; gap: 8px; }
+/* the dropdown has the buttons' size: same font, border and radius, and one fixed height for the whole row */
+.vorlage-filter { font: inherit; padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; max-width: 60%; }
+.vorlage-filter, .vorlage-fold .anl-btn, .vorlage-head-actions .anl-btn { box-sizing: border-box; height: 34px; }
+/* Save and close: square icon buttons (the same 34px as the rest of the row). Save with nothing to save is a light grey icon: disabled, not struck through. */
+.vorlage-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; }
+.vorlage-icon-btn svg { width: 18px; height: 18px; }
+/* A button with nothing to do (save with nothing to save, expand / collapse all when already so): the same light grey, not struck through */
+.vorlage-icon-btn:disabled, .vorlage-fold .anl-btn:disabled { opacity: 1; color: #c4c9d1; border-color: #e5e7eb; text-decoration: none; cursor: not-allowed; }

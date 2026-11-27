@@ -36,7 +36,7 @@ import {
   type Place,
   type RoomRef,
 } from './model.ts'
-import { getLegacy, setState, useAnlagen } from './store.ts'
+import { anlagenStore, type AnlStore } from './store.ts'
 import { anlTexts } from './texts.ts'
 import type { Room } from './rooms.ts'
 import { NameInline } from '../NameInline'
@@ -59,17 +59,31 @@ interface Props {
   testId: string
   // The split view is open: Objekte and Exemplare can be dragged onto a room of Geschosse und Räume
   roomDrag?: boolean
+  // Where the structure lives; the project flow's store by default, the Vorlage view brings its own (without the Anlage level)
+  store?: AnlStore
+  // The green / orange / grey circle of each Objekt and its legend (how many Exemplare sit in a room). Off in the Vorlage view: it holds no Exemplare.
+  showAssignment?: boolean
+  // The folded rows (ids), when the caller keeps them (the Vorlage view, for its «expand all» / «collapse all»); without them the tree keeps its own
+  closed?: ReadonlySet<string>
+  onClosedChange?: (next: ReadonlySet<string>) => void
+  // The yellow note that the state lives only in this browser. Off in the Vorlage view: it is saved in its own IFC file.
+  showPrototypeNote?: boolean
+  // Show only this Kategorie (its id); null or an id that is not there (any more): all of them
+  onlyCategory?: string | null
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
 const DRAGGABLE: NodeKind[] = ['group', 'family']
 
-export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
+export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true }: Props) {
+  const { setState, getLegacy } = store
   const { language } = useLanguage()
   const tx = anlTexts(language)
-  const state = useAnlagen()
+  const state = store.use()
   const [ui, setUi] = useState<Ui>(null)
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  const [ownClosed, setOwnClosed] = useState<ReadonlySet<string>>(new Set())
+  const closed = closedProp ?? ownClosed
+  const setClosed = (update: (current: ReadonlySet<string>) => ReadonlySet<string>) => (onClosedChange ?? setOwnClosed)(update(closed))
   const [error, setError] = useState('')
   // Drag and drop: the Untergruppe or Objekt being dragged, and the row it is over (only when it may go there)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -100,7 +114,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
   // An Untergruppe goes onto an Anlage, a Objekt (with its Exemplare) onto an Untergruppe: in the same Kategorie or in another one
   const canDropOn = (target: AnlNode): boolean => {
     const dragged = dragId ? state.nodes[dragId] : undefined
-    return !!dragged && DRAGGABLE.includes(dragged.kind) && canContain(target.kind, dragged.kind) && dragged.parentId !== target.id && !subtreeIds(state, dragged.id).includes(target.id)
+    return !!dragged && DRAGGABLE.includes(dragged.kind) && canContain(target.kind, dragged.kind, state.levels) && dragged.parentId !== target.id && !subtreeIds(state, dragged.id).includes(target.id)
   }
   const drop = (target: AnlNode) => {
     const moved = dragId && canDropOn(target) ? apply(moveNode(state, dragId, target.id)) : false
@@ -113,7 +127,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
     setDragId(null)
     setOverId(null)
   }
-  const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child))
+  const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child, state.levels))
 
   const renderPanel = (node: AnlNode | null) => {
     if (!ui) return null
@@ -121,9 +135,9 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
     if (node && ui.kind === 'move' && ui.id === node.id) {
       const blocked = new Set(subtreeIds(state, node.id))
       // Where it can go, grouped by Kategorie so that a place in another Kategorie is as easy to find as one in its own
-      const places = Object.values(state.nodes).filter(other => !blocked.has(other.id) && canContain(other.kind, node.kind))
+      const places = Object.values(state.nodes).filter(other => !blocked.has(other.id) && canContain(other.kind, node.kind, state.levels))
       const groups = childrenOf(state, null).map(category => ({ key: category.id, label: category.name, options: places.filter(other => (other.kind === 'category' ? other.id : categoryOf(state, other.id)) === category.id).sort((a, b) => pathOf(state, a.id).localeCompare(pathOf(state, b.id), 'de', { numeric: true })).map(other => ({ id: other.id, name: pathOf(state, other.id).split(' › ').slice(1).join(' › ') || other.name })) })).filter(group => group.options.length > 0)
-      const toRoot = canContain(null, node.kind)
+      const toRoot = canContain(null, node.kind, state.levels)
       return (
         <div className="anl-panel" data-testid={`${testId}-move-panel`}>
           <label>
@@ -252,7 +266,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
             <span className="anl-fold" aria-hidden="true" />
           )}
           <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={color ? shadeAtDepth(color, depth) : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} onCommit={text => apply(setNodeCode(state, node.id, text))} />
-          {isFamily && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
+          {isFamily && showAssignment && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
           {ui?.kind === 'rename' && ui.id === node.id ? (
             <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
           ) : (
@@ -313,9 +327,11 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
   const roots = childrenOf(state, null)
   return (
     <div className="anl" data-testid={testId}>
-      <p className="anl-proto" role="note" data-testid={`${testId}-proto-note`}>
-        {tx.proto}
-      </p>
+      {showPrototypeNote && (
+        <p className="anl-proto" role="note" data-testid={`${testId}-proto-note`}>
+          {tx.proto}
+        </p>
+      )}
       {legacy && !legacyHidden && (
         <p className="anl-proto" role="note" data-testid={`${testId}-legacy-note`}>
           {tx.legacyNote.replace('{n}', String(legacy.violations))}{' '}
@@ -342,19 +358,21 @@ export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
         </p>
       )}
       {roots.length === 0 && <p className="anl-note">{tx.empty}</p>}
-      <ul className="anl-list">{roots.map(node => row(node, 0))}</ul>
+      <ul className="anl-list">{roots.filter(node => onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory).map(node => row(node, 0))}</ul>
       {panel(null, -1)}
       <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
         + {tx.addCategory}
       </button>
-      <ul className="anl-legend" aria-label={tx.legend} data-testid={`${testId}-legend`}>
-        {(['placed', 'partial', 'empty'] as const).map(key => (
-          <li key={key} data-state={key} title={legendTip[key]}>
-            <span className={`anl-dot is-${key}`} />
-            {legendText[key]}
-          </li>
-        ))}
-      </ul>
+      {showAssignment && (
+        <ul className="anl-legend" aria-label={tx.legend} data-testid={`${testId}-legend`}>
+          {(['placed', 'partial', 'empty'] as const).map(key => (
+            <li key={key} data-state={key} title={legendTip[key]}>
+              <span className={`anl-dot is-${key}`} />
+              {legendText[key]}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { LoadingScreen } from './LoadingScreen'
 import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
+import type { AnlState } from './anlagen/model'
 import { useLanguage } from './hooks/useLanguage'
 import { saveCoordinator } from './saveCoordinator'
 import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
@@ -17,13 +18,20 @@ const IFCViewer = lazy(() =>
   import('./IFCViewer').then(m => ({ default: m.IFCViewer }))
 )
 
+// The Anlagenstruktur prototype is only in the bundle with the dev:p2 flag; check-dist rejects a build that holds it
+const P2_ANLAGEN = import.meta.env.VITE_UNIFC_P2_ANLAGEN === '1'
+const VorlageView = P2_ANLAGEN ? lazy(() => import('./anlagen/VorlageView').then(m => ({ default: m.VorlageView }))) : null
+
+// A Vorlage IFC is small (a structure, no geometry): a bigger file is never read to look for one
+const VORLAGE_FILE_LIMIT = 4 * 1024 * 1024
+
 const NewProjectJourney = lazy(() =>
   import('./newProject/NewProjectJourney').then(m => ({ default: m.NewProjectJourney }))
 )
 
 function App() {
   const { t } = useLanguage()
-  const [view, setView] = useState<'home' | 'journey' | 'editor'>('home')
+  const [view, setView] = useState<'home' | 'journey' | 'editor' | 'vorlage'>('home')
   const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -40,6 +48,8 @@ function App() {
   // Each project opened or created is a new editor session: nothing of the last one is kept
   const [plans, setPlans] = useState<ResolvedPlan[]>([])
   const [session, setSession] = useState(0)
+  // The Vorlage view (prototype): a new one (initial null) or the one a Vorlage IFC held; `key` makes each opening a fresh view
+  const [vorlage, setVorlage] = useState<{ key: number; initial: AnlState | null; name: string | null; handle: IfcFileHandle | null; skipped: number }>({ key: 0, initial: null, name: null, handle: null, skipped: 0 })
   // The number of the editor session about to start: it must be known at once (the save coordinator keeps each session's bases by it)
   const sessionCounter = useRef(0)
   // A change of session (back, opening, reopening, a new project) waits while an IFC file is being written (P1-04f-1b §4.4: the gate). It is an AID, not the guarantee:
@@ -96,11 +106,31 @@ function App() {
     setView('journey')
   }
 
+  // «New Vorlage» on the home screen (with the prototype only): an empty Anlagenstruktur
+  function createVorlage() {
+    setVorlage(current => ({ key: current.key + 1, initial: null, name: null, handle: null, skipped: 0 }))
+    setView('vorlage')
+  }
+
+  // Opening a file from the home screen: a Vorlage IFC (recognised by its content, with the prototype) opens as a Vorlage; any other IFC is a project
+  async function openAsVorlage(file: File, handle: IfcFileHandle | null): Promise<boolean> {
+    if (!P2_ANLAGEN || file.size > VORLAGE_FILE_LIMIT) return false
+    const { KATEGORIE_TYPE, readVorlageIfc } = await import('./anlagen/vorlageIfc')
+    const text = await file.text()
+    if (!text.includes(KATEGORIE_TYPE)) return false
+    const result = readVorlageIfc(text)
+    if (!result.ok) return false
+    setVorlage(current => ({ key: current.key + 1, initial: result.state, name: file.name, handle, skipped: result.skipped }))
+    setView('vorlage')
+    return true
+  }
+
   function openProject(file: File, handle: IfcFileHandle | null) {
     gated(() => void openProjectNow(file, handle))
   }
 
   async function openProjectNow(file: File, handle: IfcFileHandle | null) {
+    if (await openAsVorlage(file, handle)) return
     setSetupBaseline(undefined)
     setReference(null)
     setPlans([])
@@ -171,6 +201,8 @@ function App() {
         {view === 'home' && (
           <HomeScreen
             onCreateProject={createProject}
+            onCreateVorlage={P2_ANLAGEN ? createVorlage : undefined}
+            onOpenVorlageFile={P2_ANLAGEN ? openAsVorlage : undefined}
             onOpenProject={openProject}
           />
         )}
@@ -186,8 +218,20 @@ function App() {
     return (
       <HomeScreen
         onCreateProject={createProject}
+        onCreateVorlage={P2_ANLAGEN ? createVorlage : undefined}
+        onOpenVorlageFile={P2_ANLAGEN ? openAsVorlage : undefined}
         onOpenProject={openProject}
       />
+    )
+  }
+
+  if (view === 'vorlage' && VorlageView) {
+    return (
+      <LoadErrorBoundary>
+        <Suspense fallback={<LoadingScreen />}>
+          <VorlageView key={vorlage.key} initial={vorlage.initial} fileName={vorlage.name} handle={vorlage.handle} skipped={vorlage.skipped} onClose={() => setView('home')} />
+        </Suspense>
+      </LoadErrorBoundary>
     )
   }
 

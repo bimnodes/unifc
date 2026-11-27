@@ -210,6 +210,9 @@ body {
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
   transition: left 0.5s ease;
+  /* The shine sweeps over the card for 0.5s; without this it sits above the split halves
+     and steals their :hover, so the green fades out and back in. */
+  pointer-events: none;
 }
 
 .action-card:hover::before {
@@ -230,17 +233,17 @@ body {
   background: var(--secondary-light);
 }
 
-.open-slot {
+.split-slot {
   display: flex;
 }
 
-.open-slot > .action-card {
+.split-slot > .action-card {
   width: 100%;
   min-height: 100%;
 }
 
 /* The open card chosen: it splits in two halves, an existing project and the Vorlage */
-.action-card.open-card.is-split {
+.action-card.is-split {
   flex-direction: row;
   align-items: stretch;
   justify-content: stretch;
@@ -249,9 +252,8 @@ body {
   border-color: var(--primary);
 }
 
-.action-card.is-split:hover,
-.action-card.open-card.is-split:hover {
-  transform: none;
+.action-card.is-split:hover {
+  /* keep the lift of the card it replaces (no jump under the cursor); no card-wide fill */
   background: var(--bg);
 }
 
@@ -275,9 +277,20 @@ body {
   border-left: 2px solid var(--border);
 }
 
-.split-half:hover,
-.split-half:focus-visible {
+.open-card .split-half:hover,
+.open-card .split-half:focus-visible {
   background: var(--secondary-light);
+}
+
+.create-card .split-half:hover,
+.create-card .split-half:focus-visible {
+  background: var(--primary-light);
+}
+
+/* Only one half is green at a time: while the mouse is over one half, the other
+   (which may still hold keyboard focus from autoFocus) goes back to transparent. */
+.is-split:has(.split-half:hover) .split-half:not(:hover) {
+  background: transparent;
 }
 
 .split-half .card-icon {
@@ -292,6 +305,8 @@ body {
 
 .split-half p {
   font-size: 13px;
+  /* two lines in every half, so the icons of both halves sit at the same height */
+  min-height: calc(2 * 1.5em);
 }
 
 .card-icon {
@@ -619,3 +634,6 @@ body {
     text-align: center;
   }
 }
+
+
+.home-notice { margin: 16px 0 0; text-align: center; font-size: 14px; color: #b91c1c; }
