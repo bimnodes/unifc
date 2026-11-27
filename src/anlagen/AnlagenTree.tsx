@@ -58,7 +58,6 @@ export function AnlagenTree({ rooms, testId }: Props) {
   const [ui, setUi] = useState<Ui>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [error, setError] = useState('')
-  const [vorlage, setVorlage] = useState(VORLAGEN[0].id)
   const [legacyHidden, setLegacyHidden] = useState(false)
   const legacy = getLegacy()
 
@@ -251,17 +250,7 @@ export function AnlagenTree({ rooms, testId }: Props) {
         </p>
       )}
       <div className="anl-bar">
-        <label>
-          {tx.vorlage}
-          <select value={vorlage} data-testid={`${testId}-vorlage`} onChange={event => setVorlage(event.target.value)}>
-            {VORLAGEN.map(item => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="anl-btn" data-testid={`${testId}-reset`} onClick={() => reset(vorlage)}>
+        <button type="button" className="anl-btn" data-testid={`${testId}-reset`} onClick={() => reset(VORLAGEN[0].id)}>
           {tx.reset}
         </button>
       </div>
