@@ -1,8 +1,9 @@
-// P2.0 (experimental prototype) — the Anlagenstruktur model: category (IfcGroup) > Anlage (IfcDistributionSystem) > groups (IfcGroup) > families (IFC types) > instances (physical
-// elements placed in a room, no geometry). Pure and immutable: every operation returns a new state, nothing here touches the IFC, the disk or React.
+// P2.0 (experimental prototype) — the Anlagenstruktur model, four levels: Kategorie (IfcGroup) > Anlage (IfcDistributionSystem) > Untergruppe (IfcGroup) > Objekt (an IFC type) >
+// Exemplare (physical elements, no geometry; each in a room or, for now, only "in the model").
+// Internally a Objekt is still called `family` (kind 'family', FamilyDef, familyId): the interface says Objekt, the code keeps its first names. Pure and immutable: every operation returns a new state, nothing here touches the IFC, the disk or React.
 //
 // Identity is kept apart from membership: a node / family / instance id never changes when it is renamed or moved, and the room an instance sits in is a plain reference
-// (`roomId`), not part of its identity. A family DEFINITION (name, IFC class) is separate from the NODES that place it in the tree, so one definition can sit in several
+// (`roomId`, or null: in the model without a room yet), not part of its identity. A family DEFINITION (name, IFC class) is separate from the NODES that place it in the tree, so one definition can sit in several
 // branches; an instance remembers the node it was made from, so deleting one branch never destroys the instances of another.
 
 export type NodeKind = 'category' | 'system' | 'group' | 'family'
@@ -18,6 +19,8 @@ export interface AnlNode {
   parentId: string | null
   // Families only: the shared definition this node places in the tree
   familyId?: string
+  // Categories only: the colour it keeps for good (chosen when it is created, never recomputed on rename / move)
+  color?: string
 }
 
 export interface FamilyDef {
@@ -26,15 +29,22 @@ export interface FamilyDef {
   ifcClass: IfcClass
 }
 
+export interface RoomRef {
+  id: string
+  label: string
+}
+
 export interface Instance {
   id: string
   familyId: string
-  // The tree node (family placement) it was created from
+  // The tree node (Objekt placement) it was created from
   nodeId: string
-  roomId: string
-  // What the room was called when it was placed: shown if the room is not in the file any more
-  roomLabel: string
-  label: string
+  // Stable number among the instances of that node (shown as 001, 002 ...); a new one takes the highest present + 1
+  serial: number
+  // null: the Exemplar exists in the logical model but has no IfcSpace yet (no fake space is invented for it)
+  roomId: string | null
+  // What the room was called when it was placed: shown if the room is not in the file any more (null together with roomId)
+  roomLabel: string | null
 }
 
 export interface AnlState {
@@ -50,12 +60,12 @@ export const EMPTY: AnlState = { nodes: {}, families: {}, instances: {}, order: 
 export type IdMaker = () => string
 export const makeId: IdMaker = () => `anl-${globalThis.crypto.randomUUID()}`
 
-// What each kind may sit under (null: the root of the tree)
+// What each kind may sit under (null: the root of the tree): Kategorie > Anlage > Untergruppe > Objekt, nothing else
 const PARENTS: Record<NodeKind, readonly (NodeKind | null)[]> = {
   category: [null],
   system: ['category'],
-  group: ['category', 'system', 'group'],
-  family: ['category', 'system', 'group'],
+  group: ['system'],
+  family: ['group'],
 }
 
 export function canContain(parent: NodeKind | null, child: NodeKind): boolean {
@@ -71,6 +81,42 @@ export function subtreeIds(state: AnlState, id: string): string[] {
   const found = [id]
   for (let i = 0; i < found.length; i++) for (const child of childrenOf(state, found[i])) found.push(child.id)
   return found
+}
+
+// ── Category colours: an accessible palette (distinguishable for the common colour-vision types); a category keeps the one it got ──
+
+export const CATEGORY_PALETTE = ['#0072B2', '#D55E00', '#4C8C2B', '#7B3FA0', '#00838F', '#C2185B', '#8D6E63', '#B8860B', '#546E7A', '#3949AB'] as const
+
+// The first four are the owner's examples; they are only a preference by name for the colour a new category starts with
+const PREFERRED: [RegExp, number][] = [
+  [/wasser/i, 0],
+  [/w(ä|ae)rme|heiz|k(ä|ae)lte/i, 1],
+  [/l(ü|ue)ft|luft|klima/i, 2],
+  [/elektro|strom/i, 3],
+]
+
+// The colour for a new category: its preferred one if no category uses it, else the least-used palette colour (the first one not used at all while any is free)
+export function pickCategoryColor(state: AnlState, name: string): string {
+  const used = new Map<string, number>()
+  for (const node of Object.values(state.nodes)) if (node.kind === 'category' && node.color) used.set(node.color, (used.get(node.color) ?? 0) + 1)
+  const preferred = PREFERRED.find(([pattern]) => pattern.test(name))
+  if (preferred && !used.has(CATEGORY_PALETTE[preferred[1]])) return CATEGORY_PALETTE[preferred[1]]
+  let best: string = CATEGORY_PALETTE[0]
+  let bestUse = Infinity
+  for (const color of CATEGORY_PALETTE) {
+    const count = used.get(color) ?? 0
+    if (count < bestUse) {
+      best = color
+      bestUse = count
+    }
+  }
+  return best
+}
+
+// The colour of the category a node sits in (its own, for a category); undefined for a node outside any category
+export function categoryColorOf(state: AnlState, id: string): string | undefined {
+  for (let node: AnlNode | undefined = state.nodes[id]; node; node = node.parentId ? state.nodes[node.parentId] : undefined) if (node.kind === 'category') return node.color
+  return undefined
 }
 
 export type AddInput = { kind: 'family'; name: string; ifcClass: IfcClass } | { kind: 'family-ref'; familyId: string } | { kind: Exclude<NodeKind, 'family'>; name: string }
@@ -101,7 +147,7 @@ export function addNode(state: AnlState, parentId: string | null, input: AddInpu
       state: { ...state, nodes: { ...state.nodes, [id]: node }, families: { ...state.families, [familyId]: { id: familyId, name, ifcClass: input.ifcClass } }, order: [...state.order, id] },
     }
   }
-  const node: AnlNode = { id, kind, name, parentId }
+  const node: AnlNode = { id, kind, name, parentId, ...(kind === 'category' ? { color: pickCategoryColor(state, name) } : {}) }
   return { ok: true, value: id, state: { ...state, nodes: { ...state.nodes, [id]: node }, order: [...state.order, id] } }
 }
 
@@ -135,29 +181,97 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
 }
 
 export function instancesOfNode(state: AnlState, nodeId: string): Instance[] {
-  return Object.values(state.instances).filter(instance => instance.nodeId === nodeId)
+  return Object.values(state.instances)
+    .filter(instance => instance.nodeId === nodeId)
+    .sort((a, b) => a.serial - b.serial)
 }
 
 export function instancesInRoom(state: AnlState, roomId: string): Instance[] {
   return Object.values(state.instances).filter(instance => instance.roomId === roomId)
 }
 
-// The "placed" count shown beside a family: how many instances that placement has
+// The "placed" count shown beside a Objekt: how many Exemplare that placement has (with or without a room)
 export function placedCount(state: AnlState, nodeId: string): number {
   return instancesOfNode(state, nodeId).length
 }
 
-export function addInstance(state: AnlState, nodeId: string, room: { id: string; label: string }, newId: IdMaker = makeId): Result<string> {
+export interface InstanceCounts {
+  total: number
+  withRoom: number
+  withoutRoom: number
+}
+
+export function countsOf(state: AnlState, nodeId: string): InstanceCounts {
+  const list = instancesOfNode(state, nodeId)
+  const withRoom = list.filter(instance => instance.roomId !== null).length
+  return { total: list.length, withRoom, withoutRoom: list.length - withRoom }
+}
+
+export function formatSerial(serial: number): string {
+  return String(serial).padStart(3, '0')
+}
+
+// "Wilo Stratos MAXO 001": the definition's name (so a rename shows everywhere) and the stable serial
+export function instanceLabel(state: AnlState, instance: Instance): string {
+  return `${state.families[instance.familyId]?.name ?? ''} ${formatSerial(instance.serial)}`.trim()
+}
+
+// One change to the Exemplare of a Objekt placement, applied all together or not at all
+export interface InstancePlan {
+  // Room (or null: no room) for existing Exemplare; their identity stays
+  assign?: Record<string, RoomRef | null>
+  // Existing Exemplare to delete: always named by the caller, never picked here
+  removeIds?: string[]
+  // New Exemplare, one per entry, each with its own room or null
+  add?: (RoomRef | null)[]
+}
+
+export function applyInstancePlan(state: AnlState, nodeId: string, plan: InstancePlan, newId: IdMaker = makeId): Result<{ added: string[]; removed: string[] }> {
   const node = state.nodes[nodeId]
   if (!node || node.kind !== 'family' || !node.familyId) return { ok: false, reason: 'not-a-family' }
   if (!state.families[node.familyId]) return { ok: false, reason: 'family-missing' }
-  const id = newId()
-  const label = `${node.name} ${Object.values(state.instances).filter(instance => instance.familyId === node.familyId).length + 1}`
-  const instance: Instance = { id, familyId: node.familyId, nodeId, roomId: room.id, roomLabel: room.label, label }
-  return { ok: true, value: id, state: { ...state, instances: { ...state.instances, [id]: instance } } }
+  const own = (key: string) => state.instances[key]?.nodeId === nodeId
+  const removeIds = [...new Set(plan.removeIds ?? [])]
+  if (![...removeIds, ...Object.keys(plan.assign ?? {})].every(own)) return { ok: false, reason: 'instance-missing' }
+  const instances = { ...state.instances }
+  for (const [key, room] of Object.entries(plan.assign ?? {})) instances[key] = { ...instances[key], roomId: room ? room.id : null, roomLabel: room ? room.label : null }
+  for (const key of removeIds) delete instances[key]
+  let serial = Math.max(0, ...Object.values(instances).filter(instance => instance.nodeId === nodeId).map(instance => instance.serial))
+  const added: string[] = []
+  for (const room of plan.add ?? []) {
+    const id = newId()
+    added.push(id)
+    instances[id] = { id, familyId: node.familyId, nodeId, serial: ++serial, roomId: room ? room.id : null, roomLabel: room ? room.label : null }
+  }
+  return { ok: true, value: { added, removed: removeIds }, state: { ...state, instances } }
 }
 
-// Deleting one instance (from its room, or from the family) touches nothing else
+// One new Exemplar (room or null)
+export function addInstance(state: AnlState, nodeId: string, room: RoomRef | null, newId: IdMaker = makeId): Result<string> {
+  const result = applyInstancePlan(state, nodeId, { add: [room] }, newId)
+  return result.ok ? { ok: true, state: result.state, value: result.value.added[0] } : result
+}
+
+// The Raum of an Exemplar changes (or goes to null); the Exemplar is the same one afterwards
+export function assignRoom(state: AnlState, instanceId: string, room: RoomRef | null): Result<null> {
+  const instance = state.instances[instanceId]
+  if (!instance) return { ok: false, reason: 'missing' }
+  const result = applyInstancePlan(state, instance.nodeId, { assign: { [instanceId]: room } })
+  return result.ok ? { ok: true, state: result.state, value: null } : result
+}
+
+// "Anzahl Exemplare": brings a placement to `target`. More: new Exemplare without a room. Fewer: the caller must name exactly which existing ones go
+// (`removeIds`); with another number of ids nothing changes and the reason says so — no Exemplar is ever chosen for deletion here.
+export function setInstanceCount(state: AnlState, nodeId: string, target: number, options: { removeIds?: string[] } = {}, newId: IdMaker = makeId): Result<{ added: string[]; removed: string[] }> {
+  if (!Number.isInteger(target) || target < 0) return { ok: false, reason: 'count-invalid' }
+  const current = instancesOfNode(state, nodeId).length
+  if (target >= current) return applyInstancePlan(state, nodeId, { add: Array.from({ length: target - current }, () => null) }, newId)
+  const removeIds = [...new Set(options.removeIds ?? [])]
+  if (removeIds.length !== current - target) return { ok: false, reason: 'removal-choice-required' }
+  return applyInstancePlan(state, nodeId, { removeIds }, newId)
+}
+
+// Deleting one instance (from its room, or from the Objekt) touches nothing else
 export function removeInstance(state: AnlState, id: string): Result<null> {
   if (!state.instances[id]) return { ok: false, reason: 'missing' }
   const { [id]: _gone, ...rest } = state.instances
@@ -172,7 +286,9 @@ export interface DeletePreview {
   instances: Instance[]
   // Distinct rooms that lose an instance
   rooms: { id: string; label: string }[]
-  // Family definitions that no other branch still uses: they go with the subtree
+  // Exemplare that go without ever having had a room
+  unassigned: number
+  // Objekt definitions that no other branch still uses: they go with the subtree
   orphanedFamilies: string[]
 }
 
@@ -182,14 +298,14 @@ export function previewDelete(state: AnlState, id: string): DeletePreview | null
   const nodes = [...ids].map(key => state.nodes[key])
   const instances = Object.values(state.instances).filter(instance => ids.has(instance.nodeId))
   const rooms = new Map<string, string>()
-  for (const instance of instances) rooms.set(instance.roomId, instance.roomLabel)
+  for (const instance of instances) if (instance.roomId !== null) rooms.set(instance.roomId, instance.roomLabel ?? instance.roomId)
   const families = nodes.filter(node => node.kind === 'family')
   const stillUsed = new Set(Object.values(state.nodes).filter(node => !ids.has(node.id) && node.familyId).map(node => node.familyId as string))
   const orphanedFamilies = [...new Set(families.map(node => node.familyId as string))].filter(familyId => !stillUsed.has(familyId))
-  return { nodes, families, instances, rooms: [...rooms].map(([roomId, label]) => ({ id: roomId, label })), orphanedFamilies }
+  return { nodes, families, instances, rooms: [...rooms].map(([roomId, label]) => ({ id: roomId, label })), unassigned: instances.filter(instance => instance.roomId === null).length, orphanedFamilies }
 }
 
-// Deletes the subtree, its instances and the definitions nothing else uses. What sits in other branches is untouched.
+// Deletes the subtree, its instances (with and without a room) and the definitions nothing else uses. What sits in other branches is untouched.
 export function deleteCascade(state: AnlState, id: string): Result<DeletePreview> {
   const preview = previewDelete(state, id)
   if (!preview) return { ok: false, reason: 'missing' }
@@ -208,14 +324,26 @@ export function findOrphans(state: AnlState): string[] {
     if (node.parentId !== null && !state.nodes[node.parentId]) problems.push(`node ${node.id}: parent ${node.parentId} missing`)
     if (node.kind === 'family' && (!node.familyId || !state.families[node.familyId])) problems.push(`node ${node.id}: family definition missing`)
   }
+  const serials = new Set<string>()
   for (const instance of Object.values(state.instances)) {
     const node = state.nodes[instance.nodeId]
     if (!node) problems.push(`instance ${instance.id}: node ${instance.nodeId} missing`)
     else if (node.familyId !== instance.familyId) problems.push(`instance ${instance.id}: family differs from its node`)
     if (!state.families[instance.familyId]) problems.push(`instance ${instance.id}: family ${instance.familyId} missing`)
+    if ((instance.roomId === null) !== (instance.roomLabel === null)) problems.push(`instance ${instance.id}: room id and label disagree`)
+    const key = `${instance.nodeId}#${instance.serial}`
+    if (serials.has(key)) problems.push(`instance ${instance.id}: serial ${instance.serial} repeated`)
+    serials.add(key)
   }
   for (const id of state.order) if (!state.nodes[id]) problems.push(`order: ${id} missing`)
   return problems
+}
+
+// Nodes that sit where the four-level hierarchy does not allow (a state from the first prototype can have them)
+export function findHierarchyViolations(state: AnlState): string[] {
+  return Object.values(state.nodes)
+    .filter(node => !canContain(node.parentId === null ? null : (state.nodes[node.parentId]?.kind ?? null), node.kind))
+    .map(node => `node ${node.id} (${node.kind} "${node.name}") is not allowed under ${node.parentId === null ? 'the top level' : (state.nodes[node.parentId]?.kind ?? 'a missing parent')}`)
 }
 
 // ── Vorlagen: the structure a project starts from (configurable; the user changes it afterwards like any other) ──
@@ -233,27 +361,15 @@ export interface Vorlage {
   nodes: TemplateNode[]
 }
 
+const wasser: TemplateNode = { kind: 'category', name: 'Wasseranlagen', children: [{ kind: 'system', name: 'Trinkwasseranlage 01', children: [{ kind: 'group', name: 'Zentraltechnik' }, { kind: 'group', name: 'Verteilnetz' }] }] }
+const waerme: TemplateNode = { kind: 'category', name: 'Wärmeversorgungsanlagen', children: [{ kind: 'system', name: 'Heizungsanlage 01', children: [{ kind: 'group', name: 'Wärmeerzeugung' }, { kind: 'group', name: 'Verteilung' }] }] }
+const lueftung: TemplateNode = { kind: 'category', name: 'Lüftungsanlagen', children: [{ kind: 'system', name: 'Lüftungsanlage 01', children: [{ kind: 'group', name: 'Zentralgerät' }, { kind: 'group', name: 'Kanalnetz' }] }] }
+const elektro: TemplateNode = { kind: 'category', name: 'Elektroanlagen', children: [{ kind: 'system', name: 'Niederspannung 01', children: [{ kind: 'group', name: 'Verteiler' }] }] }
+
+// Every Vorlage follows Kategorie > Anlage > Untergruppe (Objekte are added by the user)
 export const VORLAGEN: Vorlage[] = [
-  {
-    id: 'wasser',
-    name: 'Wasseranlagen',
-    nodes: [
-      {
-        kind: 'category',
-        name: 'Wasseranlagen',
-        children: [{ kind: 'system', name: 'Trinkwasseranlage 01', children: [{ kind: 'group', name: 'Zentraltechnik' }, { kind: 'group', name: 'Verteilnetz' }] }],
-      },
-    ],
-  },
-  {
-    id: 'tga',
-    name: 'TGA (Wasser, Lüftung, Elektro)',
-    nodes: [
-      { kind: 'category', name: 'Wasseranlagen', children: [{ kind: 'system', name: 'Trinkwasseranlage 01', children: [{ kind: 'group', name: 'Zentraltechnik' }, { kind: 'group', name: 'Verteilnetz' }] }] },
-      { kind: 'category', name: 'Lüftungsanlagen', children: [{ kind: 'system', name: 'Lüftungsanlage 01', children: [{ kind: 'group', name: 'Zentralgerät' }, { kind: 'group', name: 'Kanalnetz' }] }] },
-      { kind: 'category', name: 'Elektroanlagen', children: [{ kind: 'system', name: 'Niederspannung 01', children: [{ kind: 'group', name: 'Verteiler' }] }] },
-    ],
-  },
+  { id: 'wasser', name: 'Wasseranlagen', nodes: [wasser] },
+  { id: 'tga', name: 'TGA (Wasser, Wärme, Lüftung, Elektro)', nodes: [wasser, waerme, lueftung, elektro] },
   { id: 'leer', name: 'Leer', nodes: [] },
 ]
 

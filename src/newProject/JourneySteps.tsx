@@ -796,7 +796,7 @@ export function StepContent({ state, dispatch, t, linkStatus = 'idle', suggestio
             <Heading id={step}>{tx.stepTitle}</Heading>
             <p className="journey-sub">{tx.stepHint}</p>
             <div className="journey-card journey-catalog" data-testid="journey-anlagen">
-              <AnlagenTree rooms={[]} canPlace={false} testId="journey-anlagen-tree" />
+              <AnlagenTree rooms={[]} testId="journey-anlagen-tree" />
             </div>
           </div>
         )

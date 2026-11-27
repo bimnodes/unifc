@@ -1,11 +1,38 @@
 // P2.0 prototype: the Anlagenstruktur tree (replaces the Kostengruppen tab / wizard step when the prototype flag is on).
-import { useState } from 'react'
+// Kategorie > Anlage > Untergruppe > Objekt; each Objekt owns its Exemplare (managed in a panel, each with its own Raum or "Im Modell").
+import { useState, type CSSProperties } from 'react'
 import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
-import { addInstance, addNode, childrenOf, deleteCascade, IFC_CLASSES, instancesOfNode, moveNode, placedCount, previewDelete, removeInstance, renameNode, subtreeIds, VORLAGEN, canContain, type AnlNode, type AnlState, type IfcClass, type NodeKind } from './model.ts'
-import { reset, setState, useAnlagen } from './store.ts'
+import {
+  addNode,
+  applyInstancePlan,
+  canContain,
+  categoryColorOf,
+  childrenOf,
+  countsOf,
+  deleteCascade,
+  formatSerial,
+  IFC_CLASSES,
+  instanceLabel,
+  instancesOfNode,
+  moveNode,
+  previewDelete,
+  removeInstance,
+  renameNode,
+  subtreeIds,
+  VORLAGEN,
+  type AnlNode,
+  type AnlState,
+  type IfcClass,
+  type InstancePlan,
+  type NodeKind,
+  type RoomRef,
+} from './model.ts'
+import { getLegacy, reset, setState, useAnlagen } from './store.ts'
 import { anlTexts } from './texts.ts'
 import type { Room } from './rooms.ts'
+
+type Tx = ReturnType<typeof anlTexts>
 
 type Ui =
   | { kind: 'add'; parentId: string | null; nodeKind: NodeKind }
@@ -16,13 +43,15 @@ type Ui =
   | null
 
 interface Props {
+  // The IfcSpace of the open file (or the demo rooms); empty in the wizard, where the project does not exist yet: Exemplare then simply stay "Im Modell"
   rooms: Room[]
-  // The wizard shows the tree before the project exists: there are no rooms to place in yet
-  canPlace: boolean
   testId: string
 }
 
-export function AnlagenTree({ rooms, canPlace, testId }: Props) {
+const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
+const LETTER: Record<NodeKind, string> = { category: 'K', system: 'A', group: 'U', family: 'O' }
+
+export function AnlagenTree({ rooms, testId }: Props) {
   const { language } = useLanguage()
   const tx = anlTexts(language)
   const state = useAnlagen()
@@ -30,6 +59,8 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [error, setError] = useState('')
   const [vorlage, setVorlage] = useState(VORLAGEN[0].id)
+  const [legacyHidden, setLegacyHidden] = useState(false)
+  const legacy = getLegacy()
 
   const apply = (result: { ok: true; state: AnlState } | { ok: false; reason: string }): boolean => {
     if (!result.ok) {
@@ -47,7 +78,7 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
       return next
     })
 
-  const addKinds = (kind: NodeKind | null): NodeKind[] => (['category', 'system', 'group', 'family'] as NodeKind[]).filter(child => canContain(kind, child))
+  const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child))
 
   const panel = (node: AnlNode | null) => {
     if (!ui) return null
@@ -75,30 +106,8 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
         </div>
       )
     }
-    if (node && ui.kind === 'place' && ui.id === node.id) {
-      const byStorey = new Map<string, Room[]>()
-      for (const room of rooms) byStorey.set(room.storey, [...(byStorey.get(room.storey) ?? []), room])
-      return (
-        <div className="anl-panel" data-testid={`${testId}-room-picker`}>
-          <strong>{tx.chooseRoom}</strong>
-          {rooms.some(room => room.demo) && <p className="anl-note">{tx.demoRooms}</p>}
-          {rooms.length === 0 && <p className="anl-note">{tx.noRooms}</p>}
-          {[...byStorey].map(([storey, list]) => (
-            <div key={storey} className="anl-rooms">
-              <span className="anl-storey">{storey}</span>
-              {list.map(room => (
-                <button key={room.id} type="button" className="anl-room" data-testid={`${testId}-room-${room.id}`} onClick={() => apply(addInstance(state, node.id, { id: room.id, label: room.label })) && setUi(null)}>
-                  {room.label}
-                </button>
-              ))}
-            </div>
-          ))}
-          <button type="button" className="anl-link" onClick={() => setUi(null)}>
-            {tx.cancel}
-          </button>
-        </div>
-      )
-    }
+    if (node && ui.kind === 'place' && ui.id === node.id)
+      return <ExemplarPanel key={node.id} state={state} node={node} rooms={rooms} tx={tx} testId={testId} onApply={plan => apply(applyInstancePlan(state, node.id, plan)) && setUi(null)} onClose={() => setUi(null)} />
     if (node && ui.kind === 'delete' && ui.id === node.id) {
       const preview = previewDelete(state, node.id)
       if (!preview) return null
@@ -116,14 +125,18 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
             <li data-testid={`${testId}-delete-instances`}>
               {tx.deleteInstances}: {preview.instances.length}
             </li>
+            {preview.unassigned > 0 && (
+              <li data-testid={`${testId}-delete-unassigned`}>
+                {tx.deleteUnassigned}: {preview.unassigned}
+              </li>
+            )}
           </ul>
-          {preview.instances.length > 0 ? (
+          {preview.rooms.length > 0 && (
             <p data-testid={`${testId}-delete-rooms`}>
               {tx.deleteRooms}: {preview.rooms.map(room => room.label).join(', ')}
             </p>
-          ) : (
-            <p>{tx.deleteNone}</p>
           )}
+          {preview.instances.length === 0 && <p>{tx.deleteNone}</p>}
           <p className="anl-note">{tx.deleteKeep}</p>
           <div className="anl-actions">
             <button type="button" className="anl-btn anl-btn-danger" data-testid={`${testId}-delete-confirm`} onClick={() => apply(deleteCascade(state, node.id)) && setUi(null)}>
@@ -142,12 +155,15 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
   const row = (node: AnlNode, depth: number) => {
     const kids = childrenOf(state, node.id)
     const isFamily = node.kind === 'family'
-    const count = isFamily ? placedCount(state, node.id) : 0
+    const counts = countsOf(state, node.id)
+    const count = isFamily ? counts.total : 0
     const open = !closed.has(node.id)
     const folds = kids.length > 0 || (isFamily && count > 0)
+    const color = categoryColorOf(state, node.id)
+    const style = { paddingLeft: depth * 16, '--cat': color ?? 'transparent' } as CSSProperties
     return (
-      <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind}>
-        <div className="anl-row" style={{ paddingLeft: depth * 16 }}>
+      <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind} data-category-color={color ?? ''}>
+        <div className="anl-row anl-cat-row" style={style}>
           {folds ? (
             <button type="button" className="anl-fold" aria-expanded={open} aria-label={node.name} onClick={() => toggle(node.id)}>
               {open ? '▾' : '▸'}
@@ -158,19 +174,26 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
           {isFamily ? (
             <span className={`anl-dot ${count > 0 ? 'is-placed' : 'is-empty'}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={count > 0 ? 'placed' : 'empty'} title={count > 0 ? `${count} ${tx.placedN}` : tx.placedZero} />
           ) : (
-            <span className={`anl-kind anl-kind-${node.kind}`} title={tx.kind[node.kind]}>
-              {node.kind === 'category' ? 'K' : node.kind === 'system' ? 'A' : 'G'}
+            <span className={`anl-kind anl-kind-${node.kind}`} style={node.kind === 'category' ? { background: color } : undefined} title={tx.kind[node.kind]} data-testid={node.kind === 'category' ? `${testId}-category-badge-${node.name}` : undefined}>
+              {LETTER[node.kind]}
             </span>
           )}
           <span className="anl-name">{node.name}</span>
           {isFamily && (
-            <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${count} ${tx.placedN}`}>
-              {count}
-            </span>
+            <>
+              <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
+                {counts.total}
+              </span>
+              {counts.total > 0 && (
+                <span className="anl-split" data-testid={`${testId}-split-${node.name}`}>
+                  {counts.withRoom} {tx.withRoom} · {counts.withoutRoom} {tx.withoutRoom}
+                </span>
+              )}
+            </>
           )}
           <span className="anl-tools">
             {isFamily ? (
-              <button type="button" className="anl-plus" data-testid={`${testId}-plus-${node.name}`} title={canPlace ? tx.placeIn : tx.noRooms} aria-label={`${tx.placeIn}: ${node.name}`} disabled={!canPlace} onClick={() => setUi({ kind: 'place', id: node.id })}>
+              <button type="button" className="anl-plus" data-testid={`${testId}-plus-${node.name}`} title={tx.placeIn} aria-label={`${tx.placeIn}: ${node.name}`} onClick={() => setUi({ kind: 'place', id: node.id })}>
                 +
               </button>
             ) : (
@@ -194,11 +217,11 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
           <ul className="anl-list">
             {isFamily &&
               instancesOfNode(state, node.id).map(instance => (
-                <li key={instance.id} className="anl-instance" data-testid={`${testId}-instance-${instance.id}`} style={{ paddingLeft: (depth + 1) * 16 + 22 }}>
+                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ?? 'transparent' } as CSSProperties}>
                   <span className="anl-dot is-placed" />
-                  <span className="anl-name">{instance.label}</span>
-                  <span className="anl-room-label">{instance.roomLabel}</span>
-                  <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instance.label}`} onClick={() => apply(removeInstance(state, instance.id))}>
+                  <span className="anl-name">{instanceLabel(state, instance)}</span>
+                  <span className={`anl-room-label${instance.roomId === null ? ' is-none' : ''}`}>{instance.roomId === null ? tx.noRoom : instance.roomLabel}</span>
+                  <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instanceLabel(state, instance)}`} onClick={() => apply(removeInstance(state, instance.id))}>
                     ✕
                   </button>
                 </li>
@@ -216,6 +239,17 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
       <p className="anl-proto" role="note" data-testid={`${testId}-proto-note`}>
         {tx.proto}
       </p>
+      {legacy && !legacyHidden && (
+        <p className="anl-proto" role="note" data-testid={`${testId}-legacy-note`}>
+          {tx.legacyNote.replace('{n}', String(legacy.violations))}{' '}
+          <button type="button" className="anl-link" data-testid={`${testId}-legacy-download`} onClick={() => downloadJson('unifc-anlagen-prototype-v1.json', legacy.raw)}>
+            {tx.legacyDownload}
+          </button>{' '}
+          <button type="button" className="anl-link" onClick={() => setLegacyHidden(true)}>
+            {tx.legacyHide}
+          </button>
+        </p>
+      )}
       <div className="anl-bar">
         <label>
           {tx.vorlage}
@@ -246,13 +280,167 @@ export function AnlagenTree({ rooms, canPlace, testId }: Props) {
   )
 }
 
+function downloadJson(filename: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function pathOf(state: AnlState, id: string): string {
   const names: string[] = []
   for (let node: AnlNode | undefined = state.nodes[id]; node; node = node.parentId ? state.nodes[node.parentId] : undefined) names.unshift(node.name)
   return names.join(' › ')
 }
 
-function AddMenu({ label, kinds, tx, testId, onPick }: { label: string; kinds: NodeKind[]; tx: ReturnType<typeof anlTexts>; testId: string; onPick: (kind: NodeKind) => void }) {
+// "Anzahl Exemplare" + one row per Exemplar with its own Raum. Everything is a draft until "Übernehmen": the count, the rooms and the deletions go through as one plan.
+function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { state: AnlState; node: AnlNode; rooms: Room[]; tx: Tx; testId: string; onApply: (plan: InstancePlan) => void; onClose: () => void }) {
+  const existing = instancesOfNode(state, node.id)
+  const [countText, setCountText] = useState(String(existing.length))
+  // Room choice per existing Exemplar ('' = Im Modell) and per new row (by position); only what the user changed is in `picked`
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [newRooms, setNewRooms] = useState<string[]>([])
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set())
+  const [confirming, setConfirming] = useState(false)
+
+  const parsed = Number(countText)
+  const valid = countText.trim() !== '' && Number.isInteger(parsed) && parsed >= 0 && parsed <= 500
+  const target = valid ? parsed : existing.length
+  const need = Math.max(0, existing.length - target)
+  const markedIds = need > 0 ? existing.filter(instance => marked.has(instance.id)).map(instance => instance.id) : []
+  const roomRef = (id: string): RoomRef | null => {
+    const room = rooms.find(candidate => candidate.id === id)
+    return room ? { id: room.id, label: room.label } : null
+  }
+  const byStorey = new Map<string, Room[]>()
+  for (const room of rooms) byStorey.set(room.storey, [...(byStorey.get(room.storey) ?? []), room])
+
+  const setCount = (text: string) => {
+    setCountText(text)
+    setConfirming(false)
+    const n = Number(text)
+    if (text.trim() === '' || !Number.isInteger(n) || n < 0 || n > 500) return
+    const fresh = Math.max(0, n - existing.length)
+    setNewRooms(current => Array.from({ length: fresh }, (_, index) => current[index] ?? ''))
+    // Marked deletions only survive while they are exactly what the new count asks for: no Exemplar is chosen for the user
+    setMarked(current => (existing.length - n > 0 && current.size <= existing.length - n ? current : new Set()))
+  }
+  const mark = (id: string, on: boolean) =>
+    setMarked(current => {
+      const next = new Set(current)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  const ready = valid && (need === 0 || markedIds.length === need)
+  const submit = () => {
+    if (!ready) return
+    if (markedIds.length > 0 && !confirming) {
+      setConfirming(true)
+      return
+    }
+    const assign: Record<string, RoomRef | null> = {}
+    for (const instance of existing) {
+      if (markedIds.includes(instance.id) || picked[instance.id] === undefined) continue
+      const next = picked[instance.id] === '' ? null : roomRef(picked[instance.id])
+      if ((next?.id ?? null) !== instance.roomId) assign[instance.id] = next
+    }
+    onApply({ assign, removeIds: markedIds, add: newRooms.map(id => (id === '' ? null : roomRef(id))) })
+  }
+
+  const select = (value: string, onChange: (value: string) => void, index: number, disabled: boolean, orphan: { id: string; label: string } | null) => (
+    <select aria-label={`${tx.roomOf} ${index + 1}`} data-testid={`${testId}-ex-room-${index}`} value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
+      <option value="">{tx.noRoom}</option>
+      {orphan && <option value={orphan.id}>{orphan.label}</option>}
+      {[...byStorey].map(([storey, list]) => (
+        <optgroup key={storey} label={storey}>
+          {list.map(room => (
+            <option key={room.id} value={room.id}>
+              {room.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  )
+
+  const counts = countsOf(state, node.id)
+  return (
+    <div className="anl-panel anl-exemplare" role="dialog" aria-label={tx.panelTitle.replace('{name}', node.name)} data-testid={`${testId}-ex-panel`}>
+      <strong>{tx.panelTitle.replace('{name}', node.name)}</strong>
+      {rooms.some(room => room.demo) && <p className="anl-note">{tx.demoRooms}</p>}
+      {rooms.length === 0 && <p className="anl-note">{tx.noRooms}</p>}
+      <p className="anl-note" data-testid={`${testId}-ex-counts`}>
+        {counts.total} {tx.total} · {counts.withRoom} {tx.withRoom} · {counts.withoutRoom} {tx.withoutRoom}
+      </p>
+      <label>
+        {tx.count}
+        <input type="number" min={0} max={500} step={1} data-testid={`${testId}-ex-count`} value={countText} onChange={event => setCount(event.target.value)} />
+      </label>
+      {need > 0 && !confirming && (
+        <p className="anl-warn" role="alert" data-testid={`${testId}-ex-pick`}>
+          {tx.pickRemoval.replace('{n}', String(need))} ({markedIds.length}/{need})
+        </p>
+      )}
+      <ol className="anl-ex-rows">
+        {existing.map((instance, index) => {
+          const isMarked = markedIds.includes(instance.id)
+          const value = picked[instance.id] ?? instance.roomId ?? ''
+          const orphan = instance.roomId !== null && !rooms.some(room => room.id === instance.roomId) ? { id: instance.roomId, label: instance.roomLabel ?? instance.roomId } : null
+          return (
+            <li key={instance.id} className={`anl-ex-row${isMarked ? ' is-marked' : ''}`} data-testid={`${testId}-ex-row-${instance.id}`}>
+              <span className="anl-ex-id">
+                {tx.exemplar} {formatSerial(instance.serial)}
+              </span>
+              {select(value, next => setPicked(current => ({ ...current, [instance.id]: next })), index, isMarked || confirming, orphan)}
+              {need > 0 && !confirming && (
+                <label className="anl-ex-mark">
+                  <input type="checkbox" data-testid={`${testId}-ex-mark-${instance.id}`} checked={isMarked} disabled={!isMarked && markedIds.length >= need} onChange={event => mark(instance.id, event.target.checked)} />
+                  {tx.remove}
+                </label>
+              )}
+            </li>
+          )
+        })}
+        {newRooms.map((value, index) => (
+          <li key={`new-${index}`} className="anl-ex-row" data-testid={`${testId}-ex-newrow-${index}`}>
+            <span className="anl-ex-id">
+              {tx.exemplar} {formatSerial(Math.max(0, ...existing.map(instance => instance.serial)) + index + 1)} <em>({tx.newOne})</em>
+            </span>
+            {select(value, next => setNewRooms(current => current.map((old, position) => (position === index ? next : old))), existing.length + index, confirming, null)}
+          </li>
+        ))}
+      </ol>
+      {confirming && (
+        <div className="anl-danger anl-confirm" role="alertdialog" data-testid={`${testId}-ex-confirm-panel`}>
+          <strong>{tx.removalConfirm}</strong>
+          <ul>
+            {existing
+              .filter(instance => markedIds.includes(instance.id))
+              .map(instance => (
+                <li key={instance.id}>
+                  {instanceLabel(state, instance)} — {instance.roomId === null ? tx.noRoom : instance.roomLabel}
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+      <div className="anl-actions">
+        <button type="button" className={`anl-btn${confirming ? ' anl-btn-danger' : ''}`} data-testid={`${testId}-ex-apply`} disabled={!ready} onClick={submit}>
+          {confirming ? tx.removalConfirmBtn : tx.apply}
+        </button>
+        <button type="button" className="anl-btn" onClick={() => (confirming ? setConfirming(false) : onClose())}>
+          {confirming ? tx.back : tx.close}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AddMenu({ label, kinds, tx, testId, onPick }: { label: string; kinds: NodeKind[]; tx: Tx; testId: string; onPick: (kind: NodeKind) => void }) {
   const [open, setOpen] = useState(false)
   return (
     <span className="anl-menu">
@@ -281,7 +469,7 @@ function AddMenu({ label, kinds, tx, testId, onPick }: { label: string; kinds: N
   )
 }
 
-function NameForm({ initial, label, tx, onSubmit, onCancel }: { initial: string; label: string; tx: ReturnType<typeof anlTexts>; onSubmit: (name: string) => void; onCancel: () => void }) {
+function NameForm({ initial, label, tx, onSubmit, onCancel }: { initial: string; label: string; tx: Tx; onSubmit: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = useState(initial)
   return (
     <form
@@ -307,7 +495,7 @@ function NameForm({ initial, label, tx, onSubmit, onCancel }: { initial: string;
   )
 }
 
-function AddForm({ nodeKind, tx, onSubmit, onCancel }: { nodeKind: NodeKind; tx: ReturnType<typeof anlTexts>; onSubmit: (name: string, ifcClass: IfcClass) => void; onCancel: () => void }) {
+function AddForm({ nodeKind, tx, onSubmit, onCancel }: { nodeKind: NodeKind; tx: Tx; onSubmit: (name: string, ifcClass: IfcClass) => void; onCancel: () => void }) {
   const [name, setName] = useState('')
   const [ifcClass, setIfcClass] = useState<IfcClass>('IfcPump')
   return (

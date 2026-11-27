@@ -219,7 +219,7 @@ export function StructureView({ ifcBytes, catalog, onCatalogToggle, active, onSe
         )
       ) : FLAG_ON ? (
         <div className="ps-card ps-full" data-testid="structure-anlagen">
-          <AnlagenTree rooms={rooms} canPlace testId="anlagen" />
+          <AnlagenTree rooms={rooms} testId="anlagen" />
         </div>
       ) : (
         <div className="ps-card ps-full" data-testid="structure-catalog">
