@@ -30,7 +30,7 @@ export function normalize(value: unknown): AnlState | null {
   if (!value || typeof value !== 'object') return null
   const parsed = value as Partial<AnlState>
   if (!parsed.nodes || !parsed.families || !parsed.instances || !Array.isArray(parsed.order)) return null
-  let state: AnlState = { nodes: { ...parsed.nodes }, families: { ...parsed.families }, instances: {}, order: [...parsed.order] }
+  let state: AnlState = { nodes: { ...parsed.nodes }, families: { ...parsed.families }, instances: {}, order: [...parsed.order], ...(parsed.levels === 'flat' ? { levels: 'flat' as const } : {}) }
   for (const id of state.order) {
     const node = state.nodes[id] as AnlNode | undefined
     if (node && node.kind === 'category' && !node.color) state = { ...state, nodes: { ...state.nodes, [id]: { ...node, color: pickCategoryColor(state, node.name) } } }

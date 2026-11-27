@@ -9,7 +9,7 @@
 export type NodeKind = 'category' | 'system' | 'group' | 'family'
 
 // The IFC classes a family may stand for (physical element types; the prototype writes none of them yet)
-export const IFC_CLASSES = ['IfcPump', 'IfcValve', 'IfcPipeSegment', 'IfcTank', 'IfcFlowMeter', 'IfcBoiler', 'IfcSensor', 'IfcDistributionElement'] as const
+export const IFC_CLASSES = ['IfcPump', 'IfcValve', 'IfcPipeSegment', 'IfcTank', 'IfcFlowMeter', 'IfcBoiler', 'IfcSensor', 'IfcBuildingElementProxy', 'IfcDistributionElement'] as const
 export type IfcClass = (typeof IFC_CLASSES)[number]
 
 export interface AnlNode {
@@ -67,9 +67,12 @@ export interface AnlState {
   instances: Record<string, Instance>
   // Sibling order, by insertion
   order: string[]
+  // 'flat': the Vorlage view, Kategorie > Untergruppe > Objekt (no Anlage / IfcDistributionSystem level). Absent: the four levels.
+  levels?: 'flat'
 }
 
 export const EMPTY: AnlState = { nodes: {}, families: {}, instances: {}, order: [] }
+export const EMPTY_FLAT: AnlState = { ...EMPTY, levels: 'flat' }
 
 export type IdMaker = () => string
 export const makeId: IdMaker = () => `anl-${globalThis.crypto.randomUUID()}`
@@ -82,8 +85,16 @@ const PARENTS: Record<NodeKind, readonly (NodeKind | null)[]> = {
   family: ['group'],
 }
 
-export function canContain(parent: NodeKind | null, child: NodeKind): boolean {
-  return PARENTS[child].includes(parent)
+// The same without the Anlage level: Kategorie > Untergruppe > Objekt (the Vorlage view)
+const PARENTS_FLAT: Record<NodeKind, readonly (NodeKind | null)[]> = {
+  category: [null],
+  system: [],
+  group: ['category'],
+  family: ['group'],
+}
+
+export function canContain(parent: NodeKind | null, child: NodeKind, levels?: AnlState['levels']): boolean {
+  return (levels === 'flat' ? PARENTS_FLAT : PARENTS)[child].includes(parent)
 }
 
 // Siblings are always listed in the order of their numbers (digits as numbers, letters alphabetically, so 2 < 10 < A < B), whether those are written by hand or automatic.
@@ -119,6 +130,12 @@ export function subtreeIds(state: AnlState, id: string): string[] {
   const found = [id]
   for (let i = 0; i < found.length; i++) for (const child of childrenOf(state, found[i])) found.push(child.id)
   return found
+}
+
+// The rows that can be folded (they hold something) in the subtrees of some nodes: the Kategorien, Untergruppen and Objekte with children or Exemplare
+export function foldableIds(state: AnlState, rootIds: string[]): string[] {
+  const ids = new Set(rootIds.flatMap(id => subtreeIds(state, id)))
+  return [...ids].filter(id => childrenOf(state, id).length > 0 || instancesOfNode(state, id).length > 0)
 }
 
 // ── Category colours: an accessible palette (distinguishable for the common colour-vision types); a category keeps the one it got ──
@@ -186,7 +203,7 @@ export function addNode(state: AnlState, parentId: string | null, input: AddInpu
   const parent = parentId === null ? null : state.nodes[parentId]
   if (parentId !== null && !parent) return { ok: false, reason: 'parent-missing' }
   const kind: NodeKind = input.kind === 'family-ref' ? 'family' : input.kind
-  if (!canContain(parent?.kind ?? null, kind)) return { ok: false, reason: 'not-allowed' }
+  if (!canContain(parent?.kind ?? null, kind, state.levels)) return { ok: false, reason: 'not-allowed' }
 
   const id = newId()
   if (input.kind === 'family-ref') {
@@ -232,7 +249,7 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
   const parent = newParentId === null ? null : state.nodes[newParentId]
   if (newParentId !== null && !parent) return { ok: false, reason: 'parent-missing' }
   if (newParentId !== null && subtreeIds(state, id).includes(newParentId)) return { ok: false, reason: 'cycle' }
-  if (!canContain(parent?.kind ?? null, node.kind)) return { ok: false, reason: 'not-allowed' }
+  if (!canContain(parent?.kind ?? null, node.kind, state.levels)) return { ok: false, reason: 'not-allowed' }
   if (node.parentId === newParentId) return { ok: true, value: null, state }
   // A moved node goes last among its new siblings
   const order = [...state.order.filter(other => other !== id), id]
@@ -388,7 +405,7 @@ export function deleteCascade(state: AnlState, id: string): Result<DeletePreview
   const instances = Object.fromEntries(Object.entries(state.instances).filter(([, instance]) => !gone.has(instance.nodeId)))
   const orphaned = new Set(preview.orphanedFamilies)
   const families = Object.fromEntries(Object.entries(state.families).filter(([key]) => !orphaned.has(key)))
-  return { ok: true, value: preview, state: { nodes, families, instances, order: state.order.filter(key => !gone.has(key)) } }
+  return { ok: true, value: preview, state: { ...state, nodes, families, instances, order: state.order.filter(key => !gone.has(key)) } }
 }
 
 // Every reference resolves: a list of what does not (empty: consistent). The tests run it after every operation.
@@ -416,7 +433,7 @@ export function findOrphans(state: AnlState): string[] {
 // Nodes that sit where the four-level hierarchy does not allow (a state from the first prototype can have them)
 export function findHierarchyViolations(state: AnlState): string[] {
   return Object.values(state.nodes)
-    .filter(node => !canContain(node.parentId === null ? null : (state.nodes[node.parentId]?.kind ?? null), node.kind))
+    .filter(node => !canContain(node.parentId === null ? null : (state.nodes[node.parentId]?.kind ?? null), node.kind, state.levels))
     .map(node => `node ${node.id} (${node.kind} "${node.name}") is not allowed under ${node.parentId === null ? 'the top level' : (state.nodes[node.parentId]?.kind ?? 'a missing parent')}`)
 }
 
@@ -447,8 +464,8 @@ export const VORLAGEN: Vorlage[] = [
   { id: 'leer', name: 'Leer', nodes: [] },
 ]
 
-export function applyVorlage(vorlage: Vorlage, newId: IdMaker = makeId): AnlState {
-  let state: AnlState = EMPTY
+export function applyVorlage(vorlage: Vorlage, newId: IdMaker = makeId, base: AnlState = EMPTY): AnlState {
+  let state: AnlState = base
   const walk = (items: TemplateNode[], parentId: string | null) => {
     for (const item of items) {
       const input: AddInput = item.kind === 'family' ? { kind: 'family', name: item.name, ifcClass: item.ifcClass ?? 'IfcDistributionElement' } : { kind: item.kind, name: item.name }

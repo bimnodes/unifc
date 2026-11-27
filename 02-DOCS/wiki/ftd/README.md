@@ -59,3 +59,4 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [S0 Alinear con la spec maestra P0 y coordinación automática](s0-spec-maestra-y-coordinacion.md) | 2026-11-21 | ✅ Shipped (PR #101 y #102; Claude en la nube pendiente de credencial; spec en `02-DOCS/wiki/sdd/p0-unifc/`) |
 | [P1-05a Identidad estable del catálogo HLSK y lectura por identidad](p1-05a-identidad-catalogo.md) | 2026-11-21 | ✅ Shipped (sin cambio de bytes de salida; P1-05b pendiente de autorización) |
 | [P1-05b Writer del catálogo que preserva GlobalId (D1–D3)](p1-05b-writer-preservador.md) | 2026-11-22 | ✅ Shipped (cambia los bytes solo si cambia el catálogo; P1-05c y d pendientes de autorización) |
+| [Vorlage de la Anlagenstruktur (DIN 276 HLS) y tarjetas divididas](vorlage-anlagenstruktur-hls.md) | 2026-11-27 | ✅ Shipped (prototipo; Safari sin sobrescritura) |

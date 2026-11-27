@@ -16,6 +16,9 @@ import {
   duplicateNode,
   instancesUnder,
   EMPTY,
+  foldableIds,
+  EMPTY_FLAT,
+  canContain,
   findHierarchyViolations,
   findOrphans,
   subtreeIds,
@@ -573,4 +576,48 @@ test('duplicate with the Exemplare: they are copied under the copy, the original
   assert.ok(copied.every(instance => copyNodes.has(instance.nodeId) && withCopies.state.nodes[instance.nodeId].familyId === withCopies.state.instances[instance.id].familyId))
   assert.deepEqual(copied.map(instance => instance.placement).sort(), ['model', 'pending'])
   assert.deepEqual(findOrphans(withCopies.state), [])
+})
+
+test('flat levels (Vorlage view): Kategorie > Untergruppe > Objekt, no Anlage, and the mode survives every operation', () => {
+  let s = ok(addNode(EMPTY_FLAT, null, { kind: 'category', name: 'Wasser' }, id)).state
+  const cat = find(s, 'Wasser').id
+  assert.equal(addNode(s, cat, { kind: 'system', name: 'Anlage 01' }, id).ok, false)
+  assert.equal(addNode(s, null, { kind: 'group', name: 'Lose' }, id).ok, false)
+  assert.equal(addNode(s, cat, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPump' }, id).ok, false)
+  s = ok(addNode(s, cat, { kind: 'group', name: 'Zentraltechnik' }, id)).state
+  const group = find(s, 'Zentraltechnik').id
+  s = ok(addNode(s, group, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPump' }, id)).state
+  assert.equal(s.levels, 'flat')
+  assert.deepEqual(findHierarchyViolations(s), [])
+  assert.equal(Object.values(s.nodes).some(node => node.kind === 'system'), false)
+  s = ok(renameNode(s, group, 'Zentrale')).state
+  s = ok(deleteCascade(s, find(s, 'Pumpe').id)).state
+  assert.equal(s.levels, 'flat')
+  // the four-level hierarchy is unchanged
+  assert.equal(canContain('category', 'system'), true)
+  assert.equal(canContain('category', 'group'), false)
+  assert.equal(canContain('category', 'group', 'flat'), true)
+  assert.equal(canContain('category', 'system', 'flat'), false)
+  assert.equal(EMPTY.levels, undefined)
+})
+
+test('a flat state is not sound as a four-level one, and the other way round', () => {
+  const flat = ok(addNode(ok(addNode(EMPTY_FLAT, null, { kind: 'category', name: 'A' }, id)).state, null, { kind: 'category', name: 'B' }, id)).state
+  const withGroup = ok(addNode(flat, find(flat, 'A').id, { kind: 'group', name: 'G' }, id)).state
+  assert.deepEqual(findHierarchyViolations(withGroup), [])
+  assert.equal(findHierarchyViolations({ ...withGroup, levels: undefined }).length, 1)
+})
+
+test('foldableIds: only the rows that hold something, within the subtrees asked for', () => {
+  let { s, pump } = demo()
+  const wasser = find(s, 'Wasseranlagen').id
+  const all = foldableIds(s, [wasser])
+  assert.ok(all.includes(wasser) && !all.includes(pump))
+  assert.deepEqual(foldableIds(s, []), [])
+  // a Objekt with Exemplare folds too (they sit under it)
+  s = ok(addInstance(s, pump, null, id)).state
+  assert.ok(foldableIds(s, [wasser]).includes(pump))
+  // another Kategorie is not counted
+  const other = ok(addNode(s, null, { kind: 'category', name: 'Luft' }, id))
+  assert.deepEqual(foldableIds(other.state, [other.value]), [])
 })
