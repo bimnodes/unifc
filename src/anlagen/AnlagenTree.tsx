@@ -78,7 +78,7 @@ export function AnlagenTree({ rooms, testId }: Props) {
 
   const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child))
 
-  const panel = (node: AnlNode | null) => {
+  const renderPanel = (node: AnlNode | null) => {
     if (!ui) return null
     if (ui.kind === 'add' && (ui.parentId ?? null) === (node?.id ?? null)) return <AddForm key={`add-${ui.nodeKind}`} nodeKind={ui.nodeKind} tx={tx} onCancel={() => setUi(null)} onSubmit={(name, ifcClass) => apply(addNode(state, ui.parentId, ui.nodeKind === 'family' ? { kind: 'family', name, ifcClass } : { kind: ui.nodeKind, name })) && setUi(null)} />
     if (node && ui.kind === 'rename' && ui.id === node.id) return <NameForm initial={node.name} tx={tx} label={tx.rename} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
@@ -150,6 +150,12 @@ export function AnlagenTree({ rooms, testId }: Props) {
     return null
   }
 
+  // A panel sits at the margins of the node it belongs to (one step in, where that node's children start), so it adapts to Untergruppe, Anlage or Kategorie alike
+  const panel = (node: AnlNode | null, depth: number) => {
+    const content = renderPanel(node)
+    return content && <div className="anl-panel-slot" style={{ marginLeft: Math.max(0, depth + 1) * 16 }}>{content}</div>
+  }
+
   const row = (node: AnlNode, depth: number) => {
     const kids = childrenOf(state, node.id)
     const isFamily = node.kind === 'family'
@@ -195,8 +201,12 @@ export function AnlagenTree({ rooms, testId }: Props) {
                 +
               </button>
             ) : (
-              addKinds(node.kind).length > 0 && (
-                <AddMenu label={node.name} kinds={addKinds(node.kind)} tx={tx} testId={`${testId}-plus-${node.name}`} onPick={kind => setUi({ kind: 'add', parentId: node.id, nodeKind: kind })} />
+              addKinds(node.kind).length === 1 ? (
+                <button type="button" className="anl-plus" data-testid={`${testId}-plus-${node.name}`} title={`${tx.add}: ${tx.kind[addKinds(node.kind)[0]]}`} aria-label={`${tx.add} ${tx.kind[addKinds(node.kind)[0]]}: ${node.name}`} onClick={() => setUi({ kind: 'add', parentId: node.id, nodeKind: addKinds(node.kind)[0] })}>
+                  +
+                </button>
+              ) : (
+                addKinds(node.kind).length > 1 && <AddMenu label={node.name} kinds={addKinds(node.kind)} tx={tx} testId={`${testId}-plus-${node.name}`} onPick={kind => setUi({ kind: 'add', parentId: node.id, nodeKind: kind })} />
               )
             )}
             <button type="button" className="anl-icon" title={tx.rename} aria-label={`${tx.rename}: ${node.name}`} data-testid={`${testId}-rename-${node.name}`} onClick={() => setUi({ kind: 'rename', id: node.id })}>
@@ -210,7 +220,7 @@ export function AnlagenTree({ rooms, testId }: Props) {
             </button>
           </span>
         </div>
-        {panel(node)}
+        {panel(node, depth)}
         {open && (
           <ul className="anl-list">
             {isFamily &&
@@ -255,7 +265,7 @@ export function AnlagenTree({ rooms, testId }: Props) {
       )}
       {roots.length === 0 && <p className="anl-note">{tx.empty}</p>}
       <ul className="anl-list">{roots.map(node => row(node, 0))}</ul>
-      {panel(null)}
+      {panel(null, -1)}
       <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
         + {tx.addCategory}
       </button>

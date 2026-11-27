@@ -26,7 +26,8 @@
 .anl-menu-list { position: absolute; right: 0; top: 28px; z-index: 5; display: flex; flex-direction: column; min-width: 130px; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); padding: 4px; }
 .anl-menu-list button { border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
 .anl-menu-list button:hover { background: #f3f4f6; }
-.anl-panel { margin: 4px 0 6px 24px; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; display: flex; flex-direction: column; gap: 6px; }
+.anl-panel-slot { min-width: 0; }
+.anl-panel { box-sizing: border-box; margin: 4px 0 6px 0; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; display: flex; flex-direction: column; gap: 6px; }
 .anl-danger { border-color: #dc2626; background: #fef2f2; }
 .anl-danger ul { margin: 0; padding-left: 18px; }
 .anl-danger p { margin: 0; }
