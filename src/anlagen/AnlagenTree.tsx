@@ -192,12 +192,12 @@ export function AnlagenTree({ rooms, testId }: Props) {
             tx={tx}
             testId={`${testId}-menu-${node.name}`}
             items={[
-              ...addKinds(node.kind).map(kind => ({ key: `add-${kind}`, text: `${tx.add}: ${tx.kind[kind]}`, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
-              ...(isFamily ? [{ key: 'exemplare', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
-              { key: 'rename', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) },
-              { key: 'move', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
-              { key: 'duplicate', text: tx.duplicate, run: () => apply(duplicateNode(state, node.id, tx.copySuffix)) },
-              { key: 'delete', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
+              ...addKinds(node.kind).map((kind, _, kinds) => ({ key: `add-${kind}`, icon: '＋', text: kinds.length > 1 ? `${tx.new}: ${tx.kind[kind]}` : tx.new, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
+              ...(isFamily ? [{ key: 'exemplare', icon: '▣', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
+              { key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) },
+              { key: 'move', icon: '⇄', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
+              { key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => apply(duplicateNode(state, node.id, tx.copySuffix)) },
+              { key: 'delete', icon: '🗑', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
             ]}
           />
         </div>
@@ -300,6 +300,7 @@ function CodeBox({ prefix, value, custom, color, label, testId, onCommit }: { pr
 
 interface MenuItem {
   key: string
+  icon: string
   text: string
   danger?: boolean
   run: () => void
@@ -341,6 +342,9 @@ function RowMenu({ label, items, tx, testId }: { label: string; items: MenuItem[
                 item.run()
               }}
             >
+              <span className="anl-menu-ico" aria-hidden="true">
+                {item.icon}
+              </span>
               {item.text}
             </button>
           ))}
