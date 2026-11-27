@@ -63,3 +63,19 @@
 .anl-warn { margin: 0; padding: 4px 6px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; }
 .anl-confirm { padding: 6px 8px; border: 1px solid #dc2626; border-radius: 6px; }
 .anl-confirm ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Number rectangle (replaces the K / A / U letters), the actions dropdown and the quantity stepper */
+.anl-code { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border: 1px solid #9ca3af; border-radius: 4px; background: #fff; font-size: 12px; font-variant-numeric: tabular-nums; max-width: 120px; overflow: hidden; }
+.anl-code.is-category { color: #fff; }
+.anl-code-prefix { color: var(--text-secondary, #6b7280); white-space: nowrap; }
+.anl-code.is-category .anl-code-prefix { color: rgba(255, 255, 255, 0.8); }
+.anl .anl-code input { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; min-width: 2ch; border-radius: 0; outline-offset: 2px; }
+.anl-menu-btn { opacity: 0.8; font-size: 16px; line-height: 1; }
+.anl-menu-list button.is-danger { color: #b91c1c; }
+.anl-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.anl-ex-head strong { min-width: 0; overflow-wrap: anywhere; }
+.anl-stepper { display: inline-flex; align-items: center; gap: 2px; }
+.anl-step { flex: none; width: 24px; height: 26px; padding: 0; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; line-height: 1; }
+.anl-step:disabled { opacity: 0.4; cursor: not-allowed; }
+.anl-stepper { flex: none; }
+.anl .anl-stepper input { width: 44px; padding: 4px 2px; text-align: center; }

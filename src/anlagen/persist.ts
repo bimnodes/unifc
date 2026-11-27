@@ -47,7 +47,8 @@ export function normalize(value: unknown): AnlState | null {
       next.set(nodeId, serial)
     }
     const hasRoom = typeof old.roomId === 'string'
-    instances[key] = { id: old.id ?? key, familyId: old.familyId ?? '', nodeId, serial, roomId: hasRoom ? (old.roomId as string) : null, roomLabel: hasRoom ? (old.roomLabel ?? (old.roomId as string)) : null }
+    const placement = hasRoom ? 'room' : old.placement === 'pending' ? 'pending' : 'model'
+    instances[key] = { id: old.id ?? key, familyId: old.familyId ?? '', nodeId, serial, placement, roomId: hasRoom ? (old.roomId as string) : null, roomLabel: hasRoom ? (old.roomLabel ?? (old.roomId as string)) : null }
   }
   return { ...state, instances }
 }

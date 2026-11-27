@@ -10,9 +10,11 @@ import {
   categoryColorOf,
   countsOf,
   deleteCascade,
+  duplicateNode,
   EMPTY,
   findHierarchyViolations,
   findOrphans,
+  fullCode,
   instanceLabel,
   instancesInRoom,
   instancesOfNode,
@@ -21,7 +23,9 @@ import {
   previewDelete,
   removeInstance,
   renameNode,
+  segmentOf,
   setInstanceCount,
+  setNodeCode,
   VORLAGEN,
   type AnlState,
 } from './model.ts'
@@ -125,11 +129,11 @@ test('quantity creates distinct Exemplare, each with its own room or none', () =
   assert.deepEqual(list.map(i => i.serial), [1, 2, 3])
   assert.deepEqual(list.map(i => i.roomId), ['r1', 'r2', null])
   assert.deepEqual(list.map(i => instanceLabel(s, i)), ['Wilo Stratos MAXO 001', 'Wilo Stratos MAXO 002', 'Wilo Stratos MAXO 003'])
-  assert.deepEqual(countsOf(s, pump), { total: 3, withRoom: 2, withoutRoom: 1 })
+  assert.deepEqual(countsOf(s, pump), { total: 3, withRoom: 2, withoutRoom: 1, pending: 0 })
   // later additions continue the numbering; "Anzahl" going up adds Exemplare without a room
   s = ok(setInstanceCount(s, pump, 5, {}, id)).state
   assert.deepEqual(instancesOfNode(s, pump).map(i => i.serial), [1, 2, 3, 4, 5])
-  assert.deepEqual(countsOf(s, pump), { total: 5, withRoom: 2, withoutRoom: 3 })
+  assert.deepEqual(countsOf(s, pump), { total: 5, withRoom: 2, withoutRoom: 3, pending: 2 })
   assert.equal(setInstanceCount(s, pump, -1).ok, false)
   assert.equal(setInstanceCount(s, pump, 2.5).ok, false)
   assert.deepEqual(findOrphans(s), [])
@@ -200,9 +204,9 @@ test('deleting one Exemplar keeps the Objekt and updates the counts', () => {
   s = ok(applyInstancePlan(s, pump, { add: [UG, EG, null] }, id)).state
   const [a, , c] = instancesOfNode(s, pump).map(i => i.id)
   s = ok(removeInstance(s, a)).state
-  assert.deepEqual(countsOf(s, pump), { total: 2, withRoom: 1, withoutRoom: 1 })
+  assert.deepEqual(countsOf(s, pump), { total: 2, withRoom: 1, withoutRoom: 1, pending: 0 })
   s = ok(removeInstance(s, c)).state
-  assert.deepEqual(countsOf(s, pump), { total: 1, withRoom: 1, withoutRoom: 0 })
+  assert.deepEqual(countsOf(s, pump), { total: 1, withRoom: 1, withoutRoom: 0, pending: 0 })
   assert.ok(s.nodes[pump])
   assert.equal(removeInstance(s, c).ok, false)
   assert.deepEqual(findOrphans(s), [])
@@ -233,8 +237,8 @@ test('a definition reused in several branches keeps its Exemplare isolated per p
   s = ok(applyInstancePlan(s, ref.value, { add: [EG, null, null] }, id)).state
   // numbering is per placement, the counts do not mix
   assert.deepEqual(instancesOfNode(s, ref.value).map(i => i.serial), [1, 2, 3])
-  assert.deepEqual(countsOf(s, pump), { total: 2, withRoom: 1, withoutRoom: 1 })
-  assert.deepEqual(countsOf(s, ref.value), { total: 3, withRoom: 1, withoutRoom: 2 })
+  assert.deepEqual(countsOf(s, pump), { total: 2, withRoom: 1, withoutRoom: 1, pending: 0 })
+  assert.deepEqual(countsOf(s, ref.value), { total: 3, withRoom: 1, withoutRoom: 2, pending: 0 })
   // reducing one placement leaves the other
   const keep = instancesOfNode(s, ref.value).map(i => i.id)
   s = ok(setInstanceCount(s, ref.value, 1, { removeIds: keep.slice(1) }, id)).state
@@ -379,4 +383,89 @@ test('a first-prototype state that breaks the four levels is neither converted n
   assert.deepEqual(findHierarchyViolations(loaded.state), [])
   assert.deepEqual(findOrphans(loaded.state), [])
   assert.equal(loaded.state.nodes.f, undefined)
+})
+
+test('an Exemplar can be in a room, in the model without a room, or not assigned yet; none invents an IfcSpace', () => {
+  let { s, pump } = demo()
+  const made = ok(applyInstancePlan(s, pump, { add: [UG, null, 'pending'] }, id))
+  s = made.state
+  assert.deepEqual(instancesOfNode(s, pump).map(i => [i.placement, i.roomId, i.roomLabel]), [['room', 'r1', 'UG / Technik'], ['model', null, null], ['pending', null, null]])
+  assert.deepEqual(countsOf(s, pump), { total: 3, withRoom: 1, withoutRoom: 2, pending: 1 })
+  // moving between the three keeps the identity
+  const [a, b, c] = made.value.added
+  s = ok(assignRoom(s, c, EG)).state
+  s = ok(assignRoom(s, a, 'pending')).state
+  s = ok(assignRoom(s, b, 'pending')).state
+  assert.deepEqual(instancesOfNode(s, pump).map(i => i.id), [a, b, c])
+  assert.deepEqual(instancesOfNode(s, pump).map(i => i.placement), ['pending', 'pending', 'room'])
+  assert.deepEqual(findOrphans(s), [])
+  // "Anzahl" going up leaves the new Exemplare not assigned yet
+  s = ok(setInstanceCount(s, pump, 4, {}, id)).state
+  assert.equal(instancesOfNode(s, pump)[3].placement, 'pending')
+  // a placement that disagrees with its room is a broken state
+  const bad = { ...s, instances: { ...s.instances, [a]: { ...s.instances[a], placement: 'room' as const } } }
+  assert.ok(findOrphans(bad).length > 0)
+})
+
+test('duplicate copies the node and everything below it with new ids, without Exemplare', () => {
+  let { s, pump } = demo()
+  s = ok(applyInstancePlan(s, pump, { add: [UG, null] }, id)).state
+  const before = Object.keys(s.nodes).length
+  // a Objekt: an independent definition, no Exemplare, same IFC class, beside the original
+  const copy = ok(duplicateNode(s, pump, ' (Kopie)', id))
+  s = copy.state
+  assert.equal(s.nodes[copy.value].parentId, s.nodes[pump].parentId)
+  assert.equal(s.nodes[copy.value].name, 'Wilo Stratos MAXO (Kopie)')
+  assert.notEqual(s.nodes[copy.value].familyId, s.nodes[pump].familyId)
+  assert.equal(s.families[s.nodes[copy.value].familyId!].ifcClass, 'IfcPump')
+  assert.equal(s.families[s.nodes[copy.value].familyId!].name, 'Wilo Stratos MAXO (Kopie)')
+  assert.equal(placedCount(s, copy.value), 0)
+  assert.equal(placedCount(s, pump), 2)
+  // a Anlage: its subtree is copied, ids are all new, the original is untouched
+  const sys = find(s, 'Trinkwasseranlage 01')
+  const sysCopy = ok(duplicateNode(s, sys.id, ' (Kopie)', id))
+  const after = sysCopy.state
+  const copiedIds = Object.keys(after.nodes).filter(key => !(key in s.nodes))
+  assert.equal(copiedIds.length, 5) // Anlage, 2 Untergruppen, 2 Objekte (the pump and its copy)
+  assert.equal(after.nodes[sysCopy.value].name, 'Trinkwasseranlage 01 (Kopie)')
+  assert.equal(after.nodes[sysCopy.value].parentId, sys.parentId)
+  assert.equal(Object.keys(after.instances).length, 2)
+  assert.deepEqual(findOrphans(after), [])
+  assert.deepEqual(findHierarchyViolations(after), [])
+  assert.ok(Object.keys(after.nodes).length > before)
+  // a Kategorie: a colour of its own, and the copy deletes without touching the original
+  const catCopy = ok(duplicateNode(after, find(after, 'Wasseranlagen').id, ' (Kopie)', id))
+  const cats = Object.values(catCopy.state.nodes).filter(x => x.kind === 'category')
+  assert.equal(cats.length, 2)
+  assert.notEqual(cats[0].color, cats[1].color)
+  const removed = ok(deleteCascade(catCopy.state, catCopy.value)).state
+  assert.equal(Object.keys(removed.instances).length, 2)
+  assert.deepEqual(findOrphans(removed), [])
+  assert.equal(duplicateNode(s, 'nope').ok, false)
+})
+
+test('hierarchical numbers: automatic by position, typed segments are inherited by what is below', () => {
+  let { s, pump } = demo()
+  const code = (name: string) => fullCode(s, find(s, name).id)
+  assert.equal(code('Wasseranlagen'), '1')
+  assert.equal(code('Trinkwasseranlage 01'), '1.1')
+  assert.equal(code('Zentraltechnik'), '1.1.1')
+  assert.equal(code('Verteilnetz'), '1.1.2')
+  assert.equal(fullCode(s, pump), '1.1.2.1')
+  s = ok(setNodeCode(s, find(s, 'Wasseranlagen').id, ' 410 ')).state
+  assert.equal(segmentOf(s, find(s, 'Wasseranlagen').id), '410')
+  assert.equal(fullCode(s, pump), '410.1.2.1')
+  s = ok(setNodeCode(s, find(s, 'Trinkwasseranlage 01').id, 'TW')).state
+  assert.equal(fullCode(s, pump), '410.TW.2.1')
+  // moving a Objekt makes it take the numbers of its new place; an empty text gives the automatic one back
+  s = ok(moveNode(s, pump, find(s, 'Zentraltechnik').id)).state
+  assert.equal(fullCode(s, pump), '410.TW.1.1')
+  s = ok(setNodeCode(s, find(s, 'Wasseranlagen').id, '')).state
+  assert.equal(fullCode(s, pump), '1.TW.1.1')
+  assert.equal(find(s, 'Wasseranlagen').code, undefined)
+  assert.equal(setNodeCode(s, 'nope', 'x').ok, false)
+  // the typed text is not copied by a duplicate
+  s = ok(setNodeCode(s, pump, 'P1')).state
+  const copy = ok(duplicateNode(s, pump, ' (Kopie)', id))
+  assert.equal(copy.state.nodes[copy.value].code, undefined)
 })

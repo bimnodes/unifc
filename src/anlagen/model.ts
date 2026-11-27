@@ -21,12 +21,24 @@ export interface AnlNode {
   familyId?: string
   // Categories only: the colour it keeps for good (chosen when it is created, never recomputed on rename / move)
   color?: string
+  // The part of the hierarchical number this node writes itself (a number or any text); empty: the automatic one (its position among its siblings)
+  code?: string
 }
 
 export interface FamilyDef {
   id: string
   name: string
   ifcClass: IfcClass
+}
+
+export type Placement = 'room' | 'model' | 'pending'
+// Where an Exemplar goes: a room, null (in the model, no room) or 'pending' (not assigned yet)
+export type Place = RoomRef | null | 'pending'
+
+export function placeFields(place: Place): Pick<Instance, 'placement' | 'roomId' | 'roomLabel'> {
+  if (place === 'pending') return { placement: 'pending', roomId: null, roomLabel: null }
+  if (place === null) return { placement: 'model', roomId: null, roomLabel: null }
+  return { placement: 'room', roomId: place.id, roomLabel: place.label }
 }
 
 export interface RoomRef {
@@ -42,6 +54,8 @@ export interface Instance {
   // Stable number among the instances of that node (shown as 001, 002 ...); a new one takes the highest present + 1
   serial: number
   // null: the Exemplar exists in the logical model but has no IfcSpace yet (no fake space is invented for it)
+  // 'room': in a room · 'model': in the model without a room · 'pending': not assigned yet. Only 'room' has a roomId; no IfcSpace is invented for the other two.
+  placement: Placement
   roomId: string | null
   // What the room was called when it was placed: shown if the room is not in the file any more (null together with roomId)
   roomLabel: string | null
@@ -199,12 +213,14 @@ export interface InstanceCounts {
   total: number
   withRoom: number
   withoutRoom: number
+  // Of those without a room: not assigned yet
+  pending: number
 }
 
 export function countsOf(state: AnlState, nodeId: string): InstanceCounts {
   const list = instancesOfNode(state, nodeId)
   const withRoom = list.filter(instance => instance.roomId !== null).length
-  return { total: list.length, withRoom, withoutRoom: list.length - withRoom }
+  return { total: list.length, withRoom, withoutRoom: list.length - withRoom, pending: list.filter(instance => instance.placement === 'pending').length }
 }
 
 export function formatSerial(serial: number): string {
@@ -219,11 +235,11 @@ export function instanceLabel(state: AnlState, instance: Instance): string {
 // One change to the Exemplare of a Objekt placement, applied all together or not at all
 export interface InstancePlan {
   // Room (or null: no room) for existing Exemplare; their identity stays
-  assign?: Record<string, RoomRef | null>
+  assign?: Record<string, Place>
   // Existing Exemplare to delete: always named by the caller, never picked here
   removeIds?: string[]
   // New Exemplare, one per entry, each with its own room or null
-  add?: (RoomRef | null)[]
+  add?: Place[]
 }
 
 export function applyInstancePlan(state: AnlState, nodeId: string, plan: InstancePlan, newId: IdMaker = makeId): Result<{ added: string[]; removed: string[] }> {
@@ -234,38 +250,38 @@ export function applyInstancePlan(state: AnlState, nodeId: string, plan: Instanc
   const removeIds = [...new Set(plan.removeIds ?? [])]
   if (![...removeIds, ...Object.keys(plan.assign ?? {})].every(own)) return { ok: false, reason: 'instance-missing' }
   const instances = { ...state.instances }
-  for (const [key, room] of Object.entries(plan.assign ?? {})) instances[key] = { ...instances[key], roomId: room ? room.id : null, roomLabel: room ? room.label : null }
+  for (const [key, room] of Object.entries(plan.assign ?? {})) instances[key] = { ...instances[key], ...placeFields(room) }
   for (const key of removeIds) delete instances[key]
   let serial = Math.max(0, ...Object.values(instances).filter(instance => instance.nodeId === nodeId).map(instance => instance.serial))
   const added: string[] = []
   for (const room of plan.add ?? []) {
     const id = newId()
     added.push(id)
-    instances[id] = { id, familyId: node.familyId, nodeId, serial: ++serial, roomId: room ? room.id : null, roomLabel: room ? room.label : null }
+    instances[id] = { id, familyId: node.familyId, nodeId, serial: ++serial, ...placeFields(room) }
   }
   return { ok: true, value: { added, removed: removeIds }, state: { ...state, instances } }
 }
 
 // One new Exemplar (room or null)
-export function addInstance(state: AnlState, nodeId: string, room: RoomRef | null, newId: IdMaker = makeId): Result<string> {
+export function addInstance(state: AnlState, nodeId: string, room: Place, newId: IdMaker = makeId): Result<string> {
   const result = applyInstancePlan(state, nodeId, { add: [room] }, newId)
   return result.ok ? { ok: true, state: result.state, value: result.value.added[0] } : result
 }
 
 // The Raum of an Exemplar changes (or goes to null); the Exemplar is the same one afterwards
-export function assignRoom(state: AnlState, instanceId: string, room: RoomRef | null): Result<null> {
+export function assignRoom(state: AnlState, instanceId: string, room: Place): Result<null> {
   const instance = state.instances[instanceId]
   if (!instance) return { ok: false, reason: 'missing' }
   const result = applyInstancePlan(state, instance.nodeId, { assign: { [instanceId]: room } })
   return result.ok ? { ok: true, state: result.state, value: null } : result
 }
 
-// "Anzahl Exemplare": brings a placement to `target`. More: new Exemplare without a room. Fewer: the caller must name exactly which existing ones go
+// "Anzahl Exemplare": brings a placement to `target`. More: new Exemplare, not assigned yet. Fewer: the caller must name exactly which existing ones go
 // (`removeIds`); with another number of ids nothing changes and the reason says so — no Exemplar is ever chosen for deletion here.
 export function setInstanceCount(state: AnlState, nodeId: string, target: number, options: { removeIds?: string[] } = {}, newId: IdMaker = makeId): Result<{ added: string[]; removed: string[] }> {
   if (!Number.isInteger(target) || target < 0) return { ok: false, reason: 'count-invalid' }
   const current = instancesOfNode(state, nodeId).length
-  if (target >= current) return applyInstancePlan(state, nodeId, { add: Array.from({ length: target - current }, () => null) }, newId)
+  if (target >= current) return applyInstancePlan(state, nodeId, { add: Array.from({ length: target - current }, () => 'pending' as const) }, newId)
   const removeIds = [...new Set(options.removeIds ?? [])]
   if (removeIds.length !== current - target) return { ok: false, reason: 'removal-choice-required' }
   return applyInstancePlan(state, nodeId, { removeIds }, newId)
@@ -330,7 +346,7 @@ export function findOrphans(state: AnlState): string[] {
     if (!node) problems.push(`instance ${instance.id}: node ${instance.nodeId} missing`)
     else if (node.familyId !== instance.familyId) problems.push(`instance ${instance.id}: family differs from its node`)
     if (!state.families[instance.familyId]) problems.push(`instance ${instance.id}: family ${instance.familyId} missing`)
-    if ((instance.roomId === null) !== (instance.roomLabel === null)) problems.push(`instance ${instance.id}: room id and label disagree`)
+    if ((instance.roomId === null) !== (instance.roomLabel === null) || (instance.placement === 'room') !== (instance.roomId !== null)) problems.push(`instance ${instance.id}: placement, room id and label disagree`)
     const key = `${instance.nodeId}#${instance.serial}`
     if (serials.has(key)) problems.push(`instance ${instance.id}: serial ${instance.serial} repeated`)
     serials.add(key)
@@ -386,4 +402,74 @@ export function applyVorlage(vorlage: Vorlage, newId: IdMaker = makeId): AnlStat
   }
   walk(vorlage.nodes, null)
   return state
+}
+
+// ── Hierarchical numbers: each node shows its own segment after those of its ancestors (1 > 1.1 > 1.1.1 ...) ──
+
+// The segment a node writes: its own text, or its position among its siblings
+export function segmentOf(state: AnlState, id: string): string {
+  const node = state.nodes[id]
+  if (!node) return ''
+  if (node.code) return node.code
+  return String(childrenOf(state, node.parentId).findIndex(other => other.id === id) + 1)
+}
+
+// The segments of the ancestors, joined by dots ('' for a top-level node)
+export function codePrefix(state: AnlState, id: string): string {
+  const segments: string[] = []
+  for (let node = state.nodes[id]?.parentId ? state.nodes[state.nodes[id].parentId as string] : undefined; node; node = node.parentId ? state.nodes[node.parentId] : undefined) segments.unshift(segmentOf(state, node.id))
+  return segments.join('.')
+}
+
+export function fullCode(state: AnlState, id: string): string {
+  const prefix = codePrefix(state, id)
+  return prefix === '' ? segmentOf(state, id) : `${prefix}.${segmentOf(state, id)}`
+}
+
+// An empty text gives the automatic segment back
+export function setNodeCode(state: AnlState, id: string, code: string): Result<null> {
+  const node = state.nodes[id]
+  if (!node) return { ok: false, reason: 'missing' }
+  const next = code.trim()
+  if (next === (node.code ?? '')) return { ok: true, value: null, state }
+  const { code: _old, ...rest } = node
+  void _old
+  return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: next === '' ? rest : { ...rest, code: next } } } }
+}
+
+// ── Duplicate: a copy of the node and everything below it, beside the original ──
+// New ids everywhere; the copy of a Objekt is an independent definition (a definition shared inside the copied part stays shared among the copies); the Exemplare are
+// physical elements and are NOT copied; written numbers are not copied (they would repeat); a copied category gets a colour of its own.
+export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', newId: IdMaker = makeId): Result<string> {
+  const root = state.nodes[id]
+  if (!root) return { ok: false, reason: 'missing' }
+  const ids = subtreeIds(state, id)
+  const nodeMap = new Map(ids.map(old => [old, newId()] as const))
+  const familyMap = new Map<string, string>()
+  const nodes = { ...state.nodes }
+  const families = { ...state.families }
+  const order = [...state.order]
+  let working = state
+  for (const old of ids) {
+    const node = state.nodes[old]
+    const isRoot = old === id
+    const name = isRoot ? `${node.name}${suffix}` : node.name
+    const copy: AnlNode = { id: nodeMap.get(old) as string, kind: node.kind, name, parentId: isRoot ? node.parentId : (nodeMap.get(node.parentId as string) ?? null) }
+    if (node.kind === 'family' && node.familyId) {
+      let familyId = familyMap.get(node.familyId)
+      if (!familyId) {
+        familyId = newId()
+        familyMap.set(node.familyId, familyId)
+        families[familyId] = { ...state.families[node.familyId], id: familyId, name }
+      }
+      copy.familyId = familyId
+    }
+    if (node.kind === 'category') {
+      copy.color = pickCategoryColor(working, name)
+    }
+    nodes[copy.id] = copy
+    order.push(copy.id)
+    working = { ...working, nodes: { ...working.nodes, [copy.id]: copy } }
+  }
+  return { ok: true, value: nodeMap.get(id) as string, state: { ...state, nodes, families, order } }
 }

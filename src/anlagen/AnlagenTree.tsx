@@ -1,6 +1,6 @@
 // P2.0 prototype: the Anlagenstruktur tree (replaces the Kostengruppen tab / wizard step when the prototype flag is on).
 // Kategorie > Anlage > Untergruppe > Objekt; each Objekt owns its Exemplare (managed in a panel, each with its own Raum or "Im Modell").
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
 import {
@@ -9,8 +9,10 @@ import {
   canContain,
   categoryColorOf,
   childrenOf,
+  codePrefix,
   countsOf,
   deleteCascade,
+  duplicateNode,
   formatSerial,
   IFC_CLASSES,
   instanceLabel,
@@ -19,12 +21,15 @@ import {
   previewDelete,
   removeInstance,
   renameNode,
+  segmentOf,
+  setNodeCode,
   subtreeIds,
   type AnlNode,
   type AnlState,
   type IfcClass,
   type InstancePlan,
   type NodeKind,
+  type Place,
   type RoomRef,
 } from './model.ts'
 import { getLegacy, setState, useAnlagen } from './store.ts'
@@ -48,7 +53,6 @@ interface Props {
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
-const LETTER: Record<NodeKind, string> = { category: 'K', system: 'A', group: 'U', family: 'O' }
 
 export function AnlagenTree({ rooms, testId }: Props) {
   const { language } = useLanguage()
@@ -175,60 +179,37 @@ export function AnlagenTree({ rooms, testId }: Props) {
           ) : (
             <span className="anl-fold" aria-hidden="true" />
           )}
-          {isFamily ? (
-            <span className={`anl-dot ${count > 0 ? 'is-placed' : 'is-empty'}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={count > 0 ? 'placed' : 'empty'} title={count > 0 ? `${count} ${tx.placedN}` : tx.placedZero} />
-          ) : (
-            <span className={`anl-kind anl-kind-${node.kind}`} style={node.kind === 'category' ? { background: color } : undefined} title={tx.kind[node.kind]} data-testid={node.kind === 'category' ? `${testId}-category-badge-${node.name}` : undefined}>
-              {LETTER[node.kind]}
-            </span>
-          )}
+          <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={node.kind === 'category' ? color : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} onCommit={text => apply(setNodeCode(state, node.id, text))} />
+          {isFamily && <span className={`anl-dot ${count > 0 ? 'is-placed' : 'is-empty'}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={count > 0 ? 'placed' : 'empty'} title={count > 0 ? `${count} ${tx.placedN}` : tx.placedZero} />}
           <span className="anl-name">{node.name}</span>
           {isFamily && (
-            <>
-              <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
-                {counts.total}
-              </span>
-              {counts.total > 0 && (
-                <span className="anl-split" data-testid={`${testId}-split-${node.name}`}>
-                  {counts.withRoom} {tx.withRoom} · {counts.withoutRoom} {tx.withoutRoom}
-                </span>
-              )}
-            </>
+            <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
+              {counts.total}
+            </span>
           )}
-          <span className="anl-tools">
-            {isFamily ? (
-              <button type="button" className="anl-plus" data-testid={`${testId}-plus-${node.name}`} title={tx.placeIn} aria-label={`${tx.placeIn}: ${node.name}`} onClick={() => setUi({ kind: 'place', id: node.id })}>
-                +
-              </button>
-            ) : (
-              addKinds(node.kind).length === 1 ? (
-                <button type="button" className="anl-plus" data-testid={`${testId}-plus-${node.name}`} title={`${tx.add}: ${tx.kind[addKinds(node.kind)[0]]}`} aria-label={`${tx.add} ${tx.kind[addKinds(node.kind)[0]]}: ${node.name}`} onClick={() => setUi({ kind: 'add', parentId: node.id, nodeKind: addKinds(node.kind)[0] })}>
-                  +
-                </button>
-              ) : (
-                addKinds(node.kind).length > 1 && <AddMenu label={node.name} kinds={addKinds(node.kind)} tx={tx} testId={`${testId}-plus-${node.name}`} onPick={kind => setUi({ kind: 'add', parentId: node.id, nodeKind: kind })} />
-              )
-            )}
-            <button type="button" className="anl-icon" title={tx.rename} aria-label={`${tx.rename}: ${node.name}`} data-testid={`${testId}-rename-${node.name}`} onClick={() => setUi({ kind: 'rename', id: node.id })}>
-              ✎
-            </button>
-            <button type="button" className="anl-icon" title={tx.move} aria-label={`${tx.move}: ${node.name}`} data-testid={`${testId}-move-${node.name}`} onClick={() => setUi({ kind: 'move', id: node.id })}>
-              ⇄
-            </button>
-            <button type="button" className="anl-icon" title={tx.remove} aria-label={`${tx.remove}: ${node.name}`} data-testid={`${testId}-delete-${node.name}`} onClick={() => setUi({ kind: 'delete', id: node.id })}>
-              🗑
-            </button>
-          </span>
+          <RowMenu
+            label={node.name}
+            tx={tx}
+            testId={`${testId}-menu-${node.name}`}
+            items={[
+              ...addKinds(node.kind).map(kind => ({ key: `add-${kind}`, text: `${tx.add}: ${tx.kind[kind]}`, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
+              ...(isFamily ? [{ key: 'exemplare', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
+              { key: 'rename', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) },
+              { key: 'move', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
+              { key: 'duplicate', text: tx.duplicate, run: () => apply(duplicateNode(state, node.id, tx.copySuffix)) },
+              { key: 'delete', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
+            ]}
+          />
         </div>
         {panel(node, depth)}
         {open && (
           <ul className="anl-list">
             {isFamily &&
               instancesOfNode(state, node.id).map(instance => (
-                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ?? 'transparent' } as CSSProperties}>
+                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} data-placement={instance.placement} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ?? 'transparent' } as CSSProperties}>
                   <span className="anl-dot is-placed" />
                   <span className="anl-name">{instanceLabel(state, instance)}</span>
-                  <span className={`anl-room-label${instance.roomId === null ? ' is-none' : ''}`}>{instance.roomId === null ? tx.noRoom : instance.roomLabel}</span>
+                  <span className={`anl-room-label${instance.roomId === null ? ' is-none' : ''}`}>{placeText(instance, tx)}</span>
                   <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instanceLabel(state, instance)}`} onClick={() => apply(removeInstance(state, instance.id))}>
                     ✕
                   </button>
@@ -273,6 +254,102 @@ export function AnlagenTree({ rooms, testId }: Props) {
   )
 }
 
+const PENDING = '@pending'
+
+// The select value of where an Exemplar (or a chosen place) is: PENDING, '' (in the model, no room) or the room id
+function valueOf(place: Place | { placement: string; roomId: string | null }): string {
+  if (place === 'pending') return PENDING
+  if (place === null) return ''
+  if ('placement' in place) return place.placement === 'pending' ? PENDING : (place.roomId ?? '')
+  return place.id
+}
+
+function placeText(instance: { placement: string; roomLabel: string | null }, tx: Tx): string {
+  return instance.placement === 'pending' ? tx.pending : instance.placement === 'model' ? tx.noRoom : (instance.roomLabel ?? '')
+}
+
+// The number rectangle of a node: the numbers of its ancestors in front (read only), then its own segment, which can be typed over (a number or any text).
+// An empty text gives the automatic number back.
+function CodeBox({ prefix, value, custom, color, label, testId, onCommit }: { prefix: string; value: string; custom: boolean; color?: string; label: string; testId: string; onCommit: (text: string) => void }) {
+  const [text, setText] = useState(value)
+  const commit = () => {
+    if (text.trim() !== value || (text.trim() === '' && custom)) onCommit(text)
+    if (text.trim() === '') setText(value)
+  }
+  return (
+    <span className={`anl-code${color ? ' is-category' : ''}`} style={color ? { background: color, borderColor: color } : undefined}>
+      {prefix !== '' && <span className="anl-code-prefix">{prefix}.</span>}
+      <input
+        aria-label={label}
+        data-testid={testId}
+        value={text}
+        style={{ width: `${Math.max(2, text.length + 1)}ch` }}
+        onChange={event => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={event => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Escape') {
+            setText(value)
+            event.currentTarget.blur()
+          }
+        }}
+      />
+    </span>
+  )
+}
+
+interface MenuItem {
+  key: string
+  text: string
+  danger?: boolean
+  run: () => void
+}
+
+// One dropdown with every action of a node (replaces the separate add / rename / move / delete buttons)
+function RowMenu({ label, items, tx, testId }: { label: string; items: MenuItem[]; tx: Tx; testId: string }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (event: Event) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return (
+    <span className="anl-menu" ref={box}>
+      <button type="button" className="anl-icon anl-menu-btn" data-testid={testId} title={tx.actions} aria-label={`${tx.actions}: ${label}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        ⋯
+      </button>
+      {open && (
+        <span className="anl-menu-list" role="menu">
+          {items.map(item => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              className={item.danger ? 'is-danger' : undefined}
+              data-testid={`${testId}-${item.key}`}
+              onClick={() => {
+                setOpen(false)
+                item.run()
+              }}
+            >
+              {item.text}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function downloadJson(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const link = document.createElement('a')
@@ -294,7 +371,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
   const [countText, setCountText] = useState(String(existing.length))
   // Room choice per existing Exemplar ('' = Im Modell) and per new row (by position); only what the user changed is in `picked`
   const [picked, setPicked] = useState<Record<string, string>>({})
-  const [newRooms, setNewRooms] = useState<string[]>([])
+  const [newRooms, setNewRooms] = useState<string[]>([])  // values as in the selects: PENDING, '' (in the model) or a room id
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set())
   const [confirming, setConfirming] = useState(false)
 
@@ -303,9 +380,10 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
   const target = valid ? parsed : existing.length
   const need = Math.max(0, existing.length - target)
   const markedIds = need > 0 ? existing.filter(instance => marked.has(instance.id)).map(instance => instance.id) : []
-  const roomRef = (id: string): RoomRef | null => {
-    const room = rooms.find(candidate => candidate.id === id)
-    return room ? { id: room.id, label: room.label } : null
+  const placeOf = (value: string): Place => {
+    if (value === PENDING) return 'pending'
+    const room = rooms.find(candidate => candidate.id === value)
+    return room ? ({ id: room.id, label: room.label } satisfies RoomRef) : null
   }
   const byStorey = new Map<string, Room[]>()
   for (const room of rooms) byStorey.set(room.storey, [...(byStorey.get(room.storey) ?? []), room])
@@ -316,7 +394,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
     const n = Number(text)
     if (text.trim() === '' || !Number.isInteger(n) || n < 0 || n > 500) return
     const fresh = Math.max(0, n - existing.length)
-    setNewRooms(current => Array.from({ length: fresh }, (_, index) => current[index] ?? ''))
+    setNewRooms(current => Array.from({ length: fresh }, (_, index) => current[index] ?? PENDING))
     // Marked deletions only survive while they are exactly what the new count asks for: no Exemplar is chosen for the user
     setMarked(current => (existing.length - n > 0 && current.size <= existing.length - n ? current : new Set()))
   }
@@ -335,17 +413,19 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
       setConfirming(true)
       return
     }
-    const assign: Record<string, RoomRef | null> = {}
+    const assign: Record<string, Place> = {}
     for (const instance of existing) {
       if (markedIds.includes(instance.id) || picked[instance.id] === undefined) continue
-      const next = picked[instance.id] === '' ? null : roomRef(picked[instance.id])
-      if ((next?.id ?? null) !== instance.roomId) assign[instance.id] = next
+      const next = placeOf(picked[instance.id])
+      if (valueOf(next) !== valueOf(instance)) assign[instance.id] = next
     }
-    onApply({ assign, removeIds: markedIds, add: newRooms.map(id => (id === '' ? null : roomRef(id))) })
+    onApply({ assign, removeIds: markedIds, add: newRooms.map(placeOf) })
   }
 
+  // The first option is "not assigned yet", then "in the model", then the rooms by level
   const select = (value: string, onChange: (value: string) => void, index: number, disabled: boolean, orphan: { id: string; label: string } | null) => (
     <select aria-label={`${tx.roomOf} ${index + 1}`} data-testid={`${testId}-ex-room-${index}`} value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
+      <option value={PENDING}>{tx.pending}</option>
       <option value="">{tx.noRoom}</option>
       {orphan && <option value={orphan.id}>{orphan.label}</option>}
       {[...byStorey].map(([storey, list]) => (
@@ -360,19 +440,21 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
     </select>
   )
 
-  const counts = countsOf(state, node.id)
   return (
     <div className="anl-panel anl-exemplare" role="dialog" aria-label={tx.panelTitle.replace('{name}', node.name)} data-testid={`${testId}-ex-panel`}>
-      <strong>{tx.panelTitle.replace('{name}', node.name)}</strong>
-      {rooms.some(room => room.demo) && <p className="anl-note">{tx.demoRooms}</p>}
+      <div className="anl-ex-head">
+        <strong>{tx.panelTitle.replace('{name}', node.name)}</strong>
+        <span className="anl-stepper" role="group" aria-label={tx.count}>
+          <button type="button" className="anl-step" aria-label={tx.fewer} title={tx.fewer} data-testid={`${testId}-ex-minus`} disabled={target <= 0} onClick={() => setCount(String(target - 1))}>
+            −
+          </button>
+          <input type="number" min={0} max={500} step={1} aria-label={tx.count} data-testid={`${testId}-ex-count`} value={countText} onChange={event => setCount(event.target.value)} />
+          <button type="button" className="anl-step" aria-label={tx.more} title={tx.more} data-testid={`${testId}-ex-plus`} disabled={target >= 500} onClick={() => setCount(String(target + 1))}>
+            +
+          </button>
+        </span>
+      </div>
       {rooms.length === 0 && <p className="anl-note">{tx.noRooms}</p>}
-      <p className="anl-note" data-testid={`${testId}-ex-counts`}>
-        {counts.total} {tx.total} · {counts.withRoom} {tx.withRoom} · {counts.withoutRoom} {tx.withoutRoom}
-      </p>
-      <label>
-        {tx.count}
-        <input type="number" min={0} max={500} step={1} data-testid={`${testId}-ex-count`} value={countText} onChange={event => setCount(event.target.value)} />
-      </label>
       {need > 0 && !confirming && (
         <p className="anl-warn" role="alert" data-testid={`${testId}-ex-pick`}>
           {tx.pickRemoval.replace('{n}', String(need))} ({markedIds.length}/{need})
@@ -381,7 +463,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
       <ol className="anl-ex-rows">
         {existing.map((instance, index) => {
           const isMarked = markedIds.includes(instance.id)
-          const value = picked[instance.id] ?? instance.roomId ?? ''
+          const value = picked[instance.id] ?? valueOf(instance)
           const orphan = instance.roomId !== null && !rooms.some(room => room.id === instance.roomId) ? { id: instance.roomId, label: instance.roomLabel ?? instance.roomId } : null
           return (
             <li key={instance.id} className={`anl-ex-row${isMarked ? ' is-marked' : ''}`} data-testid={`${testId}-ex-row-${instance.id}`}>
@@ -415,7 +497,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
               .filter(instance => markedIds.includes(instance.id))
               .map(instance => (
                 <li key={instance.id}>
-                  {instanceLabel(state, instance)} — {instance.roomId === null ? tx.noRoom : instance.roomLabel}
+                  {instanceLabel(state, instance)} — {placeText(instance, tx)}
                 </li>
               ))}
           </ul>
@@ -430,35 +512,6 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
         </button>
       </div>
     </div>
-  )
-}
-
-function AddMenu({ label, kinds, tx, testId, onPick }: { label: string; kinds: NodeKind[]; tx: Tx; testId: string; onPick: (kind: NodeKind) => void }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <span className="anl-menu">
-      <button type="button" className="anl-plus" data-testid={testId} aria-label={`${tx.add}: ${label}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        +
-      </button>
-      {open && (
-        <span className="anl-menu-list" role="menu">
-          {kinds.map(kind => (
-            <button
-              key={kind}
-              type="button"
-              role="menuitem"
-              data-testid={`${testId}-${kind}`}
-              onClick={() => {
-                setOpen(false)
-                onPick(kind)
-              }}
-            >
-              {tx.kind[kind]}
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
   )
 }
 
