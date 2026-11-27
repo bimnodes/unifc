@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: work/2026-11-27
+status: done
+merged: 2026-11-28
+pr: #137
+---
+
 # Vorlage de la Anlagenstruktur (DIN 276 HLS) y tarjetas divididas
 
 **Status:** ✅ Shipped (prototipo; solo con `npm run dev:p2`)
@@ -33,4 +41,4 @@ Poder crear, abrir y guardar una **Vorlage**: una plantilla de Anlagenstruktur c
 - ¿Quitar el contador «0» de Exemplare en cada Objekt de la Vorlage?
 
 ## Próximo paso
-- Decidir qué hacer con Safari y probar la sobrescritura en Chrome/Edge reales.
+Fusionado en main el 2026-11-28 (ccb39d4).
