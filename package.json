@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:p2": "node scripts/dev-p2.mjs",
     "build": "tsc -b && vite build && npm run check:dist",
     "build:experimental": "tsc -b && node scripts/build-experimental.mjs",
     "lint": "oxlint",

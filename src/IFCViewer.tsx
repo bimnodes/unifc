@@ -37,7 +37,7 @@ import { PropertiesDock } from './projectSetup/PropertiesDock'
 import type { VersionSource } from './projectSetup/versionSource'
 import { levelsOf, type PlanView } from './projectSetup/planSets'
 import { readStructure, type StructureNode } from './projectSetup/ifcStructure'
-import { addStorey, removeStorey } from './projectSetup/ifcStructureWrite'
+import { addStorey, removeStorey, renameSpatial } from './projectSetup/ifcStructureWrite'
 import { lengthUnitToMetre } from './newProject/linkedLevels'
 import { DEFAULT_VIEW_SETTINGS, configKey, defaultsFor, effectiveSettings, sameDefaults, sameSettings, settingsFromDefaults, viewRange, type ViewConfig } from './projectSetup/viewSettings'
 import { ViewSettingsDialog } from './projectSetup/ViewSettingsDialog'
@@ -682,6 +682,12 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
   function addLevel(name: string, elevation: number) {
     const unit = lengthUnitToMetre(decodeForReading(ifcBytes))
     const next = addStorey(ifcBytes, name, elevation / unit)
+    if (next === ifcBytes) return
+    setSrc(current => ({ ...current, bytes: next }))
+  }
+
+  function renameNode(node: StructureNode, name: string) {
+    const next = renameSpatial(ifcBytes, node.id, name)
     if (next === ifcBytes) return
     setSrc(current => ({ ...current, bytes: next }))
   }
@@ -1956,6 +1962,7 @@ export function IFCViewer({ fileName, fileHandle, ifcBytes: sourceBytes, hugeFil
           }}
           onAddLevel={hugeFile || structureFromLinked ? undefined : addLevel}
           onRemoveLevel={hugeFile || structureFromLinked ? undefined : removeLevel}
+          onRenameNode={hugeFile || structureFromLinked ? undefined : renameNode}
           lockedViews={lockedViews}
           units={units}
           onUnitChange={hugeFile ? undefined : (kind, id) => setUnits(current => ({ ...current, [kind]: id }))}

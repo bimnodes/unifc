@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readStructureFromText } from './ifcStructure.ts'
-import { addStoreyText, removeStoreyText } from './ifcStructureWrite.ts'
+import { addStoreyText, removeStoreyText, renameSpatialText } from './ifcStructureWrite.ts'
 
 const ifc = (body: string) => `ISO-10303-21;
 HEADER;
@@ -78,4 +78,21 @@ test('adding a level to a very large file does not overflow (the highest id is f
   const out = addStoreyText(ifc(`#1=IFCPROJECT('p',$,'D',$,$,$,$,$,$);\n#3=IFCBUILDING('b',$,'Haus',$,$,$,$,$,.ELEMENT.,$,$,$);\n#8=IFCRELAGGREGATES('r2',$,$,$,#1,(#3));\n${filler}`), 'EG', 0, () => 'G')!
   assert.ok(out.includes('#300100=IFCCARTESIANPOINT((0.,0.,0.))'))
   assert.deepEqual(readStructureFromText(out)[0].children[0].children.map(c => c.name), ['EG'])
+})
+
+test('renameSpatialText: a level or a room takes another name, nothing else changes', () => {
+  const text = ifc(BASE)
+  const flat = (nodes: ReturnType<typeof readStructureFromText>): string[] => nodes.flatMap(node => [`${node.id}:${node.name}`, ...flat(node.children)])
+  const level = renameSpatialText(text, '5', "Erdgeschoss 'Haupt'")
+  assert.ok(flat(readStructureFromText(level)).includes("5:Erdgeschoss 'Haupt'"))
+  assert.ok(level.includes("#5=IFCBUILDINGSTOREY('o1',$,'Erdgeschoss ''Haupt''',$,$,#51,$,$,.ELEMENT.,0.);"))
+  // everything else is untouched
+  assert.equal(level.replace("'Erdgeschoss ''Haupt'''", "'EG'"), text)
+  const room = renameSpatialText(text, '6', 'Eingang')
+  assert.ok(room.includes("#6=IFCSPACE('sp',$,'Eingang',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);"))
+  // a wall, an unknown id and an empty name change nothing
+  assert.equal(renameSpatialText(text, '20', 'X'), text)
+  assert.equal(renameSpatialText(text, '999', 'X'), text)
+  assert.equal(renameSpatialText(text, '5', '   '), text)
+  assert.equal(renameSpatialText(text, '4', 'Dachgeschoss'), text.replace("'1.OG'", "'Dachgeschoss'"))
 })

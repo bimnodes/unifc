@@ -183,3 +183,27 @@ export function addStorey(bytes: Uint8Array, name: string, elevation: number, gu
   const next = addStoreyText(text, name, elevation, guid)
   return next === null ? bytes : encodeText(next)
 }
+
+// A level or a room under another name. Only the Name changes (the LongName, the ids and everything that refers to it stay). Unknown ids, other types or an empty name leave the text as it is.
+export function renameSpatialText(text: string, id: string, name: string): string {
+  const next = name.trim()
+  if (next === '') return text
+  for (const type of ['IFCBUILDINGSTOREY', 'IFCSPACE']) {
+    const needle = `#${id}=${type}(`
+    const at = text.indexOf(needle)
+    if (at < 0 || (at > 0 && /\d/.test(text[at - 1]))) continue
+    const end = statementEnd(text, at + needle.length - 1)
+    if (end < 0) return text
+    const args = splitArgs(text.slice(at + needle.length - 1, end))
+    if (args.length < 3) return text
+    args[2] = `'${encodeStepString(next)}'`
+    return text.slice(0, at) + `${needle}${args.join(',')});` + text.slice(end)
+  }
+  return text
+}
+
+export function renameSpatial(bytes: Uint8Array, id: string, name: string): Uint8Array {
+  const text = decodeBytes(bytes)
+  const next = renameSpatialText(text, id, name)
+  return next === text ? bytes : encodeText(next)
+}
