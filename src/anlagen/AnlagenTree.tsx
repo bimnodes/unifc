@@ -20,7 +20,6 @@ import {
   removeInstance,
   renameNode,
   subtreeIds,
-  VORLAGEN,
   type AnlNode,
   type AnlState,
   type IfcClass,
@@ -28,7 +27,7 @@ import {
   type NodeKind,
   type RoomRef,
 } from './model.ts'
-import { getLegacy, reset, setState, useAnlagen } from './store.ts'
+import { getLegacy, setState, useAnlagen } from './store.ts'
 import { anlTexts } from './texts.ts'
 import type { Room } from './rooms.ts'
 
@@ -249,11 +248,6 @@ export function AnlagenTree({ rooms, testId }: Props) {
           </button>
         </p>
       )}
-      <div className="anl-bar">
-        <button type="button" className="anl-btn" data-testid={`${testId}-reset`} onClick={() => reset(VORLAGEN[0].id)}>
-          {tx.reset}
-        </button>
-      </div>
       {error && (
         <p className="anl-error" role="alert">
           {error}
