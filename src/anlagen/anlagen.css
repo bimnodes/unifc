@@ -1,5 +1,5 @@
 /* P2.0 prototype: Anlagenstruktur tree */
-.anl { font-size: 14px; color: var(--text-primary, #111827); }
+.anl { display: flex; flex-direction: column; min-height: 100%; font-size: 14px; color: var(--text-primary, #111827); }
 .anl-proto { margin: 0 0 8px; padding: 6px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; }
 .anl-bar { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
 .anl-bar label, .anl-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-secondary, #6b7280); flex: 1; }
@@ -8,6 +8,7 @@
 .anl-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; min-height: 28px; }
 .anl-row:hover { background: rgba(0, 0, 0, 0.04); }
 .anl-fold { flex: none; width: 18px; border: 0; background: transparent; cursor: pointer; color: var(--text-secondary, #6b7280); padding: 0; font: inherit; }
+.anl-name.is-foldable { cursor: pointer; user-select: none; }
 .anl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .anl-kind { flex: none; width: 18px; height: 18px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
 .anl-kind-category { background: #0d9488; }
@@ -16,6 +17,11 @@
 .anl-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin: 0 2px; }
 .anl-dot.is-empty { background: #9ca3af; }
 .anl-dot.is-placed { background: #16a34a; }
+.anl-dot.is-partial { background: #f59e0b; }
+/* Legend of the three circles: one row at the bottom, every item centred vertically */
+.anl-legend { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 14px; list-style: none; margin: 12px 0 0; margin-top: auto; padding: 8px 0 6px; border-top: 1px solid #e5e7eb; font-size: 11px; white-space: nowrap; position: sticky; bottom: 0; z-index: 2; background: var(--ps-card, var(--bg, #fff)); box-shadow: 0 24px 0 0 var(--ps-card, var(--bg, #fff)); }
+.anl-legend li { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.anl-legend .anl-dot { margin: 0; }
 .anl-count { flex: none; min-width: 20px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 10px; padding: 0 6px; background: #e5e7eb; }
 .anl-tools { display: inline-flex; align-items: center; gap: 2px; }
 .anl-plus { width: 24px; height: 24px; border-radius: 6px; border: 1px solid #16a34a; background: #fff; color: #16a34a; font-weight: 700; cursor: pointer; line-height: 1; }
@@ -67,11 +73,18 @@
 .anl-confirm ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* Number rectangle (replaces the K / A / U letters), the actions dropdown and the quantity stepper */
-.anl-code { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border: 1px solid #9ca3af; border-radius: 4px; background: #fff; font-size: 12px; font-variant-numeric: tabular-nums; max-width: 120px; overflow: hidden; }
+.anl-code { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 3px; border: 1px solid transparent; border-radius: 4px; background: #fff; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .anl-code.is-category { color: #fff; }
 .anl-code-prefix { color: var(--text-secondary, #6b7280); white-space: nowrap; }
 .anl-code.is-category .anl-code-prefix { color: rgba(255, 255, 255, 0.8); }
-.anl .anl-code input { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; min-width: 2ch; border-radius: 0; outline-offset: 2px; }
+/* The rectangle is as long as its text: a hidden copy of the text sizes the box and the input fills it */
+.anl-code-fit { display: inline-grid; }
+.anl-code-fit::after { content: attr(data-value); grid-area: 1 / 1; visibility: hidden; white-space: pre; min-width: 1ch; }
+.anl-code-fit > input { grid-area: 1 / 1; width: 0; min-width: 100%; box-sizing: border-box; }
+.anl .anl-code input { border: 0; padding: 0; background: transparent; color: inherit; caret-color: currentColor; font: inherit; border-radius: 0; }
+/* Editing the number: one ring around the whole rectangle instead of the browser outline on the bare text */
+.anl .anl-code input:focus, .anl .anl-code input:focus-visible { outline: none; box-shadow: none; }
+.anl-code:focus-within { border-color: var(--edge, #9ca3af); box-shadow: 0 0 0 2px var(--ring, #2563eb); }
 .anl-menu-btn { opacity: 0.8; font-size: 16px; line-height: 1; }
 .anl-menu-list button.is-danger { color: #b91c1c; }
 .anl-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -80,4 +93,12 @@
 .anl-step { flex: none; width: 24px; height: 26px; padding: 0; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; line-height: 1; }
 .anl-step:disabled { opacity: 0.4; cursor: not-allowed; }
 .anl-stepper { flex: none; }
-.anl .anl-stepper input { width: 44px; padding: 4px 2px; text-align: center; }
+.anl .anl-stepper input { box-sizing: border-box; width: 44px; height: 26px; padding: 0; margin: 0; line-height: 26px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.anl .anl-stepper input::-webkit-outer-spin-button,
+.anl .anl-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.anl > .anl-add-root { align-self: flex-start; margin-bottom: 12px; }
+.anl-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(17, 24, 39, 0.45); }
+.anl-modal { max-width: 420px; width: calc(100% - 32px); padding: 16px 18px; border-radius: 10px; background: #fff; color: var(--text-primary, #111827); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 6px; }
+.anl-modal p { margin: 0 0 6px; }
+.anl-row.is-dragging { opacity: 0.45; }
+.anl-row.is-drop-target { background: rgba(37, 99, 235, 0.12); outline: 2px dashed #2563eb; outline-offset: -2px; border-radius: 4px; }

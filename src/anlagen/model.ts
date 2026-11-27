@@ -86,8 +86,32 @@ export function canContain(parent: NodeKind | null, child: NodeKind): boolean {
   return PARENTS[child].includes(parent)
 }
 
-export function childrenOf(state: AnlState, parentId: string | null): AnlNode[] {
+// Siblings are always listed in the order of their numbers (digits as numbers, letters alphabetically, so 2 < 10 < A < B), whether those are written by hand or automatic.
+// An automatic number follows the alphabetical order of the names (skipping the written ones); so the order is alphabetical first, numerical after.
+const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
+
+function rawChildren(state: AnlState, parentId: string | null): AnlNode[] {
   return state.order.map(id => state.nodes[id]).filter((node): node is AnlNode => node !== undefined && node.parentId === parentId)
+}
+
+// The segment of each of some siblings
+function segmentsOf(siblings: AnlNode[]): Map<string, string> {
+  const written = siblings.filter(node => node.code).map(node => node.code as string)
+  const segments = new Map<string, string>()
+  let n = 0
+  for (const node of [...siblings].filter(other => !other.code).sort((a, b) => collator.compare(a.name, b.name))) {
+    do n++
+    while (written.some(code => sameSegment(code, String(n))))
+    segments.set(node.id, String(n))
+  }
+  for (const node of siblings) if (node.code) segments.set(node.id, node.code)
+  return segments
+}
+
+export function childrenOf(state: AnlState, parentId: string | null): AnlNode[] {
+  const found = rawChildren(state, parentId)
+  const segments = segmentsOf(found)
+  return found.sort((a, b) => collator.compare(segments.get(a.id) ?? '', segments.get(b.id) ?? '') || collator.compare(a.name, b.name))
 }
 
 // The node and everything below it
@@ -131,6 +155,27 @@ export function pickCategoryColor(state: AnlState, name: string): string {
 export function categoryColorOf(state: AnlState, id: string): string | undefined {
   for (let node: AnlNode | undefined = state.nodes[id]; node; node = node.parentId ? state.nodes[node.parentId] : undefined) if (node.kind === 'category') return node.color
   return undefined
+}
+
+// The category colour lightened for each level down the tree (category 0, Anlage 1, Untergruppe / Objekt 2, ..., Exemplar one more): a mix with white that grows
+// with every step and flattens out, so deep levels stay readable. Depth 0 is the colour itself.
+export function shadeAtDepth(color: string, depth: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color)
+  if (!match || depth <= 0) return color
+  const white = Math.min(0.8, 1 - Math.pow(0.7, depth))
+  const channel = (offset: number) => {
+    const value = parseInt(match[1].slice(offset, offset + 2), 16)
+    return Math.round(value + (255 - value) * white).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(2)}${channel(4)}`
+}
+
+// The same colour, darker (for borders and focus rings): a mix with black
+export function darken(color: string, amount = 0.3): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color)
+  if (!match) return color
+  const channel = (offset: number) => Math.round(parseInt(match[1].slice(offset, offset + 2), 16) * (1 - amount)).toString(16).padStart(2, '0')
+  return `#${channel(0)}${channel(2)}${channel(4)}`
 }
 
 export type AddInput = { kind: 'family'; name: string; ifcClass: IfcClass } | { kind: 'family-ref'; familyId: string } | { kind: Exclude<NodeKind, 'family'>; name: string }
@@ -191,7 +236,12 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
   if (node.parentId === newParentId) return { ok: true, value: null, state }
   // A moved node goes last among its new siblings
   const order = [...state.order.filter(other => other !== id), id]
-  return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: { ...node, parentId: newParentId } }, order } }
+  // A number written by hand that is already taken among the new siblings goes back to automatic
+  const taken = node.code !== undefined && childrenOf(state, newParentId).some(other => sameSegment(segmentOf(state, other.id), node.code as string))
+  const { code: _old, ...rest } = node
+  void _old
+  const moved = { ...(taken ? rest : node), parentId: newParentId }
+  return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: moved }, order } }
 }
 
 export function instancesOfNode(state: AnlState, nodeId: string): Instance[] {
@@ -221,6 +271,14 @@ export function countsOf(state: AnlState, nodeId: string): InstanceCounts {
   const list = instancesOfNode(state, nodeId)
   const withRoom = list.filter(instance => instance.roomId !== null).length
   return { total: list.length, withRoom, withoutRoom: list.length - withRoom, pending: list.filter(instance => instance.placement === 'pending').length }
+}
+
+// How far the Exemplare of a Objekt are associated (to a room or to the model): 'placed' all of them, 'partial' some of them, 'empty' none (also when it has no Exemplar)
+export type Association = 'placed' | 'partial' | 'empty'
+export function associationOf(state: AnlState, nodeId: string): Association {
+  const counts = countsOf(state, nodeId)
+  const associated = counts.total - counts.pending
+  return counts.total === 0 || associated === 0 ? 'empty' : counts.pending === 0 ? 'placed' : 'partial'
 }
 
 export function formatSerial(serial: number): string {
@@ -406,12 +464,15 @@ export function applyVorlage(vorlage: Vorlage, newId: IdMaker = makeId): AnlStat
 
 // ── Hierarchical numbers: each node shows its own segment after those of its ancestors (1 > 1.1 > 1.1.1 ...) ──
 
-// The segment a node writes: its own text, or its position among its siblings
+// Numbers are compared ignoring case and surrounding blanks: "a1" and "A1" are the same number
+const sameSegment = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+// The segment a node writes: its own text, or its automatic number. An automatic number skips the ones written by hand, so two siblings never share a number
 export function segmentOf(state: AnlState, id: string): string {
   const node = state.nodes[id]
   if (!node) return ''
   if (node.code) return node.code
-  return String(childrenOf(state, node.parentId).findIndex(other => other.id === id) + 1)
+  return segmentsOf(rawChildren(state, node.parentId)).get(id) ?? ''
 }
 
 // The segments of the ancestors, joined by dots ('' for a top-level node)
@@ -432,6 +493,8 @@ export function setNodeCode(state: AnlState, id: string, code: string): Result<n
   if (!node) return { ok: false, reason: 'missing' }
   const next = code.trim()
   if (next === (node.code ?? '')) return { ok: true, value: null, state }
+  // Within the same parent every number is unique: no two Kategorien, no two Anlagen of one Kategorie, and so on
+  if (next !== '' && childrenOf(state, node.parentId).some(other => other.id !== id && sameSegment(segmentOf(state, other.id), next))) return { ok: false, reason: 'code-taken' }
   const { code: _old, ...rest } = node
   void _old
   return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: next === '' ? rest : { ...rest, code: next } } } }
@@ -439,8 +502,14 @@ export function setNodeCode(state: AnlState, id: string, code: string): Result<n
 
 // ── Duplicate: a copy of the node and everything below it, beside the original ──
 // New ids everywhere; the copy of a Objekt is an independent definition (a definition shared inside the copied part stays shared among the copies); the Exemplare are
-// physical elements and are NOT copied; written numbers are not copied (they would repeat); a copied category gets a colour of its own.
-export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', newId: IdMaker = makeId): Result<string> {
+// physical elements and are only copied when `withInstances` is true (same rooms, same numbers; they belong to the copied Objekt); written numbers are not copied (they would repeat); a copied category gets a colour of its own.
+// How many Exemplare sit in the node and everything below it
+export function instancesUnder(state: AnlState, id: string): number {
+  const ids = new Set(subtreeIds(state, id))
+  return Object.values(state.instances).filter(instance => ids.has(instance.nodeId)).length
+}
+
+export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', newId: IdMaker = makeId, withInstances = false): Result<string> {
   const root = state.nodes[id]
   if (!root) return { ok: false, reason: 'missing' }
   const ids = subtreeIds(state, id)
@@ -471,5 +540,14 @@ export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', 
     order.push(copy.id)
     working = { ...working, nodes: { ...working.nodes, [copy.id]: copy } }
   }
-  return { ok: true, value: nodeMap.get(id) as string, state: { ...state, nodes, families, order } }
+  const instances = { ...state.instances }
+  if (withInstances)
+    for (const instance of Object.values(state.instances)) {
+      const nodeId = nodeMap.get(instance.nodeId)
+      const familyId = familyMap.get(instance.familyId)
+      if (!nodeId || !familyId) continue
+      const copyId = newId()
+      instances[copyId] = { ...instance, id: copyId, nodeId, familyId }
+    }
+  return { ok: true, value: nodeMap.get(id) as string, state: { ...state, nodes, families, instances, order } }
 }

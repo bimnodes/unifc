@@ -407,8 +407,8 @@ button.ps-icon:hover {
 .ps-node-name {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -433,6 +433,21 @@ button.ps-icon:hover {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+
+.ps-level-code {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .ps-level-number {
@@ -834,6 +849,69 @@ button.ps-icon:hover {
   background: var(--ps-card);
   color: var(--primary);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+.ps-tabs-between {
+  flex: none;
+  display: flex;
+}
+
+/* The round button between the tabs: as tall as a tab, as wide as tall */
+.ps-split-btn {
+  flex: none;
+  align-self: stretch;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ps-border);
+  border-radius: 50%;
+  background: var(--ps-card);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.ps-tabs-between .ps-split-btn {
+  height: 100%;
+}
+
+.ps-split-btn:hover,
+.ps-split-btn[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* Split view: the whole window in two halves */
+.ps-panel.ps-split {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: auto;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-right: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+.ps-split .ps-tab {
+  cursor: default;
+  text-align: center;
+}
+
+.ps-split-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ps-split-body > .ps-card {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .ps-card.ps-full {
@@ -1520,4 +1598,12 @@ button.ps-icon:hover {
   background: #fef2f2;
   color: #991b1b;
   font-size: 13px;
+}
+
+/* A room that takes what is dragged over it (split view) */
+.ps-view-line.is-room-drop {
+  background: rgba(37, 99, 235, 0.14);
+  outline: 2px dashed #2563eb;
+  outline-offset: -2px;
+  border-radius: 8px;
 }

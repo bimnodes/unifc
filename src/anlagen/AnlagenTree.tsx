@@ -7,12 +7,14 @@ import {
   addNode,
   applyInstancePlan,
   canContain,
+  associationOf,
   categoryColorOf,
   childrenOf,
   codePrefix,
   countsOf,
   deleteCascade,
   duplicateNode,
+  instancesUnder,
   formatSerial,
   IFC_CLASSES,
   instanceLabel,
@@ -22,6 +24,8 @@ import {
   removeInstance,
   renameNode,
   segmentOf,
+  darken,
+  shadeAtDepth,
   setNodeCode,
   subtreeIds,
   type AnlNode,
@@ -35,6 +39,8 @@ import {
 import { getLegacy, setState, useAnlagen } from './store.ts'
 import { anlTexts } from './texts.ts'
 import type { Room } from './rooms.ts'
+import { NameInline } from '../NameInline'
+import { ROOM_DRAG_MIME } from './roomDrop'
 
 type Tx = ReturnType<typeof anlTexts>
 
@@ -44,23 +50,32 @@ type Ui =
   | { kind: 'move'; id: string }
   | { kind: 'place'; id: string }
   | { kind: 'delete'; id: string }
+  | { kind: 'duplicate'; id: string }
   | null
 
 interface Props {
   // The IfcSpace of the open file (or the demo rooms); empty in the wizard, where the project does not exist yet: Exemplare then simply stay "Im Modell"
   rooms: Room[]
   testId: string
+  // The split view is open: Objekte and Exemplare can be dragged onto a room of Geschosse und Räume
+  roomDrag?: boolean
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
+const DRAGGABLE: NodeKind[] = ['group', 'family']
 
-export function AnlagenTree({ rooms, testId }: Props) {
+export function AnlagenTree({ rooms, testId, roomDrag = false }: Props) {
   const { language } = useLanguage()
   const tx = anlTexts(language)
   const state = useAnlagen()
   const [ui, setUi] = useState<Ui>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
   const [error, setError] = useState('')
+  // Drag and drop: the Untergruppe or Objekt being dragged, and the row it is over (only when it may go there)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+  // The row whose number or name is being typed in: it is not draggable meanwhile, so the text can be selected with the mouse
+  const [typingId, setTypingId] = useState<string | null>(null)
   const [legacyHidden, setLegacyHidden] = useState(false)
   const legacy = getLegacy()
 
@@ -80,25 +95,50 @@ export function AnlagenTree({ rooms, testId }: Props) {
       return next
     })
 
+  const legendText = { placed: tx.legendPlaced, partial: tx.legendPartial, empty: tx.legendEmpty }
+  const legendTip = { placed: tx.legendPlacedTip, partial: tx.legendPartialTip, empty: tx.legendEmptyTip }
+  // An Untergruppe goes onto an Anlage, a Objekt (with its Exemplare) onto an Untergruppe: in the same Kategorie or in another one
+  const canDropOn = (target: AnlNode): boolean => {
+    const dragged = dragId ? state.nodes[dragId] : undefined
+    return !!dragged && DRAGGABLE.includes(dragged.kind) && canContain(target.kind, dragged.kind) && dragged.parentId !== target.id && !subtreeIds(state, dragged.id).includes(target.id)
+  }
+  const drop = (target: AnlNode) => {
+    const moved = dragId && canDropOn(target) ? apply(moveNode(state, dragId, target.id)) : false
+    if (moved)
+      setClosed(current => {
+        const next = new Set(current)
+        next.delete(target.id)
+        return next
+      })
+    setDragId(null)
+    setOverId(null)
+  }
   const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child))
 
   const renderPanel = (node: AnlNode | null) => {
     if (!ui) return null
     if (ui.kind === 'add' && (ui.parentId ?? null) === (node?.id ?? null)) return <AddForm key={`add-${ui.nodeKind}`} nodeKind={ui.nodeKind} tx={tx} onCancel={() => setUi(null)} onSubmit={(name, ifcClass) => apply(addNode(state, ui.parentId, ui.nodeKind === 'family' ? { kind: 'family', name, ifcClass } : { kind: ui.nodeKind, name })) && setUi(null)} />
-    if (node && ui.kind === 'rename' && ui.id === node.id) return <NameForm initial={node.name} tx={tx} label={tx.rename} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
     if (node && ui.kind === 'move' && ui.id === node.id) {
       const blocked = new Set(subtreeIds(state, node.id))
-      const targets = [...(canContain(null, node.kind) ? [{ id: '', name: tx.root }] : []), ...Object.values(state.nodes).filter(other => !blocked.has(other.id) && canContain(other.kind, node.kind)).map(other => ({ id: other.id, name: pathOf(state, other.id) }))]
+      // Where it can go, grouped by Kategorie so that a place in another Kategorie is as easy to find as one in its own
+      const places = Object.values(state.nodes).filter(other => !blocked.has(other.id) && canContain(other.kind, node.kind))
+      const groups = childrenOf(state, null).map(category => ({ key: category.id, label: category.name, options: places.filter(other => (other.kind === 'category' ? other.id : categoryOf(state, other.id)) === category.id).sort((a, b) => pathOf(state, a.id).localeCompare(pathOf(state, b.id), 'de', { numeric: true })).map(other => ({ id: other.id, name: pathOf(state, other.id).split(' › ').slice(1).join(' › ') || other.name })) })).filter(group => group.options.length > 0)
+      const toRoot = canContain(null, node.kind)
       return (
         <div className="anl-panel" data-testid={`${testId}-move-panel`}>
           <label>
             {tx.moveTo}
-            <select data-testid={`${testId}-move-select`} defaultValue="" onChange={event => apply(moveNode(state, node.id, event.target.value === '' ? null : event.target.value)) && setUi(null)}>
+            <select data-testid={`${testId}-move-select`} defaultValue="" onChange={event => apply(moveNode(state, node.id, event.target.value === '__root' ? null : event.target.value)) && setUi(null)}>
               <option value="" disabled hidden />
-              {targets.map(target => (
-                <option key={target.id} value={target.id}>
-                  {target.name}
-                </option>
+              {toRoot && <option value="__root">{tx.root}</option>}
+              {groups.map(group => (
+                <optgroup key={group.key} label={group.label}>
+                  {group.options.map(target => (
+                    <option key={target.id} value={target.id}>
+                      {target.name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>
@@ -165,13 +205,45 @@ export function AnlagenTree({ rooms, testId }: Props) {
     const isFamily = node.kind === 'family'
     const counts = countsOf(state, node.id)
     const count = isFamily ? counts.total : 0
+    const association = associationOf(state, node.id)
     const open = !closed.has(node.id)
     const folds = kids.length > 0 || (isFamily && count > 0)
     const color = categoryColorOf(state, node.id)
-    const style = { paddingLeft: depth * 16, '--cat': color ?? 'transparent' } as CSSProperties
+    const style = { paddingLeft: depth * 16, '--cat': color ? shadeAtDepth(color, depth) : 'transparent' } as CSSProperties
     return (
       <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind} data-category-color={color ?? ''}>
-        <div className="anl-row anl-cat-row" style={style}>
+        <div
+          className={`anl-row anl-cat-row${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
+          style={style}
+          draggable={DRAGGABLE.includes(node.kind) && typingId !== node.id}
+          onFocusCapture={event => event.target instanceof HTMLInputElement && setTypingId(node.id)}
+          onBlurCapture={event => event.target instanceof HTMLInputElement && setTypingId(null)}
+          onDragStart={event => {
+            if (!DRAGGABLE.includes(node.kind)) return
+            event.dataTransfer.effectAllowed = 'copyMove'
+            event.dataTransfer.setData('text/plain', node.id)
+            if (node.kind === 'family') event.dataTransfer.setData(ROOM_DRAG_MIME, JSON.stringify({ kind: 'family', nodeId: node.id }))
+            setDragId(node.id)
+          }}
+          onDragEnd={() => {
+            setDragId(null)
+            setOverId(null)
+          }}
+          onDragOver={event => {
+            if (!canDropOn(node)) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+            if (overId !== node.id) setOverId(node.id)
+          }}
+          onDragLeave={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null) && overId === node.id) setOverId(null)
+          }}
+          onDrop={event => {
+            if (!canDropOn(node)) return
+            event.preventDefault()
+            drop(node)
+          }}
+        >
           {folds ? (
             <button type="button" className="anl-fold" aria-expanded={open} aria-label={node.name} onClick={() => toggle(node.id)}>
               {open ? '▾' : '▸'}
@@ -179,11 +251,17 @@ export function AnlagenTree({ rooms, testId }: Props) {
           ) : (
             <span className="anl-fold" aria-hidden="true" />
           )}
-          <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={node.kind === 'category' ? color : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} onCommit={text => apply(setNodeCode(state, node.id, text))} />
-          {isFamily && <span className={`anl-dot ${count > 0 ? 'is-placed' : 'is-empty'}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={count > 0 ? 'placed' : 'empty'} title={count > 0 ? `${count} ${tx.placedN}` : tx.placedZero} />}
-          <span className="anl-name">{node.name}</span>
+          <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={color ? shadeAtDepth(color, depth) : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} onCommit={text => apply(setNodeCode(state, node.id, text))} />
+          {isFamily && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
+          {ui?.kind === 'rename' && ui.id === node.id ? (
+            <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
+          ) : (
+            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={() => setUi({ kind: 'rename', id: node.id })}>
+              {node.name}
+            </span>
+          )}
           {isFamily && (
-            <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
+            <span className="anl-count" onClick={folds ? () => toggle(node.id) : undefined} data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
               {counts.total}
             </span>
           )}
@@ -196,7 +274,7 @@ export function AnlagenTree({ rooms, testId }: Props) {
               ...(isFamily ? [{ key: 'exemplare', icon: '▣', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
               { key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) },
               { key: 'move', icon: '⇄', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
-              { key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => apply(duplicateNode(state, node.id, tx.copySuffix)) },
+              { key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => (instancesUnder(state, node.id) > 0 ? setUi({ kind: 'duplicate', id: node.id }) : apply(duplicateNode(state, node.id, tx.copySuffix))) },
               { key: 'delete', icon: '🗑', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
             ]}
           />
@@ -206,8 +284,18 @@ export function AnlagenTree({ rooms, testId }: Props) {
           <ul className="anl-list">
             {isFamily &&
               instancesOfNode(state, node.id).map(instance => (
-                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} data-placement={instance.placement} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ?? 'transparent' } as CSSProperties}>
-                  <span className="anl-dot is-placed" />
+                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} data-placement={instance.placement} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ? shadeAtDepth(color, depth + 1) : 'transparent' } as CSSProperties}
+                  draggable={roomDrag}
+                  onDragStart={
+                    roomDrag
+                      ? event => {
+                          event.dataTransfer.effectAllowed = 'copyMove'
+                          event.dataTransfer.setData(ROOM_DRAG_MIME, JSON.stringify({ kind: 'instance', id: instance.id }))
+                        }
+                      : undefined
+                  }
+                >
+                  <span className={`anl-dot ${instance.placement === 'pending' ? 'is-empty' : 'is-placed'}`} />
                   <span className="anl-name">{instanceLabel(state, instance)}</span>
                   <span className={`anl-room-label${instance.roomId === null ? ' is-none' : ''}`}>{placeText(instance, tx)}</span>
                   <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instanceLabel(state, instance)}`} onClick={() => apply(removeInstance(state, instance.id))}>
@@ -239,6 +327,15 @@ export function AnlagenTree({ rooms, testId }: Props) {
           </button>
         </p>
       )}
+      {ui?.kind === 'duplicate' && state.nodes[ui.id] && (
+        <DuplicateDialog
+          tx={tx}
+          testId={testId}
+          text={tx.dupQuestion.replace('{name}', state.nodes[ui.id].name).replace('{n}', String(instancesUnder(state, ui.id)))}
+          onChoose={withInstances => apply(duplicateNode(state, ui.id, tx.copySuffix, undefined, withInstances)) && setUi(null)}
+          onCancel={() => setUi(null)}
+        />
+      )}
       {error && (
         <p className="anl-error" role="alert">
           {error}
@@ -250,6 +347,14 @@ export function AnlagenTree({ rooms, testId }: Props) {
       <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
         + {tx.addCategory}
       </button>
+      <ul className="anl-legend" aria-label={tx.legend} data-testid={`${testId}-legend`}>
+        {(['placed', 'partial', 'empty'] as const).map(key => (
+          <li key={key} data-state={key} title={legendTip[key]}>
+            <span className={`anl-dot is-${key}`} />
+            {legendText[key]}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -270,30 +375,32 @@ function placeText(instance: { placement: string; roomLabel: string | null }, tx
 
 // The number rectangle of a node: the numbers of its ancestors in front (read only), then its own segment, which can be typed over (a number or any text).
 // An empty text gives the automatic number back.
-function CodeBox({ prefix, value, custom, color, label, testId, onCommit }: { prefix: string; value: string; custom: boolean; color?: string; label: string; testId: string; onCommit: (text: string) => void }) {
+function CodeBox({ prefix, value, custom, color, label, testId, onCommit }: { prefix: string; value: string; custom: boolean; color?: string; label: string; testId: string; onCommit: (text: string) => boolean }) {
   const [text, setText] = useState(value)
   const commit = () => {
-    if (text.trim() !== value || (text.trim() === '' && custom)) onCommit(text)
-    if (text.trim() === '') setText(value)
+    if ((text.trim() !== value || (text.trim() === '' && custom)) && !onCommit(text)) setText(value)
+    else if (text.trim() === '') setText(value)
   }
   return (
-    <span className={`anl-code${color ? ' is-category' : ''}`} style={color ? { background: color, borderColor: color } : undefined}>
+    <span className={`anl-code${color ? ' is-category' : ''}`} style={color ? ({ background: color, '--edge': darken(color), '--ring': darken(color) } as CSSProperties) : undefined}>
       {prefix !== '' && <span className="anl-code-prefix">{prefix}.</span>}
-      <input
-        aria-label={label}
-        data-testid={testId}
-        value={text}
-        style={{ width: `${Math.max(2, text.length + 1)}ch` }}
-        onChange={event => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={event => {
-          if (event.key === 'Enter') event.currentTarget.blur()
-          if (event.key === 'Escape') {
-            setText(value)
-            event.currentTarget.blur()
-          }
-        }}
-      />
+      <span className="anl-code-fit" data-value={text}>
+        <input
+          aria-label={label}
+          data-testid={testId}
+          value={text}
+          onChange={event => setText(event.target.value)}
+          onFocus={event => event.currentTarget.select()}
+          onBlur={commit}
+          onKeyDown={event => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+            if (event.key === 'Escape') {
+              setText(value)
+              event.currentTarget.blur()
+            }
+          }}
+        />
+      </span>
     </span>
   )
 }
@@ -361,6 +468,34 @@ function downloadJson(filename: string, text: string) {
   link.download = filename
   link.click()
   URL.revokeObjectURL(url)
+}
+
+// A popup that asks whether the Exemplare go along with the copy
+function DuplicateDialog({ tx, testId, text, onChoose, onCancel }: { tx: Tx; testId: string; text: string; onChoose: (withInstances: boolean) => void; onCancel: () => void }) {
+  return (
+    <div className="anl-modal-backdrop" onClick={onCancel}>
+      <div className="anl-modal" role="dialog" aria-modal="true" aria-label={tx.dupTitle} data-testid={`${testId}-duplicate-dialog`} onClick={event => event.stopPropagation()} onKeyDown={event => event.key === 'Escape' && onCancel()}>
+        <strong>{tx.dupTitle}</strong>
+        <p>{text}</p>
+        <div className="anl-actions">
+          <button type="button" className="anl-btn" autoFocus data-testid={`${testId}-duplicate-with`} onClick={() => onChoose(true)}>
+            {tx.dupWith}
+          </button>
+          <button type="button" className="anl-btn" data-testid={`${testId}-duplicate-without`} onClick={() => onChoose(false)}>
+            {tx.dupWithout}
+          </button>
+          <button type="button" className="anl-btn" onClick={onCancel}>
+            {tx.cancel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function categoryOf(state: AnlState, id: string): string | undefined {
+  for (let node: AnlNode | undefined = state.nodes[id]; node; node = node.parentId ? state.nodes[node.parentId] : undefined) if (node.kind === 'category') return node.id
+  return undefined
 }
 
 function pathOf(state: AnlState, id: string): string {
@@ -519,31 +654,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
   )
 }
 
-function NameForm({ initial, label, tx, onSubmit, onCancel }: { initial: string; label: string; tx: Tx; onSubmit: (name: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState(initial)
-  return (
-    <form
-      className="anl-panel"
-      onSubmit={event => {
-        event.preventDefault()
-        if (name.trim() !== '') onSubmit(name)
-      }}
-    >
-      <label>
-        {label}
-        <input data-testid="anl-name-input" value={name} onChange={event => setName(event.target.value)} autoFocus />
-      </label>
-      <div className="anl-actions">
-        <button type="submit" className="anl-btn" data-testid="anl-name-confirm" disabled={name.trim() === ''}>
-          {tx.confirm}
-        </button>
-        <button type="button" className="anl-btn" onClick={onCancel}>
-          {tx.cancel}
-        </button>
-      </div>
-    </form>
-  )
-}
+
 
 function AddForm({ nodeKind, tx, onSubmit, onCancel }: { nodeKind: NodeKind; tx: Tx; onSubmit: (name: string, ifcClass: IfcClass) => void; onCancel: () => void }) {
   const [name, setName] = useState('')

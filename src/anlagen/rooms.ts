@@ -25,3 +25,12 @@ export function roomsOf(roots: StructureNode[]): Room[] {
   roots.forEach(root => walk(root, ''))
   return found.length > 0 ? found : DEMO_ROOMS
 }
+
+// The short key a level name stands for ("Erdgeschoss", "EG" and "Ground floor" are all "EG"), so the demo rooms find their level whatever it is called
+export function levelKeyOf(name: string): string {
+  const text = name.trim().toLowerCase()
+  if (/^(ug|untergeschoss|keller|basement|sótano|sotano)/.test(text)) return 'UG'
+  if (/^(eg|erdgeschoss|ground|planta baja|pb)/.test(text)) return 'EG'
+  const upper = /^(\d+)\s*\.?\s*(og|obergeschoss|floor|planta|piso)/.exec(text)
+  return upper ? `${upper[1]}.OG` : name.trim()
+}

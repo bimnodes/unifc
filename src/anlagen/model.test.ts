@@ -3,17 +3,22 @@ import assert from 'node:assert/strict'
 import {
   addInstance,
   addNode,
+  associationOf,
+  childrenOf,
   applyInstancePlan,
   applyVorlage,
   assignRoom,
   CATEGORY_PALETTE,
   categoryColorOf,
+  shadeAtDepth,
   countsOf,
   deleteCascade,
   duplicateNode,
+  instancesUnder,
   EMPTY,
   findHierarchyViolations,
   findOrphans,
+  subtreeIds,
   fullCode,
   instanceLabel,
   instancesInRoom,
@@ -449,23 +454,123 @@ test('hierarchical numbers: automatic by position, typed segments are inherited 
   const code = (name: string) => fullCode(s, find(s, name).id)
   assert.equal(code('Wasseranlagen'), '1')
   assert.equal(code('Trinkwasseranlage 01'), '1.1')
-  assert.equal(code('Zentraltechnik'), '1.1.1')
-  assert.equal(code('Verteilnetz'), '1.1.2')
-  assert.equal(fullCode(s, pump), '1.1.2.1')
+  // siblings are alphabetical, so Verteilnetz comes before Zentraltechnik
+  assert.equal(code('Verteilnetz'), '1.1.1')
+  assert.equal(code('Zentraltechnik'), '1.1.2')
+  assert.equal(fullCode(s, pump), '1.1.1.1')
   s = ok(setNodeCode(s, find(s, 'Wasseranlagen').id, ' 410 ')).state
   assert.equal(segmentOf(s, find(s, 'Wasseranlagen').id), '410')
-  assert.equal(fullCode(s, pump), '410.1.2.1')
+  assert.equal(fullCode(s, pump), '410.1.1.1')
   s = ok(setNodeCode(s, find(s, 'Trinkwasseranlage 01').id, 'TW')).state
-  assert.equal(fullCode(s, pump), '410.TW.2.1')
+  assert.equal(fullCode(s, pump), '410.TW.1.1')
   // moving a Objekt makes it take the numbers of its new place; an empty text gives the automatic one back
   s = ok(moveNode(s, pump, find(s, 'Zentraltechnik').id)).state
-  assert.equal(fullCode(s, pump), '410.TW.1.1')
+  assert.equal(fullCode(s, pump), '410.TW.2.1')
   s = ok(setNodeCode(s, find(s, 'Wasseranlagen').id, '')).state
-  assert.equal(fullCode(s, pump), '1.TW.1.1')
+  assert.equal(fullCode(s, pump), '1.TW.2.1')
   assert.equal(find(s, 'Wasseranlagen').code, undefined)
   assert.equal(setNodeCode(s, 'nope', 'x').ok, false)
   // the typed text is not copied by a duplicate
   s = ok(setNodeCode(s, pump, 'P1')).state
   const copy = ok(duplicateNode(s, pump, ' (Kopie)', id))
   assert.equal(copy.state.nodes[copy.value].code, undefined)
+})
+
+test('numbers are unique among siblings; the same number on another level is fine', () => {
+  let { s } = demo()
+  s = ok(addNode(s, null, { kind: 'category', name: 'Luft' })).state
+  const wasser = find(s, 'Wasseranlagen').id
+  const luft = find(s, 'Luft').id
+  // two Kategorien, alphabetical: Luft shows 1 and Wasseranlagen 2, so typing 1 on the second (or 2 on the first) is refused; its own number is not a clash
+  assert.equal(segmentOf(s, luft), '1')
+  assert.equal(segmentOf(s, wasser), '2')
+  assert.deepEqual(setNodeCode(s, wasser, ' 1 '), { ok: false, reason: 'code-taken' })
+  assert.deepEqual(setNodeCode(s, luft, '2'), { ok: false, reason: 'code-taken' })
+  assert.equal(setNodeCode(s, wasser, '2').ok, true)
+  // a written number is accepted when it is free, and an automatic sibling skips it
+  s = ok(setNodeCode(s, wasser, '3')).state
+  s = ok(addNode(s, null, { kind: 'category', name: 'Strom' })).state
+  s = ok(addNode(s, null, { kind: 'category', name: 'Gas' })).state
+  assert.deepEqual(['Gas', 'Luft', 'Strom'].map(name => segmentOf(s, find(s, name).id)), ['1', '2', '4'])
+  // case does not matter
+  s = ok(setNodeCode(s, wasser, 'A1')).state
+  assert.deepEqual(setNodeCode(s, luft, 'a1'), { ok: false, reason: 'code-taken' })
+  // the same segment under another parent is allowed
+  const tw = find(s, 'Trinkwasseranlage 01').id
+  s = ok(addNode(s, luft, { kind: 'system', name: 'Lüftung' })).state
+  const lueftung = find(s, 'Lüftung').id
+  assert.equal(setNodeCode(s, lueftung, segmentOf(s, tw)).ok, true)
+  // moving a node whose written number is taken in its new place gives it the automatic number back
+  s = ok(setNodeCode(s, tw, '1')).state
+  s = ok(setNodeCode(s, lueftung, '1')).state
+  s = ok(moveNode(s, tw, luft)).state
+  assert.equal(find(s, 'Trinkwasseranlage 01').code, undefined)
+  const segs = childrenOf(s, luft).map(node => segmentOf(s, node.id))
+  assert.equal(new Set(segs.map(x => x.toLowerCase())).size, segs.length)
+})
+
+test('siblings are listed by number: digits numerically, then letters; automatic numbers follow the alphabetical order of the names', () => {
+  let { s } = demo()
+  const names = (parent: string | null) => childrenOf(s, parent).map(node => node.name)
+  for (const name of ['Zeta', 'Alfa', 'Mitte']) s = ok(addNode(s, null, { kind: 'category', name })).state
+  // alphabetical names give the automatic numbers 1..n, and the list follows those numbers
+  assert.deepEqual(names(null), ['Alfa', 'Mitte', 'Wasseranlagen', 'Zeta'])
+  // written numbers sort numerically (2 < 10), numbers before letters, and mix with the automatic ones
+  s = ok(setNodeCode(s, find(s, 'Zeta').id, '10')).state
+  s = ok(setNodeCode(s, find(s, 'Mitte').id, 'B')).state
+  s = ok(setNodeCode(s, find(s, 'Alfa').id, 'A')).state
+  assert.deepEqual(names(null), ['Wasseranlagen', 'Zeta', 'Alfa', 'Mitte'])
+  assert.deepEqual(names(null).map(name => segmentOf(s, find(s, name).id)), ['1', '10', 'A', 'B'])
+})
+
+test('colours get lighter level by level, always from the category colour', () => {
+  assert.equal(shadeAtDepth('#0072B2', 0), '#0072B2')
+  const lum = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16)
+  const shades = [0, 1, 2, 3, 4, 5].map(depth => shadeAtDepth('#0072B2', depth))
+  for (let i = 1; i < shades.length; i++) assert.ok(lum(shades[i]) > lum(shades[i - 1]), `level ${i} is lighter than ${i - 1}`)
+  assert.equal(shadeAtDepth('#000000', 1), '#4d4d4d')
+  assert.equal(shadeAtDepth('not-a-colour', 2), 'not-a-colour')
+})
+
+test('the circle of a Objekt: green when every Exemplar is in a room or the model, orange when some are not assigned, grey when none is', () => {
+  let { s, pump } = demo()
+  assert.equal(associationOf(s, pump), 'empty')
+  s = ok(addInstance(s, pump, 'pending', id)).state
+  assert.equal(associationOf(s, pump), 'empty')
+  s = ok(addInstance(s, pump, null, id)).state
+  assert.equal(associationOf(s, pump), 'partial')
+  const pending = Object.values(s.instances).find(instance => instance.placement === 'pending')
+  s = ok(assignRoom(s, (pending as { id: string }).id, null)).state
+  assert.equal(associationOf(s, pump), 'placed')
+})
+
+test('an Objekt and a Untergruppe can be moved into another Kategorie (under one of its Untergruppen / Anlagen)', () => {
+  let { s, pump } = demo()
+  s = ok(addNode(s, null, { kind: 'category', name: 'Luft' })).state
+  const luft = find(s, 'Luft').id
+  s = ok(addNode(s, luft, { kind: 'system', name: 'Zuluft' })).state
+  const zuluft = find(s, 'Zuluft').id
+  s = ok(addNode(s, zuluft, { kind: 'group', name: 'Kanäle' })).state
+  const kanaele = find(s, 'Kanäle').id
+  s = ok(moveNode(s, pump, kanaele)).state
+  assert.equal(categoryColorOf(s, pump), find(s, 'Luft').color)
+  s = ok(moveNode(s, find(s, 'Zentraltechnik').id, zuluft)).state
+  assert.equal(categoryColorOf(s, find(s, 'Zentraltechnik').id), find(s, 'Luft').color)
+})
+
+test('duplicate with the Exemplare: they are copied under the copy, the originals stay', () => {
+  let { s, pump } = demo()
+  s = ok(addInstance(s, pump, null, id)).state
+  s = ok(addInstance(s, pump, 'pending', id)).state
+  assert.equal(instancesUnder(s, pump), 2)
+  assert.equal(instancesUnder(s, find(s, 'Wasseranlagen').id), 2)
+  const without = ok(duplicateNode(s, pump, ' (Kopie)', id))
+  assert.equal(Object.keys(without.state.instances).length, 2)
+  const withCopies = ok(duplicateNode(s, find(s, 'Wasseranlagen').id, ' (Kopie)', id, true))
+  assert.equal(Object.keys(withCopies.state.instances).length, 4)
+  const copied = Object.values(withCopies.state.instances).filter(instance => !s.instances[instance.id])
+  const copyNodes = new Set(subtreeIds(withCopies.state, withCopies.value))
+  assert.ok(copied.every(instance => copyNodes.has(instance.nodeId) && withCopies.state.nodes[instance.nodeId].familyId === withCopies.state.instances[instance.id].familyId))
+  assert.deepEqual(copied.map(instance => instance.placement).sort(), ['model', 'pending'])
+  assert.deepEqual(findOrphans(withCopies.state), [])
 })
