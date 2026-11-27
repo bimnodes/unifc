@@ -230,6 +230,70 @@ body {
   background: var(--secondary-light);
 }
 
+.open-slot {
+  display: flex;
+}
+
+.open-slot > .action-card {
+  width: 100%;
+  min-height: 100%;
+}
+
+/* The open card chosen: it splits in two halves, an existing project and the Vorlage */
+.action-card.open-card.is-split {
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  cursor: default;
+  border-color: var(--primary);
+}
+
+.action-card.is-split:hover,
+.action-card.open-card.is-split:hover {
+  transform: none;
+  background: var(--bg);
+}
+
+.split-half {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  transition: background-color 0.2s ease;
+}
+
+.split-half + .split-half {
+  border-left: 2px solid var(--border);
+}
+
+.split-half:hover,
+.split-half:focus-visible {
+  background: var(--secondary-light);
+}
+
+.split-half .card-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+}
+
+.split-half h3 {
+  font-size: 18px;
+}
+
+.split-half p {
+  font-size: 13px;
+}
+
 .card-icon {
   width: 80px;
   height: 80px;

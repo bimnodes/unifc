@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './hooks/useLanguage'
 import { LanguageSelector } from './LanguageSelector'
 import { UniFCLogo } from './UniFCLogo'
@@ -21,6 +21,22 @@ interface HomeScreenProps {
 export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = [] }: HomeScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { language, t } = useLanguage()
+  // The «open a project» card splits in two when the pointer is over it (it closes when the pointer leaves) or when it is clicked (it stays until a click outside or Escape): an existing project (an IFC file) or the Vorlage (template)
+  const [opening, setOpening] = useState<null | 'hover' | 'click'>(null)
+  const choosing = opening !== null
+  const openCardRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (opening !== 'click') return
+    const close = (event: Event) => {
+      if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : !openCardRef.current?.contains(event.target as Node)) setOpening(null)
+    }
+    document.addEventListener('keydown', close)
+    document.addEventListener('mousedown', close)
+    return () => {
+      document.removeEventListener('keydown', close)
+      document.removeEventListener('mousedown', close)
+    }
+  }, [opening])
 
   // Always the plain <input type="file">: showOpenFilePicker silently did nothing in some Chrome
   // setups (worked in Edge and Safari), so opening no longer depends on it. Saving still uses it.
@@ -72,17 +88,63 @@ export function HomeScreen({ onCreateProject, onOpenProject, recentProjects = []
               <p>{t('createProjectDesc')}</p>
             </button>
 
-            {/* Open Project Card */}
-            <button className="action-card open-card" onClick={handleOpenClick}>
-              <div className="card-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-              </div>
-              <h3>{t('openProjectTitle')}</h3>
-              <p>{t('openProjectDesc')}</p>
-            </button>
+            {/* Open Project Card: one card that splits in two (existing project / Vorlage) when it is chosen */}
+            <div
+              ref={openCardRef}
+              className="open-slot"
+              onMouseEnter={() => setOpening(current => current ?? 'hover')}
+              onMouseLeave={() => setOpening(current => (current === 'hover' ? null : current))}
+            >
+              {choosing ? (
+                <div className="action-card open-card is-split" role="group" aria-label={t('openProjectTitle')} data-testid="open-split">
+                  <button
+                    className="split-half"
+                    data-testid="open-existing"
+                    autoFocus
+                    onClick={() => {
+                      setOpening(null)
+                      handleOpenClick()
+                    }}
+                  >
+                    <div className="card-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      </svg>
+                    </div>
+                    <h3>{t('openExistingTitle')}</h3>
+                    <p>{t('openExistingDesc')}</p>
+                  </button>
+                  <button
+                    className="split-half"
+                    data-testid="open-template"
+                    onClick={() => {
+                      setOpening(null)
+                      onCreateProject()
+                    }}
+                  >
+                    <div className="card-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="4" y="3" width="16" height="18" rx="2" />
+                        <path d="M8 8h8M8 12h8M8 16h5" />
+                      </svg>
+                    </div>
+                    <h3>{t('openTemplateTitle')}</h3>
+                    <p>{t('openTemplateDesc')}</p>
+                  </button>
+                </div>
+              ) : (
+                <button className="action-card open-card" data-testid="open-card" onClick={() => setOpening('click')}>
+                  <div className="card-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      <polyline points="9 22 9 12 15 12 15 22" />
+                    </svg>
+                  </div>
+                  <h3>{t('openProjectTitle')}</h3>
+                  <p>{t('openProjectDesc')}</p>
+                </button>
+              )}
+            </div>
           </div>
 
           <input

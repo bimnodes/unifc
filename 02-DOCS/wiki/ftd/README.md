@@ -36,6 +36,7 @@ One feature document per change: intent, scope, checklist, evidence, next step.
 | [P1-02 Cabecera FILE_NAME válida e Identification estable en planos](p1-02-cabecera-e-identificacion-planos.md) | 2026-11-18 | ✅ Shipped (PR #78) |
 | [P1-03 Adaptador de almacenamiento local y carpeta de proyecto](p1-03-almacenamiento-local.md) | 2026-11-18 | ✅ Shipped (PR #79) |
 | [P2.0 Anlagenstruktur (prototipo) y Geschosse und Räume](p2-0-anlagenstruktur-y-geschosse-raeume.md) | 2026-11-27 | ✅ Shipped |
+| [Pantalla principal: «abrir un proyecto» se divide en dos](home-abrir-proyecto-dividido.md) | 2026-11-27 | ✅ Shipped |
 
 ## Open decisions
 - `three@0.135.0` (pinned) vs peer dependency `three@0.149` of `web-ifc-three`: left as is until a real runtime problem appears.
