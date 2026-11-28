@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: work/2026-11-28-1926
-status: in-progress
+status: done
+merged: 2026-11-28
+pr: #140
 ---
 
 # Vorlage: nivel «IFC-Typ», estructura por Anlage y todos los tipos IFC de HLS
@@ -46,4 +48,4 @@ El Objekt de la Vorlage es un **tipo IFC** (`IfcPumpType`, `IfcValveType`…), n
 - El contador «0» de Exemplare en cada Objekt de la Vorlage.
 
 ## Next
-Revisión, merge a main.
+Fusionado en main el 2026-11-28 (3f9b50d).
