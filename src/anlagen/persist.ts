@@ -4,7 +4,7 @@
 //   - a V1 state that already follows the four levels is adopted (additive normalisation only: category colours, instance serials);
 //   - a V1 state that breaks the four levels is NOT converted (that would silently move or drop the owner's nodes). It stays in the browser untouched,
 //     the prototype starts from the first Vorlage, and the legacy report lets the interface say so and offer the old state as a JSON download.
-import { applyVorlage, findHierarchyViolations, findOrphans, pickCategoryColor, VORLAGEN, type AnlNode, type AnlState, type Instance } from './model.ts'
+import { applyVorlage, asIfcType, withTypeLevel, findHierarchyViolations, findOrphans, pickCategoryColor, VORLAGEN, type AnlNode, type AnlState, type Instance } from './model.ts'
 
 export const KEY_V2 = 'unifc-p2-anlagen-prototype-v2'
 export const KEY_V1 = 'unifc-p2-anlagen-prototype-v1'
@@ -31,6 +31,7 @@ export function normalize(value: unknown): AnlState | null {
   const parsed = value as Partial<AnlState>
   if (!parsed.nodes || !parsed.families || !parsed.instances || !Array.isArray(parsed.order)) return null
   let state: AnlState = { nodes: { ...parsed.nodes }, families: { ...parsed.families }, instances: {}, order: [...parsed.order], ...(parsed.levels === 'flat' ? { levels: 'flat' as const } : {}) }
+  for (const [key, family] of Object.entries(state.families)) if (family && family.ifcClass !== asIfcType(family.ifcClass)) state = { ...state, families: { ...state.families, [key]: { ...family, ifcClass: asIfcType(family.ifcClass) } } }
   for (const id of state.order) {
     const node = state.nodes[id] as AnlNode | undefined
     if (node && node.kind === 'category' && !node.color) state = { ...state, nodes: { ...state.nodes, [id]: { ...node, color: pickCategoryColor(state, node.name) } } }
@@ -50,7 +51,7 @@ export function normalize(value: unknown): AnlState | null {
     const placement = hasRoom ? 'room' : old.placement === 'pending' ? 'pending' : 'model'
     instances[key] = { id: old.id ?? key, familyId: old.familyId ?? '', nodeId, serial, placement, roomId: hasRoom ? (old.roomId as string) : null, roomLabel: hasRoom ? (old.roomLabel ?? (old.roomId as string)) : null }
   }
-  return { ...state, instances }
+  return withTypeLevel({ ...state, instances })
 }
 
 function parse(raw: string | null): AnlState | null {

@@ -25,6 +25,7 @@ import {
   fullCode,
   instanceLabel,
   instancesInRoom,
+  withTypeLevel,
   instancesOfNode,
   moveNode,
   placedCount,
@@ -53,7 +54,7 @@ const EG = { id: 'r2', label: 'EG / Büro' }
 function demo() {
   let s = applyVorlage(VORLAGEN[0], id)
   const net = find(s, 'Verteilnetz')
-  const r = ok(addNode(s, net.id, { kind: 'family', name: 'Wilo Stratos MAXO', ifcClass: 'IfcPump' }, id))
+  const r = ok(addNode(s, net.id, { kind: 'family', name: 'Wilo Stratos MAXO', ifcClass: 'IfcPumpType' }, id))
   s = r.state
   return { s, net, pump: r.value }
 }
@@ -76,7 +77,7 @@ test('the model allows exactly four levels, whatever the interface does', () => 
   const cat = find(s, 'Wasseranlagen').id
   const sys = find(s, 'Trinkwasseranlage 01').id
   const grp = find(s, 'Verteilnetz').id
-  const allowed = (parent: string | null, kind: 'category' | 'system' | 'group' | 'family') => addNode(s, parent, kind === 'family' ? { kind, name: 'x', ifcClass: 'IfcPump' } : { kind, name: 'x' }, id).ok
+  const allowed = (parent: string | null, kind: 'category' | 'system' | 'group' | 'family') => addNode(s, parent, kind === 'family' ? { kind, name: 'x', ifcClass: 'IfcPumpType' } : { kind, name: 'x' }, id).ok
   // Kategorie only takes Anlagen
   assert.equal(allowed(null, 'category'), true)
   assert.equal(allowed(cat, 'system'), true)
@@ -287,7 +288,7 @@ test('category colours: the four known ones, a new one is distinct, and they sta
   assert.notEqual(find(second.state, 'Wasser 2').color, find(second.state, 'Wasseranlagen').color)
   // renaming and moving below the category keep colour; the subordinate rows resolve to it
   const net = find(s, 'Verteilnetz')
-  const pump = ok(addNode(s, net.id, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPump' }, id))
+  const pump = ok(addNode(s, net.id, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPumpType' }, id))
   s = pump.state
   const blue = color('Wasseranlagen')
   assert.equal(categoryColorOf(s, pump.value), blue)
@@ -351,7 +352,7 @@ test('a first-prototype state that already fits the four levels is adopted with 
       g: { id: 'g', kind: 'group', name: 'Netz', parentId: 'a' },
       f: { id: 'f', kind: 'family', name: 'Pumpe', parentId: 'g', familyId: 'fd' },
     },
-    families: { fd: { id: 'fd', name: 'Pumpe', ifcClass: 'IfcPump' } },
+    families: { fd: { id: 'fd', name: 'Pumpe', ifcClass: 'IfcPumpType' } },
     instances: {
       i1: { id: 'i1', familyId: 'fd', nodeId: 'f', roomId: 'r1', roomLabel: 'UG / Technik', label: 'Pumpe 1' },
       i2: { id: 'i2', familyId: 'fd', nodeId: 'f', roomId: 'r2', roomLabel: 'EG / Büro', label: 'Pumpe 2' },
@@ -377,7 +378,7 @@ test('a first-prototype state that breaks the four levels is neither converted n
       g: { id: 'g', kind: 'group', name: 'Gruppe', parentId: 'c' },
       h: { id: 'h', kind: 'group', name: 'Untergruppe', parentId: 'g' },
     },
-    families: { fd: { id: 'fd', name: 'Pumpe', ifcClass: 'IfcPump' } },
+    families: { fd: { id: 'fd', name: 'Pumpe', ifcClass: 'IfcPumpType' } },
     instances: { i1: { id: 'i1', familyId: 'fd', nodeId: 'f', roomId: 'r1', roomLabel: 'UG / Technik', label: 'Pumpe 1' } },
     order: ['c', 'f', 'g', 'h'],
   }
@@ -425,7 +426,7 @@ test('duplicate copies the node and everything below it with new ids, without Ex
   assert.equal(s.nodes[copy.value].parentId, s.nodes[pump].parentId)
   assert.equal(s.nodes[copy.value].name, 'Wilo Stratos MAXO (Kopie)')
   assert.notEqual(s.nodes[copy.value].familyId, s.nodes[pump].familyId)
-  assert.equal(s.families[s.nodes[copy.value].familyId!].ifcClass, 'IfcPump')
+  assert.equal(s.families[s.nodes[copy.value].familyId!].ifcClass, 'IfcPumpType')
   assert.equal(s.families[s.nodes[copy.value].familyId!].name, 'Wilo Stratos MAXO (Kopie)')
   assert.equal(placedCount(s, copy.value), 0)
   assert.equal(placedCount(s, pump), 2)
@@ -578,15 +579,20 @@ test('duplicate with the Exemplare: they are copied under the copy, the original
   assert.deepEqual(findOrphans(withCopies.state), [])
 })
 
-test('flat levels (Vorlage view): Kategorie > Untergruppe > Objekt, no Anlage, and the mode survives every operation', () => {
+test('flat levels (Vorlage view): Kategorie > Untergruppe > IFC-Typ > Objekt, no Anlage, and the mode survives every operation', () => {
   let s = ok(addNode(EMPTY_FLAT, null, { kind: 'category', name: 'Wasser' }, id)).state
   const cat = find(s, 'Wasser').id
   assert.equal(addNode(s, cat, { kind: 'system', name: 'Anlage 01' }, id).ok, false)
   assert.equal(addNode(s, null, { kind: 'group', name: 'Lose' }, id).ok, false)
-  assert.equal(addNode(s, cat, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPump' }, id).ok, false)
+  assert.equal(addNode(s, cat, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPumpType' }, id).ok, false)
+  assert.equal(addNode(s, cat, { kind: 'type', ifcClass: 'IfcPumpType' }, id).ok, false)
   s = ok(addNode(s, cat, { kind: 'group', name: 'Zentraltechnik' }, id)).state
   const group = find(s, 'Zentraltechnik').id
-  s = ok(addNode(s, group, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPump' }, id)).state
+  // an Objekt sits under an IFC type, never straight under the Untergruppe
+  assert.equal(addNode(s, group, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPumpType' }, id).ok, false)
+  s = ok(addNode(s, group, { kind: 'type', ifcClass: 'IfcPumpType' }, id)).state
+  const typ = find(s, 'IfcPumpType').id
+  s = ok(addNode(s, typ, { kind: 'family', name: 'Pumpe', ifcClass: 'IfcPumpType' }, id)).state
   assert.equal(s.levels, 'flat')
   assert.deepEqual(findHierarchyViolations(s), [])
   assert.equal(Object.values(s.nodes).some(node => node.kind === 'system'), false)
@@ -598,7 +604,68 @@ test('flat levels (Vorlage view): Kategorie > Untergruppe > Objekt, no Anlage, a
   assert.equal(canContain('category', 'group'), false)
   assert.equal(canContain('category', 'group', 'flat'), true)
   assert.equal(canContain('category', 'system', 'flat'), false)
+  assert.equal(canContain('group', 'type', 'flat'), true)
+  assert.equal(canContain('type', 'family', 'flat'), true)
+  // the four-level tree has no IFC type level
+  assert.equal(canContain('group', 'type'), false)
   assert.equal(EMPTY.levels, undefined)
+})
+
+test('an IFC type node: one per class in an Untergruppe, called as its class, its Objekte take the class and a valid PredefinedType', () => {
+  let s = ok(addNode(EMPTY_FLAT, null, { kind: 'category', name: 'K' }, id)).state
+  s = ok(addNode(s, find(s, 'K').id, { kind: 'group', name: 'U' }, id)).state
+  const group = find(s, 'U').id
+  s = ok(addNode(s, group, { kind: 'type', ifcClass: 'IfcPumpType' }, id)).state
+  s = ok(addNode(s, group, { kind: 'type', ifcClass: 'IfcValveType' }, id)).state
+  assert.deepEqual(addNode(s, group, { kind: 'type', ifcClass: 'IfcPumpType' }, id), { ok: false, reason: 'type-exists' })
+  const pumps = find(s, 'IfcPumpType').id
+  assert.deepEqual(renameNode(s, pumps, 'Pumpen'), { ok: false, reason: 'type-fixed' })
+  assert.deepEqual(duplicateNode(s, pumps, ' (Kopie)', id), { ok: false, reason: 'not-allowed' })
+  // the class asked for is ignored under a type node: the type's class wins
+  s = ok(addNode(s, pumps, { kind: 'family', name: 'Nassläufer', ifcClass: 'IfcValveType', predefined: 'circulator' }, id)).state
+  const wet = s.families[find(s, 'Nassläufer').familyId!]
+  assert.equal(wet.ifcClass, 'IfcPumpType')
+  assert.equal(wet.predefined, 'CIRCULATOR')
+  // a PredefinedType the class does not have is dropped
+  s = ok(addNode(s, pumps, { kind: 'family', name: 'Fremd', ifcClass: 'IfcPumpType', predefined: 'GRILLE' }, id)).state
+  assert.equal(s.families[find(s, 'Fremd').familyId!].predefined, undefined)
+  assert.deepEqual(findOrphans(s), [])
+  assert.deepEqual(findHierarchyViolations(s), [])
+  // moved under another type, an Objekt becomes an Objekt of that class and loses a PredefinedType the new class lacks
+  s = ok(moveNode(s, find(s, 'Nassläufer').id, find(s, 'IfcValveType').id)).state
+  const moved = s.families[find(s, 'Nassläufer').familyId!]
+  assert.equal(moved.ifcClass, 'IfcValveType')
+  assert.equal(moved.predefined, undefined)
+  assert.deepEqual(findOrphans(s), [])
+  // a copy of an Untergruppe keeps its IFC type nodes (with their class)
+  const copy = ok(duplicateNode(s, group, ' (Kopie)', id))
+  assert.equal(subtreeIds(copy.state, copy.value).filter(key => copy.state.nodes[key].kind === 'type' && copy.state.nodes[key].ifcClass).length, 2)
+  assert.deepEqual(findOrphans(copy.state), [])
+})
+
+test('a Vorlage state from before the IFC type level gets one: each Objekt under the type node of its class', () => {
+  const group = 'g'
+  const old: AnlState = {
+    levels: 'flat',
+    nodes: {
+      c: { id: 'c', kind: 'category', name: 'K', parentId: null, color: '#000000' },
+      [group]: { id: group, kind: 'group', name: 'U', parentId: 'c' },
+      a: { id: 'a', kind: 'family', name: 'A', parentId: group, familyId: 'fa' },
+      b: { id: 'b', kind: 'family', name: 'B', parentId: group, familyId: 'fb' },
+      x: { id: 'x', kind: 'family', name: 'X', parentId: group, familyId: 'fx' },
+    },
+    families: { fa: { id: 'fa', name: 'A', ifcClass: 'IfcPumpType' }, fb: { id: 'fb', name: 'B', ifcClass: 'IfcPumpType' }, fx: { id: 'fx', name: 'X', ifcClass: 'IfcValveType' } },
+    instances: {},
+    order: ['c', group, 'a', 'b', 'x'],
+  }
+  assert.ok(findHierarchyViolations(old).length > 0)
+  const fixed = withTypeLevel(old, (() => { let k = 0; return () => `n${++k}` })())
+  assert.deepEqual(findHierarchyViolations(fixed), [])
+  assert.deepEqual(findOrphans(fixed), [])
+  assert.deepEqual(childrenOf(fixed, group).map(node => node.name), ['IfcPumpType', 'IfcValveType'])
+  assert.equal(childrenOf(fixed, childrenOf(fixed, group)[0].id).length, 2)
+  // a four-level state is left as it is
+  assert.equal(withTypeLevel(EMPTY), EMPTY)
 })
 
 test('a flat state is not sound as a four-level one, and the other way round', () => {

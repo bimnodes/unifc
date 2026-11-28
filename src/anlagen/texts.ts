@@ -76,7 +76,8 @@ const de = {
   addGroup: 'Untergruppe',
   addFamily: 'Objekt',
   name: 'Name',
-  ifcClass: 'IFC-Klasse',
+  ifcClass: 'IFC-Typ',
+  ifcGroups: { general: 'Allgemein (Gas, Wasser, Rohr)', heatCool: 'Heizung und Kälte', air: 'Lüftung', sanitary: 'Sanitär und Brandschutz', control: 'Mess-, Steuer- und Regeltechnik' },
   confirm: 'Anlegen',
   cancel: 'Abbrechen',
   rename: 'Umbenennen',
@@ -145,14 +146,18 @@ const de = {
   code: 'Nummer oder Text',
   reasons: {
     cycle: 'Zyklus: nicht in den eigenen Teilbaum verschiebbar.',
-    'not-allowed': 'Dort nicht erlaubt (Kategorie › Anlage › Untergruppe › Objekt).',
+    'not-allowed': 'Dort nicht erlaubt (Kategorie › Anlage › Untergruppe › Objekt; in der Vorlage: Kategorie › Untergruppe › IFC-Typ › Objekt).',
+    'type-exists': 'Diese Untergruppe hat diesen IFC-Typ schon.',
+    'type-fixed': 'Ein IFC-Typ heißt wie seine Klasse und wird nicht umbenannt.',
     'removal-choice-required': 'Wähle genau aus, welche Exemplare gelöscht werden.',
     'instance-missing': 'Exemplar nicht gefunden.',
     'count-invalid': 'Ungültige Anzahl.',
     'name-empty': 'Der Name darf nicht leer sein.',
     'code-taken': 'Diese Nummer wird auf dieser Ebene bereits verwendet.',
   } as Record<string, string>,
-  kind: { category: 'Kategorie', system: 'Anlage', group: 'Untergruppe', family: 'Objekt' },
+  kind: { category: 'Kategorie', system: 'Anlage', group: 'Untergruppe', type: 'IFC-Typ', family: 'Objekt' },
+  predefined: 'Vordefinierter Typ (PredefinedType)',
+  predefinedNone: '— nicht definiert —',
 }
 type Texts = typeof de
 
@@ -231,7 +236,8 @@ const en: Texts = {
   addGroup: 'Subgroup',
   addFamily: 'Object',
   name: 'Name',
-  ifcClass: 'IFC class',
+  ifcClass: 'IFC type',
+  ifcGroups: { general: 'General (gas, water, pipe)', heatCool: 'Heating and cooling', air: 'Ventilation', sanitary: 'Sanitary and fire protection', control: 'Measurement and control' },
   confirm: 'Create',
   cancel: 'Cancel',
   rename: 'Rename',
@@ -299,14 +305,18 @@ const en: Texts = {
   code: 'Number or text',
   reasons: {
     cycle: 'Cycle: cannot move into its own subtree.',
-    'not-allowed': 'Not allowed there (Category › System › Subgroup › Object).',
+    'not-allowed': 'Not allowed there (Category › System › Subgroup › Object; in the Vorlage: Category › Subgroup › IFC type › Object).',
+    'type-exists': 'This subgroup already has that IFC type.',
+    'type-fixed': 'An IFC type is named after its class and is not renamed.',
     'removal-choice-required': 'Choose exactly which instances are deleted.',
     'instance-missing': 'Instance not found.',
     'count-invalid': 'Invalid number.',
     'name-empty': 'The name must not be empty.',
     'code-taken': 'This number is already used on this level.',
   },
-  kind: { category: 'Category', system: 'System', group: 'Subgroup', family: 'Object' },
+  kind: { category: 'Category', system: 'System', group: 'Subgroup', type: 'IFC type', family: 'Object' },
+  predefined: 'Predefined type (PredefinedType)',
+  predefinedNone: '— not defined —',
 }
 
 const es: Texts = {
@@ -384,7 +394,8 @@ const es: Texts = {
   addGroup: 'Subgrupo',
   addFamily: 'Objeto',
   name: 'Nombre',
-  ifcClass: 'Clase IFC',
+  ifcClass: 'Tipo IFC',
+  ifcGroups: { general: 'General (gas, agua, tubería)', heatCool: 'Calefacción y frío', air: 'Ventilación', sanitary: 'Sanitario y protección contra incendios', control: 'Medición y control' },
   confirm: 'Crear',
   cancel: 'Cancelar',
   rename: 'Renombrar',
@@ -452,14 +463,18 @@ const es: Texts = {
   code: 'Número o texto',
   reasons: {
     cycle: 'Ciclo: no se puede mover dentro de su propio subárbol.',
-    'not-allowed': 'No permitido ahí (Categoría › Instalación › Subgrupo › Objeto).',
+    'not-allowed': 'No permitido ahí (Categoría › Instalación › Subgrupo › Objeto; en la Vorlage: Categoría › Subgrupo › Tipo IFC › Objeto).',
+    'type-exists': 'Este subgrupo ya tiene ese tipo IFC.',
+    'type-fixed': 'Un tipo IFC se llama como su clase y no se renombra.',
     'removal-choice-required': 'Elige exactamente qué ejemplares se eliminan.',
     'instance-missing': 'Ejemplar no encontrado.',
     'count-invalid': 'Cantidad no válida.',
     'name-empty': 'El nombre no puede estar vacío.',
     'code-taken': 'Este número ya se usa en este nivel.',
   },
-  kind: { category: 'Categoría', system: 'Instalación', group: 'Subgrupo', family: 'Objeto' },
+  kind: { category: 'Categoría', system: 'Instalación', group: 'Subgrupo', type: 'Tipo IFC', family: 'Objeto' },
+  predefined: 'Tipo predefinido (PredefinedType)',
+  predefinedNone: '— sin definir —',
 }
 
 export function anlTexts(language: Language): Texts {

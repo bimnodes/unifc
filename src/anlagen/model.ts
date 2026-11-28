@@ -6,11 +6,63 @@
 // (`roomId`, or null: in the model without a room yet), not part of its identity. A family DEFINITION (name, IFC class) is separate from the NODES that place it in the tree, so one definition can sit in several
 // branches; an instance remembers the node it was made from, so deleting one branch never destroys the instances of another.
 
-export type NodeKind = 'category' | 'system' | 'group' | 'family'
+// 'type': only in the Vorlage view (levels 'flat'): the IFC type (IfcPumpType ...) that holds the Objekte of that class, between the Untergruppe and its Objekte
+export type NodeKind = 'category' | 'system' | 'group' | 'type' | 'family'
 
-// The IFC classes a family may stand for (physical element types; the prototype writes none of them yet)
-export const IFC_CLASSES = ['IfcPump', 'IfcValve', 'IfcPipeSegment', 'IfcTank', 'IfcFlowMeter', 'IfcBoiler', 'IfcSensor', 'IfcBuildingElementProxy', 'IfcDistributionElement'] as const
+// The IFC TYPES a family (Objekt) may stand for: an Objekt is a type (IfcPumpType), never an element (IfcPump). The elements are its Exemplare.
+// Every entry is an IFC4 type entity (the written entity is the name in upper case); IfcDistributionElementType is the generic one without PredefinedType.
+// All the IFC4 types a Heizung, Kälte, Lüftung, Gas or Sanitär Objekt can be, in the groups the form shows them in.
+export const IFC_CLASS_GROUPS = [
+  {
+    id: 'general',
+    classes: ['IfcPumpType', 'IfcValveType', 'IfcPipeSegmentType', 'IfcPipeFittingType', 'IfcTankType', 'IfcFlowMeterType', 'IfcVibrationIsolatorType', 'IfcDistributionChamberElementType', 'IfcBuildingElementProxyType', 'IfcDistributionElementType'],
+  },
+  {
+    id: 'heatCool',
+    classes: ['IfcBoilerType', 'IfcBurnerType', 'IfcChillerType', 'IfcCoilType', 'IfcCompressorType', 'IfcCondenserType', 'IfcCooledBeamType', 'IfcCoolingTowerType', 'IfcEngineType', 'IfcEvaporativeCoolerType', 'IfcEvaporatorType', 'IfcHeatExchangerType', 'IfcSolarDeviceType', 'IfcSpaceHeaterType', 'IfcTubeBundleType', 'IfcUnitaryEquipmentType'],
+  },
+  {
+    id: 'air',
+    classes: ['IfcAirTerminalType', 'IfcAirTerminalBoxType', 'IfcAirToAirHeatRecoveryType', 'IfcDamperType', 'IfcDuctFittingType', 'IfcDuctSegmentType', 'IfcDuctSilencerType', 'IfcFanType', 'IfcFilterType', 'IfcHumidifierType'],
+  },
+  { id: 'sanitary', classes: ['IfcSanitaryTerminalType', 'IfcWasteTerminalType', 'IfcStackTerminalType', 'IfcInterceptorType', 'IfcFireSuppressionTerminalType', 'IfcMedicalDeviceType'] },
+  { id: 'control', classes: ['IfcSensorType', 'IfcActuatorType', 'IfcControllerType', 'IfcFlowInstrumentType', 'IfcAlarmType', 'IfcUnitaryControlElementType'] },
+] as const
+export const IFC_CLASSES = IFC_CLASS_GROUPS.flatMap(group => group.classes)
 export type IfcClass = (typeof IFC_CLASSES)[number]
+export type IfcClassGroup = (typeof IFC_CLASS_GROUPS)[number]['id']
+
+// The IFC4 PredefinedType values (NOTDEFINED and USERDEFINED left out) of the types where an Objekt can say what kind it is
+export const PREDEFINED_TYPES: Partial<Record<IfcClass, readonly string[]>> = {
+  IfcPumpType: ['CIRCULATOR', 'ENDSUCTION', 'SPLITCASE', 'SUBMERSIBLEPUMP', 'SUMPPUMP', 'VERTICALINLINE', 'VERTICALTURBINE'],
+  IfcValveType: ['AIRRELEASE', 'ANTIVACUUM', 'CHANGEOVER', 'CHECK', 'COMMISSIONING', 'DIVERTING', 'DOUBLECHECK', 'DOUBLEREGULATING', 'DRAWOFFCOCK', 'FAUCET', 'FLUSHING', 'GASCOCK', 'GASTAP', 'ISOLATING', 'MIXING', 'PRESSUREREDUCING', 'PRESSURERELIEF', 'REGULATING', 'SAFETYCUTOFF', 'STEAMTRAP', 'STRAINER'],
+  IfcTankType: ['BASIN', 'BREAKPRESSURE', 'EXPANSION', 'FEEDANDEXPANSION', 'PRESSUREVESSEL', 'STORAGE', 'VESSEL'],
+  IfcPipeSegmentType: ['CULVERT', 'FLEXIBLESEGMENT', 'RIGIDSEGMENT', 'GUTTER', 'SPOOL'],
+  IfcPipeFittingType: ['BEND', 'CONNECTOR', 'ENTRY', 'EXIT', 'JUNCTION', 'OBSTRUCTION', 'TRANSITION'],
+  IfcFlowMeterType: ['ENERGYMETER', 'GASMETER', 'OILMETER', 'WATERMETER'],
+  IfcBoilerType: ['STEAM', 'WATER'],
+  IfcSpaceHeaterType: ['CONVECTOR', 'RADIATOR'],
+  IfcFanType: ['CENTRIFUGALFORWARDCURVED', 'CENTRIFUGALRADIAL', 'CENTRIFUGALBACKWARDINCLINEDCURVED', 'CENTRIFUGALAIRFOIL', 'TUBEAXIAL', 'VANEAXIAL', 'PROPELLORAXIAL'],
+  IfcDamperType: ['BACKDRAFTDAMPER', 'BALANCINGDAMPER', 'BLASTDAMPER', 'CONTROLDAMPER', 'FIREDAMPER', 'FIRESMOKEDAMPER', 'FUMEHOODEXHAUST', 'GRAVITYDAMPER', 'GRAVITYRELIEFDAMPER', 'RELIEFDAMPER', 'SMOKEDAMPER'],
+  IfcFilterType: ['AIRPARTICLEFILTER', 'COMPRESSEDAIRFILTER', 'ODORFILTER', 'OILFILTER', 'STRAINER', 'WATERFILTER'],
+  IfcAirTerminalType: ['DIFFUSER', 'GRILLE', 'LOUVRE', 'REGISTER'],
+  IfcSanitaryTerminalType: ['BATH', 'BIDET', 'CISTERN', 'SHOWER', 'SINK', 'SANITARYFOUNTAIN', 'TOILETPAN', 'URINAL', 'WASHHANDBASIN', 'WCSEAT'],
+  IfcWasteTerminalType: ['FLOORTRAP', 'FLOORWASTE', 'GULLYSUMP', 'GULLYTRAP', 'ROOFDRAIN', 'WASTEDISPOSALUNIT', 'WASTETRAP'],
+  IfcInterceptorType: ['CYCLONIC', 'GREASE', 'OIL', 'PETROL', 'ROCK', 'SAND', 'TRAP'],
+}
+
+// The PredefinedType to keep for a class: the value if that class has it, else undefined (written as NOTDEFINED)
+export function validPredefined(ifcClass: IfcClass, value: string | undefined | null): string | undefined {
+  const wanted = value?.toUpperCase()
+  return wanted && PREDEFINED_TYPES[ifcClass]?.includes(wanted) ? wanted : undefined
+}
+
+// Older saved states name the element class (IfcPump); the Objekt is its type (IfcPumpType). Anything unknown stays as it is.
+export function asIfcType(value: string): IfcClass {
+  if ((IFC_CLASSES as readonly string[]).includes(value)) return value as IfcClass
+  const typed = `${value}Type`
+  return (IFC_CLASSES as readonly string[]).includes(typed) ? (typed as IfcClass) : 'IfcDistributionElementType'
+}
 
 export interface AnlNode {
   id: string
@@ -19,6 +71,8 @@ export interface AnlNode {
   parentId: string | null
   // Families only: the shared definition this node places in the tree
   familyId?: string
+  // Type nodes only: the IFC type it stands for (its name is that class); its Objekte all have this class
+  ifcClass?: IfcClass
   // Categories only: the colour it keeps for good (chosen when it is created, never recomputed on rename / move)
   color?: string
   // The part of the hierarchical number this node writes itself (a number or any text); empty: the automatic one (its position among its siblings)
@@ -29,6 +83,8 @@ export interface FamilyDef {
   id: string
   name: string
   ifcClass: IfcClass
+  // The IFC PredefinedType of the Objekt (CIRCULATOR for an IfcPumpType ...); absent: NOTDEFINED
+  predefined?: string
 }
 
 export type Placement = 'room' | 'model' | 'pending'
@@ -82,15 +138,18 @@ const PARENTS: Record<NodeKind, readonly (NodeKind | null)[]> = {
   category: [null],
   system: ['category'],
   group: ['system'],
+  type: [],
   family: ['group'],
 }
 
-// The same without the Anlage level: Kategorie > Untergruppe > Objekt (the Vorlage view)
+// The Vorlage view has no Anlage level
+// and an IFC type level between the Untergruppe and the Objekte: Kategorie > Untergruppe > IFC-Typ > Objekt
 const PARENTS_FLAT: Record<NodeKind, readonly (NodeKind | null)[]> = {
   category: [null],
   system: [],
   group: ['category'],
-  family: ['group'],
+  type: ['group'],
+  family: ['type'],
 }
 
 export function canContain(parent: NodeKind | null, child: NodeKind, levels?: AnlState['levels']): boolean {
@@ -195,7 +254,12 @@ export function darken(color: string, amount = 0.3): string {
   return `#${channel(0)}${channel(2)}${channel(4)}`
 }
 
-export type AddInput = { kind: 'family'; name: string; ifcClass: IfcClass } | { kind: 'family-ref'; familyId: string } | { kind: Exclude<NodeKind, 'family'>; name: string }
+// A family under an IFC type node takes that node's class (and keeps `predefined` if the class has it)
+export type AddInput =
+  | { kind: 'family'; name: string; ifcClass: IfcClass; predefined?: string }
+  | { kind: 'family-ref'; familyId: string }
+  | { kind: 'type'; ifcClass: IfcClass }
+  | { kind: Exclude<NodeKind, 'family' | 'type'>; name: string }
 
 export type Result<T> = { ok: true; state: AnlState; value: T } | { ok: false; reason: string }
 
@@ -206,6 +270,11 @@ export function addNode(state: AnlState, parentId: string | null, input: AddInpu
   if (!canContain(parent?.kind ?? null, kind, state.levels)) return { ok: false, reason: 'not-allowed' }
 
   const id = newId()
+  if (input.kind === 'type') {
+    if (childrenOf(state, parentId).some(other => other.kind === 'type' && other.ifcClass === input.ifcClass)) return { ok: false, reason: 'type-exists' }
+    const node: AnlNode = { id, kind, name: input.ifcClass, parentId, ifcClass: input.ifcClass }
+    return { ok: true, value: id, state: { ...state, nodes: { ...state.nodes, [id]: node }, order: [...state.order, id] } }
+  }
   if (input.kind === 'family-ref') {
     const def = state.families[input.familyId]
     if (!def) return { ok: false, reason: 'family-missing' }
@@ -217,10 +286,12 @@ export function addNode(state: AnlState, parentId: string | null, input: AddInpu
   if (input.kind === 'family') {
     const familyId = newId()
     const node: AnlNode = { id, kind, name, parentId, familyId }
+    const ifcClass = parent?.kind === 'type' && parent.ifcClass ? parent.ifcClass : input.ifcClass
+    const predefined = validPredefined(ifcClass, input.predefined)
     return {
       ok: true,
       value: id,
-      state: { ...state, nodes: { ...state.nodes, [id]: node }, families: { ...state.families, [familyId]: { id: familyId, name, ifcClass: input.ifcClass } }, order: [...state.order, id] },
+      state: { ...state, nodes: { ...state.nodes, [id]: node }, families: { ...state.families, [familyId]: { id: familyId, name, ifcClass, ...(predefined ? { predefined } : {}) } }, order: [...state.order, id] },
     }
   }
   const node: AnlNode = { id, kind, name, parentId, ...(kind === 'category' ? { color: pickCategoryColor(state, name) } : {}) }
@@ -232,6 +303,8 @@ export function renameNode(state: AnlState, id: string, name: string): Result<nu
   const next = name.trim()
   if (!node) return { ok: false, reason: 'missing' }
   if (next === '') return { ok: false, reason: 'name-empty' }
+  // An IFC type node is called what its class is
+  if (node.kind === 'type') return { ok: false, reason: 'type-fixed' }
   const nodes = { ...state.nodes, [id]: { ...node, name: next } }
   // A family's name is the definition's name: every placement of it shows the new name, the ids stay
   if (node.kind === 'family' && node.familyId) {
@@ -251,6 +324,7 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
   if (newParentId !== null && subtreeIds(state, id).includes(newParentId)) return { ok: false, reason: 'cycle' }
   if (!canContain(parent?.kind ?? null, node.kind, state.levels)) return { ok: false, reason: 'not-allowed' }
   if (node.parentId === newParentId) return { ok: true, value: null, state }
+  if (node.kind === 'type' && node.ifcClass && childrenOf(state, newParentId).some(other => other.kind === 'type' && other.ifcClass === node.ifcClass)) return { ok: false, reason: 'type-exists' }
   // A moved node goes last among its new siblings
   const order = [...state.order.filter(other => other !== id), id]
   // A number written by hand that is already taken among the new siblings goes back to automatic
@@ -258,7 +332,16 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
   const { code: _old, ...rest } = node
   void _old
   const moved = { ...(taken ? rest : node), parentId: newParentId }
-  return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: moved }, order } }
+  // An Objekt that moves under another IFC type becomes an Objekt of that class (its PredefinedType stays only if the new class has it)
+  let families = state.families
+  const def = node.familyId ? state.families[node.familyId] : undefined
+  if (node.kind === 'family' && def && parent?.kind === 'type' && parent.ifcClass && parent.ifcClass !== def.ifcClass) {
+    const { predefined: _p, ...bare } = def
+    void _p
+    const predefined = validPredefined(parent.ifcClass, def.predefined)
+    families = { ...state.families, [def.id]: { ...bare, ifcClass: parent.ifcClass, ...(predefined ? { predefined } : {}) } }
+  }
+  return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: moved }, families, order } }
 }
 
 export function instancesOfNode(state: AnlState, nodeId: string): Instance[] {
@@ -414,6 +497,9 @@ export function findOrphans(state: AnlState): string[] {
   for (const node of Object.values(state.nodes)) {
     if (node.parentId !== null && !state.nodes[node.parentId]) problems.push(`node ${node.id}: parent ${node.parentId} missing`)
     if (node.kind === 'family' && (!node.familyId || !state.families[node.familyId])) problems.push(`node ${node.id}: family definition missing`)
+    if (node.kind === 'type' && !node.ifcClass) problems.push(`node ${node.id}: IFC type node without a class`)
+    const parent = node.parentId ? state.nodes[node.parentId] : undefined
+    if (node.kind === 'family' && parent?.kind === 'type' && node.familyId && state.families[node.familyId] && state.families[node.familyId].ifcClass !== parent.ifcClass) problems.push(`node ${node.id}: class differs from its IFC type`)
   }
   const serials = new Set<string>()
   for (const instance of Object.values(state.instances)) {
@@ -441,8 +527,10 @@ export function findHierarchyViolations(state: AnlState): string[] {
 
 export interface TemplateNode {
   kind: NodeKind
+  // An IFC type node (kind 'type') has no name of its own: it is its class
   name: string
   ifcClass?: IfcClass
+  predefined?: string
   children?: TemplateNode[]
 }
 
@@ -468,7 +556,12 @@ export function applyVorlage(vorlage: Vorlage, newId: IdMaker = makeId, base: An
   let state: AnlState = base
   const walk = (items: TemplateNode[], parentId: string | null) => {
     for (const item of items) {
-      const input: AddInput = item.kind === 'family' ? { kind: 'family', name: item.name, ifcClass: item.ifcClass ?? 'IfcDistributionElement' } : { kind: item.kind, name: item.name }
+      const input: AddInput =
+        item.kind === 'family'
+          ? { kind: 'family', name: item.name, ifcClass: item.ifcClass ?? 'IfcDistributionElementType', ...(item.predefined ? { predefined: item.predefined } : {}) }
+          : item.kind === 'type'
+            ? { kind: 'type', ifcClass: item.ifcClass ?? 'IfcDistributionElementType' }
+            : { kind: item.kind, name: item.name }
       const added = addNode(state, parentId, input, newId)
       if (!added.ok) throw new Error(`Vorlage ${vorlage.id}: ${added.reason}`)
       state = added.state
@@ -529,6 +622,8 @@ export function instancesUnder(state: AnlState, id: string): number {
 export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', newId: IdMaker = makeId, withInstances = false): Result<string> {
   const root = state.nodes[id]
   if (!root) return { ok: false, reason: 'missing' }
+  // One IFC type node of a class per Untergruppe: a copy of it would be a second one
+  if (root.kind === 'type') return { ok: false, reason: 'not-allowed' }
   const ids = subtreeIds(state, id)
   const nodeMap = new Map(ids.map(old => [old, newId()] as const))
   const familyMap = new Map<string, string>()
@@ -553,6 +648,7 @@ export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', 
     if (node.kind === 'category') {
       copy.color = pickCategoryColor(working, name)
     }
+    if (node.kind === 'type' && node.ifcClass) copy.ifcClass = node.ifcClass
     nodes[copy.id] = copy
     order.push(copy.id)
     working = { ...working, nodes: { ...working.nodes, [copy.id]: copy } }
@@ -567,4 +663,25 @@ export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', 
       instances[copyId] = { ...instance, id: copyId, nodeId, familyId }
     }
   return { ok: true, value: nodeMap.get(id) as string, state: { ...state, nodes, families, instances, order } }
+}
+
+// A Vorlage state from before the IFC type level (Objekte straight under an Untergruppe): puts each Objekt under the type node of its class, made where missing. Other states unchanged.
+export function withTypeLevel(state: AnlState, newId: IdMaker = makeId): AnlState {
+  if (state.levels !== 'flat') return state
+  let working = state
+  for (const id of state.order) {
+    const node = working.nodes[id]
+    const def = node?.familyId ? working.families[node.familyId] : undefined
+    const parent = node?.parentId ? working.nodes[node.parentId] : undefined
+    if (!node || node.kind !== 'family' || !def || parent?.kind !== 'group') continue
+    let holder = childrenOf(working, parent.id).find(other => other.kind === 'type' && other.ifcClass === def.ifcClass)
+    if (!holder) {
+      const made = addNode(working, parent.id, { kind: 'type', ifcClass: def.ifcClass }, newId)
+      if (!made.ok) continue
+      working = made.state
+      holder = working.nodes[made.value]
+    }
+    working = { ...working, nodes: { ...working.nodes, [id]: { ...node, parentId: holder.id } } }
+  }
+  return working
 }

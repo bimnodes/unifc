@@ -16,7 +16,8 @@ import {
   duplicateNode,
   instancesUnder,
   formatSerial,
-  IFC_CLASSES,
+  IFC_CLASS_GROUPS,
+  PREDEFINED_TYPES,
   instanceLabel,
   instancesOfNode,
   moveNode,
@@ -74,8 +75,8 @@ interface Props {
   readOnly?: boolean
 }
 
-const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
-const DRAGGABLE: NodeKind[] = ['group', 'family']
+const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'type', 'family']
+const DRAGGABLE: NodeKind[] = ['group', 'type', 'family']
 
 export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false }: Props) {
   const { setState, getLegacy } = store
@@ -135,7 +136,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
     // a panel that was open when the Vorlage got locked must not stay usable
     if (readOnly) return null
     if (!ui) return null
-    if (ui.kind === 'add' && (ui.parentId ?? null) === (node?.id ?? null)) return <AddForm key={`add-${ui.nodeKind}`} nodeKind={ui.nodeKind} tx={tx} onCancel={() => setUi(null)} onSubmit={(name, ifcClass) => apply(addNode(state, ui.parentId, ui.nodeKind === 'family' ? { kind: 'family', name, ifcClass } : { kind: ui.nodeKind, name })) && setUi(null)} />
+    if (ui.kind === 'add' && (ui.parentId ?? null) === (node?.id ?? null)) return <AddForm key={`add-${ui.nodeKind}`} nodeKind={ui.nodeKind} fixedClass={node?.kind === 'type' ? node.ifcClass : undefined} tx={tx} onCancel={() => setUi(null)} onSubmit={(name, ifcClass, predefined) => apply(addNode(state, ui.parentId, ui.nodeKind === 'family' ? { kind: 'family', name, ifcClass, ...(predefined ? { predefined } : {}) } : ui.nodeKind === 'type' ? { kind: 'type', ifcClass } : { kind: ui.nodeKind, name })) && setUi(null)} />
     if (node && ui.kind === 'move' && ui.id === node.id) {
       const blocked = new Set(subtreeIds(state, node.id))
       // Where it can go, grouped by Kategorie so that a place in another Kategorie is as easy to find as one in its own
@@ -274,7 +275,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           {ui?.kind === 'rename' && ui.id === node.id ? (
             <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
           ) : (
-            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly ? undefined : tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={readOnly ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
+            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
               {node.name}
             </span>
           )}
@@ -291,9 +292,9 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
             items={[
               ...addKinds(node.kind).map((kind, _, kinds) => ({ key: `add-${kind}`, icon: '＋', text: kinds.length > 1 ? `${tx.new}: ${tx.kind[kind]}` : tx.new, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
               ...(isFamily ? [{ key: 'exemplare', icon: '▣', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
-              { key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) },
+              ...(node.kind === 'type' ? [] : [{ key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) }]),
               { key: 'move', icon: '⇄', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
-              { key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => (instancesUnder(state, node.id) > 0 ? setUi({ kind: 'duplicate', id: node.id }) : apply(duplicateNode(state, node.id, tx.copySuffix))) },
+              ...(node.kind === 'type' ? [] : [{ key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => (instancesUnder(state, node.id) > 0 ? setUi({ kind: 'duplicate', id: node.id }) : apply(duplicateNode(state, node.id, tx.copySuffix))) }]),
               { key: 'delete', icon: '🗑', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
             ]}
           />
@@ -682,34 +683,59 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
 
 
 
-function AddForm({ nodeKind, tx, onSubmit, onCancel }: { nodeKind: NodeKind; tx: Tx; onSubmit: (name: string, ifcClass: IfcClass) => void; onCancel: () => void }) {
+function AddForm({ nodeKind, fixedClass, tx, onSubmit, onCancel }: { nodeKind: NodeKind; fixedClass?: IfcClass; tx: Tx; onSubmit: (name: string, ifcClass: IfcClass, predefined?: string) => void; onCancel: () => void }) {
   const [name, setName] = useState('')
-  const [ifcClass, setIfcClass] = useState<IfcClass>('IfcPump')
+  const [ifcClass, setIfcClass] = useState<IfcClass>(fixedClass ?? 'IfcPumpType')
+  const [predefined, setPredefined] = useState('')
+  const isType = nodeKind === 'type'
+  const chosen = fixedClass ?? ifcClass
+  const predefinedOptions = nodeKind === 'family' ? (PREDEFINED_TYPES[chosen] ?? []) : []
+  const classSelect = (
+    <label>
+      {tx.ifcClass}
+      <select data-testid="anl-class-select" value={ifcClass} onChange={event => setIfcClass(event.target.value as IfcClass)}>
+        {IFC_CLASS_GROUPS.map(group => (
+          <optgroup key={group.id} label={tx.ifcGroups[group.id]}>
+            {group.classes.map(item => (
+              <option key={item}>{item}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  )
   return (
     <form
       className="anl-panel"
       data-testid="anl-add-form"
       onSubmit={event => {
         event.preventDefault()
-        if (name.trim() !== '') onSubmit(name, ifcClass)
+        if (isType) onSubmit(ifcClass, ifcClass)
+        else if (name.trim() !== '') onSubmit(name, chosen, predefined === '' ? undefined : predefined)
       }}
     >
-      <label>
-        {tx.kind[nodeKind]}: {tx.name}
-        <input data-testid="anl-name-input" value={name} onChange={event => setName(event.target.value)} autoFocus />
-      </label>
-      {nodeKind === 'family' && (
+      {isType ? (
+        classSelect
+      ) : (
         <label>
-          {tx.ifcClass}
-          <select data-testid="anl-class-select" value={ifcClass} onChange={event => setIfcClass(event.target.value as IfcClass)}>
-            {IFC_CLASSES.map(item => (
+          {tx.kind[nodeKind]}: {tx.name}
+          <input data-testid="anl-name-input" value={name} onChange={event => setName(event.target.value)} autoFocus />
+        </label>
+      )}
+      {nodeKind === 'family' && fixedClass === undefined && classSelect}
+      {predefinedOptions.length > 0 && (
+        <label>
+          {tx.predefined}
+          <select data-testid="anl-predefined-select" value={predefined} onChange={event => setPredefined(event.target.value)}>
+            <option value="">{tx.predefinedNone}</option>
+            {predefinedOptions.map(item => (
               <option key={item}>{item}</option>
             ))}
           </select>
         </label>
       )}
       <div className="anl-actions">
-        <button type="submit" className="anl-btn" data-testid="anl-add-confirm" disabled={name.trim() === ''}>
+        <button type="submit" className="anl-btn" data-testid="anl-add-confirm" disabled={!isType && name.trim() === ''}>
           {tx.confirm}
         </button>
         <button type="button" className="anl-btn" onClick={onCancel}>
