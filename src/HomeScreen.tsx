@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useLanguage } from './hooks/useLanguage'
 import { LanguageSelector } from './LanguageSelector'
 import { UniFCLogo } from './UniFCLogo'
@@ -22,70 +22,6 @@ interface HomeScreenProps {
   onOpenVorlageFile?: (file: File, handle: IfcFileHandle | null) => Promise<boolean>
   onOpenProject: (file: File, handle: IfcFileHandle | null) => void
   recentProjects?: Project[]
-}
-
-interface Half {
-  testId: string
-  icon: ReactNode
-  title: string
-  desc: string
-  onClick: () => void
-}
-
-// One card that splits in two halves when the pointer is over it (it closes when the pointer leaves) or when it is clicked (it stays until a click outside or Escape).
-// `tone` is the card's colour: «create» (blue) or «open» (green).
-function SplitCard({ id, tone, label, icon, title, desc, halves }: { id: string; tone: 'create' | 'open'; label: string; icon: ReactNode; title: string; desc: string; halves: [Half, Half] }) {
-  const [opening, setOpening] = useState<null | 'hover' | 'click'>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (opening !== 'click') return
-    const close = (event: Event) => {
-      if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : !ref.current?.contains(event.target as Node)) setOpening(null)
-    }
-    document.addEventListener('keydown', close)
-    document.addEventListener('mousedown', close)
-    return () => {
-      document.removeEventListener('keydown', close)
-      document.removeEventListener('mousedown', close)
-    }
-  }, [opening])
-
-  return (
-    <div
-      ref={ref}
-      className="split-slot"
-      onMouseEnter={() => setOpening(current => current ?? 'hover')}
-      onMouseMove={() => setOpening(current => current ?? 'hover')}
-      onMouseLeave={() => setOpening(current => (current === 'hover' ? null : current))}
-    >
-      {opening !== null ? (
-        <div className={`action-card ${tone}-card is-split`} role="group" aria-label={label} data-testid={`${id}-split`}>
-          {halves.map((half, index) => (
-            <button
-              key={half.testId}
-              className="split-half"
-              data-testid={half.testId}
-              autoFocus={opening === 'click' && index === 0}
-              onClick={() => {
-                setOpening(null)
-                half.onClick()
-              }}
-            >
-              <div className="card-icon">{half.icon}</div>
-              <h3>{half.title}</h3>
-              <p>{half.desc}</p>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <button className={`action-card ${tone}-card`} data-testid={`${id}-card`} onClick={() => setOpening('click')}>
-          <div className="card-icon">{icon}</div>
-          <h3>{title}</h3>
-          <p>{desc}</p>
-        </button>
-      )}
-    </div>
-  )
 }
 
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -116,6 +52,19 @@ const houseIcon = (
   </Icon>
 )
 
+// First screen: what to work on (project or Vorlage). Second screen: create a new one or open an existing one.
+type Kind = 'project' | 'template'
+
+function Card({ tone, testId, icon, title, desc, onClick }: { tone: 'create' | 'open'; testId: string; icon: ReactNode; title: string; desc: string; onClick: () => void }) {
+  return (
+    <button className={`action-card ${tone}-card`} data-testid={testId} onClick={onClick}>
+      <div className="card-icon">{icon}</div>
+      <h3>{title}</h3>
+      <p>{desc}</p>
+    </button>
+  )
+}
+
 export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile, onOpenProject, recentProjects = [] }: HomeScreenProps) {
   const { language, t } = useLanguage()
   // The browser's file windows: one for a project (or a Vorlage: it is told by its content), one for a Vorlage
@@ -123,6 +72,8 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
   const templateInputRef = useRef<HTMLInputElement>(null)
   // The file chosen with «Vorlage» was not a Vorlage
   const [notTemplate, setNotTemplate] = useState(false)
+  // null: first screen (choose project or Vorlage)
+  const [kind, setKind] = useState<Kind | null>(null)
 
   // Always the plain <input type="file">: showOpenFilePicker silently did nothing in some Chrome
   // setups (worked in Edge and Safari), so opening no longer depends on it. Saving still uses it.
@@ -167,54 +118,53 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
             </div>
           </div>
 
-          <LanguageSelector />
+          {/* Second screen: no language selector (chosen on the first); «Back» takes its place */}
+          {kind === null ? (
+            <LanguageSelector />
+          ) : (
+            <button className="home-back" data-testid="home-back" onClick={() => { setNotTemplate(false); setKind(null) }}>
+              ← {t('homeBack')}
+            </button>
+          )}
         </div>
       </header>
 
       {/* Main content */}
       <main className="home-main">
         <div className="action-container">
-          <h2 className="welcome-text">{t('welcomeText')}</h2>
-
-          <div className="actions-grid">
-            {/* Create card: with the prototype it splits in two (new project / new empty Vorlage) */}
-            {onCreateVorlage ? (
-              <SplitCard
-                id="create"
-                tone="create"
-                label={t('createProjectTitle')}
-                icon={plusIcon}
-                title={t('createProjectTitle')}
-                desc={t('createProjectDesc')}
-                halves={[
-                  { testId: 'create-project', icon: plusIcon, title: t('createHalfProject'), desc: t('createProjectDesc'), onClick: () => { setNotTemplate(false); onCreateProject() } },
-                  { testId: 'create-template', icon: templateIcon, title: t('createTemplateTitle'), desc: t('createTemplateDesc'), onClick: () => { setNotTemplate(false); onCreateVorlage() } },
-                ]}
-              />
-            ) : (
-              <button className="action-card create-card" data-testid="create-card" onClick={onCreateProject}>
-                <div className="card-icon">{plusIcon}</div>
-                <h3>{t('createProjectTitle')}</h3>
-                <p>{t('createProjectDesc')}</p>
-              </button>
-            )}
-
-            {/* Open card: it splits in two (existing project / Vorlage); both open the browser's file window */}
-            <SplitCard
-              id="open"
-              tone="open"
-              label={t('openProjectTitle')}
-              icon={houseIcon}
-              title={t('openProjectTitle')}
-              desc={t('openProjectDesc')}
-              halves={[
-                { testId: 'open-existing', icon: folderIcon, title: t('openExistingTitle'), desc: t('openExistingDesc'), onClick: () => { setNotTemplate(false); fileInputRef.current?.click() } },
-                onOpenVorlageFile
-                  ? { testId: 'open-template', icon: templateIcon, title: t('openTemplateTitle'), desc: t('openTemplateFileDesc'), onClick: () => void chooseTemplateFile() }
-                  : { testId: 'open-template', icon: templateIcon, title: t('openTemplateTitle'), desc: t('openTemplateDesc'), onClick: onCreateProject },
-              ]}
-            />
-          </div>
+          {kind === null ? (
+            <>
+              <h2 className="welcome-text">{t('welcomeText')}</h2>
+              <div className="actions-grid">
+                <Card tone="create" testId="kind-project" icon={houseIcon} title={t('homeKindProjectTitle')} desc={t('homeKindProjectDesc')} onClick={() => setKind('project')} />
+                <Card tone="open" testId="kind-template" icon={templateIcon} title={t('homeKindTemplateTitle')} desc={t('homeKindTemplateDesc')} onClick={() => setKind('template')} />
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="welcome-text">{kind === 'project' ? t('homeProjectHeading') : t('homeTemplateHeading')}</h2>
+              <div className="actions-grid">
+                {kind === 'project' ? (
+                  <>
+                    <Card tone="create" testId="create-project" icon={plusIcon} title={t('createProjectTitle')} desc={t('createProjectDesc')} onClick={() => { setNotTemplate(false); onCreateProject() }} />
+                    <Card tone="create" testId="open-existing" icon={folderIcon} title={t('openProjectTitle')} desc={t('openProjectDesc')} onClick={() => { setNotTemplate(false); fileInputRef.current?.click() }} />
+                  </>
+                ) : (
+                  <>
+                    <Card tone="open" testId="create-template" icon={plusIcon} title={t('createTemplateTitle')} desc={t('createTemplateDesc')} onClick={() => { setNotTemplate(false); (onCreateVorlage ?? onCreateProject)() }} />
+                    <Card
+                      tone="open"
+                      testId="open-template"
+                      icon={folderIcon}
+                      title={t('openTemplateExistingTitle')}
+                      desc={t('openTemplateFileDesc')}
+                      onClick={() => (onOpenVorlageFile ? void chooseTemplateFile() : onCreateProject())}
+                    />
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
           {notTemplate && (
             <p className="home-notice" role="alert" data-testid="template-not">
