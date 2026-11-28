@@ -1,21 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addNode, applyVorlage, childrenOf, EMPTY_FLAT, findHierarchyViolations, findOrphans, subtreeIds, type AnlState } from './model.ts'
+import { addNode, applyVorlage, asIfcType, childrenOf, EMPTY_FLAT, IFC_CLASSES, findHierarchyViolations, findOrphans, subtreeIds, type AnlState } from './model.ts'
 import { VORLAGE_TGA, VORLAGE_TGA_TITLE } from './vorlageTga.ts'
 import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
 
 let n = 0
 const tga = (): AnlState => applyVorlage({ id: 'hls-flat', name: VORLAGE_TGA_TITLE, nodes: VORLAGE_TGA }, () => `v${++n}`, EMPTY_FLAT)
 
-// the structure as text, ignoring ids: «Kategorie/Untergruppe/Objekt (class)», sorted
+// the structure as text, ignoring ids: «Kategorie/Untergruppe/IFC-Typ/Objekt (class)», with « CIRCULATOR» after the class when it has a PredefinedType, sorted
 const shape = (state: AnlState): string[] =>
   Object.values(state.nodes)
     .filter(node => node.kind === 'family')
     .map(node => {
-      const group = state.nodes[node.parentId as string]
+      const type = state.nodes[node.parentId as string]
+      const group = state.nodes[type.parentId as string]
       const category = state.nodes[group.parentId as string]
-      return `${category.name}/${group.name}/${node.name} (${state.families[node.familyId as string].ifcClass})`
+      const def = state.families[node.familyId as string]
+      return `${category.name}/${group.name}/${type.name}/${node.name} (${def.ifcClass}${def.predefined ? ' ' + def.predefined : ''})`
     })
     .sort()
 
@@ -27,14 +29,13 @@ test('the HLS Vorlage follows Kategorie > Untergruppe > Objekt: no Anlage, nothi
   assert.equal(Object.values(state.nodes).some(node => node.kind === 'system'), false)
   assert.equal(Object.keys(state.instances).length, 0)
   const names = childrenOf(state, null).map(node => node.name)
-  // HLS only: DIN 276 KG 410, 420, 430 and the openings; no Elektro (440), no Gebäudeautomation (480)
-  assert.deepEqual(names.map(name => name.split(' ')[0]), ['410', '420', '430', 'Aussparungen'])
-  assert.equal(names.some(name => /elektro|automation/i.test(name)), false)
-  // the Untergruppen of KG 410, 420, 430 carry their DIN 276 number
-  const numbers = (category: string) => childrenOf(state, childrenOf(state, null).find(node => node.name.startsWith(category))!.id).map(node => node.name.split(' ')[0])
-  assert.deepEqual(numbers('410'), ['411', '412', '413'])
-  assert.deepEqual(numbers('420'), ['421', '422', '423'])
-  assert.deepEqual(numbers('430'), ['431', '433', '434'])
+  // the Kategorie is the kind of Anlage, not a DIN 276 number; no openings (Aussparungen), no Elektro
+  assert.equal(names.some(name => /^\d/.test(name) || /aussparung|durchbr|elektro/i.test(name)), false)
+  for (const wanted of ['Abwasseranlagen', 'Wasseranlagen', 'Gasanlagen', 'Wärmeversorgungsanlagen', 'Lüftungsanlagen', 'Klimaanlagen', 'Kälteanlagen']) assert.ok(names.includes(wanted), wanted)
+  // the Untergruppen of Abwasseranlagen as in the HLSK catalogue, with no numbers and no system level between
+  const kids = (parent: string) => childrenOf(state, childrenOf(state, null).find(node => node.name === parent)!.id).map(node => node.name)
+  assert.deepEqual(kids('Abwasseranlagen'), ['Abwasserbehandlung- und Hebeanlagen', 'Abwasserleitungen', 'Grundleitungen und Abläufe'])
+  assert.deepEqual(kids('Wasseranlagen'), ['Installationswände', 'Sanitärräume', 'Verteilung', 'Zentraltechnik'])
   // every Kategorie holds Untergruppen and every Untergruppe holds Objekte
   for (const category of childrenOf(state, null)) {
     const groups = childrenOf(state, category.id)
@@ -76,10 +77,11 @@ test('names with umlauts, ß, quotes and semicolons survive the file', () => {
   }
   const category = add(null, { kind: 'category', name: "Lüftung; (Größe) 'A'" })
   const group = add(category, { kind: 'group', name: 'Straße \\ Weg' })
-  add(group, { kind: 'family', name: 'Ölpumpe ) Ü', ifcClass: 'IfcPump' })
+  const type = add(group, { kind: 'type', ifcClass: 'IfcPumpType' })
+  add(type, { kind: 'family', name: 'Ölpumpe ) Ü', ifcClass: 'IfcPumpType', predefined: 'CIRCULATOR' })
   const back = readVorlageIfc(writeVorlageIfc(state, 'Prüfung', 'p.ifc'))
   assert.ok(back.ok)
-  if (back.ok) assert.deepEqual(shape(back.state), ["Lüftung; (Größe) 'A'/Straße \\ Weg/Ölpumpe ) Ü (IfcPump)"])
+  if (back.ok) assert.deepEqual(shape(back.state), ["Lüftung; (Größe) 'A'/Straße \\ Weg/IfcPumpType/Ölpumpe ) Ü (IfcPumpType CIRCULATOR)"])
 })
 
 test('what is not a Vorlage is refused, and what does not fit is counted, not invented', () => {
@@ -92,8 +94,37 @@ test('what is not a Vorlage is refused, and what does not fit is counted, not in
   const read = readVorlageIfc(extra)
   assert.ok(read.ok)
   if (read.ok) {
-    assert.deepEqual(shape(read.state), ['K/U/Pumpe (IfcPump)'])
+    // a file from before the IFC-Typ level: the Objekt goes under the IFC-Typ of its class
+    assert.deepEqual(shape(read.state), ['K/U/IfcPumpType/Pumpe (IfcPumpType)'])
     assert.equal(read.skipped, 1)
+  }
+})
+
+test('the IFC-Typ level is written as a group and the PredefinedType as the type entity value', () => {
+  let state = EMPTY_FLAT
+  const add = (parent: string | null, input: Parameters<typeof addNode>[2]) => {
+    const r = addNode(state, parent, input, (() => { let k = 0; return () => `p${++n}-${++k}` })())
+    assert.ok(r.ok)
+    if (r.ok) state = r.state
+    return r.ok ? r.value : ''
+  }
+  const group = add(add(null, { kind: 'category', name: 'K' }), { kind: 'group', name: 'U' })
+  const pumps = add(group, { kind: 'type', ifcClass: 'IfcPumpType' })
+  add(pumps, { kind: 'family', name: 'Wet', ifcClass: 'IfcPumpType', predefined: 'CIRCULATOR' })
+  add(pumps, { kind: 'family', name: 'Allgemein', ifcClass: 'IfcPumpType' })
+  add(add(group, { kind: 'type', ifcClass: 'IfcDistributionElementType' }), { kind: 'family', name: 'Etwas', ifcClass: 'IfcDistributionElementType' })
+  const file = writeVorlageIfc(state, 'T', 'T.ifc')
+  assert.match(file, /IFCGROUP\('[^']+',\$,'IfcPumpType',\$,'UniFC\.Typ'\)/)
+  assert.match(file, /IFCPUMPTYPE\('[^']+',\$,'Wet'[^;]*\.CIRCULATOR\.\);/)
+  assert.match(file, /IFCPUMPTYPE\('[^']+',\$,'Allgemein'[^;]*\.NOTDEFINED\.\);/)
+  // the IFC-Typ group holds the types, the Untergruppe holds the IFC-Typ groups
+  const back = readVorlageIfc(file)
+  assert.ok(back.ok)
+  if (back.ok) {
+    assert.deepEqual(shape(back.state), ['K/U/IfcDistributionElementType/Etwas (IfcDistributionElementType)', 'K/U/IfcPumpType/Allgemein (IfcPumpType)', 'K/U/IfcPumpType/Wet (IfcPumpType CIRCULATOR)'])
+    assert.equal(back.skipped, 0)
+    assert.deepEqual(findHierarchyViolations(back.state), [])
+    assert.deepEqual(findOrphans(back.state), [])
   }
 })
 
@@ -101,4 +132,35 @@ test('vorlagen/Vorlage-Anlagenstruktur-HLS.ifc is what the script writes today (
   n = 0
   const file = readFileSync(new URL('../../vorlagen/Vorlage-Anlagenstruktur-HLS.ifc', import.meta.url), 'utf8')
   assert.equal(file, writeVorlageIfc(tga(), VORLAGE_TGA_TITLE, 'Vorlage-Anlagenstruktur-HLS.ifc'))
+})
+
+test('every IFC type an Objekt may have survives the write and read of a Vorlage', () => {
+  let state: AnlState = EMPTY_FLAT
+  const category = addNode(state, null, { kind: 'category', name: 'K' })
+  assert.ok(category.ok)
+  const group = addNode(category.state, category.value, { kind: 'group', name: 'U' })
+  assert.ok(group.ok)
+  state = group.state
+  for (const ifcClass of IFC_CLASSES) {
+    const holder = addNode(state, group.value, { kind: 'type', ifcClass })
+    assert.ok(holder.ok)
+    const added = addNode(holder.state, holder.value, { kind: 'family', name: ifcClass, ifcClass })
+    assert.ok(added.ok)
+    state = added.state
+  }
+  const back = readVorlageIfc(writeVorlageIfc(state, 'T', 'T.ifc'))
+  assert.ok(back.ok)
+  if (back.ok) assert.equal(Object.values(back.state.families).filter(family => family.name === family.ifcClass).length, IFC_CLASSES.length)
+})
+
+test('an Objekt is written as the IFC type, never as an element', () => {
+  assert.ok(IFC_CLASSES.every(ifcClass => ifcClass.endsWith('Type')))
+  assert.equal(asIfcType('IfcPump'), 'IfcPumpType')
+  assert.equal(asIfcType('IfcPumpType'), 'IfcPumpType')
+  assert.equal(asIfcType('IfcNoSuchThing'), 'IfcDistributionElementType')
+})
+
+test('the HLS Vorlage has at least one Objekt for every IFC type the form offers', () => {
+  const used = new Set(Object.values(tga().families).map(family => family.ifcClass))
+  assert.deepEqual(IFC_CLASSES.filter(ifcClass => !used.has(ifcClass)), [])
 })

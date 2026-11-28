@@ -1,28 +1,21 @@
-// P2.0 prototype: a Vorlage as an IFC4 file, and back. Kategorie > Untergruppe > Objekt, no Anlage (no IfcDistributionSystem):
+// P2.0 prototype: a Vorlage as an IFC4 file, and back. Kategorie > Untergruppe > IFC-Typ > Objekt, no Anlage (no IfcDistributionSystem):
 //   Kategorie   IfcGroup  (ObjectType 'UniFC.Kategorie')
 //   Untergruppe IfcGroup  (ObjectType 'UniFC.Untergruppe'), assigned to its Kategorie by IfcRelAssignsToGroup
-//   Objekt      the IFC type of its class (IfcPumpType ...), assigned to its Untergruppe by IfcRelAssignsToGroup, declared by the IfcProject
+//   IFC-Typ     IfcGroup  (ObjectType 'UniFC.Typ', named after the class: IfcPumpType ...), assigned to its Untergruppe by IfcRelAssignsToGroup
+//   Objekt      the IFC type entity of its class (IFCPUMPTYPE ...) with its PredefinedType, assigned to its IFC-Typ group by IfcRelAssignsToGroup
+// A file from before the IFC-Typ level (Objekte assigned straight to the Untergruppe) is still read: each Objekt goes under the IFC-Typ of its class.
 // No Exemplare, no geometry, no rooms: it is a structure to start from, not a building. Pure: text in, text out.
 import { sha256 } from '@noble/hashes/sha2.js'
 import { decodeStepString, encodeStepString } from '../projectSetup/ifcSetup.ts'
-import { addNode, childrenOf, EMPTY_FLAT, IFC_CLASSES, type AnlState, type IfcClass } from './model.ts'
+import { addNode, childrenOf, EMPTY_FLAT, IFC_CLASSES, validPredefined, type AnlState, type IfcClass } from './model.ts'
 
 export const KATEGORIE_TYPE = 'UniFC.Kategorie'
 export const UNTERGRUPPE_TYPE = 'UniFC.Untergruppe'
+export const TYP_TYPE = 'UniFC.Typ'
 
-// The IFC entity (upper case) that stands for each class a Objekt may have; IfcDistributionElementType has no PredefinedType
-const TYPE_ENTITY: Record<IfcClass, string> = {
-  IfcPump: 'IFCPUMPTYPE',
-  IfcValve: 'IFCVALVETYPE',
-  IfcPipeSegment: 'IFCPIPESEGMENTTYPE',
-  IfcTank: 'IFCTANKTYPE',
-  IfcFlowMeter: 'IFCFLOWMETERTYPE',
-  IfcBoiler: 'IFCBOILERTYPE',
-  IfcSensor: 'IFCSENSORTYPE',
-  IfcBuildingElementProxy: 'IFCBUILDINGELEMENTPROXYTYPE',
-  IfcDistributionElement: 'IFCDISTRIBUTIONELEMENTTYPE',
-}
-const CLASS_OF_ENTITY = new Map(Object.entries(TYPE_ENTITY).map(([ifcClass, entity]) => [entity, ifcClass as IfcClass]))
+// The IFC entity (upper case) of each type an Objekt may have: the type's own name; IfcDistributionElementType has no PredefinedType
+const typeEntity = (ifcClass: IfcClass): string => ifcClass.toUpperCase()
+const CLASS_OF_ENTITY = new Map(IFC_CLASSES.map(ifcClass => [typeEntity(ifcClass), ifcClass]))
 
 const GUID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
 
@@ -64,13 +57,16 @@ export function writeVorlageIfc(state: AnlState, title: string, fileName: string
     for (const node of kids) {
       const here = `${path}/${node.kind}:${node.name}`
       let ref: string
-      if (node.kind === 'category' || node.kind === 'group') {
-        ref = add(`IFCGROUP('${guidOf(here)}',$,${text(node.name)},$,'${node.kind === 'category' ? KATEGORIE_TYPE : UNTERGRUPPE_TYPE}')`)
+      if (node.kind === 'category' || node.kind === 'group' || node.kind === 'type') {
+        const marker = node.kind === 'category' ? KATEGORIE_TYPE : node.kind === 'group' ? UNTERGRUPPE_TYPE : TYP_TYPE
+        ref = add(`IFCGROUP('${guidOf(here)}',$,${text(node.name)},$,'${marker}')`)
         walk(node.id, ref, here)
       } else if (node.kind === 'family') {
-        const ifcClass = (node.familyId && state.families[node.familyId]?.ifcClass) || 'IfcDistributionElement'
-        const entity = TYPE_ENTITY[ifcClass]
-        ref = add(`${entity}('${guidOf(here)}',$,${text(node.name)},$,$,$,$,$,$${ifcClass === 'IfcDistributionElement' ? '' : ',.NOTDEFINED.'})`)
+        const def = node.familyId ? state.families[node.familyId] : undefined
+        const ifcClass = def?.ifcClass || 'IfcDistributionElementType'
+        const entity = typeEntity(ifcClass)
+        const predefined = validPredefined(ifcClass, def?.predefined) ?? 'NOTDEFINED'
+        ref = add(`${entity}('${guidOf(here)}',$,${text(node.name)},$,$,$,$,$,$${ifcClass === 'IfcDistributionElementType' ? '' : `,.${predefined}.`})`)
         declared.push(ref)
       } else {
         throw new Error(`The Vorlage view has no ${node.kind} level`)
@@ -87,7 +83,7 @@ export function writeVorlageIfc(state: AnlState, title: string, fileName: string
   return [
     'ISO-10303-21;',
     'HEADER;',
-    `FILE_DESCRIPTION(('UniFC Vorlage: Anlagenstruktur (Kategorie, Untergruppe, Objekt)'),'2;1');`,
+    `FILE_DESCRIPTION(('UniFC Vorlage: Anlagenstruktur (Kategorie, Untergruppe, IFC-Typ, Objekt)'),'2;1');`,
     `FILE_NAME(${text(fileName)},'${date}',('UniFC'),(''),'UniFC','UniFC','');`,
     `FILE_SCHEMA(('IFC4'));`,
     'ENDSEC;',
@@ -232,19 +228,44 @@ export function readVorlageIfc(source: string): ReadResult {
       if (!addedGroup.ok) continue
       state = addedGroup.state
       used++
-      for (const objectRef of members.get(group.id) ?? []) {
+      // The IFC-Typ nodes of this Untergruppe: one per class, made on first use (a file from before that level has the Objekte straight under the Untergruppe)
+      const holders = new Map<IfcClass, string>()
+      const holderOf = (ifcClass: IfcClass): string | null => {
+        const known = holders.get(ifcClass)
+        if (known) return known
+        const made = addNode(state, addedGroup.value, { kind: 'type', ifcClass })
+        if (!made.ok) return null
+        state = made.state
+        holders.set(ifcClass, made.value)
+        return made.value
+      }
+      const readObject = (objectRef: number) => {
         const type = byId.get(objectRef)
         const ifcClass = type ? CLASS_OF_ENTITY.get(type.name) : undefined
-        if (!type || !ifcClass || nameOf(type) === '') continue
-        const addedObject = addNode(state, addedGroup.value, { kind: 'family', name: nameOf(type), ifcClass })
-        if (!addedObject.ok) continue
+        if (!type || !ifcClass || nameOf(type) === '') return
+        const holder = holderOf(ifcClass)
+        if (!holder) return
+        const raw = type.args[9]
+        const predefined = typeof raw === 'string' ? validPredefined(ifcClass, raw.split('.').join('')) : undefined
+        const addedObject = addNode(state, holder, { kind: 'family', name: nameOf(type), ifcClass, ...(predefined ? { predefined } : {}) })
+        if (!addedObject.ok) return
         state = addedObject.state
         objects++
         used++
       }
+      for (const memberRef of members.get(group.id) ?? []) {
+        const member = byId.get(memberRef)
+        if (member?.name === 'IFCGROUP' && member.args[4] === TYP_TYPE) {
+          // the group itself counts as read; an empty one still makes its IFC-Typ node, if its name is a class
+          const named = IFC_CLASSES.find(item => item === nameOf(member))
+          if (named) holderOf(named)
+          used++
+          for (const objectRef of members.get(member.id) ?? []) readObject(objectRef)
+        } else readObject(memberRef)
+      }
     }
   }
-  const total = entities.filter(entity => entity.name === 'IFCGROUP' || [...CLASS_OF_ENTITY.keys()].includes(entity.name)).length
-  void IFC_CLASSES
+  // `used` counts the groups and type entities read (an IFC-Typ node made for an old file has no entity of its own)
+  const total = entities.filter(entity => entity.name === 'IFCGROUP' || CLASS_OF_ENTITY.has(entity.name)).length
   return { ok: true, state, objects, skipped: Math.max(0, total - used) }
 }

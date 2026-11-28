@@ -32,7 +32,7 @@ const iconState = name => page.getByTestId(`${T}-family-icon-${name}`).getAttrib
 // 2-3. Wasseranlagen > Trinkwasseranlage 01 > Verteilnetz exists (from the Vorlage); add a pump family
 await act('Verteilnetz', 'add-family')
 await page.getByTestId('anl-name-input').fill('Wilo Stratos MAXO')
-await page.getByTestId('anl-class-select').selectOption('IfcPump')
+await page.getByTestId('anl-class-select').selectOption('IfcPumpType')
 await page.getByTestId('anl-add-confirm').click()
 check((await iconState('Wilo Stratos MAXO')) === 'empty' && (await count('Wilo Stratos MAXO')) === '0', 'family added: grey icon, counter 0')
 await shot('3-family')
