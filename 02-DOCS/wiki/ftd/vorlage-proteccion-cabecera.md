@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: work/2026-11-28-1330
-status: in-progress
+status: done
+merged: 2026-11-28
+pr: #139
 ---
 
 # Vorlage: cabecera de proyecto, estado de guardado y protección con contraseña
@@ -50,4 +52,4 @@ Un revisor de contexto limpio (`refuter-correctness`, tier 1) leyó el diff sin 
 - No visto por el revisor ni por mí: la pantalla final en navegador del panel que reaparece al desbloquear de nuevo (el panel abierto se conserva en memoria pero estaba oculto; inofensivo).
 
 ## Next
-Fusionar la rama en `main` por PR tras la revisión.
+Fusionado en main el 2026-11-28 (0371893).
