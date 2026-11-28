@@ -174,6 +174,18 @@ body {
   color: var(--text-primary);
 }
 
+.home-back {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.home-back:hover { background-color: var(--bg-hover, rgba(128,128,128,0.12)); }
+
 /* Actions Grid */
 .actions-grid {
   display: grid;
@@ -210,8 +222,8 @@ body {
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
   transition: left 0.5s ease;
-  /* The shine sweeps over the card for 0.5s; without this it sits above the split halves
-     and steals their :hover, so the green fades out and back in. */
+  /* The shine sweeps over the card for 0.5s; without this it sits above the card content
+     and steals :hover. */
   pointer-events: none;
 }
 
@@ -230,83 +242,8 @@ body {
 }
 
 .action-card.open-card:hover {
+  border-color: var(--secondary);
   background: var(--secondary-light);
-}
-
-.split-slot {
-  display: flex;
-}
-
-.split-slot > .action-card {
-  width: 100%;
-  min-height: 100%;
-}
-
-/* The open card chosen: it splits in two halves, an existing project and the Vorlage */
-.action-card.is-split {
-  flex-direction: row;
-  align-items: stretch;
-  justify-content: stretch;
-  padding: 0;
-  cursor: default;
-  border-color: var(--primary);
-}
-
-.action-card.is-split:hover {
-  /* keep the lift of the card it replaces (no jump under the cursor); no card-wide fill */
-  background: var(--bg);
-}
-
-.split-half {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  text-align: center;
-  transition: background-color 0.2s ease;
-}
-
-.split-half + .split-half {
-  border-left: 2px solid var(--border);
-}
-
-.open-card .split-half:hover,
-.open-card .split-half:focus-visible {
-  background: var(--secondary-light);
-}
-
-.create-card .split-half:hover,
-.create-card .split-half:focus-visible {
-  background: var(--primary-light);
-}
-
-/* Only one half is green at a time: while the mouse is over one half, the other
-   (which may still hold keyboard focus from autoFocus) goes back to transparent. */
-.is-split:has(.split-half:hover) .split-half:not(:hover) {
-  background: transparent;
-}
-
-.split-half .card-icon {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 16px;
-}
-
-.split-half h3 {
-  font-size: 18px;
-}
-
-.split-half p {
-  font-size: 13px;
-  /* two lines in every half, so the icons of both halves sit at the same height */
-  min-height: calc(2 * 1.5em);
 }
 
 .card-icon {
