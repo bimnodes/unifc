@@ -1,12 +1,17 @@
 // P2.0 prototype: «Vorlage» from the home screen. Only the Anlagenstruktur: Kategorie > Untergruppe > Objekt (no Anlage / IfcDistributionSystem level),
 // with none of the project editor's menu. It starts empty (the «Vorlage» half of the open card) or from a Vorlage IFC file opened from the home screen
 // (App recognises it by its content, vorlagen/Vorlage-Anlagenstruktur-HLS.ifc). «Speichern» writes the IFC file; «Schließen» goes back to the home screen. Reached only with the prototype flag.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from '../fileAccess'
 import { childrenOf, EMPTY_FLAT, foldableIds, type AnlState } from './model.ts'
 import './anlagen.css'
-import { useLanguage } from '../hooks/useLanguage'
+import { diffStates, type Change } from './changes'
+import { useLanguage, type Language } from '../hooks/useLanguage'
+import { EditableTitle } from '../EditableTitle'
+import { UniFCLogo } from '../UniFCLogo'
 import { AnlagenTree } from './AnlagenTree'
+import { ProtectionDialog, type DialogKind } from './ProtectionDialog'
+import { createProtection, sealText, unlockProtection, type Inspection, type ProtectionRecord, type Unlocked } from './protection.ts'
 import { createMemoryStore } from './store.ts'
 import { anlTexts } from './texts.ts'
 import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
@@ -19,10 +24,17 @@ interface Props {
   handle: IfcFileHandle | null
   // Entries of that file that did not fit Kategorie > Untergruppe > Objekt
   skipped: number
+  // When the file was last changed on disk (null: a new Vorlage): the «last saved» time until it is saved here
+  modified: number | null
+  // What the file said about its password protection when it was opened
+  protection: Inspection
   onClose: () => void
 }
 
 const DEFAULT_NAME = 'Vorlage-Anlagenstruktur.ifc'
+
+// The title is the file name without «.ifc»
+const titleOf = (name: string) => name.replace(/[.]ifc$/i, '')
 
 // The date written in the IFC header
 const timestamp = () => new Date().toISOString().slice(0, 19)
@@ -36,7 +48,34 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
-export function VorlageView({ initial, fileName, handle, skipped, onClose }: Props) {
+const currentTime = () => new Date()
+
+// «today, 14:32» / «yesterday, 14:32» / «28.11.2026, 14:32»: the day in words when it is near, otherwise the date
+function friendlyTime(date: Date, now: Date, language: Language, tx: ReturnType<typeof anlTexts>): string {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000)
+  const time = date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })
+  const day = days === 0 ? tx.today : days === 1 ? tx.yesterday : date.toLocaleDateString(language, { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return tx.atTime.replace('{day}', day).replace('{time}', time)
+}
+
+// One line for one change, in the person's words
+type Extra = { type: 'file-renamed'; from: string; to: string } | { type: 'protection'; on: boolean; replaces: boolean }
+
+function describeChange(change: Change | Extra, tx: ReturnType<typeof anlTexts>): string {
+  if (change.type === 'protection') return !change.on ? tx.changeProtectOff : change.replaces ? tx.changeProtectChanged : tx.changeProtectOn
+  if (change.type === 'file-renamed') return tx.changeFileRenamed.replace('{from}', change.from).replace('{to}', change.to)
+  const kind = tx.kind[change.kind]
+  switch (change.type) {
+    case 'added': return tx.changeAdded.replace('{kind}', kind).replace('{name}', change.name)
+    case 'removed': return tx.changeRemoved.replace('{kind}', kind).replace('{name}', change.name)
+    case 'renamed': return tx.changeRenamed.replace('{kind}', kind).replace('{from}', change.from).replace('{to}', change.to)
+    case 'moved': return tx.changeMoved.replace('{kind}', kind).replace('{name}', change.name).replace('{from}', change.from ?? tx.topLevel).replace('{to}', change.to ?? tx.topLevel)
+    case 'numbered': return tx.changeNumbered.replace('{kind}', kind).replace('{name}', change.name)
+  }
+}
+
+export function VorlageView({ initial, fileName, handle, skipped, modified, protection, onClose }: Props) {
   const { language } = useLanguage()
   const tx = anlTexts(language)
   const [start] = useState(() => initial ?? EMPTY_FLAT)
@@ -45,9 +84,33 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
   const state = store.use()
   // The state last written (or opened): the Vorlage has unsaved changes when the current one is another
   const [saved, setSaved] = useState(start)
-  const dirty = state !== saved
   const [target, setTarget] = useState<{ name: string; handle: IfcFileHandle | null }>({ name: fileName ?? DEFAULT_NAME, handle })
+  // The file name last written (or opened): a new name is a change too
+  const [savedName, setSavedName] = useState(target.name)
+  // Password protection: 'none' · 'locked' (read-only until the password is given) · 'unlocked' (editable; saving signs the file)
+  const [mode, setMode] = useState<'none' | 'locked' | 'unlocked'>(protection.status === 'none' ? 'none' : 'locked')
+  const [lockedRecord, setLockedRecord] = useState<ProtectionRecord | null>(protection.status === 'none' ? null : protection.record)
+  const [unlocked, setUnlocked] = useState<Unlocked | null>(null)
+  // Whether the file as last written (or opened) is protected, and whether it still matches its signature
+  // Which key the file as last written (or opened) is protected with (its public half); 'broken': protected but unreadable; null: not protected
+  const [savedKey, setSavedKey] = useState<string | null>(protection.status === 'none' ? null : (protection.record?.pub ?? 'broken'))
+  const [integrity, setIntegrity] = useState(protection.status)
+  const [dialog, setDialog] = useState<DialogKind | null>(null)
+  const readOnly = mode === 'locked'
+  // Protecting, removing the protection or protecting again with another password: all differ from what the file holds
+  const protectionChanged = mode !== 'locked' && (mode === 'unlocked' ? (unlocked?.record.pub ?? null) : null) !== savedKey
+  const dirty = state !== saved || target.name !== savedName || protectionChanged
+  const changes = useMemo(() => {
+    const list: (Change | Extra)[] = []
+    if (target.name !== savedName) list.push({ type: 'file-renamed', from: titleOf(savedName), to: titleOf(target.name) })
+    if (protectionChanged) list.push({ type: 'protection', on: mode === 'unlocked', replaces: savedKey !== null })
+    return [...list, ...diffStates(saved, state)]
+  }, [saved, state, savedName, target.name, protectionChanged, mode, savedKey])
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(skipped > 0 ? { kind: 'error', text: tx.openIfcSkipped.replace('{n}', String(skipped)) } : null)
+  // When this Vorlage was last written in this session (null: not yet)
+  const [savedAt, setSavedAt] = useState<Date | null>(() => (modified === null ? null : new Date(modified)))
+  // «today» / «yesterday» are judged against the moment the person hovers
+  const [now, setNow] = useState(currentTime)
   const [category, setCategory] = useState('')
   const categories = childrenOf(state, null)
   // '' is «all»; a Kategorie that was deleted since goes back to «all» by itself
@@ -59,9 +122,11 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
   const allClosed = foldable.every(id => closed.has(id))
 
   async function save() {
+    if (readOnly) return
+    const sealWith = mode === 'unlocked' ? unlocked : null
     const snapshot = state
     const name = target.name
-    const text = writeVorlageIfc(snapshot, name.replace(/[.]ifc$/i, ''), name, timestamp())
+    let text = writeVorlageIfc(snapshot, name.replace(/[.]ifc$/i, ''), name, timestamp())
     try {
       // Nothing is written that does not read back as the same structure: a file that cannot be read again would damage the Vorlage it replaces
       if (childrenOf(snapshot, null).length > 0) {
@@ -70,6 +135,8 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
         const nodes = Object.keys(snapshot.nodes).length
         if (!back.ok || back.skipped > 0 || back.objects !== objects || Object.keys(back.state.nodes).length !== nodes) throw new Error('The structure does not read back from the IFC it was written to')
       }
+      // A protected Vorlage is signed as written: the signature covers exactly these bytes
+      if (sealWith) text = await sealText(text, sealWith)
       let file = target.handle
       // No handle (opened with the plain file input): ask once where, with the same name; saving over that file keeps its name, and the next saves go straight to it
       if (!file && canUsePickers()) {
@@ -80,16 +147,64 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
         // writeToHandle writes into a swap file and the browser replaces the real one only when it closes: a write that fails leaves the original as it was
         await writeToHandle(file, new TextEncoder().encode(text))
         setTarget({ name: file.name, handle: file })
-        setMessage({ kind: 'ok', text: tx.saved.replace('{file}', file.name) })
+        setMessage(null)
       } else {
         download(name, text)
-        setMessage({ kind: 'ok', text: tx.savedDownload.replace('{file}', name) })
+        setMessage(null)
       }
       setSaved(snapshot)
+      setSavedName(file ? file.name : name)
+      setSavedKey(sealWith ? sealWith.record.pub : null)
+      setIntegrity(sealWith ? 'valid' : 'none')
+      setSavedAt(currentTime())
     } catch (error) {
       console.error('Saving the Vorlage failed:', error)
       setMessage({ kind: 'error', text: tx.saveFailed })
     }
+  }
+
+  // Renaming the Vorlage renames the file it is saved to. The browser cannot rename a file it opened, so the next save asks where to put the one with the new name.
+  function rename(value: string) {
+    const next = titleOf(value.trim())
+    if (next === '' || `${next}.ifc` === target.name) return
+    setTarget({ name: `${next}.ifc`, handle: null })
+  }
+
+  async function protect(password: string) {
+    setUnlocked(await createProtection(password))
+    setMode('unlocked')
+    setDialog(null)
+  }
+
+  async function unlock(password: string): Promise<boolean> {
+    if (!lockedRecord) return false
+    const opened = await unlockProtection(lockedRecord, password)
+    if (!opened) return false
+    setUnlocked(opened)
+    setMode('unlocked')
+    setDialog(null)
+    return true
+  }
+
+  // Only without pending changes: what is saved was signed with this key, and without the key a later change could not be
+  function lockAgain() {
+    if (dirty || !unlocked) return
+    setLockedRecord({ ...unlocked.record, sig: '' })
+    setUnlocked(null)
+    setMode('locked')
+    setDialog(null)
+  }
+
+  function removeProtection() {
+    setIntegrity('none')
+    setUnlocked(null)
+    setLockedRecord(null)
+    setMode('none')
+    setDialog(null)
+  }
+
+  function openLockDialog() {
+    setDialog(mode === 'none' ? 'protect' : mode === 'unlocked' ? 'manage' : lockedRecord ? 'unlock' : 'broken')
   }
 
   function close() {
@@ -99,13 +214,17 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
   }
 
   return (
-    <div className="vorlage-view" data-testid="vorlage-view">
-      <div className="vorlage-head">
-        <div>
-          <h1 className="vorlage-title">{tx.vorlageTitle}</h1>
-          <p className="vorlage-hint" data-testid="vorlage-hint">
-            {fileName ?? tx.vorlageHint}
-          </p>
+    <>
+      <header className="vorlage-header" data-testid="vorlage-header">
+        <div className="vorlage-header-id">
+          <UniFCLogo size={40} />
+          <div className="vorlage-header-text">
+            {readOnly ? <h1 className="vorlage-title-static">{titleOf(target.name)}</h1> : <EditableTitle value={titleOf(target.name)} tooltip={tx.editName} onCommit={rename} />}
+            <p className="vorlage-subtitle" data-testid="vorlage-hint">
+              {tx.vorlageTitle}
+              {mode !== 'none' && ` · ${mode === 'locked' ? tx.stateLocked : tx.stateUnlocked}`}
+            </p>
+          </div>
         </div>
         <div className="vorlage-head-actions">
           {message && (
@@ -113,11 +232,32 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
               {message.text}
             </span>
           )}
-          <button type="button" className="anl-btn vorlage-icon-btn" data-testid="vorlage-save" aria-label={tx.save} title={tx.save} disabled={!dirty} onClick={() => void save()}>
+          <span className="vorlage-save-wrap" onMouseEnter={() => setNow(currentTime())}>
+            <span className="vorlage-save-info" role="tooltip" data-testid="vorlage-save-info">
+              <span className="vorlage-save-head">
+                <strong>{dirty ? tx.hasChanges : tx.noChanges}</strong>
+                {(savedAt || dirty) && <span className="vorlage-save-when">{savedAt ? tx.lastSaved.replace('{when}', friendlyTime(savedAt, now, language, tx)) : tx.neverSaved}</span>}
+              </span>
+              {changes.length > 0 && (
+                <ol className="vorlage-save-changes" data-testid="vorlage-changes">
+                  {changes.map((change, index) => (
+                    <li key={index}>{describeChange(change, tx)}</li>
+                  ))}
+                </ol>
+              )}
+            </span>
+            <button type="button" className="anl-btn vorlage-icon-btn" data-testid="vorlage-save" aria-label={tx.save} disabled={!dirty} onClick={() => void save()}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+                <path d="M7 3v5h8V3" />
+                <rect x="7" y="13" width="10" height="8" />
+              </svg>
+            </button>
+          </span>
+          <button type="button" className={`anl-btn vorlage-icon-btn vorlage-lock-btn${readOnly ? ' is-locked' : ''}`} data-testid="vorlage-lock" aria-label={mode === 'none' ? tx.protectHint : mode === 'locked' ? tx.lockedHint : tx.unlockedHint} onClick={openLockDialog}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
-              <path d="M7 3v5h8V3" />
-              <rect x="7" y="13" width="10" height="8" />
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d={mode === 'locked' ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'} />
             </svg>
           </button>
           <button type="button" className="anl-btn vorlage-icon-btn" data-testid="vorlage-close" aria-label={tx.close} title={tx.close} onClick={close}>
@@ -126,28 +266,36 @@ export function VorlageView({ initial, fileName, handle, skipped, onClose }: Pro
             </svg>
           </button>
         </div>
+      </header>
+      {(integrity === 'tampered' || integrity === 'unreadable') && (
+        <p className="vorlage-tampered" role="alert" data-testid="vorlage-tampered">
+          {integrity === 'tampered' ? tx.tampered : tx.protectionBroken}
+        </p>
+      )}
+      <div className="vorlage-view" data-testid="vorlage-view">
+        <div className="vorlage-fold">
+          <select className="vorlage-filter" aria-label={tx.categoryFilter} data-testid="vorlage-category-filter" value={selected} onChange={event => setCategory(event.target.value)}>
+            <option value="">{tx.allCategories}</option>
+            {categories.map(node => (
+              <option key={node.id} value={node.id}>
+                {node.name}
+              </option>
+            ))}
+          </select>
+          <span className="vorlage-fold-buttons">
+            <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={allOpen} onClick={() => setClosed(new Set([...closed].filter(id => !foldable.includes(id))))}>
+              {tx.expandAll}
+            </button>
+            <button type="button" className="anl-btn" data-testid="vorlage-collapse-all" disabled={allClosed} onClick={() => setClosed(new Set([...closed, ...foldable]))}>
+              {tx.collapseAll}
+            </button>
+          </span>
+        </div>
+        <div className="vorlage-card">
+          <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={closed} onClosedChange={setClosed} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} />
+        </div>
       </div>
-      <div className="vorlage-fold">
-        <select className="vorlage-filter" aria-label={tx.categoryFilter} data-testid="vorlage-category-filter" value={selected} onChange={event => setCategory(event.target.value)}>
-          <option value="">{tx.allCategories}</option>
-          {categories.map(node => (
-            <option key={node.id} value={node.id}>
-              {node.name}
-            </option>
-          ))}
-        </select>
-        <span className="vorlage-fold-buttons">
-          <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={allOpen} onClick={() => setClosed(new Set([...closed].filter(id => !foldable.includes(id))))}>
-            {tx.expandAll}
-          </button>
-          <button type="button" className="anl-btn" data-testid="vorlage-collapse-all" disabled={allClosed} onClick={() => setClosed(new Set([...closed, ...foldable]))}>
-            {tx.collapseAll}
-          </button>
-        </span>
-      </div>
-      <div className="vorlage-card">
-        <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={closed} onClosedChange={setClosed} onlyCategory={selected === '' ? null : selected} />
-      </div>
-    </div>
+      {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}
+    </>
   )
 }

@@ -70,12 +70,14 @@ interface Props {
   showPrototypeNote?: boolean
   // Show only this Kategorie (its id); null or an id that is not there (any more): all of them
   onlyCategory?: string | null
+  // Nothing can be changed: no menu, no drag, no rename, no add (a locked Vorlage); folding and reading still work
+  readOnly?: boolean
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'family']
 const DRAGGABLE: NodeKind[] = ['group', 'family']
 
-export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true }: Props) {
+export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false }: Props) {
   const { setState, getLegacy } = store
   const { language } = useLanguage()
   const tx = anlTexts(language)
@@ -130,6 +132,8 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
   const addKinds = (kind: NodeKind | null): NodeKind[] => NODE_KINDS.filter(child => canContain(kind, child, state.levels))
 
   const renderPanel = (node: AnlNode | null) => {
+    // a panel that was open when the Vorlage got locked must not stay usable
+    if (readOnly) return null
     if (!ui) return null
     if (ui.kind === 'add' && (ui.parentId ?? null) === (node?.id ?? null)) return <AddForm key={`add-${ui.nodeKind}`} nodeKind={ui.nodeKind} tx={tx} onCancel={() => setUi(null)} onSubmit={(name, ifcClass) => apply(addNode(state, ui.parentId, ui.nodeKind === 'family' ? { kind: 'family', name, ifcClass } : { kind: ui.nodeKind, name })) && setUi(null)} />
     if (node && ui.kind === 'move' && ui.id === node.id) {
@@ -229,7 +233,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
         <div
           className={`anl-row anl-cat-row${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
           style={style}
-          draggable={DRAGGABLE.includes(node.kind) && typingId !== node.id}
+          draggable={!readOnly && DRAGGABLE.includes(node.kind) && typingId !== node.id}
           onFocusCapture={event => event.target instanceof HTMLInputElement && setTypingId(node.id)}
           onBlurCapture={event => event.target instanceof HTMLInputElement && setTypingId(null)}
           onDragStart={event => {
@@ -270,7 +274,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           {ui?.kind === 'rename' && ui.id === node.id ? (
             <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
           ) : (
-            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={() => setUi({ kind: 'rename', id: node.id })}>
+            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly ? undefined : tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={readOnly ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
               {node.name}
             </span>
           )}
@@ -279,6 +283,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
               {counts.total}
             </span>
           )}
+          {!readOnly && (
           <RowMenu
             label={node.name}
             tx={tx}
@@ -292,6 +297,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
               { key: 'delete', icon: '🗑', text: tx.remove, danger: true, run: () => setUi({ kind: 'delete', id: node.id }) },
             ]}
           />
+          )}
         </div>
         {panel(node, depth)}
         {open && (
@@ -360,9 +366,11 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
       {roots.length === 0 && <p className="anl-note">{tx.empty}</p>}
       <ul className="anl-list">{roots.filter(node => onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory).map(node => row(node, 0))}</ul>
       {panel(null, -1)}
+      {!readOnly && (
       <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
         + {tx.addCategory}
       </button>
+      )}
       {showAssignment && (
         <ul className="anl-legend" aria-label={tx.legend} data-testid={`${testId}-legend`}>
           {(['placed', 'partial', 'empty'] as const).map(key => (
