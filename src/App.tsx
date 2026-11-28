@@ -6,6 +6,7 @@ import { ProgressForm, type ProgressStage } from './ProgressForm'
 import { readProjectValues } from './projectSetup/ifcNative'
 import type { IfcFileHandle } from './fileAccess'
 import type { AnlState } from './anlagen/model'
+import type { Inspection } from './anlagen/protection'
 import { useLanguage } from './hooks/useLanguage'
 import { saveCoordinator } from './saveCoordinator'
 import { WHOLE_FILE_LIMIT, condenseForReading, encodeText, type SetupValues } from './projectSetup/ifcSetup'
@@ -49,7 +50,7 @@ function App() {
   const [plans, setPlans] = useState<ResolvedPlan[]>([])
   const [session, setSession] = useState(0)
   // The Vorlage view (prototype): a new one (initial null) or the one a Vorlage IFC held; `key` makes each opening a fresh view
-  const [vorlage, setVorlage] = useState<{ key: number; initial: AnlState | null; name: string | null; handle: IfcFileHandle | null; skipped: number }>({ key: 0, initial: null, name: null, handle: null, skipped: 0 })
+  const [vorlage, setVorlage] = useState<{ key: number; initial: AnlState | null; name: string | null; handle: IfcFileHandle | null; skipped: number; modified: number | null; protection: Inspection }>({ key: 0, initial: null, name: null, handle: null, skipped: 0, modified: null, protection: { status: 'none' } })
   // The number of the editor session about to start: it must be known at once (the save coordinator keeps each session's bases by it)
   const sessionCounter = useRef(0)
   // A change of session (back, opening, reopening, a new project) waits while an IFC file is being written (P1-04f-1b §4.4: the gate). It is an AID, not the guarantee:
@@ -108,7 +109,7 @@ function App() {
 
   // «New Vorlage» on the home screen (with the prototype only): an empty Anlagenstruktur
   function createVorlage() {
-    setVorlage(current => ({ key: current.key + 1, initial: null, name: null, handle: null, skipped: 0 }))
+    setVorlage(current => ({ key: current.key + 1, initial: null, name: null, handle: null, skipped: 0, modified: null, protection: { status: 'none' } }))
     setView('vorlage')
   }
 
@@ -116,11 +117,13 @@ function App() {
   async function openAsVorlage(file: File, handle: IfcFileHandle | null): Promise<boolean> {
     if (!P2_ANLAGEN || file.size > VORLAGE_FILE_LIMIT) return false
     const { KATEGORIE_TYPE, readVorlageIfc } = await import('./anlagen/vorlageIfc')
+    const { inspectProtection } = await import('./anlagen/protection')
     const text = await file.text()
     if (!text.includes(KATEGORIE_TYPE)) return false
     const result = readVorlageIfc(text)
     if (!result.ok) return false
-    setVorlage(current => ({ key: current.key + 1, initial: result.state, name: file.name, handle, skipped: result.skipped }))
+    const protection = await inspectProtection(text)
+    setVorlage(current => ({ key: current.key + 1, initial: result.state, name: file.name, handle, skipped: result.skipped, modified: file.lastModified, protection }))
     setView('vorlage')
     return true
   }
@@ -229,7 +232,7 @@ function App() {
     return (
       <LoadErrorBoundary>
         <Suspense fallback={<LoadingScreen />}>
-          <VorlageView key={vorlage.key} initial={vorlage.initial} fileName={vorlage.name} handle={vorlage.handle} skipped={vorlage.skipped} onClose={() => setView('home')} />
+          <VorlageView key={vorlage.key} initial={vorlage.initial} fileName={vorlage.name} handle={vorlage.handle} skipped={vorlage.skipped} modified={vorlage.modified} protection={vorlage.protection} onClose={() => setView('home')} />
         </Suspense>
       </LoadErrorBoundary>
     )
