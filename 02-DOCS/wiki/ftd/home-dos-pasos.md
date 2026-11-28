@@ -1,3 +1,11 @@
+---
+author: bimnodes
+branch: work/2026-11-28-1118
+status: done
+merged: 2026-11-28
+pr: #138
+---
+
 # Pantalla principal en dos pasos: qué tratar → crear o abrir
 
 **Status:** ✅ Shipped (cierre autorizado por la persona usuaria, 2026-11-28)
@@ -34,4 +42,4 @@ La pantalla principal pregunta primero **con qué se quiere trabajar** (Proyecto
 - `rsc risk`: todos los ficheros «default», aprobación humana no requerida.
 
 ## Próximo paso
-Fusionado en main el 2026-11-28.
+Fusionado en main el 2026-11-28 (cd94ba2).
