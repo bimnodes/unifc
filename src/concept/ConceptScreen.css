@@ -1,0 +1,532 @@
+.concept-main {
+  justify-content: flex-start;
+  padding-bottom: 32px;
+  background:
+    radial-gradient(900px 360px at 50% -80px, color-mix(in srgb, var(--primary) 14%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.concept-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.concept-title {
+  margin: 8px 0 10px;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.concept-hint {
+  margin: 0 0 40px;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.concept-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.concept-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.concept-option:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  box-shadow: var(--shadow-lg);
+}
+
+.concept-option:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.concept-option.is-selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent), var(--shadow);
+}
+
+.concept-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.concept-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.concept-option.is-selected .concept-icon {
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: #fff;
+  box-shadow: none;
+}
+
+.concept-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.concept-number {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.concept-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.concept-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.concept-check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.concept-option.is-selected .concept-check {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  transform: scale(1.08);
+}
+
+/* Bottom bar */
+.concept-bar {
+  flex: none;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  padding: 16px 48px;
+}
+
+.concept-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.concept-count {
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.concept-count strong {
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.concept-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 32px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 40%, transparent);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.concept-continue svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.18s ease;
+}
+
+.concept-continue:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.concept-continue:hover:not(:disabled) svg {
+  transform: translateX(4px);
+}
+
+.concept-continue:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .concept-title {
+    font-size: 28px;
+  }
+  .concept-list {
+    grid-template-columns: 1fr;
+  }
+  .concept-bar {
+    padding: 12px 16px;
+  }
+  .concept-count {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .concept-option,
+  .concept-continue,
+  .concept-continue svg,
+  .concept-slider-track {
+    transition: none;
+  }
+}
+
+/* Second screen: three columns, each a rounded box with a border all round */
+.concept-wide {
+  max-width: 1300px;
+}
+
+.concept-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.concept-column {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.concept-column-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 18px;
+  border-bottom: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.concept-rows {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.concept-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.concept-pick:hover {
+  background: var(--bg-subtle);
+}
+.concept-pick-row .concept-pick:hover,
+.concept-pick-row .concept-pick.is-active {
+  background: none;
+}
+
+.concept-pick.is-active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.concept-pick-count {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.concept-category-actions {
+  display: flex;
+  gap: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.concept-link {
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.concept-link:hover {
+  text-decoration: underline;
+}
+
+.concept-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.concept-row:hover {
+  background: var(--bg-subtle);
+}
+
+.concept-row input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.concept-row-name {
+  flex: 1;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.concept-row-type {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .concept-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The page itself never scrolls on the second screen: the columns fill the height that is left and scroll inside */
+.concept-screen.is-fit .concept-main {
+  overflow: hidden;
+  padding-bottom: 28px;
+}
+
+.concept-screen.is-fit .concept-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.concept-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 10px;
+  border-radius: 10px;
+}
+
+.concept-pick-row input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.concept-pick-row .concept-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.concept-pick-row:hover {
+  background: var(--bg-subtle);
+}
+
+.concept-pick-row.is-active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.concept-pick-row.is-active .concept-pick {
+  color: #fff;
+}
+
+.concept-pick-row.is-active input {
+  accent-color: #fff;
+}
+
+.concept-pick-row.is-off .concept-pick-name {
+  opacity: 0.55;
+}
+
+.concept-row.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.concept-row.is-disabled:hover {
+  background: none;
+}
+
+.concept-row.is-disabled input {
+  cursor: not-allowed;
+}
+
+.concept-link:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.concept-rows {
+  text-align: left;
+}
+
+.concept-pick-row.is-active.is-off .concept-pick-name {
+  opacity: 0.8;
+}
+
+/* The row in view is a soft tint with a bar on its edge (not a solid fill), so the tick keeps its own colours on it */
+.concept-pick.is-active,
+.concept-pick-row.is-active {
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg));
+  color: var(--text-primary);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.concept-pick-row.is-active .concept-pick {
+  color: var(--text-primary);
+}
+
+.concept-pick-row.is-active.is-off .concept-pick-name {
+  opacity: 0.55;
+}
+
+.concept-pick.is-active .concept-pick-count {
+  color: var(--primary);
+  opacity: 1;
+}
+
+/* One round tick for every checkbox of this screen: blue with a white tick when on, an empty ring when off */
+.concept-pick-row input,
+.concept-row input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid color-mix(in srgb, var(--text-secondary) 55%, var(--border));
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.concept-pick-row input::after,
+.concept-row input::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  margin-top: -2px;
+  border-left: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  transform: rotate(-45deg) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.concept-pick-row input:checked,
+.concept-row input:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.concept-pick-row input:checked::after,
+.concept-row input:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+
+.concept-pick-row input:focus-visible,
+.concept-row input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.concept-row input:disabled {
+  border-color: var(--border);
+}
+
+.concept-column-label h3 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
