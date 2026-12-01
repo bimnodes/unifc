@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: sesion/2026-12-01_18-47
-status: in-progress
+status: done
+merged: 2026-12-01
+pr: #144
 ---
 
 # Concepto: pantallas de necesidades y elementos del Vorlage
@@ -44,4 +46,4 @@ Tercera tarjeta «Concepto» en la pantalla principal. Abre un flujo para defini
 - oxlint: sin avisos en `src/concept`; los avisos que hay son de otros ficheros ya existentes.
 
 ## Next
-Definir qué hace «Continuar» al final y qué contiene la pantalla 3.
+Fusionado en main el 2026-12-01 (30c945f).
