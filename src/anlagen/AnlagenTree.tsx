@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
+import { classLabel, classLabelWithIfc } from './classNames.ts'
+import { GeometryPanel, type GeometryApi } from './GeometryPanel'
 import {
+  setFamilyGeometry,
   addNode,
   applyInstancePlan,
   canContain,
@@ -52,6 +55,7 @@ type Ui =
   | { kind: 'place'; id: string }
   | { kind: 'delete'; id: string }
   | { kind: 'duplicate'; id: string }
+  | { kind: 'geometry'; id: string }
   | null
 
 interface Props {
@@ -73,12 +77,31 @@ interface Props {
   onlyCategory?: string | null
   // Nothing can be changed: no menu, no drag, no rename, no add (a locked Vorlage); folding and reading still work
   readOnly?: boolean
+  // The shapes of the Objekte (the Vorlage view): without it there is no geometry menu and no badge
+  geometry?: GeometryApi
+  // Only these rows are shown (the search of the Vorlage view: what matches, what is inside it and what it sits in); null or absent: all
+  visibleIds?: ReadonlySet<string> | null
+  // The text being searched: where it appears in a name it is marked
+  highlight?: string
+}
+
+// The text with the part that matches the search marked
+function markText(text: string, query: string) {
+  const at = query === '' ? -1 : text.toLowerCase().indexOf(query.toLowerCase())
+  if (at < 0) return text
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="anl-mark">{text.slice(at, at + query.length)}</mark>
+      {text.slice(at + query.length)}
+    </>
+  )
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'type', 'family']
 const DRAGGABLE: NodeKind[] = ['group', 'type', 'family']
 
-export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false }: Props) {
+export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false, geometry, visibleIds, highlight = '' }: Props) {
   const { setState, getLegacy } = store
   const { language } = useLanguage()
   const tx = anlTexts(language)
@@ -167,6 +190,23 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
         </div>
       )
     }
+    if (node && geometry && ui.kind === 'geometry' && ui.id === node.id) {
+      const geometryId = node.familyId ? state.families[node.familyId]?.geometryId : undefined
+      return (
+        <GeometryPanel
+          key={node.id}
+          name={node.name}
+          tx={tx}
+          testId={testId}
+          current={geometryId ? geometry.meshOf(geometryId) : undefined}
+          readOnly={readOnly}
+          api={geometry}
+          onApply={mesh => apply(setFamilyGeometry(state, node.id, geometry.attach(mesh)))}
+          onRemove={() => apply(setFamilyGeometry(state, node.id, null))}
+          onClose={() => setUi(null)}
+        />
+      )
+    }
     if (node && ui.kind === 'place' && ui.id === node.id)
       return <ExemplarPanel key={node.id} state={state} node={node} rooms={rooms} tx={tx} testId={testId} onApply={plan => apply(applyInstancePlan(state, node.id, plan)) && setUi(null)} onClose={() => setUi(null)} />
     if (node && ui.kind === 'delete' && ui.id === node.id) {
@@ -220,7 +260,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
   }
 
   const row = (node: AnlNode, depth: number) => {
-    const kids = childrenOf(state, node.id)
+    const kids = childrenOf(state, node.id).filter(kid => !visibleIds || visibleIds.has(kid.id))
     const isFamily = node.kind === 'family'
     const counts = countsOf(state, node.id)
     const count = isFamily ? counts.total : 0
@@ -276,8 +316,20 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
             <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
           ) : (
             <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
-              {node.name}
+              {node.kind === 'type' ? (
+                <>
+                  {markText(classLabel(node.ifcClass ?? node.name, language), highlight)}
+                  <span className="anl-ifc"> ({node.ifcClass ?? node.name})</span>
+                </>
+              ) : (
+                markText(node.name, highlight)
+              )}
             </span>
+          )}
+          {isFamily && geometry && node.familyId && state.families[node.familyId]?.geometryId && (
+            <button type="button" className="anl-geom-badge" title={tx.geomBadge} aria-label={`${tx.geomBadge}: ${node.name}`} data-testid={`${testId}-geometry-badge-${node.name}`} onClick={() => setUi({ kind: 'geometry', id: node.id })}>
+              ◈
+            </button>
           )}
           {isFamily && (
             <span className="anl-count" onClick={folds ? () => toggle(node.id) : undefined} data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
@@ -292,6 +344,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
             items={[
               ...addKinds(node.kind).map((kind, _, kinds) => ({ key: `add-${kind}`, icon: '＋', text: kinds.length > 1 ? `${tx.new}: ${tx.kind[kind]}` : tx.new, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
               ...(isFamily ? [{ key: 'exemplare', icon: '▣', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
+              ...(isFamily && geometry ? [{ key: 'geometry', icon: '◈', text: tx.geometry, run: () => setUi({ kind: 'geometry', id: node.id }) }] : []),
               ...(node.kind === 'type' ? [] : [{ key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) }]),
               { key: 'move', icon: '⇄', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
               ...(node.kind === 'type' ? [] : [{ key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => (instancesUnder(state, node.id) > 0 ? setUi({ kind: 'duplicate', id: node.id }) : apply(duplicateNode(state, node.id, tx.copySuffix))) }]),
@@ -365,7 +418,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
         </p>
       )}
       {roots.length === 0 && <p className="anl-note">{tx.empty}</p>}
-      <ul className="anl-list">{roots.filter(node => onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory).map(node => row(node, 0))}</ul>
+      <ul className="anl-list">{roots.filter(node => (!visibleIds || visibleIds.has(node.id)) && (onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory)).map(node => row(node, 0))}</ul>
       {panel(null, -1)}
       {!readOnly && (
       <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
@@ -684,6 +737,7 @@ function ExemplarPanel({ state, node, rooms, tx, testId, onApply, onClose }: { s
 
 
 function AddForm({ nodeKind, fixedClass, tx, onSubmit, onCancel }: { nodeKind: NodeKind; fixedClass?: IfcClass; tx: Tx; onSubmit: (name: string, ifcClass: IfcClass, predefined?: string) => void; onCancel: () => void }) {
+  const { language } = useLanguage()
   const [name, setName] = useState('')
   const [ifcClass, setIfcClass] = useState<IfcClass>(fixedClass ?? 'IfcPumpType')
   const [predefined, setPredefined] = useState('')
@@ -697,7 +751,7 @@ function AddForm({ nodeKind, fixedClass, tx, onSubmit, onCancel }: { nodeKind: N
         {IFC_CLASS_GROUPS.map(group => (
           <optgroup key={group.id} label={tx.ifcGroups[group.id]}>
             {group.classes.map(item => (
-              <option key={item}>{item}</option>
+              <option key={item} value={item}>{classLabelWithIfc(item, language)}</option>
             ))}
           </optgroup>
         ))}

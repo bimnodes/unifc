@@ -25,6 +25,7 @@ const VorlageView = P2_ANLAGEN ? lazy(() => import('./anlagen/VorlageView').then
 
 // A Vorlage IFC is small (a structure, no geometry): a bigger file is never read to look for one
 const VORLAGE_FILE_LIMIT = 4 * 1024 * 1024
+const VORLAGE_WITH_SHAPES_LIMIT = 200 * 1024 * 1024
 
 const NewProjectJourney = lazy(() =>
   import('./newProject/NewProjectJourney').then(m => ({ default: m.NewProjectJourney }))
@@ -50,7 +51,7 @@ function App() {
   const [plans, setPlans] = useState<ResolvedPlan[]>([])
   const [session, setSession] = useState(0)
   // The Vorlage view (prototype): a new one (initial null) or the one a Vorlage IFC held; `key` makes each opening a fresh view
-  const [vorlage, setVorlage] = useState<{ key: number; initial: AnlState | null; name: string | null; handle: IfcFileHandle | null; skipped: number; modified: number | null; protection: Inspection }>({ key: 0, initial: null, name: null, handle: null, skipped: 0, modified: null, protection: { status: 'none' } })
+  const [vorlage, setVorlage] = useState<{ key: number; initial: AnlState | null; meshes?: ReadonlyMap<string, import('./anlagen/geometry/mesh').Mesh>; name: string | null; handle: IfcFileHandle | null; skipped: number; modified: number | null; protection: Inspection }>({ key: 0, initial: null, name: null, handle: null, skipped: 0, modified: null, protection: { status: 'none' } })
   // The number of the editor session about to start: it must be known at once (the save coordinator keeps each session's bases by it)
   const sessionCounter = useRef(0)
   // A change of session (back, opening, reopening, a new project) waits while an IFC file is being written (P1-04f-1b §4.4: the gate). It is an AID, not the guarantee:
@@ -115,7 +116,10 @@ function App() {
 
   // Opening a file from the home screen: a Vorlage IFC (recognised by its content, with the prototype) opens as a Vorlage; any other IFC is a project
   async function openAsVorlage(file: File, handle: IfcFileHandle | null): Promise<boolean> {
-    if (!P2_ANLAGEN || file.size > VORLAGE_FILE_LIMIT) return false
+    if (!P2_ANLAGEN) return false
+    // A Vorlage that holds shapes is larger than the old limit: one that says so in its header (the first lines) is read whatever its size; any other file keeps the old limit
+    const head = await file.slice(0, 2048).text()
+    if (file.size > VORLAGE_FILE_LIMIT && !(head.includes('UniFC Vorlage') && file.size <= VORLAGE_WITH_SHAPES_LIMIT)) return false
     const { KATEGORIE_TYPE, readVorlageIfc } = await import('./anlagen/vorlageIfc')
     const { inspectProtection } = await import('./anlagen/protection')
     const text = await file.text()
@@ -123,7 +127,7 @@ function App() {
     const result = readVorlageIfc(text)
     if (!result.ok) return false
     const protection = await inspectProtection(text)
-    setVorlage(current => ({ key: current.key + 1, initial: result.state, name: file.name, handle, skipped: result.skipped, modified: file.lastModified, protection }))
+    setVorlage(current => ({ key: current.key + 1, initial: result.state, meshes: result.meshes, name: file.name, handle, skipped: result.skipped, modified: file.lastModified, protection }))
     setView('vorlage')
     return true
   }
@@ -232,7 +236,7 @@ function App() {
     return (
       <LoadErrorBoundary>
         <Suspense fallback={<LoadingScreen />}>
-          <VorlageView key={vorlage.key} initial={vorlage.initial} fileName={vorlage.name} handle={vorlage.handle} skipped={vorlage.skipped} modified={vorlage.modified} protection={vorlage.protection} onClose={() => setView('home')} />
+          <VorlageView key={vorlage.key} initial={vorlage.initial} initialMeshes={vorlage.meshes} fileName={vorlage.name} handle={vorlage.handle} skipped={vorlage.skipped} modified={vorlage.modified} protection={vorlage.protection} onClose={() => setView('home')} />
         </Suspense>
       </LoadErrorBoundary>
     )

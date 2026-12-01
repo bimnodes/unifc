@@ -85,6 +85,8 @@ export interface FamilyDef {
   ifcClass: IfcClass
   // The IFC PredefinedType of the Objekt (CIRCULATOR for an IfcPumpType ...); absent: NOTDEFINED
   predefined?: string
+  // The shape the Objekt looks like (Vorlage view): the id of a mesh kept beside the state, written into the IFC as the type's representation map. Absent: no shape.
+  geometryId?: string
 }
 
 export type Placement = 'room' | 'model' | 'pending'
@@ -342,6 +344,17 @@ export function moveNode(state: AnlState, id: string, newParentId: string | null
     families = { ...state.families, [def.id]: { ...bare, ifcClass: parent.ifcClass, ...(predefined ? { predefined } : {}) } }
   }
   return { ok: true, value: null, state: { ...state, nodes: { ...state.nodes, [id]: moved }, families, order } }
+}
+
+// Gives an Objekt its shape (the id of a mesh kept beside the state), or takes it away with null. Only an Objekt has one.
+export function setFamilyGeometry(state: AnlState, nodeId: string, geometryId: string | null): Result<null> {
+  const node = state.nodes[nodeId]
+  const def = node?.kind === 'family' && node.familyId ? state.families[node.familyId] : undefined
+  if (!node || !def) return { ok: false, reason: 'missing' }
+  if ((def.geometryId ?? null) === geometryId) return { ok: true, value: null, state }
+  const { geometryId: _old, ...rest } = def
+  void _old
+  return { ok: true, value: null, state: { ...state, families: { ...state.families, [def.id]: geometryId === null ? rest : { ...rest, geometryId } } } }
 }
 
 export function instancesOfNode(state: AnlState, nodeId: string): Instance[] {
@@ -619,6 +632,16 @@ export function instancesUnder(state: AnlState, id: string): number {
   return Object.values(state.instances).filter(instance => ids.has(instance.nodeId)).length
 }
 
+// The number after the highest numeric one among some siblings: what puts a node last in its group
+function nextSegment(state: AnlState, parentId: string | null): string {
+  const taken = childrenOf(state, parentId).map(node => segmentOf(state, node.id))
+  let n = Math.max(0, ...taken.filter(segment => /^\d+$/.test(segment.trim())).map(segment => Number(segment)))
+  do n++
+  while (taken.some(segment => sameSegment(segment, String(n))))
+  return String(n)
+}
+
+// In a Vorlage (flat levels) the copy goes last in its group by default: it gets the next number written, which the user can change afterwards (setNodeCode). Elsewhere it keeps the automatic number.
 export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', newId: IdMaker = makeId, withInstances = false): Result<string> {
   const root = state.nodes[id]
   if (!root) return { ok: false, reason: 'missing' }
@@ -645,6 +668,7 @@ export function duplicateNode(state: AnlState, id: string, suffix = ' (Kopie)', 
       }
       copy.familyId = familyId
     }
+    if (isRoot && state.levels === 'flat') copy.code = nextSegment(state, node.parentId)
     if (node.kind === 'category') {
       copy.color = pickCategoryColor(working, name)
     }
