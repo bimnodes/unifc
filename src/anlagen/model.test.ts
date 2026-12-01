@@ -480,6 +480,29 @@ test('hierarchical numbers: automatic by position, typed segments are inherited 
   assert.equal(copy.state.nodes[copy.value].code, undefined)
 })
 
+test('Vorlage: a duplicate goes last in its group by default, and the user can change its number', () => {
+  const flat = ok(addNode(EMPTY_FLAT, null, { kind: 'category', name: 'Wärme' }, id)).state
+  const cat = find(flat, 'Wärme').id
+  let s = ok(addNode(flat, cat, { kind: 'group', name: 'Zeta' }, id)).state
+  s = ok(addNode(s, cat, { kind: 'group', name: 'Alpha' }, id)).state
+  s = ok(addNode(s, cat, { kind: 'group', name: 'Mitte' }, id)).state
+  // alphabetically the copy of Alpha would sit right after it; by default it goes last instead
+  const copy = ok(duplicateNode(s, find(s, 'Alpha').id, ' (Kopie)', id))
+  const names = childrenOf(copy.state, cat).map(node => node.name)
+  assert.deepEqual(names, ['Alpha', 'Mitte', 'Zeta', 'Alpha (Kopie)'])
+  assert.equal(segmentOf(copy.state, copy.value), '4')
+  // a second copy goes after the first one
+  const again = ok(duplicateNode(copy.state, find(copy.state, 'Alpha').id, ' (Kopie)', id))
+  assert.equal(childrenOf(again.state, cat).at(-1)?.id, again.value)
+  assert.equal(segmentOf(again.state, again.value), '5')
+  // the user decides otherwise: an empty text gives the automatic number back, a typed one moves it
+  const auto = ok(setNodeCode(copy.state, copy.value, '')).state
+  assert.equal(auto.nodes[copy.value].code, undefined)
+  const first = ok(setNodeCode(copy.state, copy.value, '0')).state
+  assert.equal(childrenOf(first, cat)[0].id, copy.value)
+  assert.deepEqual(findHierarchyViolations(copy.state), [])
+})
+
 test('numbers are unique among siblings; the same number on another level is fine', () => {
   let { s } = demo()
   s = ok(addNode(s, null, { kind: 'category', name: 'Luft' })).state

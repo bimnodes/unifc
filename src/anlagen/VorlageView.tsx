@@ -10,6 +10,10 @@ import { useLanguage, type Language } from '../hooks/useLanguage'
 import { EditableTitle } from '../EditableTitle'
 import { UniFCLogo } from '../UniFCLogo'
 import { AnlagenTree } from './AnlagenTree'
+import type { GeometryApi } from './GeometryPanel'
+import { meshId, type Mesh } from './geometry/mesh.ts'
+import { readMeshFile } from './geometry/readFile.ts'
+import { searchRows } from './search.ts'
 import { ProtectionDialog, type DialogKind } from './ProtectionDialog'
 import { createProtection, sealText, unlockProtection, type Inspection, type ProtectionRecord, type Unlocked } from './protection.ts'
 import { createMemoryStore } from './store.ts'
@@ -28,6 +32,8 @@ interface Props {
   modified: number | null
   // What the file said about its password protection when it was opened
   protection: Inspection
+  // The shapes the file held, by the geometryId of the Objekte that use them
+  initialMeshes?: ReadonlyMap<string, Mesh>
   onClose: () => void
 }
 
@@ -72,13 +78,28 @@ function describeChange(change: Change | Extra, tx: ReturnType<typeof anlTexts>)
     case 'renamed': return tx.changeRenamed.replace('{kind}', kind).replace('{from}', change.from).replace('{to}', change.to)
     case 'moved': return tx.changeMoved.replace('{kind}', kind).replace('{name}', change.name).replace('{from}', change.from ?? tx.topLevel).replace('{to}', change.to ?? tx.topLevel)
     case 'numbered': return tx.changeNumbered.replace('{kind}', kind).replace('{name}', change.name)
+    case 'geometry': return tx.changeGeometry.replace('{kind}', kind).replace('{name}', change.name)
   }
 }
 
-export function VorlageView({ initial, fileName, handle, skipped, modified, protection, onClose }: Props) {
+export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose }: Props) {
   const { language } = useLanguage()
   const tx = anlTexts(language)
   const [start] = useState(() => initial ?? EMPTY_FLAT)
+  // The shapes of the Objekte live here, in memory, beside the state (which only holds their ids); the IFC file is what keeps them
+  const [bank] = useState(() => new Map<string, Mesh>(initialMeshes ?? []))
+  const geometry = useMemo<GeometryApi>(
+    () => ({
+      meshOf: id => bank.get(id),
+      attach: mesh => {
+        const id = meshId(mesh)
+        bank.set(id, mesh)
+        return id
+      },
+      read: readMeshFile,
+    }),
+    [bank],
+  )
   // Each open Vorlage has its own state, in memory: what is kept is the IFC file
   const [store] = useState(() => createMemoryStore(start))
   const state = store.use()
@@ -120,13 +141,17 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const foldable = foldableIds(state, (selected === '' ? categories : categories.filter(node => node.id === selected)).map(node => node.id))
   const allOpen = foldable.every(id => !closed.has(id))
   const allClosed = foldable.every(id => closed.has(id))
+  // The search box: only what matches is shown, with the rows it sits in held open
+  const [query, setQuery] = useState('')
+  const found = useMemo(() => searchRows(state, query, language), [state, query, language])
+  const shownClosed = useMemo(() => (found ? new Set([...closed].filter(id => !found.ancestors.has(id))) : closed), [found, closed])
 
   async function save() {
     if (readOnly) return
     const sealWith = mode === 'unlocked' ? unlocked : null
     const snapshot = state
     const name = target.name
-    let text = writeVorlageIfc(snapshot, name.replace(/[.]ifc$/i, ''), name, timestamp())
+    let text = writeVorlageIfc(snapshot, name.replace(/[.]ifc$/i, ''), name, timestamp(), bank)
     try {
       // Nothing is written that does not read back as the same structure: a file that cannot be read again would damage the Vorlage it replaces
       if (childrenOf(snapshot, null).length > 0) {
@@ -134,6 +159,10 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         const objects = Object.values(snapshot.nodes).filter(node => node.kind === 'family').length
         const nodes = Object.keys(snapshot.nodes).length
         if (!back.ok || back.skipped > 0 || back.objects !== objects || Object.keys(back.state.nodes).length !== nodes) throw new Error('The structure does not read back from the IFC it was written to')
+        // and every shape that was written is read back: a shape that is lost on the way would be lost for good once the file is replaced
+        const withShape = Object.values(snapshot.nodes).filter(node => node.kind === 'family' && node.familyId && bank.has(snapshot.families[node.familyId]?.geometryId ?? '')).length
+        const shapesBack = Object.values(back.state.nodes).filter(node => node.kind === 'family' && node.familyId && back.state.families[node.familyId]?.geometryId).length
+        if (withShape !== shapesBack) throw new Error('The shapes do not read back from the IFC they were written to')
       }
       // A protected Vorlage is signed as written: the signature covers exactly these bytes
       if (sealWith) text = await sealText(text, sealWith)
@@ -274,14 +303,27 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
       )}
       <div className="vorlage-view" data-testid="vorlage-view">
         <div className="vorlage-fold">
-          <select className="vorlage-filter" aria-label={tx.categoryFilter} data-testid="vorlage-category-filter" value={selected} onChange={event => setCategory(event.target.value)}>
-            <option value="">{tx.allCategories}</option>
-            {categories.map(node => (
-              <option key={node.id} value={node.id}>
-                {node.name}
-              </option>
-            ))}
-          </select>
+          <span className="vorlage-filters">
+            <select className="vorlage-filter" aria-label={tx.categoryFilter} data-testid="vorlage-category-filter" value={selected} onChange={event => setCategory(event.target.value)}>
+              <option value="">{tx.allCategories}</option>
+              {categories.map(node => (
+                <option key={node.id} value={node.id}>
+                  {node.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="search"
+              className="vorlage-search"
+              placeholder="…"
+              aria-label={tx.searchByName}
+              title={tx.searchByName}
+              data-testid="vorlage-search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => event.key === 'Escape' && setQuery('')}
+            />
+          </span>
           <span className="vorlage-fold-buttons">
             <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={allOpen} onClick={() => setClosed(new Set([...closed].filter(id => !foldable.includes(id))))}>
               {tx.expandAll}
@@ -291,8 +333,13 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
             </button>
           </span>
         </div>
+        {found && found.visible.size === 0 && (
+          <p className="anl-note" role="status" data-testid="vorlage-search-empty">
+            {tx.searchNothing}
+          </p>
+        )}
         <div className="vorlage-card">
-          <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={closed} onClosedChange={setClosed} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} />
+          <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} />
         </div>
       </div>
       {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}

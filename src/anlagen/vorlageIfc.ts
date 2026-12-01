@@ -7,6 +7,7 @@
 // No Exemplare, no geometry, no rooms: it is a structure to start from, not a building. Pure: text in, text out.
 import { sha256 } from '@noble/hashes/sha2.js'
 import { decodeStepString, encodeStepString } from '../projectSetup/ifcSetup.ts'
+import { meshId, stepReal, type Mesh } from './geometry/mesh.ts'
 import { addNode, childrenOf, EMPTY_FLAT, IFC_CLASSES, validPredefined, type AnlState, type IfcClass } from './model.ts'
 
 export const KATEGORIE_TYPE = 'UniFC.Kategorie'
@@ -33,7 +34,20 @@ function guidOf(text: string): string {
 
 const text = (value: string) => `'${encodeStepString(value)}'`
 
-export function writeVorlageIfc(state: AnlState, title: string, fileName: string, date = '2026-01-01T00:00:00'): string {
+// The shape of an Objekt as the representation map of its type: a triangulated face set (IFC4), in metres, with its origin at the base
+function writeShape(add: (body: string) => string, context: string, placement: string, mesh: Mesh): string {
+  const points: string[] = []
+  for (let i = 0; i < mesh.positions.length; i += 3) points.push(`(${stepReal(mesh.positions[i])},${stepReal(mesh.positions[i + 1])},${stepReal(mesh.positions[i + 2])})`)
+  const faces: string[] = []
+  for (let i = 0; i < mesh.indices.length; i += 3) faces.push(`(${mesh.indices[i] + 1},${mesh.indices[i + 1] + 1},${mesh.indices[i + 2] + 1})`)
+  const list = add(`IFCCARTESIANPOINTLIST3D((${points.join(',')}))`)
+  const set = add(`IFCTRIANGULATEDFACESET(${list},$,$,(${faces.join(',')}),$)`)
+  const shape = add(`IFCSHAPEREPRESENTATION(${context},'Body','Tessellation',(${set}))`)
+  return add(`IFCREPRESENTATIONMAP(${placement},${shape})`)
+}
+
+// `meshes` holds the shapes the Objekte point to (by the geometryId of their definition); an Objekt whose shape is missing is written without one
+export function writeVorlageIfc(state: AnlState, title: string, fileName: string, date = '2026-01-01T00:00:00', meshes: ReadonlyMap<string, Mesh> = new Map()): string {
   const lines: string[] = []
   let next = 0
   const add = (body: string): string => {
@@ -66,7 +80,9 @@ export function writeVorlageIfc(state: AnlState, title: string, fileName: string
         const ifcClass = def?.ifcClass || 'IfcDistributionElementType'
         const entity = typeEntity(ifcClass)
         const predefined = validPredefined(ifcClass, def?.predefined) ?? 'NOTDEFINED'
-        ref = add(`${entity}('${guidOf(here)}',$,${text(node.name)},$,$,$,$,$,$${ifcClass === 'IfcDistributionElementType' ? '' : `,.${predefined}.`})`)
+        const mesh = def?.geometryId ? meshes.get(def.geometryId) : undefined
+        const maps = mesh && mesh.indices.length > 0 ? `(${writeShape(add, context, placement, mesh)})` : '$'
+        ref = add(`${entity}('${guidOf(here)}',$,${text(node.name)},$,$,$,${maps},$,$${ifcClass === 'IfcDistributionElementType' ? '' : `,.${predefined}.`})`)
         declared.push(ref)
       } else {
         throw new Error(`The Vorlage view has no ${node.kind} level`)
@@ -194,7 +210,40 @@ function entitiesOf(source: string): Entity[] {
   return found
 }
 
-export type ReadResult = { ok: true; state: AnlState; objects: number; skipped: number } | { ok: false; reason: 'not-ifc' | 'no-structure' }
+// `meshes`: the shapes of the Objekte, by the geometryId their definitions now carry
+export type ReadResult = { ok: true; state: AnlState; objects: number; skipped: number; meshes: Map<string, Mesh> } | { ok: false; reason: 'not-ifc' | 'no-structure' }
+
+// The shape written as the representation map of a type (see writeShape); null when the type has none or it is not a triangulated face set
+function readShape(type: Entity, byId: Map<number, Entity>): Mesh | null {
+  const maps = type.args[6]
+  const mapRef = Array.isArray(maps) ? maps.find(isRef) : undefined
+  const map = mapRef && isRef(mapRef) ? byId.get(mapRef.ref) : undefined
+  const shapeRef = map?.name === 'IFCREPRESENTATIONMAP' ? map.args[1] : null
+  const shape = shapeRef && isRef(shapeRef) ? byId.get(shapeRef.ref) : undefined
+  const items = shape?.name === 'IFCSHAPEREPRESENTATION' && Array.isArray(shape.args[3]) ? shape.args[3] : []
+  for (const item of items) {
+    const set = isRef(item) ? byId.get(item.ref) : undefined
+    if (set?.name !== 'IFCTRIANGULATEDFACESET') continue
+    const listRef = set.args[0]
+    const list = isRef(listRef) ? byId.get(listRef.ref) : undefined
+    const points = list?.name === 'IFCCARTESIANPOINTLIST3D' ? list.args[0] : null
+    const faces = set.args[3]
+    if (!Array.isArray(points) || !Array.isArray(faces)) continue
+    const positions = new Float32Array(points.length * 3)
+    const indices = new Uint32Array(faces.length * 3)
+    let sound = true
+    points.forEach((point, n) => {
+      if (!Array.isArray(point) || point.length < 3 || point.some(value => typeof value !== 'number')) sound = false
+      else for (let axis = 0; axis < 3; axis++) positions[3 * n + axis] = point[axis] as number
+    })
+    faces.forEach((face, n) => {
+      if (!Array.isArray(face) || face.length < 3 || face.some(value => typeof value !== 'number' || value < 1 || value > points.length)) sound = false
+      else for (let corner = 0; corner < 3; corner++) indices[3 * n + corner] = (face[corner] as number) - 1
+    })
+    if (sound && indices.length > 0) return { positions, indices }
+  }
+  return null
+}
 
 // The structure a Vorlage file holds. What does not fit Kategorie > Untergruppe > Objekt (other groups, types outside an Untergruppe) is counted in `skipped`, never invented.
 export function readVorlageIfc(source: string): ReadResult {
@@ -216,6 +265,7 @@ export function readVorlageIfc(source: string): ReadResult {
   let state = EMPTY_FLAT
   let objects = 0
   let used = 0
+  const meshes = new Map<string, Mesh>()
   for (const category of categories) {
     const added = addNode(state, null, { kind: 'category', name: nameOf(category) })
     if (!added.ok) continue
@@ -250,6 +300,13 @@ export function readVorlageIfc(source: string): ReadResult {
         const addedObject = addNode(state, holder, { kind: 'family', name: nameOf(type), ifcClass, ...(predefined ? { predefined } : {}) })
         if (!addedObject.ok) return
         state = addedObject.state
+        const shape = readShape(type, byId)
+        const familyId = state.nodes[addedObject.value].familyId
+        if (shape && familyId) {
+          const geometryId = meshId(shape)
+          meshes.set(geometryId, shape)
+          state = { ...state, families: { ...state.families, [familyId]: { ...state.families[familyId], geometryId } } }
+        }
         objects++
         used++
       }
@@ -267,5 +324,5 @@ export function readVorlageIfc(source: string): ReadResult {
   }
   // `used` counts the groups and type entities read (an IFC-Typ node made for an old file has no entity of its own)
   const total = entities.filter(entity => entity.name === 'IFCGROUP' || CLASS_OF_ENTITY.has(entity.name)).length
-  return { ok: true, state, objects, skipped: Math.max(0, total - used) }
+  return { ok: true, state, objects, skipped: Math.max(0, total - used), meshes }
 }

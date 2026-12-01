@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addNode, applyVorlage, asIfcType, childrenOf, EMPTY_FLAT, IFC_CLASSES, findHierarchyViolations, findOrphans, subtreeIds, type AnlState } from './model.ts'
+import { addNode, applyVorlage, asIfcType, childrenOf, duplicateNode, EMPTY_FLAT, IFC_CLASSES, findHierarchyViolations, findOrphans, subtreeIds, type AnlState } from './model.ts'
 import { VORLAGE_TGA, VORLAGE_TGA_TITLE } from './vorlageTga.ts'
 import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
 
@@ -164,3 +164,83 @@ test('the HLS Vorlage has at least one Objekt for every IFC type the form offers
   const used = new Set(Object.values(tga().families).map(family => family.ifcClass))
   assert.deepEqual(IFC_CLASSES.filter(ifcClass => !used.has(ifcClass)), [])
 })
+
+// ── the shape of an Objekt ──
+
+import { IfcAPI, IFCPUMPTYPE } from 'web-ifc'
+import { meshId, prepareMesh, triangleCount, type Mesh } from './geometry/mesh.ts'
+
+// a box of 0.4 x 0.3 x 0.5 m, standing on the floor and centred
+const pumpShape = (): Mesh => {
+  const [x, y, z] = [0.2, 0.15, 0.5]
+  const p = [-x, -y, 0, x, -y, 0, x, y, 0, -x, y, 0, -x, -y, z, x, -y, z, x, y, z, -x, y, z]
+  const i = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 1, 2, 6, 1, 6, 5]
+  return prepareMesh({ positions: Float32Array.from(p), indices: Uint32Array.from(i) }).mesh
+}
+
+function withShape() {
+  let state = tga()
+  const pump = Object.values(state.nodes).find(node => node.kind === 'family' && state.families[node.familyId as string].ifcClass === 'IfcPumpType')!
+  const mesh = pumpShape()
+  const geometryId = meshId(mesh)
+  state = { ...state, families: { ...state.families, [pump.familyId as string]: { ...state.families[pump.familyId as string], geometryId } } }
+  return { state, pump, mesh, geometryId }
+}
+
+test('the shape of an Objekt is written into its type and read back as the same shape', () => {
+  const { state, pump, mesh, geometryId } = withShape()
+  const text = writeVorlageIfc(state, 'Vorlage', 'v.ifc', '2026-01-01T00:00:00', new Map([[geometryId, mesh]]))
+  assert.match(text, /IFCREPRESENTATIONMAP/)
+  assert.match(text, /IFCTRIANGULATEDFACESET/)
+  const back = readVorlageIfc(text)
+  assert.ok(back.ok)
+  if (!back.ok) return
+  const readPump = Object.values(back.state.nodes).find(node => node.kind === 'family' && node.name === pump.name && back.state.families[node.familyId as string].ifcClass === 'IfcPumpType')!
+  const readId = back.state.families[readPump.familyId as string].geometryId
+  assert.equal(readId, geometryId)
+  const got = back.meshes.get(readId as string)!
+  assert.equal(triangleCount(got), triangleCount(mesh))
+  assert.equal(meshId(got), geometryId)
+  // the other Objekte have no shape
+  assert.equal(back.meshes.size, 1)
+  assert.equal(Object.values(back.state.families).filter(def => def.geometryId).length, 1)
+})
+
+test('writing a Vorlage with shapes twice gives the same file; without shapes the file is what it was', () => {
+  const { state, mesh, geometryId } = withShape()
+  const meshes = new Map([[geometryId, mesh]])
+  assert.equal(writeVorlageIfc(state, 'V', 'v.ifc', 'd', meshes), writeVorlageIfc(state, 'V', 'v.ifc', 'd', meshes))
+  const plain = tga()
+  assert.doesNotMatch(writeVorlageIfc(plain, 'V', 'v.ifc', 'd'), /REPRESENTATIONMAP/)
+  // a shape that is missing is not invented: the Objekt is written without one
+  assert.doesNotMatch(writeVorlageIfc(state, 'V', 'v.ifc', 'd'), /REPRESENTATIONMAP/)
+})
+
+test('an IFC with shapes still opens in web-ifc and the Objekt keeps its type', async () => {
+  const { state, mesh, geometryId } = withShape()
+  const text = writeVorlageIfc(state, 'V', 'v.ifc', 'd', new Map([[geometryId, mesh]]))
+  const api = new IfcAPI()
+  api.SetWasmPath('node_modules/web-ifc/', true)
+  await api.Init()
+  const model = api.OpenModel(new TextEncoder().encode(text))
+  assert.ok(model >= 0)
+  assert.ok(api.GetLineIDsWithType(model, IFCPUMPTYPE).size() > 0)
+  api.CloseModel(model)
+})
+
+test('two Objekte that share a shape both read it back; a duplicate keeps the shape', () => {
+  const { state, pump, mesh, geometryId } = withShape()
+  const copy = duplicate(state, pump.id)
+  const text = writeVorlageIfc(copy, 'V', 'v.ifc', 'd', new Map([[geometryId, mesh]]))
+  const back = readVorlageIfc(text)
+  assert.ok(back.ok)
+  if (!back.ok) return
+  assert.equal(Object.values(back.state.families).filter(def => def.geometryId === geometryId).length, 2)
+  assert.equal(back.meshes.size, 1)
+})
+
+function duplicate(state: AnlState, id: string): AnlState {
+  const result = duplicateNode(state, id, ' (Kopie)', () => `d${++n}`)
+  assert.ok(result.ok)
+  return result.ok ? result.state : state
+}

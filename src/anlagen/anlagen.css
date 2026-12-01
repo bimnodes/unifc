@@ -8,6 +8,7 @@
 .anl-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; min-height: 28px; }
 .anl-row:hover { background: rgba(0, 0, 0, 0.04); }
 .anl-fold { flex: none; width: 18px; border: 0; background: transparent; cursor: pointer; color: var(--text-secondary, #6b7280); padding: 0; font: inherit; }
+.anl-ifc { font-size: 11px; color: var(--text-secondary, #6b7280); font-weight: 400; }
 .anl-name.is-foldable { cursor: pointer; user-select: none; }
 .anl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .anl-kind { flex: none; width: 18px; height: 18px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
@@ -192,3 +193,15 @@
 @keyframes vl-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vl-pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vl-backdrop, .vl-dialog { animation: none; } }
+
+/* Shape of an Objekt (Vorlage view) */
+.anl-geom-view { width: 100%; height: 260px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; overflow: hidden; font-size: 12px; color: var(--text-secondary, #6b7280); }
+.anl-geom-badge { flex: none; border: 0; background: transparent; cursor: pointer; padding: 0 2px; font-size: 13px; line-height: 1; color: var(--text-secondary, #6b7280); }
+.anl-geom-badge:hover { color: var(--text-primary, #111827); }
+.anl-geom-pieces { list-style: none; margin: 0; padding: 2px 6px; max-height: 150px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; font-size: 12px; }
+.anl-geom-pieces label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; flex-direction: row; font-size: 12px; color: inherit; }
+.anl-geom-pieces label span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vorlage-filters { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; max-width: 60%; }
+.vorlage-filters .vorlage-filter { max-width: 50%; flex: none; }
+.vorlage-search { box-sizing: border-box; height: 34px; flex: 1; min-width: 80px; font: inherit; padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: inherit; }
+.anl-mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 1px; }
