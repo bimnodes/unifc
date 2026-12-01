@@ -22,6 +22,7 @@ const IFCViewer = lazy(() =>
 // The Anlagenstruktur prototype is only in the bundle with the dev:p2 flag; check-dist rejects a build that holds it
 const P2_ANLAGEN = import.meta.env.VITE_UNIFC_P2_ANLAGEN === '1'
 const VorlageView = P2_ANLAGEN ? lazy(() => import('./anlagen/VorlageView').then(m => ({ default: m.VorlageView }))) : null
+const ConceptScreen = P2_ANLAGEN ? lazy(() => import('./concept/ConceptScreen').then(m => ({ default: m.ConceptScreen }))) : null
 
 // A Vorlage IFC is small (a structure, no geometry): a bigger file is never read to look for one
 const VORLAGE_FILE_LIMIT = 4 * 1024 * 1024
@@ -33,7 +34,7 @@ const NewProjectJourney = lazy(() =>
 
 function App() {
   const { t } = useLanguage()
-  const [view, setView] = useState<'home' | 'journey' | 'editor' | 'vorlage'>('home')
+  const [view, setView] = useState<'home' | 'concept' | 'journey' | 'editor' | 'vorlage'>('home')
   const [progressStage, setProgressStage] = useState<ProgressStage | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -210,6 +211,7 @@ function App() {
             onCreateProject={createProject}
             onCreateVorlage={P2_ANLAGEN ? createVorlage : undefined}
             onOpenVorlageFile={P2_ANLAGEN ? openAsVorlage : undefined}
+            onOpenConcept={P2_ANLAGEN ? () => setView('concept') : undefined}
             onOpenProject={openProject}
           />
         )}
@@ -227,8 +229,19 @@ function App() {
         onCreateProject={createProject}
         onCreateVorlage={P2_ANLAGEN ? createVorlage : undefined}
         onOpenVorlageFile={P2_ANLAGEN ? openAsVorlage : undefined}
+        onOpenConcept={P2_ANLAGEN ? () => setView('concept') : undefined}
         onOpenProject={openProject}
       />
+    )
+  }
+
+  if (view === 'concept' && ConceptScreen) {
+    return (
+      <LoadErrorBoundary>
+        <Suspense fallback={<LoadingScreen />}>
+          <ConceptScreen onBack={() => setView('home')} />
+        </Suspense>
+      </LoadErrorBoundary>
     )
   }
 

@@ -20,6 +20,8 @@ interface HomeScreenProps {
   // Without it, that half keeps starting a new project like the create card.
   // The handle (when the browser gives one) lets «Save» overwrite that same file.
   onOpenVorlageFile?: (file: File, handle: IfcFileHandle | null) => Promise<boolean>
+  // With the prototype: opens the «Concepto» screen (which needs the project has to cover). Without it the card is not shown.
+  onOpenConcept?: () => void
   onOpenProject: (file: File, handle: IfcFileHandle | null) => void
   recentProjects?: Project[]
 }
@@ -52,6 +54,12 @@ const houseIcon = (
   </Icon>
 )
 
+const conceptIcon = (
+  <Icon>
+    <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z" />
+  </Icon>
+)
+
 // First screen: what to work on (project or Vorlage). Second screen: create a new one or open an existing one.
 type Kind = 'project' | 'template'
 
@@ -65,7 +73,7 @@ function Card({ tone, testId, icon, title, desc, onClick }: { tone: 'create' | '
   )
 }
 
-export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile, onOpenProject, recentProjects = [] }: HomeScreenProps) {
+export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile, onOpenConcept, onOpenProject, recentProjects = [] }: HomeScreenProps) {
   const { language, t } = useLanguage()
   // The browser's file windows: one for a project (or a Vorlage: it is told by its content), one for a Vorlage
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -138,6 +146,7 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
               <div className="actions-grid">
                 <Card tone="create" testId="kind-project" icon={houseIcon} title={t('homeKindProjectTitle')} desc={t('homeKindProjectDesc')} onClick={() => setKind('project')} />
                 <Card tone="open" testId="kind-template" icon={templateIcon} title={t('homeKindTemplateTitle')} desc={t('homeKindTemplateDesc')} onClick={() => setKind('template')} />
+                {onOpenConcept && <Card tone="create" testId="kind-concept" icon={conceptIcon} title={t('homeKindConceptTitle')} desc={t('homeKindConceptDesc')} onClick={onOpenConcept} />}
               </div>
             </>
           ) : (
