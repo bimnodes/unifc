@@ -4,7 +4,9 @@ import { useState, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { collapseLevel, expandLevel } from '../anlagen/fold'
 import type { SpatialKind, SpatialRow } from '../anlagen/spatialIfc'
+import { LevelView } from './LevelView'
 import './StructurePanel.css'
+
 
 type Kind = SpatialKind
 type Row = SpatialRow
@@ -13,9 +15,9 @@ type Field = 'name' | 'elevation' | 'number'
 const CHILD: Record<Kind, Kind | null> = { site: 'building', building: 'storey', storey: 'space', space: null }
 
 const TEXT = {
-  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', sure: 'Wirklich löschen?', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', apply: 'Übernehmen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen' },
-  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', sure: 'Really delete?', rename: 'Double-click to rename', height: 'Change height', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', apply: 'Apply', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level' },
-  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', sure: '¿Eliminar de verdad?', rename: 'Doble clic para renombrar', height: 'Cambiar altura', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', apply: 'Aplicar', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel' },
+  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', apply: 'Übernehmen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen', view: 'Ebene anzeigen', roomsList: 'Räume der Ebene', addRoom: 'Raum hinzufügen', confirmTitle: 'Wirklich löschen?', confirmText: '{kind} „{name}“ wird gelöscht.', confirmContent: ' Damit wird auch alles gelöscht, was dazugehört: {content}.', confirmYes: 'Löschen', confirmNo: 'Abbrechen' },
+  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', rename: 'Double-click to rename', height: 'Change height', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', apply: 'Apply', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level', view: 'Show level', roomsList: 'Rooms of the level', addRoom: 'Add room', confirmTitle: 'Really delete?', confirmText: '{kind} “{name}” will be deleted.', confirmContent: ' Everything that belongs to it is deleted too: {content}.', confirmYes: 'Delete', confirmNo: 'Cancel' },
+  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', rename: 'Doble clic para renombrar', height: 'Cambiar altura', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', apply: 'Aplicar', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel', view: 'Ver nivel', roomsList: 'Habitaciones del nivel', addRoom: 'Añadir habitación', confirmTitle: '¿Eliminar de verdad?', confirmText: 'Se eliminará {kind} «{name}».', confirmContent: ' También se elimina todo lo que contiene: {content}.', confirmYes: 'Eliminar', confirmNo: 'Cancelar' },
 } as const
 
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -51,12 +53,36 @@ const ICONS: Record<Kind, ReactNode> = {
   ),
 }
 
-const metres = (value: number, language: string) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`
+// The height is kept in metres; the person sees and types millimetres («+3000 mm»)
+const millimetres = (metresValue: number) => {
+  const mm = Math.round(metresValue * 1000)
+  return `${mm >= 0 ? '+' : '−'}${Math.abs(mm)} mm`
+}
 
-// «-3,5», «+3.50» or «−3 m» (what a person types) as a number; null when it is not one
-function parseMetres(value: string): number | null {
-  const number = Number(value.replace(/[m\s]/gi, '').replace('−', '-').replace(',', '.'))
-  return value.trim() !== '' && Number.isFinite(number) ? Math.round(number * 1000) / 1000 : null
+// «-3500», «+3500» or «−3500 mm» (what a person types) as metres; null when it is not a number
+function parseMillimetres(value: string): number | null {
+  const number = Number(value.replace(/mm|\s/gi, '').replace('−', '-').replace(',', '.'))
+  return value.trim() !== '' && Number.isFinite(number) ? Math.round(number) / 1000 : null
+}
+
+// The number of each Ebene inside its Gebäude, from its height: 00 is the Ebene at 0 (or the nearest to it, the upper one when two are equally near),
+// the ones above go 01, 02 ... and the ones below -1, -2 ...
+function levelCodes(rows: Row[]): Map<string, string> {
+  const groups = new Map<string | null, Row[]>()
+  for (const row of rows) if (row.kind === 'storey') groups.set(row.parentId, [...(groups.get(row.parentId) ?? []), row])
+  const codes = new Map<string, string>()
+  for (const group of groups.values()) {
+    const sorted = [...group].sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0))
+    let zero = 0
+    sorted.forEach((row, index) => {
+      const distance = Math.abs(row.elevation ?? 0)
+      const best = Math.abs(sorted[zero].elevation ?? 0)
+      // Nearer wins; equally near goes to the upper one (two Ebenen at the same height: the first stays 00)
+      if (distance < best || (distance === best && (row.elevation ?? 0) > (sorted[zero].elevation ?? 0))) zero = index
+    })
+    sorted.forEach((row, index) => codes.set(row.id, index < zero ? `-${zero - index}` : String(index - zero).padStart(2, '0')))
+  }
+  return codes
 }
 
 interface Props {
@@ -72,8 +98,12 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const [editing, setEditing] = useState<{ id: string; field: Field } | null>(null)
-  const [sure, setSure] = useState<string | null>(null)
+  // The row the person pressed the bin of: it is deleted only after the question is answered
+  const [deleting, setDeleting] = useState<Row | null>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  // The Ebenen whose Räume are shown (only the «Räume» icon opens them) and the one being looked at (the «Ansicht» icon)
+  const [listed, setListed] = useState<ReadonlySet<string>>(new Set())
+  const [viewing, setViewing] = useState<string | null>(null)
 
   // Ebenen are listed from the lowest up; everything else as it was made
   const childrenOf = (id: string | null) => {
@@ -88,29 +118,32 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
     let row: Row = { id, kind, parentId, name: `${tx[kind]} ${rows.filter(item => item.kind === kind).length + 1}` }
     // A new Ebene proposes the height 3 m above the last one of its Gebäude
     if (kind === 'storey') row = { ...row, elevation: sameParent.length === 0 ? 0 : Math.max(...sameParent.map(item => item.elevation ?? 0)) + 3 }
-    // A new Raum is numbered with the number of its Ebene (counted from the lowest) and its own, 1.01, 1.02 ...
+    // A new Raum is numbered with the number of its Ebene and its own, the first free one: 00.01, 00.02 ... or -1.01 below the ground floor
     if (kind === 'space') {
-      const storey = rows.find(item => item.id === parentId)
-      const level = storey ? childrenOf(storey.parentId).findIndex(item => item.id === storey.id) + 1 : 1
-      row = { ...row, number: `${level}.${String(sameParent.length + 1).padStart(2, '0')}` }
+      const code = (parentId && levelCodes(rows).get(parentId)) || '00'
+      // No number is repeated anywhere in the structure, even after the numbers of the Ebenen moved
+      const taken = new Set(rows.filter(item => item.kind === 'space').map(item => item.number))
+      let own = 1
+      while (taken.has(`${code}.${String(own).padStart(2, '0')}`)) own += 1
+      row = { ...row, number: `${code}.${String(own).padStart(2, '0')}` }
     }
     onChange([...rows, row])
     setClosed(current => new Set([...current].filter(item => item !== parentId)))
+    if (kind === 'space' && parentId) setListed(current => new Set(current).add(parentId))
     setEditing({ id, field: 'name' })
   }
 
   function remove(row: Row) {
-    if (below(row.id).length > 0 && sure !== row.id) return setSure(row.id)
     const gone = new Set([row.id, ...below(row.id).map(child => child.id)])
     onChange(rows.filter(item => !gone.has(item.id)))
-    setSure(null)
+    setDeleting(null)
   }
 
   function commit(id: string, field: Field, value: string) {
     setEditing(null)
     const next = value.trim()
     if (field === 'elevation') {
-      const metresValue = parseMetres(next)
+      const metresValue = parseMillimetres(next)
       if (metresValue !== null) onChange(rows.map(row => (row.id === id ? { ...row, elevation: metresValue } : row)))
     } else if (field === 'number' || next !== '') {
       onChange(rows.map(row => (row.id === id ? { ...row, [field]: next } : row)))
@@ -131,7 +164,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
         autoFocus
         defaultValue={initial}
         aria-label={label}
-        inputMode={field === 'elevation' ? 'decimal' : undefined}
+        inputMode={field === 'elevation' ? 'numeric' : undefined}
         onFocus={event => event.target.select()}
         onBlur={event => commit(row.id, field, event.target.value)}
         onKeyDown={event => {
@@ -142,21 +175,32 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
     )
   }
 
+  const toggleList = (id: string) =>
+    setListed(current => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  const levelNumbers = levelCodes(rows)
+
   function renderRow(row: Row): ReactNode {
     const next = CHILD[row.kind]
     const kids = childrenOf(row.id)
-    const open = !closed.has(row.id)
+    // An Ebene is not folded: its Räume show only when its «Räume» icon is pressed
+    const folds = kids.length > 0 && row.kind !== 'storey'
+    const open = row.kind === 'storey' ? listed.has(row.id) : !closed.has(row.id)
     const levels = row.kind === 'building' ? below(row.id).filter(item => item.kind === 'storey').length : 0
     const rooms = row.kind === 'storey' ? kids.length : 0
     const editingHere = (field: Field) => editing?.id === row.id && editing.field === field
     return (
       <li key={row.id} className={`sp-node is-${row.kind}`}>
         <div
-          className={`sp-row${kids.length > 0 ? ' is-foldable' : ''}`}
+          className={`sp-row${folds || row.kind === 'storey' ? ' is-foldable' : ''}`}
           data-testid={`structure-${row.kind}`}
-          onClick={event => kids.length > 0 && !(event.target as HTMLElement).closest('button, input') && toggle(row.id)}
+          onClick={event => !(event.target as HTMLElement).closest('button, input') && (folds ? toggle(row.id) : row.kind === 'storey' && toggleList(row.id))}
         >
-          {kids.length > 0 ? (
+          {folds ? (
             <button type="button" className={`sp-fold${open ? ' is-open' : ''}`} aria-label={tx.fold} aria-expanded={open} data-testid="structure-fold" onClick={() => toggle(row.id)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 6l6 6-6 6" />
@@ -171,7 +215,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
               {tx[row.kind]}
               {row.kind === 'space' && (
                 <>
-                  <span className="sp-dash"> - </span>
+                  <span className="sp-dash" aria-hidden="true" />
                   {editingHere('number') ? (
                     editor(row, 'number', row.number ?? '', 'sp-input is-chip is-inline', tx.number)
                   ) : (
@@ -181,28 +225,65 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
                   )}
                 </>
               )}
+              {row.kind === 'storey' && (
+                <>
+                  <span className="sp-dash" aria-hidden="true" />
+                  <span className="sp-levelno" data-testid="structure-level-code">
+                    {levelNumbers.get(row.id)}
+                  </span>
+                  <span className="sp-dash" aria-hidden="true" />
+                  {editingHere('elevation') ? (
+                    editor(row, 'elevation', String(Math.round((row.elevation ?? 0) * 1000)), 'sp-input is-chip is-inline', tx.height)
+                  ) : (
+                    <button type="button" className="sp-number is-height" data-testid="structure-height" title={readOnly ? undefined : tx.height} disabled={readOnly} onClick={() => setEditing({ id: row.id, field: 'elevation' })}>
+                      {millimetres(row.elevation ?? 0)}
+                    </button>
+                  )}
+                </>
+              )}
             </span>
-            {editingHere('name') ? (
-              editor(row, 'name', row.name, 'sp-input', tx.rename)
-            ) : (
-              <span className={`sp-name${readOnly ? ' is-static' : ''}`} title={readOnly ? undefined : tx.rename} onDoubleClick={() => !readOnly && setEditing({ id: row.id, field: 'name' })}>
-                {row.name}
-              </span>
-            )}
+            <span className="sp-nameline">
+              {editingHere('name') ? (
+                editor(row, 'name', row.name, 'sp-input', tx.rename)
+              ) : (
+                <span className={`sp-name${readOnly ? ' is-static' : ''}`} title={readOnly ? undefined : tx.rename} onDoubleClick={() => !readOnly && setEditing({ id: row.id, field: 'name' })}>
+                  {row.name}
+                </span>
+              )}
+              {row.kind === 'storey' && rooms > 0 && (
+                <>
+                  <span className="sp-dash" aria-hidden="true" />
+                  <span className="sp-count" data-testid="structure-rooms">
+                    {tx.rooms.replace('{n}', String(rooms))}
+                  </span>
+                </>
+              )}
+            </span>
           </span>
-          {row.kind === 'storey' &&
-            (editingHere('elevation') ? (
-              editor(row, 'elevation', String(row.elevation ?? 0).replace('.', ','), 'sp-input is-chip', tx.height)
-            ) : (
-              <button type="button" className="sp-chip is-edit" data-testid="structure-height" title={readOnly ? undefined : tx.height} disabled={readOnly} onClick={() => setEditing({ id: row.id, field: 'elevation' })}>
-                {metres(row.elevation ?? 0, language)}
+          {row.kind === 'storey' && (
+            <span className="sp-tools">
+              <button type="button" className={`sp-ico${viewing === row.id ? ' is-on' : ''}`} data-testid="structure-view" aria-pressed={viewing === row.id} title={tx.view} aria-label={tx.view} onClick={() => setViewing(current => (current === row.id ? null : row.id))}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
               </button>
-            ))}
+              <button type="button" className={`sp-ico${listed.has(row.id) ? ' is-on' : ''}`} data-testid="structure-rooms-toggle" aria-expanded={listed.has(row.id)} title={tx.roomsList} aria-label={tx.roomsList} onClick={() => toggleList(row.id)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 6h11M9 12h11M9 18h11" />
+                  <circle cx="4.5" cy="6" r="1" />
+                  <circle cx="4.5" cy="12" r="1" />
+                  <circle cx="4.5" cy="18" r="1" />
+                </svg>
+              </button>
+            </span>
+          )}
           {levels > 0 && <span className="sp-chip">{tx.levels.replace('{n}', String(levels))}</span>}
-          {rooms > 0 && <span className="sp-chip is-soft">{tx.rooms.replace('{n}', String(rooms))}</span>}
+          {row.kind !== 'storey' && rooms > 0 && <span className="sp-chip is-soft">{tx.rooms.replace('{n}', String(rooms))}</span>}
           {!readOnly && (
             <span className="sp-actions">
-              {next && (
+              {/* An Ebene adds its Räume from its own list (the «Räume» icon) */}
+              {next && row.kind !== 'storey' && (
                 <button type="button" className="sp-add" data-testid={`structure-add-${next}`} onClick={() => add(row.id, next)}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" />
@@ -210,31 +291,94 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
                   {tx.add.replace('{kind}', tx[next])}
                 </button>
               )}
-              <button type="button" className={`sp-remove${sure === row.id ? ' is-sure' : ''}`} aria-label={tx.remove} title={sure === row.id ? tx.sure : tx.remove} onClick={() => remove(row)} onBlur={() => setSure(null)}>
-                {sure === row.id ? (
-                  tx.sure
-                ) : (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                  </svg>
-                )}
+              <button type="button" className="sp-remove" data-testid="structure-remove" aria-label={tx.remove} title={tx.remove} onClick={() => setDeleting(row)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
               </button>
             </span>
           )}
         </div>
-        {kids.length > 0 && open && <ul className="sp-children">{kids.map(renderRow)}</ul>}
+        {open && (kids.length > 0 || row.kind === 'storey') && (
+          <ul className="sp-children">
+            {kids.map(renderRow)}
+            {row.kind === 'storey' && !readOnly && (
+              <li>
+                <button type="button" className="sp-room-add" data-testid="structure-room-add" onClick={() => add(row.id, 'space')}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  {tx.addRoom}
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
       </li>
     )
   }
 
   const roots = childrenOf(null)
   // The rows that can be folded are those holding others; the buttons go one level at a time, like the Anlagenstruktur's
-  const foldable = rows.filter(row => rows.some(item => item.parentId === row.id)).map(row => row.id)
+  const foldable = rows.filter(row => row.kind !== 'storey' && rows.some(item => item.parentId === row.id)).map(row => row.id)
   const parentOf = (id: string) => rows.find(row => row.id === id)?.parentId ?? null
   const opened = expandLevel(parentOf, foldable, closed)
   const closedOne = collapseLevel(parentOf, foldable, closed)
+  // «Ansicht» of an Ebene: the whole panel is its viewer until the person goes back
+  const looked = viewing ? rows.find(row => row.id === viewing && row.kind === 'storey') : undefined
+  if (looked) {
+    const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
+    return (
+      <LevelView
+        kindLabel={tx.storey}
+        code={levelNumbers.get(looked.id) ?? ''}
+        height={millimetres(looked.elevation ?? 0)}
+        name={looked.name}
+        elevation={looked.elevation ?? 0}
+        upper={above.length > 0 ? Math.min(...above) : null}
+        onClose={() => setViewing(null)}
+      />
+    )
+  }
   return (
     <div className="sp" data-testid="structure-panel">
+      {deleting && (() => {
+        const inside = below(deleting.id)
+        const levelCount = inside.filter(item => item.kind === 'storey').length
+        const roomCount = inside.filter(item => item.kind === 'space').length
+        const content = [levelCount > 0 && tx.levels.replace('{n}', String(levelCount)), roomCount > 0 && tx.rooms.replace('{n}', String(roomCount))].filter(Boolean).join(', ')
+        return (
+          <div className="vl-backdrop" onMouseDown={event => event.target === event.currentTarget && setDeleting(null)} onKeyDown={event => event.key === 'Escape' && setDeleting(null)}>
+            <div className="vl-dialog" role="alertdialog" aria-modal="true" aria-label={tx.confirmTitle} data-testid="structure-remove-dialog">
+              <div className="vl-head">
+                <span className="vl-badge is-warn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 8v5M12 16.5v.01" />
+                  </svg>
+                </span>
+                <div className="vl-head-text">
+                  <h2 className="vl-title">{tx.confirmTitle}</h2>
+                  <p className="vl-text">
+                    {tx.confirmText.replace('{kind}', tx[deleting.kind]).replace('{name}', deleting.name)}
+                    {content && tx.confirmContent.replace('{content}', content)}
+                  </p>
+                </div>
+              </div>
+              <div className="vl-form">
+                <div className="vl-actions">
+                  <button type="button" className="vl-btn is-primary" autoFocus data-testid="structure-remove-cancel" onClick={() => setDeleting(null)}>
+                    {tx.confirmNo}
+                  </button>
+                  <button type="button" className="vl-btn is-danger" data-testid="structure-remove-confirm" onClick={() => remove(deleting)}>
+                    {tx.confirmYes}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       <div className="sp-head">
         <h2 className="sp-title">{tx.title}</h2>
         {roots.length > 0 && (
