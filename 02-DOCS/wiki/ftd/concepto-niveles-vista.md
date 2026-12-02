@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: sesion/2026-12-02_17-51
-status: in-progress
+status: done
+merged: 2026-12-02
+pr: #147
 ---
 
 # Concepto: niveles y habitaciones (altura en mm, número de nivel, iconos, borrado con confirmación, vista del nivel)
@@ -45,4 +47,4 @@ Pulir la Projektstruktur del prototipo «Concepto» (`src/concept/StructurePanel
 - `rsc risk`: tier 1 (clase default) → un revisor de contexto limpio. Sin fallos críticos ni altos. Hallazgos: (1) alturas iguales daban `-1`/`00` → corregido y verificado en navegador; (2) número de habitación repetible entre niveles al renumerarse los niveles → corregido con unicidad en toda la estructura (las existentes siguen sin renumerarse, por decisión anotada arriba); (3) `dispose()` async podía rechazar sin captura → corregido; (4) foco del diálogo de borrado (Escape tras clicar el texto, sin trampa de foco ni retorno al botón) → **no corregido**, menor, deuda anotada; (5) Escape sobre un editor puede guardar el valor: patrón anterior a este cambio, no tocado.
 
 ## Next
-Cerrar con PR a `main` y borrar la rama. Después: decidir qué muestra la vista del nivel (Räume, objetos de la Vorlage o planos) y, si se retoma, leer planos y dibujar habitaciones sobre ellos.
+Fusionado en main el 2026-12-02 (c32dadd).
