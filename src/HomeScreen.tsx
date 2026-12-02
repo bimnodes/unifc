@@ -22,6 +22,8 @@ interface HomeScreenProps {
   onOpenVorlageFile?: (file: File, handle: IfcFileHandle | null) => Promise<boolean>
   // With the prototype: opens the «Concepto» screen (which needs the project has to cover). Without it the card is not shown.
   onOpenConcept?: () => void
+  // With the prototype: opens a saved concept (a Vorlage IFC, told by its content) on its last screen (false: it is not a concept). The concept card then splits in two, like the others.
+  onOpenConceptFile?: (file: File, handle: IfcFileHandle | null) => Promise<boolean>
   onOpenProject: (file: File, handle: IfcFileHandle | null) => void
   recentProjects?: Project[]
 }
@@ -61,7 +63,7 @@ const conceptIcon = (
 )
 
 // First screen: what to work on (project or Vorlage). Second screen: create a new one or open an existing one.
-type Kind = 'project' | 'template'
+type Kind = 'project' | 'template' | 'concept'
 
 function Card({ tone, testId, icon, title, desc, onClick }: { tone: 'create' | 'open'; testId: string; icon: ReactNode; title: string; desc: string; onClick: () => void }) {
   return (
@@ -73,11 +75,12 @@ function Card({ tone, testId, icon, title, desc, onClick }: { tone: 'create' | '
   )
 }
 
-export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile, onOpenConcept, onOpenProject, recentProjects = [] }: HomeScreenProps) {
+export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile, onOpenConcept, onOpenConceptFile, onOpenProject, recentProjects = [] }: HomeScreenProps) {
   const { language, t } = useLanguage()
   // The browser's file windows: one for a project (or a Vorlage: it is told by its content), one for a Vorlage
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateInputRef = useRef<HTMLInputElement>(null)
+  const conceptInputRef = useRef<HTMLInputElement>(null)
   // The file chosen with «Vorlage» was not a Vorlage
   const [notTemplate, setNotTemplate] = useState(false)
   // null: first screen (choose project or Vorlage)
@@ -97,20 +100,26 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
     if (file && onOpenVorlageFile) void onOpenVorlageFile(file, null).then(opened => setNotTemplate(!opened))
   }
 
+  const handleConceptSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file && onOpenConceptFile) void onOpenConceptFile(file, null).then(opened => setNotTemplate(!opened))
+  }
+
   // The browser's own file window when it has one (Chrome, Edge): it gives a handle on the file, so «Save» can overwrite that same file instead of downloading a copy.
   // Anywhere else, or if it fails, the plain <input type="file"> (no handle: the browser can only download).
-  const chooseTemplateFile = async () => {
+  const chooseTemplateFile = async (open = onOpenVorlageFile, plain = templateInputRef) => {
     setNotTemplate(false)
-    if (onOpenVorlageFile && canUsePickers()) {
+    if (open && canUsePickers()) {
       try {
         const picked = await pickIfcFile()
-        if (picked) setNotTemplate(!(await onOpenVorlageFile(picked.file, picked.handle)))
+        if (picked) setNotTemplate(!(await open(picked.file, picked.handle)))
         return
       } catch (error) {
         console.error('The browser file window failed, using the plain one:', error)
       }
     }
-    templateInputRef.current?.click()
+    plain.current?.click()
   }
 
   return (
@@ -146,17 +155,22 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
               <div className="actions-grid">
                 <Card tone="create" testId="kind-project" icon={houseIcon} title={t('homeKindProjectTitle')} desc={t('homeKindProjectDesc')} onClick={() => setKind('project')} />
                 <Card tone="open" testId="kind-template" icon={templateIcon} title={t('homeKindTemplateTitle')} desc={t('homeKindTemplateDesc')} onClick={() => setKind('template')} />
-                {onOpenConcept && <Card tone="create" testId="kind-concept" icon={conceptIcon} title={t('homeKindConceptTitle')} desc={t('homeKindConceptDesc')} onClick={onOpenConcept} />}
+                {onOpenConcept && <Card tone="create" testId="kind-concept" icon={conceptIcon} title={t('homeKindConceptTitle')} desc={t('homeKindConceptDesc')} onClick={() => (onOpenConceptFile ? setKind('concept') : onOpenConcept?.())} />}
               </div>
             </>
           ) : (
             <>
-              <h2 className="welcome-text">{kind === 'project' ? t('homeProjectHeading') : t('homeTemplateHeading')}</h2>
+              <h2 className="welcome-text">{kind === 'project' ? t('homeProjectHeading') : kind === 'concept' ? t('homeConceptHeading') : t('homeTemplateHeading')}</h2>
               <div className="actions-grid">
                 {kind === 'project' ? (
                   <>
                     <Card tone="create" testId="create-project" icon={plusIcon} title={t('createProjectTitle')} desc={t('createProjectDesc')} onClick={() => { setNotTemplate(false); onCreateProject() }} />
                     <Card tone="create" testId="open-existing" icon={folderIcon} title={t('openProjectTitle')} desc={t('openProjectDesc')} onClick={() => { setNotTemplate(false); fileInputRef.current?.click() }} />
+                  </>
+                ) : kind === 'concept' ? (
+                  <>
+                    <Card tone="create" testId="create-concept" icon={plusIcon} title={t('createConceptTitle')} desc={t('createConceptDesc')} onClick={() => { setNotTemplate(false); onOpenConcept?.() }} />
+                    <Card tone="create" testId="open-concept" icon={folderIcon} title={t('openConceptTitle')} desc={t('openConceptDesc')} onClick={() => void chooseTemplateFile(onOpenConceptFile, conceptInputRef)} />
                   </>
                 ) : (
                   <>
@@ -177,11 +191,12 @@ export function HomeScreen({ onCreateProject, onCreateVorlage, onOpenVorlageFile
 
           {notTemplate && (
             <p className="home-notice" role="alert" data-testid="template-not">
-              {t('openTemplateNot')}
+              {t(kind === 'concept' ? 'openConceptNot' : 'openTemplateNot')}
             </p>
           )}
 
           <input ref={fileInputRef} type="file" accept=".ifc" style={{ display: 'none' }} onChange={handleFileSelect} />
+          <input ref={conceptInputRef} type="file" accept=".ifc" style={{ display: 'none' }} data-testid="concept-file-input" onChange={handleConceptSelect} />
           <input ref={templateInputRef} type="file" accept=".ifc" style={{ display: 'none' }} data-testid="template-file-input" onChange={handleTemplateSelect} />
         </div>
 

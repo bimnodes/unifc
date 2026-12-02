@@ -1,9 +1,16 @@
 // P2.0 prototype: «Concepto». First question of a concept: which needs the project has to cover.
 // One card per Kategorie of the Vorlage, in the order the Vorlage lists them; a pressed card stays marked. «Continuar» sits in a bar at the bottom.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { ConceptElements } from './ConceptElements'
-import { CONCEPT_CATEGORIES } from './conceptData'
+import { CONCEPT_CATEGORIES, conceptSelectionOf, pickedVorlage } from './conceptData'
+import { StructurePanel } from './StructurePanel'
+import { VorlageView } from '../anlagen/VorlageView'
+import { applyVorlage, EMPTY_FLAT, type AnlState } from '../anlagen/model'
+import type { Inspection } from '../anlagen/protection'
+import type { Mesh } from '../anlagen/geometry/mesh'
+import type { IfcFileHandle } from '../fileAccess'
+import type { SpatialRow } from '../anlagen/spatialIfc'
 import { UniFCLogo } from '../UniFCLogo'
 import './ConceptScreen.css'
 
@@ -26,17 +33,38 @@ const ICONS: Record<string, string> = {
 }
 const GENERIC_ICON = 'M12 3l9 5v8l-9 5-9-5V8z'
 
-export function ConceptScreen({ onBack, onContinue }: { onBack: () => void; onContinue?: (picked: string[]) => void }) {
+// A concept opened from a file: it starts on the last screen, with that file's structure, shapes, protection and place to save to
+export interface SavedConcept {
+  initial: AnlState
+  meshes?: ReadonlyMap<string, Mesh>
+  name: string
+  handle: IfcFileHandle | null
+  skipped: number
+  modified: number
+  protection: Inspection
+  // The project structure the file held
+  spatial: SpatialRow[]
+}
+
+export function ConceptScreen({ onBack, onContinue, saved }: { onBack: () => void; onContinue?: (picked: string[]) => void; saved?: SavedConcept }) {
   const { t } = useLanguage()
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  // What the saved concept held (when one was opened): the screens before the last one start from it
+  const [fromFile, setFromFile] = useState(saved !== undefined)
+  const [start] = useState(() => (saved ? conceptSelectionOf(saved.initial) : null))
+  const [selected, setSelected] = useState<ReadonlySet<string>>(start?.selected ?? new Set())
   // Second screen: the Objekte of the Vorlage to import (keys); it opens with the whole of each chosen Kategorie marked
-  const [step, setStep] = useState<'needs' | 'elements' | 'next'>('needs')
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [step, setStep] = useState<'needs' | 'elements' | 'next'>(saved ? 'next' : 'needs')
+  const [picked, setPicked] = useState<ReadonlySet<string>>(start?.picked ?? new Set())
   // The Untergruppen taken (keys): an Objekt can only be picked inside one of them
-  const [groupsOn, setGroupsOn] = useState<ReadonlySet<string>>(new Set())
+  const [groupsOn, setGroupsOn] = useState<ReadonlySet<string>>(start?.groupsOn ?? new Set())
   // The Kategorien already seen on the second screen: those keep what was set, a new one starts with everything taken
-  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set())
+  const [seen, setSeen] = useState<ReadonlySet<string>>(start?.selected ?? new Set())
   const chosen = CONCEPT_CATEGORIES.filter(category => selected.has(category.name))
+  // The last screen: the Vorlage of the Objekte picked, built each time it is reached (`visit` makes each a fresh view)
+  const [visit, setVisit] = useState(0)
+  // The project structure (Gelände > Gebäude > Ebene > Raum) lives here, so it stays when going back to the earlier screens
+  const [spatial, setSpatial] = useState<SpatialRow[]>(saved?.spatial ?? [])
+  const initial = useMemo(() => (step === 'next' ? (fromFile && saved ? saved.initial : applyVorlage({ id: 'konzept', name: 'Konzept', nodes: pickedVorlage(picked) }, undefined, EMPTY_FLAT)) : null), [step, picked, fromFile, saved])
 
   const goOn = () => {
     if (step === 'needs') {
@@ -48,6 +76,9 @@ export function ConceptScreen({ onBack, onContinue }: { onBack: () => void; onCo
       setStep('elements')
     } else {
       onContinue?.([...picked])
+      // From here on the Vorlage is built from what is picked
+      setFromFile(false)
+      setVisit(count => count + 1)
       setStep('next')
     }
   }
@@ -58,6 +89,25 @@ export function ConceptScreen({ onBack, onContinue }: { onBack: () => void; onCo
       if (!next.delete(name)) next.add(name)
       return next
     })
+
+  // Last screen: Zurück, Speichern, the lock and the X (straight to the main menu, asking when there is something unsaved) are the Vorlage view's own
+  if (step === 'next' && initial) {
+    return (
+      <VorlageView
+        key={visit}
+        initial={initial}
+        initialMeshes={fromFile ? saved?.meshes : undefined}
+        fileName={fromFile && saved ? saved.name : 'Konzept.ifc'}
+        handle={fromFile && saved ? saved.handle : null}
+        skipped={fromFile && saved ? saved.skipped : 0}
+        modified={fromFile && saved ? saved.modified : null}
+        protection={fromFile && saved ? saved.protection : { status: 'none' }}
+        startUnsaved={!fromFile}
+        spatial={spatial}
+        aside={readOnly => <StructurePanel rows={spatial} onChange={setSpatial} readOnly={readOnly} />}
+        onBack={() => setStep('elements')} onClose={onBack} />
+    )
+  }
 
   return (
     <div className={`home-screen concept-screen${step === 'elements' ? ' is-fit' : ''}`}>
@@ -77,9 +127,7 @@ export function ConceptScreen({ onBack, onContinue }: { onBack: () => void; onCo
       </header>
 
       <main className="home-main concept-main">
-        {step === 'next' ? (
-          <div className="concept-container" data-testid="concept-next" />
-        ) : step === 'elements' ? (
+        {step === 'elements' ? (
           <ConceptElements categories={chosen} picked={picked} onChange={setPicked} groupsOn={groupsOn} onGroupsChange={setGroupsOn} />
         ) : (
         <div className="concept-container">

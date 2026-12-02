@@ -1,9 +1,10 @@
 // P2.0 prototype: «Vorlage» from the home screen. Only the Anlagenstruktur: Kategorie > Untergruppe > Objekt (no Anlage / IfcDistributionSystem level),
 // with none of the project editor's menu. It starts empty (the «Vorlage» half of the open card) or from a Vorlage IFC file opened from the home screen
 // (App recognises it by its content, vorlagen/Vorlage-Anlagenstruktur-HLS.ifc). «Speichern» writes the IFC file; «Schließen» goes back to the home screen. Reached only with the prototype flag.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from '../fileAccess'
 import { childrenOf, EMPTY_FLAT, foldableIds, type AnlState } from './model.ts'
+import { collapseStep, expandStep } from './fold.ts'
 import './anlagen.css'
 import { diffStates, type Change } from './changes'
 import { useLanguage, type Language } from '../hooks/useLanguage'
@@ -15,6 +16,8 @@ import { meshId, type Mesh } from './geometry/mesh.ts'
 import { readMeshFile } from './geometry/readFile.ts'
 import { searchRows } from './search.ts'
 import { ProtectionDialog, type DialogKind } from './ProtectionDialog'
+import { DiscardDialog } from './DiscardDialog'
+import { appendSpatial, readSpatialIfc, type SpatialRow } from './spatialIfc.ts'
 import { createProtection, sealText, unlockProtection, type Inspection, type ProtectionRecord, type Unlocked } from './protection.ts'
 import { createMemoryStore } from './store.ts'
 import { anlTexts } from './texts.ts'
@@ -35,6 +38,14 @@ interface Props {
   // The shapes the file held, by the geometryId of the Objekte that use them
   initialMeshes?: ReadonlyMap<string, Mesh>
   onClose: () => void
+  // With it, a «Zurück» button sits before «Speichern» (the Konzept flow: one step back)
+  onBack?: () => void
+  // The structure is new and nothing is written yet: it counts as unsaved changes until it is saved (the Konzept flow)
+  startUnsaved?: boolean
+  // With it, the Anlagenstruktur takes the left 20% and this takes the right 80% (the Konzept flow: the space to plan in); it is told whether the Vorlage is locked
+  aside?: (readOnly: boolean) => ReactNode
+  // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
+  spatial?: SpatialRow[]
 }
 
 const DEFAULT_NAME = 'Vorlage-Anlagenstruktur.ifc'
@@ -66,9 +77,10 @@ function friendlyTime(date: Date, now: Date, language: Language, tx: ReturnType<
 }
 
 // One line for one change, in the person's words
-type Extra = { type: 'file-renamed'; from: string; to: string } | { type: 'protection'; on: boolean; replaces: boolean }
+type Extra = { type: 'file-renamed'; from: string; to: string } | { type: 'protection'; on: boolean; replaces: boolean } | { type: 'spatial' }
 
 function describeChange(change: Change | Extra, tx: ReturnType<typeof anlTexts>): string {
+  if (change.type === 'spatial') return tx.changeSpatial
   if (change.type === 'protection') return !change.on ? tx.changeProtectOff : change.replaces ? tx.changeProtectChanged : tx.changeProtectOn
   if (change.type === 'file-renamed') return tx.changeFileRenamed.replace('{from}', change.from).replace('{to}', change.to)
   const kind = tx.kind[change.kind]
@@ -82,8 +94,8 @@ function describeChange(change: Change | Extra, tx: ReturnType<typeof anlTexts>)
   }
 }
 
-export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose }: Props) {
-  const { language } = useLanguage()
+export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose, onBack, startUnsaved, aside, spatial }: Props) {
+  const { language, t } = useLanguage()
   const tx = anlTexts(language)
   const [start] = useState(() => initial ?? EMPTY_FLAT)
   // The shapes of the Objekte live here, in memory, beside the state (which only holds their ids); the IFC file is what keeps them
@@ -104,7 +116,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const [store] = useState(() => createMemoryStore(start))
   const state = store.use()
   // The state last written (or opened): the Vorlage has unsaved changes when the current one is another
-  const [saved, setSaved] = useState(start)
+  const [saved, setSaved] = useState(startUnsaved ? EMPTY_FLAT : start)
   const [target, setTarget] = useState<{ name: string; handle: IfcFileHandle | null }>({ name: fileName ?? DEFAULT_NAME, handle })
   // The file name last written (or opened): a new name is a change too
   const [savedName, setSavedName] = useState(target.name)
@@ -120,13 +132,17 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const readOnly = mode === 'locked'
   // Protecting, removing the protection or protecting again with another password: all differ from what the file holds
   const protectionChanged = mode !== 'locked' && (mode === 'unlocked' ? (unlocked?.record.pub ?? null) : null) !== savedKey
-  const dirty = state !== saved || target.name !== savedName || protectionChanged
+  // The structure last written (or opened): a new one is a change too
+  const [savedSpatial, setSavedSpatial] = useState(spatial)
+  const spatialChanged = spatial !== savedSpatial
+  const dirty = state !== saved || target.name !== savedName || protectionChanged || spatialChanged
   const changes = useMemo(() => {
     const list: (Change | Extra)[] = []
     if (target.name !== savedName) list.push({ type: 'file-renamed', from: titleOf(savedName), to: titleOf(target.name) })
     if (protectionChanged) list.push({ type: 'protection', on: mode === 'unlocked', replaces: savedKey !== null })
+    if (spatialChanged) list.push({ type: 'spatial' })
     return [...list, ...diffStates(saved, state)]
-  }, [saved, state, savedName, target.name, protectionChanged, mode, savedKey])
+  }, [saved, state, savedName, target.name, protectionChanged, mode, savedKey, spatialChanged])
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(skipped > 0 ? { kind: 'error', text: tx.openIfcSkipped.replace('{n}', String(skipped)) } : null)
   // When this Vorlage was last written in this session (null: not yet)
   const [savedAt, setSavedAt] = useState<Date | null>(() => (modified === null ? null : new Date(modified)))
@@ -136,11 +152,15 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const categories = childrenOf(state, null)
   // '' is «all»; a Kategorie that was deleted since goes back to «all» by itself
   const selected = categories.some(node => node.id === category) ? category : ''
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
+  // The Konzept page opens with everything folded: Kategorien, Untergruppen and IFC-Typen
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => (aside ? new Set(foldableIds(start, childrenOf(start, null).map(node => node.id))) : new Set()))
   // «Expand all» / «collapse all» act on what the filter shows; each is off when there is nothing for it to do
   const foldable = foldableIds(state, (selected === '' ? categories : categories.filter(node => node.id === selected)).map(node => node.id))
   const allOpen = foldable.every(id => !closed.has(id))
   const allClosed = foldable.every(id => closed.has(id))
+  // On the Konzept page the buttons go one level at a time, and are off only when there is no level left to open or close
+  const opened = expandStep(state, foldable, closed)
+  const closedOne = collapseStep(state, foldable, closed)
   // The search box: only what matches is shown, with the rows it sits in held open
   const [query, setQuery] = useState('')
   const found = useMemo(() => searchRows(state, query, language), [state, query, language])
@@ -150,6 +170,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
     if (readOnly) return
     const sealWith = mode === 'unlocked' ? unlocked : null
     const snapshot = state
+    const snapshotSpatial = spatial
     const name = target.name
     let text = writeVorlageIfc(snapshot, name.replace(/[.]ifc$/i, ''), name, timestamp(), bank)
     try {
@@ -163,6 +184,11 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         const withShape = Object.values(snapshot.nodes).filter(node => node.kind === 'family' && node.familyId && bank.has(snapshot.families[node.familyId]?.geometryId ?? '')).length
         const shapesBack = Object.values(back.state.nodes).filter(node => node.kind === 'family' && node.familyId && back.state.families[node.familyId]?.geometryId).length
         if (withShape !== shapesBack) throw new Error('The shapes do not read back from the IFC they were written to')
+      }
+      // The project structure goes into the same file, and is read back like the rest
+      if (snapshotSpatial) {
+        text = appendSpatial(text, snapshotSpatial)
+        if (readSpatialIfc(text).length !== snapshotSpatial.length) throw new Error('The project structure does not read back from the IFC it was written to')
       }
       // A protected Vorlage is signed as written: the signature covers exactly these bytes
       if (sealWith) text = await sealText(text, sealWith)
@@ -182,6 +208,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         setMessage(null)
       }
       setSaved(snapshot)
+      setSavedSpatial(snapshotSpatial)
       setSavedName(file ? file.name : name)
       setSavedKey(sealWith ? sealWith.record.pub : null)
       setIntegrity(sealWith ? 'valid' : 'none')
@@ -236,14 +263,36 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
     setDialog(mode === 'none' ? 'protect' : mode === 'unlocked' ? 'manage' : lockedRecord ? 'unlock' : 'broken')
   }
 
-  function close() {
-    // what is built here is not lost without asking
-    if (dirty && !window.confirm(tx.discardChanges)) return
-    onClose()
-  }
+  // What is built here is not lost without asking: with unsaved changes, the X and «Zurück» first ask (in the dialog's own style)
+  const [leaving, setLeaving] = useState<'close' | 'back' | null>(null)
+  const leave = (how: 'close' | 'back') => (dirty ? setLeaving(how) : how === 'close' ? onClose() : onBack?.())
+  const close = () => leave('close')
+  const back = () => leave('back')
+
+  // Closing or reloading the tab with unsaved changes: the browser asks (its own wording, which a page cannot change)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const foldButtons = (
+    <span className="vorlage-fold-buttons">
+      <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={aside ? !opened : allOpen} onClick={() => setClosed(aside ? (opened ?? closed) : new Set([...closed].filter(id => !foldable.includes(id))))}>
+              {aside ? tx.expandLevel : tx.expandAll}
+      </button>
+      <button type="button" className="anl-btn" data-testid="vorlage-collapse-all" disabled={aside ? !closedOne : allClosed} onClick={() => setClosed(aside ? (closedOne ?? closed) : new Set([...closed, ...foldable]))}>
+              {aside ? tx.collapseLevel : tx.collapseAll}
+      </button>
+    </span>
+  )
 
   return (
-    <>
+    <div className={aside ? 'vorlage-shell' : undefined}>
       <header className="vorlage-header" data-testid="vorlage-header">
         <div className="vorlage-header-id">
           <UniFCLogo size={40} />
@@ -260,6 +309,11 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
             <span className={`vorlage-message is-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'} data-testid="vorlage-message">
               {message.text}
             </span>
+          )}
+          {onBack && (
+            <button type="button" className="anl-btn" data-testid="vorlage-back" onClick={back}>
+              ← {t('conceptBack')}
+            </button>
           )}
           <span className="vorlage-save-wrap" onMouseEnter={() => setNow(currentTime())}>
             <span className="vorlage-save-info" role="tooltip" data-testid="vorlage-save-info">
@@ -301,6 +355,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           {integrity === 'tampered' ? tx.tampered : tx.protectionBroken}
         </p>
       )}
+      <div className={aside ? 'vorlage-split' : undefined} data-testid={aside ? 'vorlage-split' : undefined}>
       <div className="vorlage-view" data-testid="vorlage-view">
         <div className="vorlage-fold">
           <span className="vorlage-filters">
@@ -315,7 +370,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
             <input
               type="search"
               className="vorlage-search"
-              placeholder="…"
+              placeholder={tx.searchPlaceholder}
               aria-label={tx.searchByName}
               title={tx.searchByName}
               data-testid="vorlage-search"
@@ -324,14 +379,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
               onKeyDown={event => event.key === 'Escape' && setQuery('')}
             />
           </span>
-          <span className="vorlage-fold-buttons">
-            <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={allOpen} onClick={() => setClosed(new Set([...closed].filter(id => !foldable.includes(id))))}>
-              {tx.expandAll}
-            </button>
-            <button type="button" className="anl-btn" data-testid="vorlage-collapse-all" disabled={allClosed} onClick={() => setClosed(new Set([...closed, ...foldable]))}>
-              {tx.collapseAll}
-            </button>
-          </span>
+          {!aside && foldButtons}
         </div>
         {found && found.visible.size === 0 && (
           <p className="anl-note" role="status" data-testid="vorlage-search-empty">
@@ -341,8 +389,12 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         <div className="vorlage-card">
           <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} />
         </div>
+        {aside && foldButtons}
       </div>
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{aside(readOnly)}</section>}
+      </div>
+      {leaving && <DiscardDialog tx={tx} onStay={() => setLeaving(null)} onLeave={() => (leaving === 'close' ? onClose() : onBack?.())} />}
       {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}
-    </>
+    </div>
   )
 }

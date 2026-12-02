@@ -1,0 +1,58 @@
+.sp { height: 100%; display: flex; flex-direction: column; min-height: 0; text-align: left; color: var(--text-primary, #111827); }
+.sp-head { flex: none; display: flex; align-items: center; margin: 0 0 14px; }
+.sp-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+
+.sp-tree, .sp-children { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sp-tree { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 24px 2px; }
+.sp-children { margin: 10px 0 0 26px; padding-left: 18px; border-left: 2px solid color-mix(in srgb, var(--primary, #2563eb) 22%, var(--border, #e5e7eb)); }
+
+.sp-row { --tone: var(--primary, #2563eb); display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 16px; background: var(--bg, #fff); transition: border-color 0.18s, box-shadow 0.18s; }
+.sp-row:hover { border-color: color-mix(in srgb, var(--tone) 55%, var(--border, #e5e7eb)); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.08)); }
+.is-building > .sp-row { --tone: #0f766e; }
+.is-storey > .sp-row { --tone: #b45309; }
+.is-space > .sp-row { --tone: #7c3aed; }
+
+.sp-icon { flex: none; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.sp-icon svg { width: 22px; height: 22px; }
+.sp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sp-kind { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); }
+.sp-name { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.sp-input { font: inherit; font-size: 16px; font-weight: 600; width: 100%; box-sizing: border-box; padding: 2px 8px; margin: -3px 0; border: 1.5px solid var(--tone); border-radius: 8px; background: var(--bg, #fff); color: inherit; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+
+.sp-chip { flex: none; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); font-variant-numeric: tabular-nums; }
+.sp-chip.is-soft { color: var(--text-secondary, #6b7280); background: var(--bg-subtle, #f3f4f6); }
+
+.sp-actions { flex: none; display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity 0.15s; }
+.sp-row:hover .sp-actions, .sp-row:focus-within .sp-actions { opacity: 1; }
+.sp-add { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border: 1.5px solid color-mix(in srgb, var(--tone) 40%, var(--border, #e5e7eb)); border-radius: 10px; background: color-mix(in srgb, var(--tone) 8%, var(--bg, #fff)); color: var(--tone); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.sp-add:hover { background: color-mix(in srgb, var(--tone) 16%, var(--bg, #fff)); border-color: var(--tone); }
+.sp-add svg { width: 14px; height: 14px; }
+.sp-remove { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 8px; font: inherit; font-size: 12.5px; font-weight: 600; border: 1.5px solid transparent; border-radius: 10px; background: transparent; color: var(--text-secondary, #6b7280); cursor: pointer; }
+.sp-remove:hover { color: #dc2626; background: color-mix(in srgb, #dc2626 10%, var(--bg, #fff)); }
+.sp-remove.is-sure { color: #fff; background: #dc2626; }
+.sp-remove svg { width: 18px; height: 18px; }
+.sp-add:focus-visible, .sp-remove:focus-visible, .sp-start:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
+
+.sp-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border: 2px dashed var(--border, #e5e7eb); border-radius: 24px; padding: 40px; background: radial-gradient(600px 240px at 50% 0, color-mix(in srgb, var(--primary, #2563eb) 8%, transparent), transparent 70%); }
+.sp-empty-icon { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; border-radius: 22px; color: var(--primary, #2563eb); background: color-mix(in srgb, var(--primary, #2563eb) 12%, var(--bg, #fff)); }
+.sp-empty-icon svg { width: 36px; height: 36px; }
+.sp-empty h3 { margin: 6px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.sp-empty p { margin: 0 0 14px; max-width: 420px; color: var(--text-secondary, #6b7280); font-size: 15px; line-height: 1.5; }
+.sp-start { display: inline-flex; align-items: center; gap: 10px; font: inherit; font-size: 16px; font-weight: 600; padding: 14px 26px; border: 0; border-radius: 14px; background: var(--primary, #2563eb); color: #fff; cursor: pointer; box-shadow: 0 6px 18px color-mix(in srgb, var(--primary, #2563eb) 40%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
+.sp-start:hover { transform: translateY(-2px); box-shadow: 0 10px 24px color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); }
+.sp-start svg { width: 18px; height: 18px; }
+
+/* Fold chevron, editable chips, the two fold buttons at the bottom left */
+.sp-fold, .sp-fold-gap { flex: none; width: 26px; height: 26px; margin-right: -6px; }
+.sp-fold { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary, #6b7280); cursor: pointer; transition: background 0.15s, transform 0.15s; }
+.sp-fold:hover { background: var(--bg-subtle, #f3f4f6); }
+.sp-fold svg { width: 16px; height: 16px; transition: transform 0.15s; }
+.sp-fold.is-open svg { transform: rotate(90deg); }
+.sp-name.is-static { cursor: default; }
+.sp-chip.is-edit { border: 1.5px solid transparent; font-family: inherit; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.sp-chip.is-edit:hover:not(:disabled) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 20%, var(--bg, #fff)); }
+.sp-chip.is-edit:disabled { cursor: default; }
+.sp-input.is-chip { width: 92px; flex: none; text-align: center; font-size: 13px; padding: 4px 8px; margin: 0; border-radius: 999px; }
+.sp-foot { flex: none; display: flex; justify-content: flex-start; gap: 8px; padding-top: 12px; }
+.sp-foot .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
+.sp-row.is-foldable { cursor: pointer; }
