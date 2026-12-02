@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { applyVorlage, EMPTY_FLAT } from './model.ts'
+import { VORLAGE_TGA } from './vorlageTga.ts'
+import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
+import { appendSpatial, readSpatialIfc, type SpatialRow } from './spatialIfc.ts'
+
+const rows: SpatialRow[] = [
+  { id: 'a', kind: 'site', name: 'Baugrundstück', parentId: null },
+  { id: 'b', kind: 'building', name: 'Haus 1', parentId: 'a' },
+  { id: 'c', kind: 'storey', name: 'UG', parentId: 'b', elevation: -3 },
+  { id: 'd', kind: 'storey', name: 'EG', parentId: 'b', elevation: 0 },
+  { id: 'e', kind: 'space', name: 'Technikzentrale', parentId: 'd', number: '1.01' },
+  { id: 'f', kind: 'space', name: 'Hausanschluss Süd', parentId: 'd', number: '1.02' },
+]
+let n = 0
+const base = writeVorlageIfc(applyVorlage({ id: 'x', name: 'x', nodes: VORLAGE_TGA.slice(0, 1) }, () => `v${++n}`, EMPTY_FLAT), 'Konzept', 'Konzept.ifc')
+
+test('the structure written into a Vorlage file is read back as it was', () => {
+  const back = readSpatialIfc(appendSpatial(base, rows))
+  const plain = (list: SpatialRow[]) => list.map(({ kind, name, elevation, number }) => ({ kind, name, elevation, number }))
+  assert.deepEqual(plain(back), plain(rows))
+  // each row hangs under the same parent as before
+  const nameOfParent = (list: SpatialRow[], row: SpatialRow) => list.find(item => item.id === row.parentId)?.name ?? null
+  assert.deepEqual(back.map(row => nameOfParent(back, row)), rows.map(row => nameOfParent(rows, row)))
+})
+
+test('the Vorlage part still reads back without skipping anything, and no structure writes nothing', () => {
+  const read = readVorlageIfc(appendSpatial(base, rows))
+  assert.ok(read.ok && read.skipped === 0)
+  assert.equal(appendSpatial(base, []), base)
+  assert.deepEqual(readSpatialIfc(base), [])
+})

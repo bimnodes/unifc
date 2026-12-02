@@ -21,7 +21,7 @@ const CLASS_OF_ENTITY = new Map(IFC_CLASSES.map(ifcClass => [typeEntity(ifcClass
 const GUID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
 
 // A GlobalId made from a text (the same text, the same id: the file does not change when it is written again)
-function guidOf(text: string): string {
+export function guidOf(text: string): string {
   let value = 0n
   for (const byte of sha256(new TextEncoder().encode(text)).slice(0, 16)) value = (value << 8n) | BigInt(byte)
   let out = ''
@@ -117,7 +117,7 @@ type Arg = string | number | null | Ref | Arg[]
 interface Ref {
   ref: number
 }
-const isRef = (value: Arg): value is Ref => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const isRef = (value: Arg): value is Ref => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // One STEP argument list: strings (decoded), numbers, $ / * (null), #refs and nested lists
 function parseArgs(source: string): Arg[] {
@@ -167,14 +167,14 @@ function parseArgs(source: string): Arg[] {
   return list
 }
 
-interface Entity {
+export interface Entity {
   id: number
   name: string
   args: Arg[]
 }
 
 // Every `#n=NAME(...)` of the DATA section (a string may hold `;` or `)`, so the end of a statement is found outside the quotes)
-function entitiesOf(source: string): Entity[] {
+export function entitiesOf(source: string): Entity[] {
   const found: Entity[] = []
   const start = source.indexOf('DATA;')
   let i = start < 0 ? 0 : start + 5

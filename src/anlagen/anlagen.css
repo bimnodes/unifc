@@ -205,3 +205,26 @@
 .vorlage-filters .vorlage-filter { max-width: 50%; flex: none; }
 .vorlage-search { box-sizing: border-box; height: 34px; flex: 1; min-width: 80px; font: inherit; padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: inherit; }
 .anl-mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 1px; }
+.vl-btn.is-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.vl-btn.is-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+
+/* Konzept: the Anlagenstruktur in the left 20%, the planning space in the right 80% */
+.vorlage-split { display: flex; align-items: stretch; flex: 1; min-height: 0; }
+.vorlage-split > .vorlage-view { flex: none; width: 20%; min-width: 300px; margin: 0; padding: 16px; border-right: 1px solid var(--border, #e5e7eb); box-sizing: border-box; }
+.vorlage-split .vorlage-fold { flex-wrap: wrap; }
+.vorlage-split .vorlage-filters { max-width: 100%; flex: 1 1 100%; }
+.vorlage-aside { flex: 1; min-width: 0; padding: 16px; box-sizing: border-box; background: var(--bg-subtle, #f9fafb); }
+
+/* Konzept: a static page. The header stays put, the page never scrolls; only the card with the Anlagenstruktur scrolls inside */
+.vorlage-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.vorlage-shell > .vorlage-header, .vorlage-shell > .vorlage-tampered { flex: none; }
+.vorlage-split > .vorlage-view { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.vorlage-split .vorlage-fold, .vorlage-split .anl-note { flex: none; }
+.vorlage-split .vorlage-card { flex: 1; min-height: 0; overflow-y: auto; }
+.vorlage-aside { overflow: hidden; padding: 20px 24px; }
+/* Konzept: the Kategorie filter with the search box under it, and «expand all» / «collapse all» on the right below them */
+.vorlage-split .vorlage-filters { flex-direction: column; align-items: stretch; }
+.vorlage-split .vorlage-filters .vorlage-filter { max-width: 100%; width: 100%; }
+.vorlage-split .vorlage-search { flex: none; width: 100%; }
+.vorlage-split .vorlage-fold-buttons { flex: none; justify-content: flex-end; margin-top: 12px; }
+.vorlage-split .vorlage-fold-buttons .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }

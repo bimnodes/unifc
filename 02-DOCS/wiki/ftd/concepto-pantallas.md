@@ -16,12 +16,12 @@ Tercera tarjeta «Concepto» en la pantalla principal. Abre un flujo para defini
 ## Alcance
 - **Pantalla 1 (necesidades):** una tarjeta por Kategorie, en el orden del Vorlage; selección múltiple; barra inferior con contador y «Continuar» (desactivado sin selección).
 - **Pantalla 2 (elementos):** tabla de tres columnas (Categoría / Subgrupos / Objetos), cada una en caja redondeada. Los Untergruppen son marcables; si no está marcado, sus Objekte quedan bloqueados y se descartan. La página no hace scroll: las columnas rellenan el alto y hacen scroll dentro. Descripción: «Puedes cambiarlo en cualquier momento».
-- **Pantalla 3:** vacía a propósito (solo cabecera y «← Volver»).
+- **Pantalla 3:** Anlagenstruktur al 20 % (todo plegado, botones de nivel, buscador) y Projektstruktur al 80 % (Gelände > Gebäude > Ebene > Raum: se define interactivamente, Ebene con altura, Raum con número, clic en la fila pliega/despliega). La estructura se guarda en el mismo IFC (`src/anlagen/spatialIfc.ts`: IFCSITE/IFCBUILDING/IFCBUILDINGSTOREY/IFCSPACE con IFCRELAGGREGATES) y se reabre desde «Konzept öffnen».
 - Fuera de alcance: qué se hace con la selección (crear proyecto, exportar Vorlage…). No se ha decidido.
 - Sin cambios en `vorlagen/Vorlage-Anlagenstruktur-HLS.ifc`: ya cubre las 12 Kategorien (regenerado: solo difiere el nombre en la cabecera).
 
 ## Dónde cambiar (traspaso a otro equipo)
-- `src/concept/ConceptScreen.tsx`: los pasos (`'needs' | 'elements' | 'next'`) y el estado (`selected`, `picked`, `groupsOn`, `seen`). La pantalla 3 es el bloque `data-testid="concept-next"`. `onContinue(picked)` ya recibe las claves de Objekte elegidas (`categoría/grupo/objeto`); App.tsx todavía no se lo pasa.
+- `src/concept/ConceptScreen.tsx`: los pasos (`'needs' | 'elements' | 'next'`) y el estado (`selected`, `picked`, `groupsOn`, `seen`). La pantalla 3 es la `VorlageView` con las Objekte elegidas (`pickedVorlage`), con «← Zurück», guardar, candado y X (pide confirmación si hay cambios sin guardar). `onContinue(picked)` ya recibe las claves de Objekte elegidas (`categoría/grupo/objeto`); App.tsx todavía no se lo pasa.
 - `src/concept/ConceptElements.tsx`: las tres columnas.
 - `src/concept/conceptData.ts`: lee `VORLAGE_TGA` (`src/anlagen/vorlageTga.ts`). Cambiar el Vorlage allí y regenerar el `.ifc` con `node scripts/make-vorlage-ifc.mjs`.
 - `src/concept/ConceptScreen.css`: estilos de las tres pantallas.
