@@ -13,9 +13,9 @@ type Field = 'name' | 'elevation' | 'number'
 const CHILD: Record<Kind, Kind | null> = { site: 'building', building: 'storey', storey: 'space', space: null }
 
 const TEXT = {
-  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', sure: 'Wirklich löschen?', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen' },
-  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', sure: 'Really delete?', rename: 'Double-click to rename', height: 'Change height', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level' },
-  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', sure: '¿Eliminar de verdad?', rename: 'Doble clic para renombrar', height: 'Cambiar altura', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel' },
+  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', sure: 'Wirklich löschen?', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', apply: 'Übernehmen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen' },
+  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', sure: 'Really delete?', rename: 'Double-click to rename', height: 'Change height', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', apply: 'Apply', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level' },
+  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', sure: '¿Eliminar de verdad?', rename: 'Doble clic para renombrar', height: 'Cambiar altura', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', apply: 'Aplicar', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel' },
 } as const
 
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -64,9 +64,11 @@ interface Props {
   onChange: (rows: Row[]) => void
   // Locked Vorlage: the structure can be read but not changed
   readOnly?: boolean
+  // «Übernehmen»: the caller takes the structure as it is and hides this panel
+  onApply?: () => void
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const [editing, setEditing] = useState<{ id: string; field: Field } | null>(null)
@@ -165,7 +167,21 @@ export function StructurePanel({ rows, onChange, readOnly = false }: Props) {
           )}
           <span className="sp-icon">{ICONS[row.kind]}</span>
           <span className="sp-text">
-            <span className="sp-kind">{tx[row.kind]}</span>
+            <span className="sp-kind">
+              {tx[row.kind]}
+              {row.kind === 'space' && (
+                <>
+                  <span className="sp-dash"> - </span>
+                  {editingHere('number') ? (
+                    editor(row, 'number', row.number ?? '', 'sp-input is-chip is-inline', tx.number)
+                  ) : (
+                    <button type="button" className="sp-number" data-testid="structure-number" title={readOnly ? undefined : tx.number} disabled={readOnly} onClick={() => setEditing({ id: row.id, field: 'number' })}>
+                      {row.number || '–'}
+                    </button>
+                  )}
+                </>
+              )}
+            </span>
             {editingHere('name') ? (
               editor(row, 'name', row.name, 'sp-input', tx.rename)
             ) : (
@@ -174,14 +190,6 @@ export function StructurePanel({ rows, onChange, readOnly = false }: Props) {
               </span>
             )}
           </span>
-          {row.kind === 'space' &&
-            (editingHere('number') ? (
-              editor(row, 'number', row.number ?? '', 'sp-input is-chip', tx.number)
-            ) : (
-              <button type="button" className="sp-chip is-edit" data-testid="structure-number" title={readOnly ? undefined : tx.number} disabled={readOnly} onClick={() => setEditing({ id: row.id, field: 'number' })}>
-                {row.number || '–'}
-              </button>
-            ))}
           {row.kind === 'storey' &&
             (editingHere('elevation') ? (
               editor(row, 'elevation', String(row.elevation ?? 0).replace('.', ','), 'sp-input is-chip', tx.height)
@@ -229,6 +237,21 @@ export function StructurePanel({ rows, onChange, readOnly = false }: Props) {
     <div className="sp" data-testid="structure-panel">
       <div className="sp-head">
         <h2 className="sp-title">{tx.title}</h2>
+        {roots.length > 0 && (
+          <div className="sp-head-actions">
+            <button type="button" className="anl-btn" data-testid="structure-expand-level" disabled={!opened} onClick={() => opened && setClosed(opened)}>
+              {tx.expandLevel}
+            </button>
+            <button type="button" className="anl-btn" data-testid="structure-collapse-level" disabled={!closedOne} onClick={() => closedOne && setClosed(closedOne)}>
+              {tx.collapseLevel}
+            </button>
+            {onApply && (
+              <button type="button" className="anl-btn is-primary" data-testid="structure-apply" onClick={onApply}>
+                {tx.apply}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {roots.length === 0 ? (
         <div className="sp-empty">
@@ -247,14 +270,6 @@ export function StructurePanel({ rows, onChange, readOnly = false }: Props) {
       ) : (
         <>
           <ul className="sp-tree">{roots.map(renderRow)}</ul>
-          <div className="sp-foot">
-            <button type="button" className="anl-btn" data-testid="structure-expand-level" disabled={!opened} onClick={() => opened && setClosed(opened)}>
-              {tx.expandLevel}
-            </button>
-            <button type="button" className="anl-btn" data-testid="structure-collapse-level" disabled={!closedOne} onClick={() => closedOne && setClosed(closedOne)}>
-              {tx.collapseLevel}
-            </button>
-          </div>
         </>
       )}
     </div>

@@ -56,3 +56,16 @@
 .sp-foot { flex: none; display: flex; justify-content: flex-start; gap: 8px; padding-top: 12px; }
 .sp-foot .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
 .sp-row.is-foldable { cursor: pointer; }
+
+.sp-kind { display: flex; align-items: center; gap: 0; }
+.sp-dash { white-space: pre; }
+.sp-number { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--tone); padding: 0 4px; margin: 0 0 0 2px; border: 1.5px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color 0.15s, background 0.15s; }
+.sp-number:hover:not(:disabled) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.sp-number:disabled { cursor: default; }
+.sp-input.is-inline { width: 70px; font-size: 12px; padding: 0 6px; margin: -2px 0 -2px 4px; text-transform: none; letter-spacing: 0; }
+
+.sp-head { justify-content: space-between; gap: 16px; }
+.sp-head-actions { display: flex; align-items: center; gap: 8px; }
+.sp-head-actions .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
+.sp-head-actions .anl-btn.is-primary { background: var(--primary, #2563eb); border-color: var(--primary, #2563eb); color: #fff; }
+.sp-head-actions .anl-btn.is-primary:hover { filter: brightness(1.08); }
