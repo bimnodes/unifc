@@ -1,8 +1,6 @@
 .lv { height: 100%; display: flex; flex-direction: column; min-height: 0; background: #fff; border-radius: 16px; overflow: hidden; border: 1.5px solid var(--border, #e5e7eb); text-align: left; color: var(--text-primary, #111827); }
 .lv-head { flex: none; display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1.5px solid var(--border, #e5e7eb); background: #fff; }
 .lv-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.lv-kind { display: flex; align-items: baseline; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #b45309; font-variant-numeric: tabular-nums; }
-.lv-kind .lv-bar { flex: none; display: inline-block; width: 1.5px; height: 1em; position: relative; top: 0.14em; margin: 0 0.6em; background: currentColor; opacity: 0.55; }
 .lv-name { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-modes { flex: none; display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--bg-subtle, #f3f4f6); }
 .lv-mode { font: inherit; font-size: 14px; font-weight: 600; min-width: 84px; padding: 7px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary, #6b7280); cursor: pointer; transition: background 0.15s, color 0.15s; }
@@ -12,8 +10,13 @@
 .lv-back { flex: none; box-sizing: border-box; height: 34px; font-size: 14px; }
 .lv-body { flex: 1; min-height: 0; position: relative; background: #fff; }
 .lv-canvas { position: absolute; inset: 0; overflow: hidden; background: #fff; }
-.lv-tools { position: absolute; right: 34px; top: 34px; bottom: 34px; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.lv-cube { pointer-events: auto; padding: 12px; }
-.lv-height { text-transform: none; }
+.lv-tools { position: absolute; right: 20px; top: 20px; bottom: 24px; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.lv-cube { pointer-events: auto; padding: 4px 12px 8px; }
 .lv-zoom { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: #fff; color: var(--text-primary, #111827); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
 .lv-zoom:hover { background: var(--bg-subtle, #f3f4f6); }
+
+/* The Ebene's name in the page header, then a bar, then the buttons */
+.lv-title { flex: none; min-width: 0; max-width: 340px; }
+.lv-title .lv-name { font-size: 15px; }
+.lv-sep { flex: none; width: 1.5px; height: 30px; margin: 0 6px; background: var(--border, #d1d5db); }
+.lv-fallback { padding: 8px 12px; gap: 12px; }

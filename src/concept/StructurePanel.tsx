@@ -92,9 +92,11 @@ interface Props {
   readOnly?: boolean
   // «Übernehmen»: the caller takes the structure as it is and hides this panel
   onApply?: () => void
+  // A place in the header (left of the save button) for the buttons of the Ebene's view
+  headerSlot?: HTMLElement | null
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const [editing, setEditing] = useState<{ id: string; field: Field } | null>(null)
@@ -330,12 +332,10 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply }: Pr
     const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
     return (
       <LevelView
-        kindLabel={tx.storey}
-        code={levelNumbers.get(looked.id) ?? ''}
-        height={millimetres(looked.elevation ?? 0)}
         name={looked.name}
         elevation={looked.elevation ?? 0}
         upper={above.length > 0 ? Math.min(...above) : null}
+        headerSlot={headerSlot}
         onClose={() => setViewing(null)}
       />
     )

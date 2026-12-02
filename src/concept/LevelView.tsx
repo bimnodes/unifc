@@ -1,7 +1,8 @@
-// P2.0 prototype: the «Ansicht» of an Ebene. The whole panel becomes a blank viewer: the Ebene's name top left, the buttons «Grundriss» and «3D», and the
-// way back to the structure. In 3D the view cube and the vertical slider are the viewer's own, as the main viewer has them; the floor plan has neither
-// (it is 2D, as in the main viewer). There is no geometry yet: the scene is empty and white.
+// P2.0 prototype: the «Ansicht» of an Ebene. The whole panel becomes a blank viewer with no header of its own: the Ebene's name (only the name) and its buttons «3D», «Grundriss», «Schema» and
+// the way back to the structure sit in the page header, left of the save button (`headerSlot`), the name apart from the buttons by a bar. In 3D the view cube and the vertical slider are the viewer's own, as the main viewer has them; the floor plan has neither
+// (it is 2D, as in the main viewer). «Schema» is blank for now, seen from above like the floor plan, with neither. There is no geometry yet: the scene is empty and white.
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Color } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
@@ -10,9 +11,9 @@ import { ViewCube } from '../ViewCube'
 import './LevelView.css'
 
 const TEXT = {
-  de: { plan: 'Grundriss', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung' },
-  en: { plan: 'Floor plan', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View' },
-  es: { plan: 'Planta', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista' },
+  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung' },
+  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View' },
+  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista' },
 }
 
 const SLICE_GAP = 0.3
@@ -22,21 +23,19 @@ const PLAN_SPAN = 20
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
 interface Props {
-  // «Ebene | 00 | +0 mm» and its name, as the structure shows them
-  kindLabel: string
-  code: string
-  height: string
   name: string
   // The height of the Ebene and of the one above it (null: the last one), in metres
   elevation: number
   upper: number | null
+  // A place in the page header, left of the save button: the buttons «3D», «Grundriss» and «Zurück zur Struktur» go there
+  headerSlot: HTMLElement | null
   onClose: () => void
 }
 
-export function LevelView({ kindLabel, code, height, name, elevation, upper, onClose }: Props) {
+export function LevelView({ name, elevation, upper, headerSlot, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
-  const [mode, setMode] = useState<'plan' | '3d'>('3d')
+  const [mode, setMode] = useState<'plan' | 'schema' | '3d'>('3d')
   const host = useRef<HTMLDivElement>(null)
   const [viewer, setViewer] = useState<IfcViewerAPI | null>(null)
   const free = useRef<{ mouse: Record<string, number>; touch: Record<string, number> } | null>(null)
@@ -115,31 +114,34 @@ export function LevelView({ kindLabel, code, height, name, elevation, upper, onC
     }
   }, [viewer, mode, elevation])
 
+  // In the page header, left of the save button; if that place is not there, they stay in the panel's own header so they never go missing
+  const toolbar = (
+    <>
+      <div className="lv-title" data-testid="level-view-title">
+        <span className="lv-name">{name}</span>
+      </div>
+      <span className="lv-sep" aria-hidden="true" />
+      <div className="lv-modes" role="group" aria-label={tx.modes}>
+        <button type="button" className={`lv-mode${mode === '3d' ? ' is-on' : ''}`} data-testid="level-view-3d" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>
+          {tx.view3d}
+        </button>
+        <button type="button" className={`lv-mode${mode === 'plan' ? ' is-on' : ''}`} data-testid="level-view-plan" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
+          {tx.plan}
+        </button>
+        <button type="button" className={`lv-mode${mode === 'schema' ? ' is-on' : ''}`} data-testid="level-view-schema" aria-pressed={mode === 'schema'} onClick={() => setMode('schema')}>
+          {tx.schema}
+        </button>
+      </div>
+      <button type="button" className="anl-btn lv-back" data-testid="level-view-back" onClick={onClose}>
+        {tx.back}
+      </button>
+    </>
+  )
+
   return (
     <div className="lv" data-testid="level-view">
-      <header className="lv-head">
-        <div className="lv-title" data-testid="level-view-title">
-          <span className="lv-kind">
-            {kindLabel}
-            <span className="lv-bar" aria-hidden="true" />
-            {code}
-            <span className="lv-bar" aria-hidden="true" />
-            <span className="lv-height">{height}</span>
-          </span>
-          <span className="lv-name">{name}</span>
-        </div>
-        <div className="lv-modes" role="group" aria-label={tx.modes}>
-          <button type="button" className={`lv-mode${mode === 'plan' ? ' is-on' : ''}`} data-testid="level-view-plan" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
-            {tx.plan}
-          </button>
-          <button type="button" className={`lv-mode${mode === '3d' ? ' is-on' : ''}`} data-testid="level-view-3d" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>
-            {tx.view3d}
-          </button>
-        </div>
-        <button type="button" className="anl-btn lv-back" data-testid="level-view-back" onClick={onClose}>
-          {tx.back}
-        </button>
-      </header>
+      {headerSlot && createPortal(toolbar, headerSlot)}
+      {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
         <div ref={host} className="lv-canvas" data-testid="level-view-canvas" data-mode={mode} />
         {mode === '3d' && (
