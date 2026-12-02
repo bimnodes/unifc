@@ -228,3 +228,6 @@
 .vorlage-split .vorlage-search { flex: none; width: 100%; }
 .vorlage-split .vorlage-fold-buttons { flex: none; justify-content: flex-end; margin-top: 12px; }
 .vorlage-split .vorlage-fold-buttons .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
+
+/* Where the aside puts its buttons in the header (left of the save button): its children join the header's own row */
+.vorlage-slot { display: contents; }

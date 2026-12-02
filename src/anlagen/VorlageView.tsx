@@ -43,7 +43,8 @@ interface Props {
   // The structure is new and nothing is written yet: it counts as unsaved changes until it is saved (the Konzept flow)
   startUnsaved?: boolean
   // With it, the Anlagenstruktur takes the left 20% and this takes the right 80% (the Konzept flow: the space to plan in); it is told whether the Vorlage is locked
-  aside?: (readOnly: boolean, apply: () => void) => ReactNode
+  // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
+  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -282,6 +283,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
 
   // «Übernehmen» in the aside empties it (the Anlagenstruktur keeps its 20%) until it is brought back
   const [asideHidden, setAsideHidden] = useState(false)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
 
   const foldButtons = (
     <span className="vorlage-fold-buttons">
@@ -318,6 +320,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
               {tx.showStructure}
             </button>
           )}
+          {aside && <span className="vorlage-slot" ref={setSlot} />}
           {onBack && (
             <button type="button" className="anl-btn" data-testid="vorlage-back" onClick={back}>
               ← {t('conceptBack')}
@@ -399,7 +402,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         </div>
         {aside && foldButtons}
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{!asideHidden && aside(readOnly, () => setAsideHidden(true))}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{!asideHidden && aside(readOnly, () => setAsideHidden(true), slot)}</section>}
       </div>
       {leaving && <DiscardDialog tx={tx} onStay={() => setLeaving(null)} onLeave={() => (leaving === 'close' ? onClose() : onBack?.())} />}
       {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}
