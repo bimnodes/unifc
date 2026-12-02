@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: sesion/2026-12-02_22-17
-status: in-progress
+status: done
+merged: 2026-12-02
+pr: #148
 ---
 
 # Concepto: botones de la vista del nivel en la cabecera, modo Esquema y sin «Atrás» en la pantalla final
@@ -39,4 +41,4 @@ Seguir puliendo la vista del nivel del prototipo «Concepto» (continuación de 
 - `rsc risk`: tier 1 → un revisor de contexto limpio. Sin fallos críticos, altos ni medios (portal, hueco `null`, respaldo exclusivo, cámara en `schema` y desmontajes, correctos). Tres menores: (1) el foco del teclado cae a `body` al abrir la vista (el ojo se desmonta) y al volver → **no corregido**, deuda anotada; (2) en Esquema no hay «Zoom a todo» para recuperarse tras alejar (se recupera pasando por Planta) → **no corregido**, deuda anotada; (3) posible desborde de la cabecera en ventanas estrechas → medido: la X queda dentro a 1024, 900 y 800 px, sin problema.
 
 ## Next
-Cerrar con PR a `main` y borrar la rama. Después: decidir qué muestra cada modo de la vista del nivel y retomar la lectura de planos.
+Fusionado en main el 2026-12-02 (fad51dc).
