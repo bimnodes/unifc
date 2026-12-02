@@ -43,7 +43,7 @@ interface Props {
   // The structure is new and nothing is written yet: it counts as unsaved changes until it is saved (the Konzept flow)
   startUnsaved?: boolean
   // With it, the Anlagenstruktur takes the left 20% and this takes the right 80% (the Konzept flow: the space to plan in); it is told whether the Vorlage is locked
-  aside?: (readOnly: boolean) => ReactNode
+  aside?: (readOnly: boolean, apply: () => void) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -280,6 +280,9 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // «Übernehmen» in the aside empties it (the Anlagenstruktur keeps its 20%) until it is brought back
+  const [asideHidden, setAsideHidden] = useState(false)
+
   const foldButtons = (
     <span className="vorlage-fold-buttons">
       <button type="button" className="anl-btn" data-testid="vorlage-expand-all" disabled={aside ? !opened : allOpen} onClick={() => setClosed(aside ? (opened ?? closed) : new Set([...closed].filter(id => !foldable.includes(id))))}>
@@ -309,6 +312,11 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
             <span className={`vorlage-message is-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'} data-testid="vorlage-message">
               {message.text}
             </span>
+          )}
+          {aside && asideHidden && (
+            <button type="button" className="anl-btn" data-testid="vorlage-show-aside" onClick={() => setAsideHidden(false)}>
+              {tx.showStructure}
+            </button>
           )}
           {onBack && (
             <button type="button" className="anl-btn" data-testid="vorlage-back" onClick={back}>
@@ -391,7 +399,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         </div>
         {aside && foldButtons}
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{aside(readOnly)}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{!asideHidden && aside(readOnly, () => setAsideHidden(true))}</section>}
       </div>
       {leaving && <DiscardDialog tx={tx} onStay={() => setLeaving(null)} onLeave={() => (leaving === 'close' ? onClose() : onBack?.())} />}
       {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}
