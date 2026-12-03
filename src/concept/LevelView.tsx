@@ -1,7 +1,7 @@
 // P2.0 prototype: the «Ansicht» of an Ebene. The whole panel becomes a blank viewer with no header of its own: the Ebene's name (only the name) and its buttons «3D», «Grundriss», «Schema» and
 // the way back to the structure sit in the page header, left of the save button (`headerSlot`), the name apart from the buttons by a bar. In 3D the view cube and the vertical slider are the viewer's own, as the main viewer has them; the floor plan has neither
 // (it is 2D, as in the main viewer). «Schema» is blank for now, seen from above like the floor plan, with neither. There is no geometry yet: the scene is empty and white.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IfcViewerAPI } from 'web-ifc-viewer'
 import { Box3, Color, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
@@ -38,16 +38,27 @@ export interface SchemaGroup {
   label: string
   // The height of the Ebene, written («+3000 mm»)
   height: string
+  // From its floor to the next Ebene's floor of the same Gebäude (3 m for the top one), in metres: a Gebäude or a Gelände draws each Ebene that tall
+  span: number
+  // Where its ceiling is, written like the height: the top Ebene's one is the last height of the Schema (the roof)
+  ceiling: string
   rooms: { id: string; name: string; number: string }[]
 }
 
 // The biggest the Schema is drawn at when there is room to spare
 const SCHEMA_MAX_SCALE = 1.5
+// A Gebäude or a Gelände draws its Ebenen to scale: this many pixels for each metre of height (an Ebene never gets smaller than its own Räume need)
+const SCHEMA_PX_PER_METRE = 90
+// The slab under each Ebene (its floor), drawn at scale: 150 mm
+const SLAB_MM = 150
+const SLAB_PX = (SLAB_MM / 1000) * SCHEMA_PX_PER_METRE
 const SCHEMA_ZOOM_MIN = 0.05
 const SCHEMA_ZOOM_MAX = 8
 
 interface Props {
   name: string
+  // What is looked at. A Gebäude or a Gelände is shown in 3D and Schema only, and what is attached to it is another IFC file, nothing else (no floor plan, no scale, no zero point)
+  kind: 'storey' | 'building' | 'site'
   // The height of the Ebene and of the one above it (null: the last one), in metres
   elevation: number
   upper: number | null
@@ -57,10 +68,11 @@ interface Props {
   onClose: () => void
 }
 
-export function LevelView({ name, elevation, upper, headerSlot, groups, onClose }: Props) {
+export function LevelView({ name, kind, elevation, upper, headerSlot, groups, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
-  const [mode, setMode] = useState<'plan' | 'schema' | '3d'>('plan')
+  const simple = kind !== 'storey'
+  const [mode, setMode] = useState<'plan' | 'schema' | '3d'>(simple ? '3d' : 'plan')
   const host = useRef<HTMLDivElement>(null)
   const [viewer, setViewer] = useState<IfcViewerAPI | null>(null)
   const free = useRef<{ mouse: Record<string, number>; touch: Record<string, number>; zoom: [number, number] } | null>(null)
@@ -124,6 +136,8 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
     let made: IfcViewerAPI | null = null
     try {
       made = new IfcViewerAPI({ container: element })
+      // The IFC files attached to a Gebäude or a Gelände are read with the same engine as the main viewer
+      void Promise.resolve(made.IFC.setWasmPath('/node_modules/web-ifc-viewer/node_modules/web-ifc/')).catch(() => undefined)
       const scene = (made as any).context?.scene?.scene
       if (scene) scene.background = new Color(0xffffff)
       element.style.backgroundColor = 'white'
@@ -500,9 +514,11 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
         <button type="button" className={`lv-mode${mode === '3d' ? ' is-on' : ''}`} data-testid="level-view-3d" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>
           {tx.view3d}
         </button>
-        <button type="button" className={`lv-mode${mode === 'plan' ? ' is-on' : ''}`} data-testid="level-view-plan" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
-          {tx.plan}
-        </button>
+        {!simple && (
+          <button type="button" className={`lv-mode${mode === 'plan' ? ' is-on' : ''}`} data-testid="level-view-plan" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}>
+            {tx.plan}
+          </button>
+        )}
         <button type="button" className={`lv-mode${mode === 'schema' ? ' is-on' : ''}`} data-testid="level-view-schema" aria-pressed={mode === 'schema'} onClick={() => setMode('schema')}>
           {tx.schema}
         </button>
@@ -512,6 +528,8 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
       </button>
     </>
   )
+
+  const shown = groups.filter(group => group.rooms.length > 0)
 
   return (
     <div className="lv" data-testid="level-view">
@@ -594,16 +612,44 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
             }}
             onPointerUp={() => (drag.current = null)}
             onPointerCancel={() => (drag.current = null)}>
-            <div ref={schemaFit} className="lv-schema-fit" style={{ transform: `translate(${schemaShown.x}px, ${schemaShown.y}px) scale(${schemaShown.scale})` }}>
+            <div ref={schemaFit} className={`lv-schema-fit${simple ? ' is-uniform' : ''}`} style={{ transform: `translate(${schemaShown.x}px, ${schemaShown.y}px) scale(${schemaShown.scale})` }}>
               {groups.every(group => group.rooms.length === 0) && <p className="lv-schema-empty">{tx.noRooms}</p>}
-              {groups.filter(group => group.rooms.length > 0).map(group => (
-                <div key={group.id} className="lv-schema-group">
+              {/* The roof: the top Ebene's ceiling is the underside of a slab, and the last height is the top of it */}
+              {simple && shown.length > 0 && (
+                <div className="lv-slab is-roof" data-testid="schema-roof" aria-hidden="true" style={{ height: SLAB_PX }}>
+                  {/* Same room on the right as an Ebene has (its band and the line of its row), so this height lies right above the others */}
+                  <div className="lv-roof-holder">
+                  <div className="lv-level-mark" data-testid="schema-roof-height">
+                    <span className="lv-level-text">{shown[0].ceiling}</span>
+                    <div className="lv-level-base">
+                      <svg className="lv-level-rule" height="9">
+                        <line x1="0" x2="100%" y1="1" y2="1" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                      <svg className="lv-level-tri" viewBox="0 0 10 9" width="10" height="9">
+                        <path d="M1 1H9L5 8.25z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                  </div>
+                  <div className="lv-schema-band is-right" style={{ visibility: 'hidden' }}>
+                    <span>&nbsp;</span>
+                  </div>
+                </div>
+              )}
+              {shown.map(group => (
+                <Fragment key={group.id}>
+                <div className="lv-schema-group" style={simple ? { minHeight: group.span * SCHEMA_PX_PER_METRE - SLAB_PX } : undefined}>
                   <div className="lv-schema-band is-left" data-testid="schema-level-name">
                     <span>{group.label}</span>
                   </div>
                   <div className="lv-schema-row">
                     {group.rooms.map(room => (
                       <div key={room.id} className="lv-room" data-testid="schema-room">
+                        {simple && (
+                          <svg className="lv-room-outline" aria-hidden="true">
+                            <rect x="1" y="1" width="100%" height="100%" rx="8" />
+                          </svg>
+                        )}
                         <span className="lv-room-number">{room.number || '–'}</span>
                         <span className="lv-room-name">{room.name}</span>
                       </div>
@@ -625,6 +671,9 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
                     <span>{group.label}</span>
                   </div>
                 </div>
+                {/* The floor of the Ebene: a slab hatched as concrete, under its floor line */}
+                {simple && <div className="lv-slab" data-testid="schema-slab" aria-hidden="true" style={{ height: SLAB_PX }} />}
+                </Fragment>
               ))}
             </div>
           </div>
@@ -637,7 +686,7 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
             <SectionSlider min={elevation} max={top} value={slice} gap={SLICE_GAP} label={tx.cut} onChange={setSlice} />
           </div>
         )}
-        {mode === 'plan' && (
+        {(simple ? mode === '3d' : mode === 'plan') && (
           <>
             <div
               className="lv-attach-bar"
@@ -654,17 +703,21 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
                       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                     </svg>
                   </button>
+                  {!simple && (
                   <button type="button" className={`lv-attach${tool === 'scale' ? ' is-on' : ''}`} data-testid="level-view-scale" data-tip={tx.scale} aria-label={tx.scale} aria-pressed={tool === 'scale'} disabled={!attached} onClick={() => setTool(tool === 'scale' ? null : 'scale')}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
                     </svg>
                   </button>
+                  )}
+                  {!simple && (
                   <button type="button" className={`lv-attach${tool === 'origin' ? ' is-on' : ''}`} data-testid="level-view-pick-origin" data-tip={tx.pickOrigin} aria-label={tx.pickOrigin} aria-pressed={tool === 'origin'} disabled={!attached} onClick={() => setTool(tool === 'origin' ? null : 'origin')}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                       <circle cx="12" cy="12" r="4" />
                       <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
                     </svg>
                   </button>
+                  )}
                 </>
               )}
               <button
@@ -688,13 +741,29 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
               ref={fileInput}
               type="file"
               hidden
-              accept=".pdf,.dwg,.dxf,application/pdf"
+              accept={simple ? '.ifc' : '.pdf,.dwg,.dxf,application/pdf'}
               data-testid="level-view-attach-input"
               data-attached={attached?.name ?? ''}
               onChange={event => {
                 setAttachFailed(false)
+                const chosen = event.target.files?.[0] ?? null
+                if (simple) {
+                  // Another IFC file, drawn in the 3D view with the rest; any other kind of file is left out
+                  if (chosen && /\.ifc$/i.test(chosen.name)) {
+                    setAttached(chosen)
+                    void Promise.resolve((viewer as any)?.IFC?.loadIfc(chosen, true)).catch((error: unknown) => {
+                      console.error('Could not load the attached IFC:', error)
+                      setAttachFailed(true)
+                    })
+                  }
+                  setTool(null)
+                  setPinned(false)
+                  setHovered(false)
+                  event.target.value = ''
+                  return
+                }
                 setPlacement(null)
-                setAttached(event.target.files?.[0] ?? null)
+                setAttached(chosen)
                 // Done: the row folds up
                 setTool(null)
                 setPinned(false)

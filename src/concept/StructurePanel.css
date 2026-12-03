@@ -88,3 +88,23 @@
 .sp-room-add svg { width: 14px; height: 14px; }
 .sp-room-add:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
 .sp-levelno { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--tone); font-variant-numeric: tabular-nums; }
+
+/* Gelände: the height above sea level is typed in place, looking like the height of an Ebene (no border), followed by its unit («m üNN») */
+.sp-altitude { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; field-sizing: content; width: auto; min-width: 0; box-sizing: content-box; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; color: var(--tone); font-variant-numeric: tabular-nums; outline: none; }
+.sp-altitude:hover:not(:disabled), .sp-altitude:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.sp-altitude::placeholder { font-weight: 500; opacity: 0.45; }
+.sp-unit { flex: none; margin-left: 0.4em; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--tone); white-space: nowrap; }
+
+/* Gebäude: arrow + compass point in the row (opens the compass rose), and the rose of its popup */
+.sp-number.is-orient { display: inline-block; white-space: nowrap; }
+.sp-number.is-orient svg { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.25em; margin-right: 0.15em; transition: transform 0.15s; }
+.sp-rose { position: relative; width: 220px; height: 220px; margin: 4px auto 12px; }
+.sp-rose-ring { position: absolute; inset: 16%; border: 1.5px solid var(--border, #e5e7eb); border-radius: 50%; background: var(--bg-subtle, #f3f4f6); }
+.sp-rose-needle { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: flex; color: var(--tone, var(--primary, #2563eb)); transition: transform 0.2s; }
+.sp-rose-needle svg { width: 100%; height: 100%; stroke-width: 2.6; }
+.sp-rose-point { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; font: inherit; font-size: 13px; font-weight: 700; border: 1.5px solid var(--border, #e5e7eb); border-radius: 50%; background: var(--bg, #fff); color: inherit; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+.sp-rose-point:hover:not(:disabled) { border-color: var(--primary, #2563eb); }
+.sp-rose-point.is-on { background: var(--primary, #2563eb); border-color: var(--primary, #2563eb); color: #fff; }
+.sp-rose-point:disabled { cursor: default; }
+.sp-rose-degrees { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
+.sp-rose-degrees input { width: 64px; font: inherit; padding: 4px 8px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 8px; background: var(--bg, #fff); color: inherit; text-align: right; }
