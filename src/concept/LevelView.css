@@ -20,3 +20,24 @@
 .lv-title .lv-name { font-size: 15px; }
 .lv-sep { flex: none; width: 1.5px; height: 30px; margin: 0 6px; background: var(--border, #d1d5db); }
 .lv-fallback { padding: 8px 12px; gap: 12px; }
+
+/* Schema: the Räume as dashed cards side by side, the whole drawing centred and scaled to fit */
+.lv-schema { cursor: grab; touch-action: none; user-select: none; position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
+.lv-schema-fit { flex: none; display: flex; flex-direction: column; align-items: center; gap: 36px; transform-origin: center; }
+.lv-schema-group { display: flex; flex-direction: row; align-items: stretch; border-top: 2px solid #4b5563; border-bottom: 2px solid #4b5563; }
+.lv-schema-band { flex: none; display: flex; align-items: center; justify-content: center; padding: 0 8px; writing-mode: vertical-rl; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: #b45309; }
+.lv-schema-band.is-left { border-left: 2px solid #4b5563; }
+.lv-schema-band span { transform: rotate(180deg); }
+.lv-schema-band.is-right { border-right: 2px solid #4b5563; }
+.lv-schema-row { position: relative; display: flex; flex-wrap: nowrap; gap: 20px; padding: 28px; border-left: 2px solid #4b5563; border-right: 2px solid #4b5563; }
+.lv-room { flex: none; box-sizing: border-box; min-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 26px; border: 2px dashed #7c3aed; border-radius: 8px; background: color-mix(in srgb, #7c3aed 5%, #fff); white-space: nowrap; }
+.lv-room-number { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: #7c3aed; font-variant-numeric: tabular-nums; }
+.lv-room-name { font-size: 16px; font-weight: 600; color: var(--text-primary, #111827); }
+.lv-schema-empty { margin: 0; font-size: 15px; color: var(--text-secondary, #6b7280); }
+.lv-schema:active { cursor: grabbing; }
+/* The level mark: the triangle's tip on the bottom line, in the middle of the margin right of the last Raum (28 px: tip 14 px from the Raum); from its left corner a line of the same stroke runs left, exactly as long as the height text, which rests on it */
+.lv-level-mark { position: absolute; right: 9px; bottom: 0; display: flex; flex-direction: column; pointer-events: none; color: #4b5563; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lv-level-text { margin-right: 9px; margin-bottom: 3px; line-height: 1; text-align: right; }
+.lv-level-base { display: flex; align-items: flex-start; }
+.lv-level-rule { flex: 1 1 0; width: 0; min-width: 0; margin-right: -1px; display: block; overflow: visible; }
+.lv-level-tri { flex: none; display: block; overflow: visible; }

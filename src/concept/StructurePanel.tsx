@@ -262,7 +262,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
               )}
             </span>
           </span>
-          {row.kind === 'storey' && (
+          {(row.kind === 'storey' || row.kind === 'building') && (
             <span className="sp-tools">
               <button type="button" className={`sp-ico${viewing === row.id ? ' is-on' : ''}`} data-testid="structure-view" aria-pressed={viewing === row.id} title={tx.view} aria-label={tx.view} onClick={() => setViewing(current => (current === row.id ? null : row.id))}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -270,6 +270,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               </button>
+              {row.kind === 'storey' && (
               <button type="button" className={`sp-ico${listed.has(row.id) ? ' is-on' : ''}`} data-testid="structure-rooms-toggle" aria-expanded={listed.has(row.id)} title={tx.roomsList} aria-label={tx.roomsList} onClick={() => toggleList(row.id)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M9 6h11M9 12h11M9 18h11" />
@@ -278,6 +279,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
                   <circle cx="4.5" cy="18" r="1" />
                 </svg>
               </button>
+              )}
             </span>
           )}
           {levels > 0 && <span className="sp-chip">{tx.levels.replace('{n}', String(levels))}</span>}
@@ -327,15 +329,22 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
   const opened = expandLevel(parentOf, foldable, closed)
   const closedOne = collapseLevel(parentOf, foldable, closed)
   // «Ansicht» of an Ebene: the whole panel is its viewer until the person goes back
-  const looked = viewing ? rows.find(row => row.id === viewing && row.kind === 'storey') : undefined
+  const looked = viewing ? rows.find(row => row.id === viewing && (row.kind === 'storey' || row.kind === 'building')) : undefined
   if (looked) {
+    // A Gebäude shows the whole building: from its lowest Ebene up to 3 m above its highest one
+    const own = looked.kind === 'building' ? rows.filter(row => row.kind === 'storey' && row.parentId === looked.id).map(row => row.elevation ?? 0) : []
     const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
+    const roomsOf = (storey: Row) => childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '' }))
+    const storeys = looked.kind === 'building' ? childrenOf(looked.id).filter(row => row.kind === 'storey').reverse() : [looked]
+    const groups = storeys.map(storey => ({ id: storey.id, label: looked.kind === 'building' ? `${storey.name} · ${levelNumbers.get(storey.id) ?? ''}` : storey.name, height: millimetres(storey.elevation ?? 0), rooms: roomsOf(storey) }))
     return (
       <LevelView
+        key={looked.id}
         name={looked.name}
-        elevation={looked.elevation ?? 0}
-        upper={above.length > 0 ? Math.min(...above) : null}
+        elevation={looked.kind === 'building' ? (own.length > 0 ? Math.min(...own) : 0) : (looked.elevation ?? 0)}
+        upper={looked.kind === 'building' ? (own.length > 0 ? Math.max(...own) + 3 : null) : above.length > 0 ? Math.min(...above) : null}
         headerSlot={headerSlot}
+        groups={groups}
         onClose={() => setViewing(null)}
       />
     )
