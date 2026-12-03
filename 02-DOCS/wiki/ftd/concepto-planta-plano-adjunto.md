@@ -3,7 +3,7 @@ author: bimnodes
 branch: work/2026-12-03-1056
 status: done
 merged: 2026-12-03
-pr: pendiente
+pr: #150
 ---
 
 # Concepto: Planta con punto cero, plano adjunto (PDF/DXF/DWG), escala en mm y punto cero asignable
@@ -50,4 +50,4 @@ Dar contenido útil al modo «Planta» de la vista del nivel del prototipo «Con
 - No se pasó `rsc risk`.
 
 ## Next
-Pendiente de fusionar al cerrar este documento.
+Fusionado en main el 2026-12-03 (PR #150).
