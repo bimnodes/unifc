@@ -1,9 +1,9 @@
 ---
 author: bimnodes
 branch: rama/2026-12-03_13-45
-status: in-review
-merged:
-pr:
+status: done
+merged: 2026-12-03
+pr: #151
 ---
 
 # Concepto: altura y norte verdadero del Gelände, vista de Gelände y Gebäude (3D y Esquema), Esquema en corte a escala (prototipo)
@@ -46,4 +46,4 @@ Completar la Projektstruktur del prototipo «Concepto» con los datos de situaci
 - Sin comprobación en navegador de esta tanda: los ajustes visuales se hicieron a ciegas, pendiente de la revisión del autor.
 
 ## Next
-Revisar a ojo el Esquema (losas, cotas, proporciones) y la carga del `.ifc` adjunto.
+Fusionado en main el 2026-12-03 (298ef70). Queda revisar a ojo el Esquema (losas, cotas, proporciones) y la carga del `.ifc` adjunto.
