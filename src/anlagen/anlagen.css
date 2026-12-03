@@ -124,7 +124,8 @@
 /* The buttons sit outside the tree (.anl, 14px): same size as the card's content; the fold buttons go to the right edge of the card */
 .vorlage-head-actions, .vorlage-fold { font-size: 14px; }
 .vorlage-fold { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
-.vorlage-fold-buttons { display: inline-flex; gap: 8px; }
+.vorlage-fold-buttons { display: inline-flex; flex-wrap: nowrap; gap: 8px; }
+.vorlage-fold-buttons .anl-btn { white-space: nowrap; }
 /* the dropdown has the buttons' size: same font, border and radius, and one fixed height for the whole row */
 .vorlage-filter { font: inherit; padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; max-width: 60%; }
 .vorlage-filter, .vorlage-fold .anl-btn, .vorlage-head-actions .anl-btn { box-sizing: border-box; height: 34px; }
@@ -226,8 +227,8 @@
 .vorlage-split .vorlage-filters { flex-direction: column; align-items: stretch; }
 .vorlage-split .vorlage-filters .vorlage-filter { max-width: 100%; width: 100%; }
 .vorlage-split .vorlage-search { flex: none; width: 100%; }
-.vorlage-split .vorlage-fold-buttons { flex: none; justify-content: flex-end; margin-top: 12px; }
-.vorlage-split .vorlage-fold-buttons .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
+.vorlage-split .vorlage-fold-buttons { flex: none; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.vorlage-split .vorlage-fold-buttons .anl-btn { box-sizing: border-box; height: 34px; font-size: 13px; padding: 5px 8px; white-space: nowrap; }
 
 /* Where the aside puts its buttons in the header (left of the save button): its children join the header's own row */
 .vorlage-slot { display: contents; }

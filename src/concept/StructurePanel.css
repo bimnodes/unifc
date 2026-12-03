@@ -63,8 +63,8 @@
 .sp-input.is-inline { width: 70px; font-size: 12px; padding: 0 6px; margin: -2px 0; text-transform: none; letter-spacing: 0; }
 
 .sp-head { justify-content: space-between; gap: 16px; }
-.sp-head-actions { display: flex; align-items: center; gap: 8px; }
-.sp-head-actions .anl-btn { box-sizing: border-box; height: 34px; font-size: 14px; }
+.sp-head-actions { display: flex; flex: none; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.sp-head-actions .anl-btn { box-sizing: border-box; height: 34px; font-size: 13px; padding: 5px 8px; white-space: nowrap; }
 .sp-head-actions .anl-btn.is-primary { background: var(--primary, #2563eb); border-color: var(--primary, #2563eb); color: #fff; }
 .sp-head-actions .anl-btn.is-primary:hover { filter: brightness(1.08); }
 .sp-number { padding: 0; margin: 0; border: 0; border-radius: 4px; line-height: inherit; }
