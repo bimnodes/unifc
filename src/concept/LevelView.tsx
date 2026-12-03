@@ -4,22 +4,32 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IfcViewerAPI } from 'web-ifc-viewer'
-import { Color } from 'three'
+import { Box3, Color, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
 import { SectionSlider } from '../SectionSlider'
 import { ViewCube } from '../ViewCube'
+import { guessMetresPerUnit } from '../newProject/underlay/dxfShapes.ts'
+import { buildPlanMesh, disposePlanMesh, placePlanMesh } from '../newProject/underlay/planMesh.ts'
+import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
+import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
+import { SnapIndex } from '../newProject/underlay/snap.ts'
+import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
 import './LevelView.css'
 
 const TEXT = {
-  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume' },
-  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms' },
-  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones' },
+  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen' },
+  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand' },
+  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano' },
 }
 
 const SLICE_GAP = 0.3
 const NEXT_STOREY = 3
 // The size of the empty floor plan on first sight, in metres
 const PLAN_SPAN = 20
+// The marker of the point 0,0 is a fixed size on the screen, whatever the zoom
+const ORIGIN_SIZE = 44
+// The snap square, in screen pixels whatever the zoom is
+const SNAP_SQUARE = 14
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
 // The Räume the Schema shows: one group per Ebene (a Gebäude has several, each with its label; an Ebene has one without)
@@ -53,8 +63,44 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
   const [mode, setMode] = useState<'plan' | 'schema' | '3d'>('plan')
   const host = useRef<HTMLDivElement>(null)
   const [viewer, setViewer] = useState<IfcViewerAPI | null>(null)
-  const free = useRef<{ mouse: Record<string, number>; touch: Record<string, number> } | null>(null)
+  const free = useRef<{ mouse: Record<string, number>; touch: Record<string, number>; zoom: [number, number] } | null>(null)
   const zoomAll = useRef<() => void>(() => undefined)
+  const origin = useRef<HTMLDivElement>(null)
+  // The file attached to the floor plan (pdf, dwg or dxf); nothing reads it yet
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [attached, setAttached] = useState<File | null>(null)
+  const [attachFailed, setAttachFailed] = useState(false)
+  // The clip opens a row of three tools to its left: open a file, scale it, pick its zero point. Scale and zero point only switch on for now: they do nothing yet.
+  // The row opens while the pointer (or the keyboard focus) is on it and closes when it leaves; a click on the clip pins it open until the next click. It also stays open while a tool is on,
+  // so the pressed one can still be seen when the pointer goes to the plan.
+  const [pinned, setPinned] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [tool, setTool] = useState<'scale' | 'origin' | null>(null)
+  const tools = pinned || hovered || tool !== null
+  // Where the attached plan lies: its scale (metres per drawing unit) and where its lower-left corner is, in metres east and north of the point 0,0. The point 0,0 never moves: the plan as a whole does.
+  // null = as it was first drawn.
+  type Placement = { scale: number; offset: { x: number; y: number } }
+  const [placement, setPlacement] = useState<Placement | null>(null)
+  const placementRef = useRef<Placement | null>(null)
+  placementRef.current = placement
+  // What the plan on screen has now (set once it is drawn)
+  const planInfo = useRef<Placement | null>(null)
+  // The points marked for the scale, in metres east and north of 0,0, and the real distance typed for them
+  const [picks, setPicks] = useState<{ x: number; y: number }[]>([])
+  const picksRef = useRef(picks)
+  picksRef.current = picks
+  const pickDots = useRef<(HTMLDivElement | null)[]>([])
+  const pickLine = useRef<HTMLDivElement>(null)
+  // The snap: the corners, ends and lines of the plan, so a click takes a real point of the drawing. The orange square shows what a click would take.
+  const snapIndex = useRef<SnapIndex | null>(null)
+  const snapSquare = useRef<HTMLDivElement>(null)
+  const [snapNote, setSnapNote] = useState<'none' | 'tooComplex' | null>(null)
+  const [distance, setDistance] = useState('')
+  // What the two marked points measure now, in millimetres, written as the form shows it (and offered as the value to type over)
+  const [measured, setMeasured] = useState('')
+  const [distanceInvalid, setDistanceInvalid] = useState(false)
+  // The attached plan as a picture lying on the Ebene, only while the floor plan is shown
+  const planMesh = useRef<Mesh | null>(null)
   // Schema: the cards are drawn at their natural size and scaled as one to fit the whole area, centred
   const schemaArea = useRef<HTMLDivElement>(null)
   const schemaFit = useRef<HTMLDivElement>(null)
@@ -103,12 +149,13 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
     const controls = camera?.cameraControls
     if (!camera || !controls) return
     let alive = true
-    const saved = free.current ?? (free.current = { mouse: { ...controls.mouseButtons }, touch: { ...controls.touches } })
+    const saved = free.current ?? (free.current = { mouse: { ...controls.mouseButtons }, touch: { ...controls.touches }, zoom: [controls.minZoom, controls.maxZoom] })
 
     const run = async () => {
       if (mode === '3d') {
         Object.assign(controls.mouseButtons, saved.mouse)
         Object.assign(controls.touches, saved.touch)
+        ;[controls.minZoom, controls.maxZoom] = saved.zoom
         camera.projection = 0
         await nextFrame()
         if (!alive) return
@@ -117,18 +164,33 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
         zoomAll.current = look
         return
       }
+      // Floor plan: only the left button moves the view and only the wheel zooms; the middle and the right button do nothing, so the drawing cannot be lost by accident
       controls.mouseButtons.left = 2 // TRUCK
-      controls.mouseButtons.right = 2
+      controls.mouseButtons.middle = 0 // NONE
+      controls.mouseButtons.right = 0
+      controls.mouseButtons.wheel = 16 // ZOOM
       controls.touches.one = 64 // TOUCH_TRUCK
       controls.touches.two = 512 // TOUCH_ZOOM
       controls.touches.three = 0
       camera.projection = 1
       await nextFrame()
       if (!alive) return
+      // Nothing to see (no geometry): the point 0,0 centred. Otherwise all the geometry that is there, centred.
       const frame = () => {
-        void controls.setLookAt(0, elevation + 100, 0.001, 0, elevation, 0, false)
+        const box = new Box3()
+        for (const model of context.items?.pickableIfcModels ?? []) box.expandByObject(model)
+        if (planMesh.current) box.expandByObject(planMesh.current)
+        // With something to show, the point 0,0 is part of what must be seen: «Zoom a todo» never leaves the zero point outside
+        if (!box.isEmpty()) box.expandByPoint(new Vector3(0, elevation, 0))
+        const centre = box.isEmpty() ? new Vector3(0, 0, 0) : box.getCenter(new Vector3())
+        const span = box.isEmpty() ? PLAN_SPAN : Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 1)
+        void controls.setLookAt(centre.x, elevation + 100, centre.z + 0.001, centre.x, elevation, centre.z, false)
         const ortho = camera.orthographicCamera
-        void controls.zoomTo(Math.min((ortho.top - ortho.bottom) / (PLAN_SPAN * 1.1), (ortho.right - ortho.left) / (PLAN_SPAN * 1.1)), false)
+        const fit = Math.min((ortho.top - ortho.bottom) / (span * 1.1), (ortho.right - ortho.left) / (span * 1.1))
+        // The zoom cannot run away: not further out than a speck, not further in than a few centimetres
+        controls.minZoom = fit / 20
+        controls.maxZoom = fit * 400
+        void controls.zoomTo(fit, false)
       }
       frame()
       zoomAll.current = frame
@@ -136,6 +198,255 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
     void run()
     return () => {
       alive = false
+    }
+  }, [viewer, mode, elevation])
+
+  // The attached plan (PDF, DXF or DWG) is drawn in the floor plan only, its lower-left corner on the point 0,0. A DXF or DWG at the scale its file declares (or the one that
+  // gives a plausible building); a PDF has no real scale yet, so its longest side is made PLAN_SPAN metres until it is calibrated.
+  useEffect(() => {
+    const scene = (viewer as any)?.context?.scene?.scene
+    if (mode !== 'plan' || !attached || !scene) return
+    let alive = true
+    let built: Mesh | null = null
+    setAttachFailed(false)
+    void (async () => {
+      try {
+        const image = await renderPlan(attached, 1)
+        const longest = Math.max(image.width, image.height, 1e-9)
+        const scale = image.segments ? image.unit ?? guessMetresPerUnit(longest) : PLAN_SPAN / longest
+        const place = placementRef.current ?? { scale, offset: { x: 0, y: 0 } }
+        const mesh = await buildPlanMesh({ file: attached, page: 1, scale: place.scale, offset: place.offset, elevation })
+        if (!alive) return disposePlanMesh(mesh)
+        built = mesh
+        planMesh.current = mesh
+        planInfo.current = place
+        scene.add(mesh)
+        zoomAll.current()
+      } catch (error) {
+        console.error('Could not draw the attached plan:', error)
+        if (alive) setAttachFailed(true)
+      }
+    })()
+    return () => {
+      alive = false
+      planMesh.current = null
+      planInfo.current = null
+      if (built) {
+        scene.remove(built)
+        disposePlanMesh(built)
+      }
+    }
+  }, [viewer, mode, attached, elevation])
+
+  // Scaling or picking the zero point moves the plan already drawn: it is not drawn again
+  useEffect(() => {
+    if (!placement || !attached || !planMesh.current) return
+    placePlanMesh(planMesh.current, { file: attached, page: 1, scale: placement.scale, offset: placement.offset, elevation })
+    planInfo.current = placement
+    if (host.current) host.current.dataset.plan = JSON.stringify({ scale: placement.scale, x: placement.offset.x, y: placement.offset.y })
+  }, [placement, attached, elevation])
+
+  // Two points marked: the form opens with what they measure now, so a plan that is already right is simply left as it is
+  useEffect(() => {
+    if (picks.length !== 2) return
+    const text = Number((Math.hypot(picks[1].x - picks[0].x, picks[1].y - picks[0].y) * 1000).toFixed(1)).toLocaleString(language, { maximumFractionDigits: 1, useGrouping: false })
+    setMeasured(text)
+    setDistance(text)
+  }, [picks, language])
+
+  // Leaving a tool, the floor plan or the file starts the marks again
+  useEffect(() => {
+    setPicks([])
+    setDistance('')
+    setDistanceInvalid(false)
+    if (mode !== 'plan') setTool(null)
+  }, [tool, attached, mode])
+
+  // The lines of the plan, read when a tool is switched on (never just for drawing the plan). A PDF reads them from its page; a DXF or DWG already has them, and their ends are the corners.
+  useEffect(() => {
+    snapIndex.current = null
+    setSnapNote(null)
+    if (mode !== 'plan' || !attached || !tool) return
+    let alive = true
+    void (async () => {
+      try {
+        if (isPdf(attached.name)) {
+          const result = await getPdfSnapGeometry(attached, 1)
+          if (!alive) return
+          if (result.status === 'ready') snapIndex.current = new SnapIndex(result.segments, result.vertices)
+          else setSnapNote(result.status)
+        } else {
+          const image = await renderPlan(attached, 1)
+          if (!alive) return
+          if (image.segments && image.segments.length > 0) snapIndex.current = new SnapIndex(image.segments, image.segments)
+          else setSnapNote('none')
+        }
+      } catch (error) {
+        console.error('Could not read the lines of the plan:', error)
+      }
+    })()
+    return () => {
+      alive = false
+      snapIndex.current = null
+    }
+  }, [mode, attached, tool])
+
+  // With a tool on, the square follows the pointer to the nearest corner, end or line of the plan, and a click (not a drag) marks that point, or the plain point under the pointer when nothing is near:
+  // the zero point at once, the two points of the scale one by one
+  useEffect(() => {
+    const element = host.current
+    const context = (viewer as any)?.context
+    if (mode !== 'plan' || !tool || !element || !context) return
+    let down: { x: number; y: number } | null = null
+    let frame = 0
+    const ray = new Raycaster()
+    const floor = new Plane(new Vector3(0, 1, 0), -elevation)
+    const hit = new Vector3()
+    const projected = new Vector3()
+    const hideSquare = () => {
+      cancelAnimationFrame(frame)
+      if (snapSquare.current) snapSquare.current.style.visibility = 'hidden'
+    }
+    // The corner, end or line point nearest the pointer, in the plan's own units (and where it lies on screen)
+    const snapAt = (clientX: number, clientY: number) => {
+      const index = snapIndex.current
+      const info = planInfo.current
+      const size = planMesh.current?.userData as { width: number; height: number } | undefined
+      const camera = context.ifcCamera?.activeCamera
+      if (!index || !info || !size || !camera) return null
+      const box = element.getBoundingClientRect()
+      const toScreen = (x: number, y: number) => {
+        projected.set(info.offset.x + x * info.scale, elevation, -(info.offset.y + y * info.scale)).project(camera)
+        return { x: ((projected.x + 1) / 2) * box.width, y: ((1 - projected.y) / 2) * box.height }
+      }
+      // Whatever moves the drawing on screen (view, size, scale, position) changes this key, and only then are the lines indexed again
+      const a = toScreen(0, 0)
+      const b = toScreen(size.width, size.height)
+      index.prepare(toScreen, [a.x, a.y, b.x, b.y, box.width, box.height].map(v => v.toFixed(3)).join('|'))
+      return index.find({ x: clientX - box.left, y: clientY - box.top })
+    }
+    const onDown = (event: PointerEvent) => {
+      down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
+      hideSquare()
+    }
+    const onMove = (event: PointerEvent) => {
+      // Moving the view with the button down is not aiming
+      if (event.buttons !== 0) return hideSquare()
+      const { clientX, clientY } = event
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const square = snapSquare.current
+        if (!square) return
+        const found = snapAt(clientX, clientY)
+        if (!found) return void (square.style.visibility = 'hidden')
+        square.style.transform = `translate(${found.screen.x - SNAP_SQUARE / 2}px, ${found.screen.y - SNAP_SQUARE / 2}px)`
+        square.style.visibility = 'visible'
+      })
+    }
+    const onUp = (event: PointerEvent) => {
+      const from = down
+      down = null
+      const info = planInfo.current
+      const camera = context.ifcCamera?.activeCamera
+      if (!from || !info || !camera || event.button !== 0 || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+      // The same point the square shows (found again here, so a click with no move before it takes it too)
+      const snapped = snapAt(event.clientX, event.clientY)
+      let drawing: { x: number; y: number }
+      if (snapped) drawing = { x: snapped.x, y: snapped.y }
+      else {
+        const box = element.getBoundingClientRect()
+        ray.setFromCamera(new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -(((event.clientY - box.top) / box.height) * 2 - 1)), camera)
+        if (!ray.ray.intersectPlane(floor, hit)) return
+        // Metres east and north of 0,0 (north is the scene's -z), as a point of the drawing
+        drawing = { x: (hit.x - info.offset.x) / info.scale, y: (-hit.z - info.offset.y) / info.scale }
+      }
+      if (tool === 'origin') {
+        // The marked point of the plan becomes 0,0: the plan moves so that it lies there
+        setPlacement({ scale: info.scale, offset: { x: -drawing.x * info.scale, y: -drawing.y * info.scale } })
+        // Done: the row folds up and nothing stays switched on
+        setTool(null)
+        setPinned(false)
+        setHovered(false)
+        return
+      }
+      if (picksRef.current.length < 2) setPicks([...picksRef.current, { x: info.offset.x + drawing.x * info.scale, y: info.offset.y + drawing.y * info.scale }])
+    }
+    element.addEventListener('pointerdown', onDown)
+    element.addEventListener('pointermove', onMove)
+    element.addEventListener('pointerleave', hideSquare)
+    element.addEventListener('wheel', hideSquare, { passive: true })
+    element.addEventListener('pointerup', onUp)
+    return () => {
+      hideSquare()
+      element.removeEventListener('pointerdown', onDown)
+      element.removeEventListener('pointermove', onMove)
+      element.removeEventListener('pointerleave', hideSquare)
+      element.removeEventListener('wheel', hideSquare)
+      element.removeEventListener('pointerup', onUp)
+    }
+  }, [viewer, mode, tool, elevation])
+
+  // The real distance of the two marked points, typed in millimetres, sets the scale. The zero point stays: the plan grows or shrinks around the point 0,0, so whatever
+  // point of the drawing lies on 0,0 keeps lying there.
+  const applyScale = () => {
+    const info = planInfo.current
+    const [a, b] = picksRef.current
+    const millimetres = Number(distance.replace(',', '.'))
+    if (!info || !a || !b) return
+    // The same as it measures now: nothing to change
+    const done = () => {
+      setTool(null)
+      setPinned(false)
+      setHovered(false)
+    }
+    if (millimetres === Number(measured.replace(',', '.'))) return done()
+    const toDrawing = (p: { x: number; y: number }) => ({ x: (p.x - info.offset.x) / info.scale, y: (p.y - info.offset.y) / info.scale })
+    const scale = scaleFromTwoPoints(toDrawing(a), toDrawing(b), millimetres / 1000)
+    if (scale === null) return setDistanceInvalid(true)
+    const ratio = scale / info.scale
+    setPlacement({ scale, offset: { x: info.offset.x * ratio, y: info.offset.y * ratio } })
+    done()
+  }
+
+  // The crosshair of the point 0,0 follows the camera (floor plan only)
+  useEffect(() => {
+    const marker = origin.current
+    const context = (viewer as any)?.context
+    if (mode !== 'plan' || !marker || !context) return
+    let raf = 0
+    const point = new Vector3()
+    const tick = () => {
+      const camera = context.ifcCamera?.activeCamera
+      const element = host.current
+      if (camera && element) {
+        point.set(0, elevation, 0).project(camera)
+        marker.style.transform = `translate(${((point.x + 1) / 2) * element.clientWidth - ORIGIN_SIZE / 2}px, ${((1 - point.y) / 2) * element.clientHeight - ORIGIN_SIZE / 2}px)`
+        marker.style.visibility = 'visible'
+        const screen = (p: { x: number; y: number }) => {
+          point.set(p.x, elevation, -p.y).project(camera)
+          return { x: ((point.x + 1) / 2) * element.clientWidth, y: ((1 - point.y) / 2) * element.clientHeight }
+        }
+        const marks = picksRef.current.map(screen)
+        marks.forEach((m, i) => {
+          const dot = pickDots.current[i]
+          if (!dot) return
+          dot.style.transform = `translate(${m.x - 7}px, ${m.y - 7}px)`
+          dot.style.visibility = 'visible'
+        })
+        const line = pickLine.current
+        if (line && marks.length === 2) {
+          const [a, b] = marks
+          line.style.transform = `translate(${a.x}px, ${a.y}px) rotate(${Math.atan2(b.y - a.y, b.x - a.x)}rad)`
+          line.style.width = `${Math.hypot(b.x - a.x, b.y - a.y)}px`
+          line.style.visibility = 'visible'
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      cancelAnimationFrame(raf)
+      marker.style.visibility = 'hidden'
     }
   }, [viewer, mode, elevation])
 
@@ -207,7 +518,63 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
       {headerSlot && createPortal(toolbar, headerSlot)}
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
-        <div ref={host} className="lv-canvas" data-testid="level-view-canvas" data-mode={mode} />
+        <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
+        {mode === 'plan' && (
+          <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
+            <svg viewBox="-22 -22 44 44" width={ORIGIN_SIZE} height={ORIGIN_SIZE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+              <circle r="9" />
+              <path d="M-21 0H-5M5 0H21M0 -21V-5M0 5V21" />
+              <circle r="1.6" fill="currentColor" stroke="none" />
+            </svg>
+            <span className="lv-origin-label" data-testid="level-view-origin-label">{tx.origin}</span>
+          </div>
+        )}
+        {mode === 'plan' && picks.length === 2 && <div ref={pickLine} className="lv-pick-line" style={{ visibility: 'hidden' }} />}
+        {mode === 'plan' &&
+          picks.map((_, i) => (
+            <div key={i} ref={el => void (pickDots.current[i] = el)} className="lv-pick" data-testid="level-view-pick" style={{ visibility: 'hidden' }}>
+              {i + 1}
+            </div>
+          ))}
+        {mode === 'plan' && tool && <div ref={snapSquare} className="lv-snap" data-testid="level-view-snap" style={{ width: SNAP_SQUARE, height: SNAP_SQUARE, visibility: 'hidden' }} />}
+        {mode === 'plan' && tool && picks.length < 2 && (
+          <p className="lv-hint" data-testid="level-view-hint">
+            {tool === 'scale' ? tx.hintScale : tx.hintOrigin}
+            {snapNote && <span className="lv-hint-note" data-testid="level-view-snap-note">{snapNote === 'none' ? tx.noSnap : tx.snapTooBig}</span>}
+          </p>
+        )}
+        {mode === 'plan' && tool === 'scale' && picks.length === 2 && (
+          <form
+            className="lv-scale-form"
+            data-testid="level-view-scale-form"
+            onSubmit={event => {
+              event.preventDefault()
+              applyScale()
+            }}>
+            <span className="lv-scale-current" data-testid="level-view-scale-current">
+              {tx.current}: <strong>{measured} mm</strong>
+            </span>
+            <label>
+              {tx.distance}
+              <input
+                autoFocus
+                onFocus={event => event.target.select()}
+                inputMode="decimal"
+                value={distance}
+                data-testid="level-view-scale-distance"
+                aria-invalid={distanceInvalid}
+                onChange={event => {
+                  setDistance(event.target.value)
+                  setDistanceInvalid(false)
+                }}
+                onKeyDown={event => event.key === 'Escape' && setTool(null)}
+              />
+            </label>
+            {distanceInvalid && <span className="lv-scale-invalid" role="alert">{tx.invalid}</span>}
+            <button type="submit" className="anl-btn" data-testid="level-view-scale-apply">{tx.apply}</button>
+            <button type="button" className="anl-btn" onClick={() => setTool(null)}>{tx.cancel}</button>
+          </form>
+        )}
         {mode === 'schema' && (
           <div
             ref={schemaArea}
@@ -269,6 +636,73 @@ export function LevelView({ name, elevation, upper, headerSlot, groups, onClose 
             </div>
             <SectionSlider min={elevation} max={top} value={slice} gap={SLICE_GAP} label={tx.cut} onChange={setSlice} />
           </div>
+        )}
+        {mode === 'plan' && (
+          <>
+            <div
+              className="lv-attach-bar"
+              data-testid="level-view-attach-bar"
+              data-open={tools}
+              onMouseEnter={() => setHovered(true)}
+              onMouseLeave={() => setHovered(false)}
+              onFocus={() => setHovered(true)}
+              onBlur={event => !event.currentTarget.contains(event.relatedTarget as Node | null) && setHovered(false)}>
+              {tools && (
+                <>
+                  <button type="button" className="lv-attach" data-testid="level-view-open" data-tip={tx.open} aria-label={tx.open} onClick={() => fileInput.current?.click()}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    </svg>
+                  </button>
+                  <button type="button" className={`lv-attach${tool === 'scale' ? ' is-on' : ''}`} data-testid="level-view-scale" data-tip={tx.scale} aria-label={tx.scale} aria-pressed={tool === 'scale'} disabled={!attached} onClick={() => setTool(tool === 'scale' ? null : 'scale')}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
+                    </svg>
+                  </button>
+                  <button type="button" className={`lv-attach${tool === 'origin' ? ' is-on' : ''}`} data-testid="level-view-pick-origin" data-tip={tx.pickOrigin} aria-label={tx.pickOrigin} aria-pressed={tool === 'origin'} disabled={!attached} onClick={() => setTool(tool === 'origin' ? null : 'origin')}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+                    </svg>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className={`lv-attach${pinned ? ' is-on' : ''}`}
+                data-testid="level-view-attach"
+                data-tip={tx.attach}
+                aria-label={tx.attach}
+                aria-expanded={tools}
+                onClick={() => {
+                  if (pinned) setTool(null)
+                  setPinned(!pinned)
+                }}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
+            </div>
+            {attachFailed && <p className="lv-attach-error" role="alert" data-testid="level-view-attach-error">{tx.attachFailed}</p>}
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              accept=".pdf,.dwg,.dxf,application/pdf"
+              data-testid="level-view-attach-input"
+              data-attached={attached?.name ?? ''}
+              onChange={event => {
+                setAttachFailed(false)
+                setPlacement(null)
+                setAttached(event.target.files?.[0] ?? null)
+                // Done: the row folds up
+                setTool(null)
+                setPinned(false)
+                setHovered(false)
+                event.target.value = ''
+              }}
+            />
+          </>
         )}
         {(mode === 'plan' || mode === 'schema') && (
           <button type="button" className="lv-zoom" data-testid="level-view-zoom-all" title={t('viewer.zoomAll')} onClick={() => (mode === 'schema' ? setSchemaView(null) : zoomAll.current())}>
