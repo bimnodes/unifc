@@ -3,7 +3,7 @@ author: bimnodes
 branch: dev/2026-12-03-0819
 status: done
 merged: 2026-12-03
-pr: PR_NUMBER
+pr: #149
 ---
 
 # Concepto: vista de nivel en Grundriss por defecto, vista de Gebäude y modo Esquema con las Räume (prototipo)
