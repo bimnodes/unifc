@@ -11,8 +11,11 @@ export interface SpatialRow {
   kind: SpatialKind
   name: string
   parentId: string | null
-  // Ebenen only, in metres
+  // Ebenen: the height of the level, in metres. Gelände: the height above sea level (IfcSite.RefElevation), in metres
   elevation?: number
+  // Gelände only: the true north of the project (IfcGeometricRepresentationContext.TrueNorth), in degrees clockwise from the top of the plans (0 = north points up, 90 = to the right); undefined = not set.
+  // The file has one true north: the first Gelände that has it is written, and it is read back into the first Gelände
+  orientation?: number
   // Räume only
   number?: string
 }
@@ -51,6 +54,14 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
   }
   const paths = new Map<string, string>()
   const walked = ordered(rows)
+  // True north: the context of the file gets a direction (x, y) in the plane of the plans, north = (sin, cos) of the angle
+  const north = rows.find(row => row.kind === 'site' && row.orientation !== undefined)?.orientation
+  let context = source
+  if (north !== undefined) {
+    const radians = (north * Math.PI) / 180
+    const direction = add(`IFCDIRECTION((${real(Number(Math.sin(radians).toFixed(10)))},${real(Number(Math.cos(radians).toFixed(10)))}))`)
+    context = source.replace(/^(#\d+=IFCGEOMETRICREPRESENTATIONCONTEXT\(.*),\$\);/m, `$1,${direction});`)
+  }
   for (const row of walked) {
     const path = `${row.parentId ? paths.get(row.parentId) : ''}/${row.kind}:${row.name}`
     paths.set(row.id, path)
@@ -58,7 +69,7 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     const head = `${guid},$,${text(row.kind === 'space' ? (row.number ?? '') : row.name)},$,$,$,$,${row.kind === 'space' ? text(row.name) : '$'},.ELEMENT.`
     const body =
       row.kind === 'site'
-        ? `IFCSITE(${head},$,$,$,$,$)`
+        ? `IFCSITE(${head},$,$,${row.elevation === undefined ? '$' : real(row.elevation)},$,$)`
         : row.kind === 'building'
           ? `IFCBUILDING(${head},$,$,$)`
           : row.kind === 'storey'
@@ -73,7 +84,9 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     const guid = guidOf(`spatial-aggregates:${parent ?? 'project'}:${kids.map(kid => kid.id).join(',')}`)
     add(`IFCRELAGGREGATES('${guid}',$,$,$,${from},(${kids.map(kid => refs.get(kid.id)).join(',')}))`)
   }
-  return `${source.slice(0, end)}${lines.join('\n')}\n${source.slice(end)}`
+  // The replacement above keeps the line breaks, only the TrueNorth of the context changed length
+  const cut = context.lastIndexOf('ENDSEC;')
+  return `${context.slice(0, cut)}${lines.join('\n')}\n${context.slice(cut)}`
 }
 
 // The structure a file holds (empty when it has none), with the ids of its rows made fresh
@@ -96,6 +109,12 @@ export function readSpatialIfc(source: string): SpatialRow[] {
     const id = `r${++count}`
     const row: SpatialRow = { id, kind, name: kind === 'space' ? name(7) : name(2), parentId }
     if (kind === 'storey' && typeof entity.args[9] === 'number') row.elevation = entity.args[9]
+    // IfcSite.RefElevation: the height of the Gelände above sea level
+    if (kind === 'site' && typeof entity.args[11] === 'number') row.elevation = entity.args[11]
+    if (kind === 'site' && north !== undefined && !northTaken) {
+      row.orientation = north
+      northTaken = true
+    }
     if (kind === 'space') row.number = name(2)
     rows.push(row)
     for (const childRef of children.get(entity.id) ?? []) {
@@ -104,6 +123,17 @@ export function readSpatialIfc(source: string): SpatialRow[] {
     }
   }
   const project = found.find(entity => entity.name === 'IFCPROJECT')
+  // True north: the direction of the first context that has one, as degrees clockwise from the top of the plans
+  let north: number | undefined
+  let northTaken = false
+  for (const ref of project && Array.isArray(project.args[7]) ? project.args[7] : []) {
+    const context = isRef(ref) ? byId.get(ref.ref) : undefined
+    const direction = context && isRef(context.args[5]) ? byId.get(context.args[5].ref) : undefined
+    const ratios = direction?.args[0]
+    if (north === undefined && Array.isArray(ratios) && typeof ratios[0] === 'number' && typeof ratios[1] === 'number') {
+      north = Math.round((((Math.atan2(ratios[0], ratios[1]) * 180) / Math.PI + 360) % 360) * 100) / 100
+    }
+  }
   for (const siteRef of project ? (children.get(project.id) ?? []) : []) {
     const site = byId.get(siteRef)
     if (site) read(site, null)

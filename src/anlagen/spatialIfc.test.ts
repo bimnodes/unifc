@@ -6,7 +6,7 @@ import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
 import { appendSpatial, readSpatialIfc, type SpatialRow } from './spatialIfc.ts'
 
 const rows: SpatialRow[] = [
-  { id: 'a', kind: 'site', name: 'Baugrundstück', parentId: null },
+  { id: 'a', kind: 'site', name: 'Baugrundstück', parentId: null, elevation: 112.7, orientation: 30 },
   { id: 'b', kind: 'building', name: 'Haus 1', parentId: 'a' },
   { id: 'c', kind: 'storey', name: 'UG', parentId: 'b', elevation: -3 },
   { id: 'd', kind: 'storey', name: 'EG', parentId: 'b', elevation: 0 },
@@ -18,7 +18,7 @@ const base = writeVorlageIfc(applyVorlage({ id: 'x', name: 'x', nodes: VORLAGE_T
 
 test('the structure written into a Vorlage file is read back as it was', () => {
   const back = readSpatialIfc(appendSpatial(base, rows))
-  const plain = (list: SpatialRow[]) => list.map(({ kind, name, elevation, number }) => ({ kind, name, elevation, number }))
+  const plain = (list: SpatialRow[]) => list.map(({ kind, name, elevation, number, orientation }) => ({ kind, name, elevation, number, orientation }))
   assert.deepEqual(plain(back), plain(rows))
   // each row hangs under the same parent as before
   const nameOfParent = (list: SpatialRow[], row: SpatialRow) => list.find(item => item.id === row.parentId)?.name ?? null

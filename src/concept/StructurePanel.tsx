@@ -10,14 +10,14 @@ import './StructurePanel.css'
 
 type Kind = SpatialKind
 type Row = SpatialRow
-type Field = 'name' | 'elevation' | 'number'
+type Field = 'name' | 'elevation' | 'number' | 'altitude'
 
 const CHILD: Record<Kind, Kind | null> = { site: 'building', building: 'storey', storey: 'space', space: null }
 
 const TEXT = {
-  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', apply: 'Übernehmen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen', view: 'Ebene anzeigen', roomsList: 'Räume der Ebene', addRoom: 'Raum hinzufügen', confirmTitle: 'Wirklich löschen?', confirmText: '{kind} „{name}“ wird gelöscht.', confirmContent: ' Damit wird auch alles gelöscht, was dazugehört: {content}.', confirmYes: 'Löschen', confirmNo: 'Abbrechen' },
-  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', rename: 'Double-click to rename', height: 'Change height', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', apply: 'Apply', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level', view: 'Show level', roomsList: 'Rooms of the level', addRoom: 'Add room', confirmTitle: 'Really delete?', confirmText: '{kind} “{name}” will be deleted.', confirmContent: ' Everything that belongs to it is deleted too: {content}.', confirmYes: 'Delete', confirmNo: 'Cancel' },
-  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', rename: 'Doble clic para renombrar', height: 'Cambiar altura', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', apply: 'Aplicar', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel', view: 'Ver nivel', roomsList: 'Habitaciones del nivel', addRoom: 'Añadir habitación', confirmTitle: '¿Eliminar de verdad?', confirmText: 'Se eliminará {kind} «{name}».', confirmContent: ' También se elimina todo lo que contiene: {content}.', confirmYes: 'Eliminar', confirmNo: 'Cancelar' },
+  de: { title: 'Projektstruktur', empty: 'Noch keine Struktur', hint: 'Lege fest, aus welchen Geländen, Gebäuden, Ebenen und Räumen das Projekt besteht.', start: 'Gelände anlegen', site: 'Gelände', building: 'Gebäude', storey: 'Ebene', space: 'Raum', add: '{kind} hinzufügen', remove: 'Löschen', rename: 'Doppelklick zum Umbenennen', height: 'Höhe ändern', altitude: 'Höhe über Normalnull ändern', orientation: 'Wahren Norden ändern', orientationTitle: 'Wahrer Norden', orientationText: 'Richtung, in die der wahre Norden in den Plänen zeigt (0° = Norden zeigt nach oben).', degrees: 'Grad', reset: 'Zurücksetzen', close: 'Schließen', unit: 'm üNN', number: 'Raumnummer ändern', rooms: '{n} Räume', levels: '{n} Ebenen', buildings: '{n} Gebäude', apply: 'Übernehmen', fold: 'Ein-/ausklappen', expandLevel: 'Ebene ausklappen', collapseLevel: 'Ebene einklappen', view: 'Ebene anzeigen', roomsList: 'Räume der Ebene', addRoom: 'Raum hinzufügen', confirmTitle: 'Wirklich löschen?', confirmText: '{kind} „{name}“ wird gelöscht.', confirmContent: ' Damit wird auch alles gelöscht, was dazugehört: {content}.', confirmYes: 'Löschen', confirmNo: 'Abbrechen' },
+  en: { title: 'Project structure', empty: 'No structure yet', hint: 'Define which sites, buildings, levels and rooms make up the project.', start: 'Add site', site: 'Site', building: 'Building', storey: 'Level', space: 'Room', add: 'Add {kind}', remove: 'Delete', rename: 'Double-click to rename', height: 'Change height', altitude: 'Change height above sea level', orientation: 'Change true north', orientationTitle: 'True north', orientationText: 'Direction true north points to in the plans (0° = north points up).', degrees: 'Degrees', reset: 'Reset', close: 'Close', unit: 'm ASL', number: 'Change room number', rooms: '{n} rooms', levels: '{n} levels', buildings: '{n} buildings', apply: 'Apply', fold: 'Expand / collapse', expandLevel: 'Expand level', collapseLevel: 'Collapse level', view: 'Show level', roomsList: 'Rooms of the level', addRoom: 'Add room', confirmTitle: 'Really delete?', confirmText: '{kind} “{name}” will be deleted.', confirmContent: ' Everything that belongs to it is deleted too: {content}.', confirmYes: 'Delete', confirmNo: 'Cancel' },
+  es: { title: 'Estructura del proyecto', empty: 'Aún no hay estructura', hint: 'Define de qué terrenos, edificios, plantas y espacios se compone el proyecto.', start: 'Crear terreno', site: 'Terreno', building: 'Edificio', storey: 'Planta', space: 'Espacio', add: 'Añadir {kind}', remove: 'Eliminar', rename: 'Doble clic para renombrar', height: 'Cambiar altura', altitude: 'Cambiar altura sobre el nivel del mar', orientation: 'Cambiar el norte verdadero', orientationTitle: 'Norte verdadero', orientationText: 'Dirección hacia la que apunta el norte verdadero en los planos (0° = el norte apunta hacia arriba).', degrees: 'Grados', reset: 'Restablecer', close: 'Cerrar', unit: 'm s. n. m.', number: 'Cambiar número de espacio', rooms: '{n} espacios', levels: '{n} plantas', buildings: '{n} edificios', apply: 'Aplicar', fold: 'Desplegar / replegar', expandLevel: 'Desplegar nivel', collapseLevel: 'Replegar nivel', view: 'Ver nivel', roomsList: 'Habitaciones del nivel', addRoom: 'Añadir habitación', confirmTitle: '¿Eliminar de verdad?', confirmText: 'Se eliminará {kind} «{name}».', confirmContent: ' También se elimina todo lo que contiene: {content}.', confirmYes: 'Eliminar', confirmNo: 'Cancelar' },
 } as const
 
 const Icon = ({ children }: { children: ReactNode }) => (
@@ -85,6 +85,21 @@ function levelCodes(rows: Row[]): Map<string, string> {
   return codes
 }
 
+// What the empty box suggests: the decimal sign of the language («112,7» / «112.7»)
+const altitudeExample = (language: string) => new Intl.NumberFormat(language, { minimumFractionDigits: 1 }).format(112.7)
+
+// «112.7», «112,7», «-3.5 m üNN» (what a person types) as metres; null when it does not start with a number
+function parseAltitude(value: string): number | null {
+  const match = /^\s*([+\-−]?\d+(?:[.,]\d+)?)/.exec(value)
+  return match ? Number(match[1].replace('−', '-').replace(',', '.')) : null
+}
+
+const Arrow = ({ degrees }: { degrees: number }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: `rotate(${degrees}deg)` }}>
+    <path d="M12 20V5M6 11l6-6 6 6" />
+  </svg>
+)
+
 interface Props {
   rows: Row[]
   onChange: (rows: Row[]) => void
@@ -106,6 +121,8 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
   // The Ebenen whose Räume are shown (only the «Räume» icon opens them) and the one being looked at (the «Ansicht» icon)
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set())
   const [viewing, setViewing] = useState<string | null>(null)
+  // The Gelände whose true north (compass rose) is being chosen
+  const [orienting, setOrienting] = useState<string | null>(null)
 
   // Ebenen are listed from the lowest up; everything else as it was made
   const childrenOf = (id: string | null) => {
@@ -141,10 +158,15 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     setDeleting(null)
   }
 
+  const orient = (id: string, orientation: number | undefined) => onChange(rows.map(row => (row.id === id ? { ...row, orientation } : row)))
+
   function commit(id: string, field: Field, value: string) {
     setEditing(null)
     const next = value.trim()
-    if (field === 'elevation') {
+    if (field === 'altitude') {
+      const metresValue = parseAltitude(next)
+      if (metresValue !== null) onChange(rows.map(row => (row.id === id ? { ...row, elevation: metresValue } : row)))
+    } else if (field === 'elevation') {
       const metresValue = parseMillimetres(next)
       if (metresValue !== null) onChange(rows.map(row => (row.id === id ? { ...row, elevation: metresValue } : row)))
     } else if (field === 'number' || next !== '') {
@@ -166,7 +188,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
         autoFocus
         defaultValue={initial}
         aria-label={label}
-        inputMode={field === 'elevation' ? 'numeric' : undefined}
+        inputMode={field === 'elevation' ? 'numeric' : field === 'altitude' ? 'decimal' : undefined}
         onFocus={event => event.target.select()}
         onBlur={event => commit(row.id, field, event.target.value)}
         onKeyDown={event => {
@@ -193,6 +215,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     const folds = kids.length > 0 && row.kind !== 'storey'
     const open = row.kind === 'storey' ? listed.has(row.id) : !closed.has(row.id)
     const levels = row.kind === 'building' ? below(row.id).filter(item => item.kind === 'storey').length : 0
+    const buildings = row.kind === 'site' ? below(row.id).filter(item => item.kind === 'building').length : 0
     const rooms = row.kind === 'storey' ? kids.length : 0
     const editingHere = (field: Field) => editing?.id === row.id && editing.field === field
     return (
@@ -225,6 +248,35 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
                       {row.number || '–'}
                     </button>
                   )}
+                </>
+              )}
+              {row.kind === 'site' && (
+                <>
+                  <span className="sp-dash" aria-hidden="true" />
+                  <input
+                    key={row.elevation ?? 'none'}
+                    className="sp-altitude"
+                    size={Math.max(altitudeExample(language).length, 1)}
+                    data-testid="structure-altitude"
+                    inputMode="decimal"
+                    defaultValue={row.elevation === undefined ? '' : new Intl.NumberFormat(language, { maximumFractionDigits: 2, useGrouping: false }).format(row.elevation)}
+                    placeholder={altitudeExample(language)}
+                    aria-label={tx.altitude}
+                    title={tx.altitude}
+                    disabled={readOnly}
+                    onBlur={event => commit(row.id, 'altitude', event.target.value)}
+                    onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
+                  />
+                  <span className="sp-unit">{tx.unit}</span>
+                </>
+              )}
+              {row.kind === 'site' && (
+                <>
+                  <span className="sp-dash" aria-hidden="true" />
+                  <button type="button" className="sp-number is-orient" data-testid="structure-orientation" title={`${readOnly ? tx.orientationTitle : tx.orientation}${row.orientation === undefined ? '' : ` · ${row.orientation}°`}`} aria-label={tx.orientation} style={{ opacity: row.orientation === undefined ? 0.5 : 1 }} onClick={() => setOrienting(row.id)}>
+                    <Arrow degrees={row.orientation ?? 0} />
+                    <span>N</span>
+                  </button>
                 </>
               )}
               {row.kind === 'storey' && (
@@ -262,7 +314,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
               )}
             </span>
           </span>
-          {(row.kind === 'storey' || row.kind === 'building') && (
+          {(row.kind === 'storey' || row.kind === 'building' || row.kind === 'site') && (
             <span className="sp-tools">
               <button type="button" className={`sp-ico${viewing === row.id ? ' is-on' : ''}`} data-testid="structure-view" aria-pressed={viewing === row.id} title={tx.view} aria-label={tx.view} onClick={() => setViewing(current => (current === row.id ? null : row.id))}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -282,6 +334,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
               )}
             </span>
           )}
+          {buildings > 0 && <span className="sp-chip" data-testid="structure-buildings">{tx.buildings.replace('{n}', String(buildings))}</span>}
           {levels > 0 && <span className="sp-chip">{tx.levels.replace('{n}', String(levels))}</span>}
           {row.kind !== 'storey' && rooms > 0 && <span className="sp-chip is-soft">{tx.rooms.replace('{n}', String(rooms))}</span>}
           {!readOnly && (
@@ -329,20 +382,29 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
   const opened = expandLevel(parentOf, foldable, closed)
   const closedOne = collapseLevel(parentOf, foldable, closed)
   // «Ansicht» of an Ebene: the whole panel is its viewer until the person goes back
-  const looked = viewing ? rows.find(row => row.id === viewing && (row.kind === 'storey' || row.kind === 'building')) : undefined
+  const looked = viewing ? rows.find(row => row.id === viewing && (row.kind === 'storey' || row.kind === 'building' || row.kind === 'site')) : undefined
   if (looked) {
-    // A Gebäude shows the whole building: from its lowest Ebene up to 3 m above its highest one
-    const own = looked.kind === 'building' ? rows.filter(row => row.kind === 'storey' && row.parentId === looked.id).map(row => row.elevation ?? 0) : []
+    // A Gebäude shows the whole building, a Gelände all its buildings: from the lowest Ebene up to 3 m above the highest one
+    const buildingsHere = looked.kind === 'site' ? childrenOf(looked.id).filter(row => row.kind === 'building') : []
+    const storeysHere = looked.kind === 'site' ? buildingsHere.flatMap(building => childrenOf(building.id).filter(row => row.kind === 'storey')) : looked.kind === 'building' ? childrenOf(looked.id).filter(row => row.kind === 'storey') : []
+    const own = storeysHere.map(row => row.elevation ?? 0)
     const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
     const roomsOf = (storey: Row) => childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '' }))
-    const storeys = looked.kind === 'building' ? childrenOf(looked.id).filter(row => row.kind === 'storey').reverse() : [looked]
-    const groups = storeys.map(storey => ({ id: storey.id, label: looked.kind === 'building' ? `${storey.name} · ${levelNumbers.get(storey.id) ?? ''}` : storey.name, height: millimetres(storey.elevation ?? 0), rooms: roomsOf(storey) }))
+    const storeys = looked.kind === 'storey' ? [looked] : [...storeysHere].sort((a, b) => (b.elevation ?? 0) - (a.elevation ?? 0))
+    // The height of an Ebene: up to the next one above it in its Gebäude, 3 m when it is the top one
+    const spanOf = (storey: Row) => {
+      const above = rows.filter(row => row.kind === 'storey' && row.parentId === storey.parentId && (row.elevation ?? 0) > (storey.elevation ?? 0)).map(row => row.elevation ?? 0)
+      return above.length > 0 ? Math.min(...above) - (storey.elevation ?? 0) : 3
+    }
+    const buildingName = (storey: Row) => rows.find(row => row.id === storey.parentId)?.name ?? ''
+    const groups = storeys.map(storey => ({ id: storey.id, label: looked.kind === 'site' ? `${buildingName(storey)} · ${storey.name}` : storey.name, height: millimetres(storey.elevation ?? 0), span: spanOf(storey), ceiling: millimetres((storey.elevation ?? 0) + spanOf(storey)), rooms: roomsOf(storey) }))
     return (
       <LevelView
         key={looked.id}
         name={looked.name}
-        elevation={looked.kind === 'building' ? (own.length > 0 ? Math.min(...own) : 0) : (looked.elevation ?? 0)}
-        upper={looked.kind === 'building' ? (own.length > 0 ? Math.max(...own) + 3 : null) : above.length > 0 ? Math.min(...above) : null}
+        kind={looked.kind as 'storey' | 'building' | 'site'}
+        elevation={looked.kind !== 'storey' ? (own.length > 0 ? Math.min(...own) : 0) : (looked.elevation ?? 0)}
+        upper={looked.kind !== 'storey' ? (own.length > 0 ? Math.max(...own) + 3 : null) : above.length > 0 ? Math.min(...above) : null}
         headerSlot={headerSlot}
         groups={groups}
         onClose={() => setViewing(null)}
@@ -351,6 +413,80 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
   }
   return (
     <div className="sp" data-testid="structure-panel">
+      {orienting && (() => {
+        const target = rows.find(row => row.id === orienting)
+        if (!target) return null
+        const angle = target.orientation
+        const selected = angle !== undefined && angle % 45 === 0 ? angle / 45 : -1
+        return (
+          <div className="vl-backdrop" onMouseDown={event => event.target === event.currentTarget && setOrienting(null)} onKeyDown={event => event.key === 'Escape' && setOrienting(null)}>
+            <div className="vl-dialog" role="dialog" aria-modal="true" aria-label={tx.orientationTitle} data-testid="structure-orientation-dialog">
+              <div className="vl-head">
+                <span className="vl-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+                  </svg>
+                </span>
+                <div className="vl-head-text">
+                  <h2 className="vl-title">
+                    {tx.orientationTitle} · {target.name}
+                  </h2>
+                  <p className="vl-text">{tx.orientationText}</p>
+                </div>
+              </div>
+              <div className="vl-form">
+                <div className="sp-rose" data-testid="structure-rose">
+                  <span className="sp-rose-ring" aria-hidden="true" />
+                  <span className="sp-rose-needle" aria-hidden="true" style={{ transform: `rotate(${angle ?? 0}deg)`, opacity: angle === undefined ? 0.25 : 1 }}>
+                    <Arrow degrees={0} />
+                  </span>
+                  {Array.from({ length: 8 }, (_, index) => `${index * 45}°`).map((label, index) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={`sp-rose-point${selected === index ? ' is-on' : ''}`}
+                      data-testid={`structure-rose-${label}`}
+                      aria-pressed={selected === index}
+                      disabled={readOnly}
+                      style={{ left: `${50 + 42 * Math.sin((index * Math.PI) / 4)}%`, top: `${50 - 42 * Math.cos((index * Math.PI) / 4)}%` }}
+                      onClick={() => orient(target.id, index * 45)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label className="sp-rose-degrees">
+                  {tx.degrees}
+                  <input
+                    key={angle ?? 'none'}
+                    inputMode="decimal"
+                    data-testid="structure-rose-degrees"
+                    defaultValue={angle === undefined ? '' : String(angle)}
+                    disabled={readOnly}
+                    onBlur={event => {
+                      const value = parseAltitude(event.target.value)
+                      if (value !== null) orient(target.id, ((Math.round(value) % 360) + 360) % 360)
+                    }}
+                    onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
+                  />
+                  °
+                </label>
+                <div className="vl-actions">
+                  {!readOnly && (
+                    <button type="button" className="vl-btn" data-testid="structure-rose-reset" disabled={angle === undefined} onClick={() => orient(target.id, undefined)}>
+                      {tx.reset}
+                    </button>
+                  )}
+                  <button type="button" className="vl-btn is-primary" autoFocus data-testid="structure-rose-close" onClick={() => setOrienting(null)}>
+                    {tx.close}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {deleting && (() => {
         const inside = below(deleting.id)
         const levelCount = inside.filter(item => item.kind === 'storey').length
