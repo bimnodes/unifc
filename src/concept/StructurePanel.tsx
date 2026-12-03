@@ -390,14 +390,16 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     const own = storeysHere.map(row => row.elevation ?? 0)
     const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
     const roomsOf = (storey: Row) => childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '' }))
-    const storeys = looked.kind === 'storey' ? [looked] : [...storeysHere].sort((a, b) => (b.elevation ?? 0) - (a.elevation ?? 0))
+    // A Gelände lists its Gebäude one after the other (as in the tree), each with its Ebenen from the top down: every Gebäude gets its own Schema
+    const topDown = (list: Row[]) => [...list].sort((a, b) => (b.elevation ?? 0) - (a.elevation ?? 0))
+    const storeys = looked.kind === 'storey' ? [looked] : looked.kind === 'site' ? buildingsHere.flatMap(building => topDown(childrenOf(building.id).filter(row => row.kind === 'storey'))) : topDown(storeysHere)
     // The height of an Ebene: up to the next one above it in its Gebäude, 3 m when it is the top one
     const spanOf = (storey: Row) => {
       const above = rows.filter(row => row.kind === 'storey' && row.parentId === storey.parentId && (row.elevation ?? 0) > (storey.elevation ?? 0)).map(row => row.elevation ?? 0)
       return above.length > 0 ? Math.min(...above) - (storey.elevation ?? 0) : 3
     }
     const buildingName = (storey: Row) => rows.find(row => row.id === storey.parentId)?.name ?? ''
-    const groups = storeys.map(storey => ({ id: storey.id, label: looked.kind === 'site' ? `${buildingName(storey)} · ${storey.name}` : storey.name, height: millimetres(storey.elevation ?? 0), span: spanOf(storey), ceiling: millimetres((storey.elevation ?? 0) + spanOf(storey)), rooms: roomsOf(storey) }))
+    const groups = storeys.map(storey => ({ id: storey.id, label: storey.name, buildingId: storey.parentId ?? '', buildingName: buildingName(storey), floor: storey.elevation ?? 0, height: millimetres(storey.elevation ?? 0), span: spanOf(storey), ceiling: millimetres((storey.elevation ?? 0) + spanOf(storey)), rooms: roomsOf(storey) }))
     return (
       <LevelView
         key={looked.id}

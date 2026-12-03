@@ -43,6 +43,10 @@ export interface SchemaGroup {
   // Where its ceiling is, written like the height: the top Ebene's one is the last height of the Schema (the roof)
   ceiling: string
   rooms: { id: string; name: string; number: string }[]
+  // The Gebäude it belongs to (a Gelände draws one Schema for each) and the height of its floor, in metres (to put the Gebäude's floors on one line)
+  buildingId: string
+  buildingName: string
+  floor: number
 }
 
 // The biggest the Schema is drawn at when there is room to spare
@@ -88,7 +92,8 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
   const [pinned, setPinned] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [tool, setTool] = useState<'scale' | 'origin' | null>(null)
-  const tools = pinned || hovered || tool !== null
+  // A Gebäude or a Gelände only takes an IFC file: its clip opens the file window at once, with no row of tools
+  const tools = !simple && (pinned || hovered || tool !== null)
   // Where the attached plan lies: its scale (metres per drawing unit) and where its lower-left corner is, in metres east and north of the point 0,0. The point 0,0 never moves: the plan as a whole does.
   // null = as it was first drawn.
   type Placement = { scale: number; offset: { x: number; y: number } }
@@ -531,6 +536,78 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
 
   const shown = groups.filter(group => group.rooms.length > 0)
 
+  // The roof and the Ebenen of one Gebäude (the top Ebene first): a Gelände draws one of these for each of its Gebäude, side by side
+  // roof: the height written on the roof. Only when the Gebäude's last Ebene has no Räume (it then stands as the top height); null when the last Ebene has Räume: no height is made up above it
+  const renderBuilding = (list: SchemaGroup[], roof: string | null = null) => (
+    <>
+              {simple && list.length > 0 && (
+                <div className="lv-slab is-roof" data-testid="schema-roof" aria-hidden="true" style={{ height: SLAB_PX }}>
+                  {/* Same room on the right as an Ebene has (its band and the line of its row), so this height lies right above the others */}
+                  <div className="lv-roof-holder">
+                  <div className="lv-level-mark" data-testid="schema-roof-height" style={{ visibility: roof === null ? 'hidden' : undefined }}>
+                    <span className="lv-level-text">{roof ?? list[0].ceiling}</span>
+                    <div className="lv-level-base">
+                      <svg className="lv-level-rule" height="9">
+                        <line x1="0" x2="100%" y1="1" y2="1" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                      <svg className="lv-level-tri" viewBox="0 0 10 9" width="10" height="9">
+                        <path d="M1 1H9L5 8.25z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                  </div>
+                  <div className="lv-schema-band is-right" style={{ visibility: 'hidden' }}>
+                    <span>&nbsp;</span>
+                  </div>
+                </div>
+              )}
+              {list.map(group => (
+                <Fragment key={group.id}>
+                <div className="lv-schema-group" style={simple ? { minHeight: group.span * SCHEMA_PX_PER_METRE - SLAB_PX } : undefined}>
+                  <div className="lv-schema-band is-left" data-testid="schema-level-name">
+                    <span>{group.label}</span>
+                  </div>
+                  <div className="lv-schema-row">
+                    {group.rooms.map(room => (
+                      <div key={room.id} className="lv-room" data-testid="schema-room">
+                        {simple && (
+                          <svg className="lv-room-outline" aria-hidden="true">
+                            <rect x="1" y="1" width="100%" height="100%" rx="8" />
+                          </svg>
+                        )}
+                        <span className="lv-room-number">{room.number || '–'}</span>
+                        <span className="lv-room-name">{room.name}</span>
+                      </div>
+                    ))}
+                    <div className="lv-level-mark" data-testid="schema-level-height">
+                      <span className="lv-level-text">{group.height}</span>
+                      <div className="lv-level-base" aria-hidden="true">
+                        {/* The line and the triangle share one row and one height: the line is the triangle's own top edge carried to the left */}
+                        <svg className="lv-level-rule" height="9">
+                          <line x1="0" x2="100%" y1="1" y2="1" stroke="currentColor" strokeWidth="1.5" />
+                        </svg>
+                        <svg className="lv-level-tri" viewBox="0 0 10 9" width="10" height="9">
+                          <path d="M1 1H9L5 8.25z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lv-schema-band is-right">
+                    <span>{group.label}</span>
+                  </div>
+                </div>
+                {/* The floor of the Ebene: a slab hatched as concrete, under its floor line */}
+                {simple && <div className="lv-slab" data-testid="schema-slab" aria-hidden="true" style={{ height: SLAB_PX }} />}
+                </Fragment>
+              ))}
+    </>
+  )
+
+  // A Gelände draws one Schema for each Gebäude, side by side, their floors on the same line (each Gebäude keeps its own roof, slabs and side lines)
+  const columns = simple ? [...new Set(shown.map(group => group.buildingId))].map(id => { const list = shown.filter(group => group.buildingId === id); const last = groups.find(group => group.buildingId === id); return { id, name: list[0].buildingName, list, roof: last && last.rooms.length === 0 ? list[0].ceiling : null, floor: Math.min(...list.map(group => group.floor)) } }) : []
+  const lowest = columns.length > 0 ? Math.min(...columns.map(column => column.floor)) : 0
+
+
   return (
     <div className="lv" data-testid="level-view">
       {headerSlot && createPortal(toolbar, headerSlot)}
@@ -612,68 +689,14 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
             }}
             onPointerUp={() => (drag.current = null)}
             onPointerCancel={() => (drag.current = null)}>
-            <div ref={schemaFit} className={`lv-schema-fit${simple ? ' is-uniform' : ''}`} style={{ transform: `translate(${schemaShown.x}px, ${schemaShown.y}px) scale(${schemaShown.scale})` }}>
+            <div ref={schemaFit} className={`lv-schema-fit${simple ? ' is-simple' : ''}`} style={{ transform: `translate(${schemaShown.x}px, ${schemaShown.y}px) scale(${schemaShown.scale})` }}>
               {groups.every(group => group.rooms.length === 0) && <p className="lv-schema-empty">{tx.noRooms}</p>}
-              {/* The roof: the top Ebene's ceiling is the underside of a slab, and the last height is the top of it */}
-              {simple && shown.length > 0 && (
-                <div className="lv-slab is-roof" data-testid="schema-roof" aria-hidden="true" style={{ height: SLAB_PX }}>
-                  {/* Same room on the right as an Ebene has (its band and the line of its row), so this height lies right above the others */}
-                  <div className="lv-roof-holder">
-                  <div className="lv-level-mark" data-testid="schema-roof-height">
-                    <span className="lv-level-text">{shown[0].ceiling}</span>
-                    <div className="lv-level-base">
-                      <svg className="lv-level-rule" height="9">
-                        <line x1="0" x2="100%" y1="1" y2="1" stroke="currentColor" strokeWidth="1.5" />
-                      </svg>
-                      <svg className="lv-level-tri" viewBox="0 0 10 9" width="10" height="9">
-                        <path d="M1 1H9L5 8.25z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                  </div>
-                  </div>
-                  <div className="lv-schema-band is-right" style={{ visibility: 'hidden' }}>
-                    <span>&nbsp;</span>
-                  </div>
+              {!simple && renderBuilding(shown)}
+              {columns.map(column => (
+                <div key={column.id} className="lv-schema-col" data-testid="schema-building" style={{ marginBottom: (column.floor - lowest) * SCHEMA_PX_PER_METRE }}>
+                  {kind === 'site' && <div className="lv-schema-title" data-testid="schema-building-name">{column.name}</div>}
+                  <div className="lv-schema-building">{renderBuilding(column.list, column.roof)}</div>
                 </div>
-              )}
-              {shown.map(group => (
-                <Fragment key={group.id}>
-                <div className="lv-schema-group" style={simple ? { minHeight: group.span * SCHEMA_PX_PER_METRE - SLAB_PX } : undefined}>
-                  <div className="lv-schema-band is-left" data-testid="schema-level-name">
-                    <span>{group.label}</span>
-                  </div>
-                  <div className="lv-schema-row">
-                    {group.rooms.map(room => (
-                      <div key={room.id} className="lv-room" data-testid="schema-room">
-                        {simple && (
-                          <svg className="lv-room-outline" aria-hidden="true">
-                            <rect x="1" y="1" width="100%" height="100%" rx="8" />
-                          </svg>
-                        )}
-                        <span className="lv-room-number">{room.number || '–'}</span>
-                        <span className="lv-room-name">{room.name}</span>
-                      </div>
-                    ))}
-                    <div className="lv-level-mark" data-testid="schema-level-height">
-                      <span className="lv-level-text">{group.height}</span>
-                      <div className="lv-level-base" aria-hidden="true">
-                        {/* The line and the triangle share one row and one height: the line is the triangle's own top edge carried to the left */}
-                        <svg className="lv-level-rule" height="9">
-                          <line x1="0" x2="100%" y1="1" y2="1" stroke="currentColor" strokeWidth="1.5" />
-                        </svg>
-                        <svg className="lv-level-tri" viewBox="0 0 10 9" width="10" height="9">
-                          <path d="M1 1H9L5 8.25z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                        </svg>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="lv-schema-band is-right">
-                    <span>{group.label}</span>
-                  </div>
-                </div>
-                {/* The floor of the Ebene: a slab hatched as concrete, under its floor line */}
-                {simple && <div className="lv-slab" data-testid="schema-slab" aria-hidden="true" style={{ height: SLAB_PX }} />}
-                </Fragment>
               ))}
             </div>
           </div>
@@ -689,7 +712,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
         {(simple ? mode === '3d' : mode === 'plan') && (
           <>
             <div
-              className="lv-attach-bar"
+              className={`lv-attach-bar${mode === '3d' ? ' is-3d' : ''}`}
               data-testid="level-view-attach-bar"
               data-open={tools}
               onMouseEnter={() => setHovered(true)}
@@ -726,8 +749,9 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
                 data-testid="level-view-attach"
                 data-tip={tx.attach}
                 aria-label={tx.attach}
-                aria-expanded={tools}
+                aria-expanded={simple ? undefined : tools}
                 onClick={() => {
+                  if (simple) return fileInput.current?.click()
                   if (pinned) setTool(null)
                   setPinned(!pinned)
                 }}>
@@ -736,7 +760,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
                 </svg>
               </button>
             </div>
-            {attachFailed && <p className="lv-attach-error" role="alert" data-testid="level-view-attach-error">{tx.attachFailed}</p>}
+            {attachFailed && <p className={`lv-attach-error${mode === '3d' ? ' is-3d' : ''}`} role="alert" data-testid="level-view-attach-error">{tx.attachFailed}</p>}
             <input
               ref={fileInput}
               type="file"
