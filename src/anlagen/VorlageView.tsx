@@ -42,7 +42,7 @@ interface Props {
   onBack?: () => void
   // The structure is new and nothing is written yet: it counts as unsaved changes until it is saved (the Konzept flow)
   startUnsaved?: boolean
-  // With it, the Anlagenstruktur takes the left 20% and this takes the right 80% (the Konzept flow: the space to plan in); it is told whether the Vorlage is locked
+  // With it, the page is a full-screen stage with a rail of round buttons on the left: Projektstruktur (this aside) or Kategorien (the Anlagenstruktur), one at a time (the Konzept flow); it is told whether the Vorlage is locked
   // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
   aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
@@ -150,6 +150,8 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   // «today» / «yesterday» are judged against the moment the person hovers
   const [now, setNow] = useState(currentTime)
   const [category, setCategory] = useState('')
+  // The Objekt selected in the tree: the tree then shows its path, its properties and what follows
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const categories = childrenOf(state, null)
   // '' is «all»; a Kategorie that was deleted since goes back to «all» by itself
   const selected = categories.some(node => node.id === category) ? category : ''
@@ -281,8 +283,10 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  // «Übernehmen» in the aside empties it (the Anlagenstruktur keeps its 20%) until it is brought back
-  const [asideHidden, setAsideHidden] = useState(false)
+  // The Konzept page shows one view at a time, full screen: the Projektstruktur (the aside) or the Kategorien (the Anlagenstruktur). Both stay mounted, so nothing the person set up in one is lost.
+  // «Übernehmen» in the Projektstruktur takes the person to the Kategorien.
+  // The buttons the Projektstruktur puts in the header (the view of a level: 3D / Esquema, back to the structure) belong to that view only: in Kategorien they are not given the header's slot, so they are gone.
+  const [view, setView] = useState<'project' | 'categories'>('project')
   const [slot, setSlot] = useState<HTMLElement | null>(null)
 
   const foldButtons = (
@@ -314,11 +318,6 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
             <span className={`vorlage-message is-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'} data-testid="vorlage-message">
               {message.text}
             </span>
-          )}
-          {aside && asideHidden && (
-            <button type="button" className="anl-btn" data-testid="vorlage-show-aside" onClick={() => setAsideHidden(false)}>
-              {tx.showStructure}
-            </button>
           )}
           {aside && <span className="vorlage-slot" ref={setSlot} />}
           {onBack && (
@@ -367,7 +366,26 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         </p>
       )}
       <div className={aside ? 'vorlage-split' : undefined} data-testid={aside ? 'vorlage-split' : undefined}>
-      <div className="vorlage-view" data-testid="vorlage-view">
+      {aside && (
+        <nav className="vorlage-rail" aria-label={tx.showStructure} data-testid="vorlage-rail">
+          {(
+            [
+              { id: 'project', label: tx.showStructure, path: ['M5 3h14v18H5z', 'M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4'] },
+              { id: 'categories', label: tx.viewCategories, path: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5', 'M3 17.5l9 5 9-5'] },
+            ] as const
+          ).map(item => (
+            <button key={item.id} type="button" className={`vorlage-rail-btn${view === item.id ? ' is-on' : ''}`} data-label={item.label} title={item.label} aria-label={item.label} aria-pressed={view === item.id} data-testid={`vorlage-rail-${item.id}`} onClick={() => setView(item.id)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {item.path.map(d => (
+                  <path key={d} d={d} />
+                ))}
+              </svg>
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className={aside ? 'vorlage-stage' : 'vorlage-plain'}>
+      <div className="vorlage-view" data-testid="vorlage-view" hidden={aside !== undefined && view !== 'categories'}>
         <div className="vorlage-fold">
           <span className="vorlage-filters">
             <select className="vorlage-filter" aria-label={tx.categoryFilter} data-testid="vorlage-category-filter" value={selected} onChange={event => setCategory(event.target.value)}>
@@ -390,7 +408,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
               onKeyDown={event => event.key === 'Escape' && setQuery('')}
             />
           </span>
-          {!aside && foldButtons}
+          {foldButtons}
         </div>
         {found && found.visible.size === 0 && (
           <p className="anl-note" role="status" data-testid="vorlage-search-empty">
@@ -398,11 +416,11 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           </p>
         )}
         <div className="vorlage-card">
-          <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} />
+          <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
-        {aside && foldButtons}
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside">{!asideHidden && aside(readOnly, () => setAsideHidden(true), slot)}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null)}</section>}
+      </div>
       </div>
       {leaving && <DiscardDialog tx={tx} onStay={() => setLeaving(null)} onLeave={() => (leaving === 'close' ? onClose() : onBack?.())} />}
       {dialog && <ProtectionDialog kind={dialog} tx={tx} dirty={dirty} onProtect={protect} onUnlock={unlock} onLock={lockAgain} onRemove={removeProtection} onClose={() => setDialog(null)} />}

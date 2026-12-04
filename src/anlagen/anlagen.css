@@ -209,26 +209,104 @@
 .vl-btn.is-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
 .vl-btn.is-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
 
-/* Konzept: the Anlagenstruktur in the left 20%, the planning space in the right 80% */
+/* Konzept: a full-screen stage. On the left a rail of round buttons (Projektstruktur, Kategorien); the chosen view takes the whole rest of the page */
 .vorlage-split { display: flex; align-items: stretch; flex: 1; min-height: 0; }
-.vorlage-split > .vorlage-view { flex: none; width: 20%; min-width: 300px; margin: 0; padding: 16px; border-right: 1px solid var(--border, #e5e7eb); box-sizing: border-box; }
-.vorlage-split .vorlage-fold { flex-wrap: wrap; }
-.vorlage-split .vorlage-filters { max-width: 100%; flex: 1 1 100%; }
-.vorlage-aside { flex: 1; min-width: 0; padding: 16px; box-sizing: border-box; background: var(--bg-subtle, #f9fafb); }
+.vorlage-rail { flex: none; width: 72px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; border-right: 1px solid var(--border, #e5e7eb); background: var(--bg, #fff); }
+.vorlage-rail-btn { position: relative; width: 46px; height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--border, #e5e7eb); border-radius: 50%; background: var(--bg, #fff); color: var(--text-secondary, #6b7280); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.vorlage-rail-btn svg { width: 22px; height: 22px; }
+.vorlage-rail-btn:hover { color: var(--primary, #2563eb); border-color: color-mix(in srgb, var(--primary, #2563eb) 55%, var(--border, #e5e7eb)); background: color-mix(in srgb, var(--primary, #2563eb) 8%, var(--bg, #fff)); }
+.vorlage-rail-btn.is-on { color: #fff; border-color: var(--primary, #2563eb); background: var(--primary, #2563eb); box-shadow: 0 4px 12px color-mix(in srgb, var(--primary, #2563eb) 35%, transparent); }
+.vorlage-rail-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
+/* the name of the button, to the right of it, while the pointer or the keyboard is on it */
+.vorlage-rail-btn::after { content: attr(data-label); position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); z-index: 30; padding: 6px 10px; border-radius: 8px; background: #111827; color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.12s; }
+.vorlage-rail-btn:hover::after, .vorlage-rail-btn:focus-visible::after { opacity: 1; visibility: visible; }
+.vorlage-stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-/* Konzept: a static page. The header stays put, the page never scrolls; only the card with the Anlagenstruktur scrolls inside */
+/* Konzept: a static page. The header stays put, the page never scrolls; only the card with the Anlagenstruktur (or the Projektstruktur) scrolls inside */
 .vorlage-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .vorlage-shell > .vorlage-header, .vorlage-shell > .vorlage-tampered { flex: none; }
-.vorlage-split > .vorlage-view { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.vorlage-split .vorlage-fold, .vorlage-split .anl-note { flex: none; }
-.vorlage-split .vorlage-card { flex: 1; min-height: 0; overflow-y: auto; }
-.vorlage-aside { overflow: hidden; padding: 20px 24px; }
-/* Konzept: the Kategorie filter with the search box under it, and «expand all» / «collapse all» on the right below them */
-.vorlage-split .vorlage-filters { flex-direction: column; align-items: stretch; }
-.vorlage-split .vorlage-filters .vorlage-filter { max-width: 100%; width: 100%; }
-.vorlage-split .vorlage-search { flex: none; width: 100%; }
-.vorlage-split .vorlage-fold-buttons { flex: none; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
-.vorlage-split .vorlage-fold-buttons .anl-btn { box-sizing: border-box; height: 34px; font-size: 13px; padding: 5px 8px; white-space: nowrap; }
+.vorlage-stage > .vorlage-view { flex: 1; width: auto; min-height: 0; margin: 0; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+.vorlage-stage .vorlage-fold, .vorlage-stage .anl-note { flex: none; }
+.vorlage-stage .vorlage-card { flex: 1; min-height: 0; overflow-y: auto; }
+.vorlage-stage > [hidden] { display: none !important; }
+.vorlage-aside { flex: 1; min-height: 0; min-width: 0; box-sizing: border-box; overflow: hidden; padding: 20px 28px; background: var(--bg-subtle, #f9fafb); }
 
 /* Where the aside puts its buttons in the header (left of the save button): its children join the header's own row */
 .vorlage-slot { display: contents; }
+
+/* Anlagenstruktur tree in the style of Projektstruktur (cards, tinted icon tile, small caption, connector line for the sublevels), more compact.
+   Everything is scoped to .anl: the instances list that Projektstruktur shows (RoomInstances) keeps its own look. */
+.anl .anl-list { display: flex; flex-direction: column; gap: 6px; }
+.anl .anl-list .anl-list { margin: 6px 0 0 14px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--primary, #2563eb) 22%, var(--border, #e5e7eb)); }
+.anl .anl-row { --tone: var(--primary, #2563eb); gap: 8px; padding: 6px 10px; min-height: 0; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--bg, #fff); transition: border-color 0.18s, box-shadow 0.18s; }
+.anl .anl-row:hover { background: var(--bg, #fff); border-color: color-mix(in srgb, var(--tone) 55%, var(--border, #e5e7eb)); box-shadow: var(--shadow-lg, 0 6px 16px rgba(0, 0, 0, 0.08)); }
+.anl .anl-row.is-drop-target { background: color-mix(in srgb, var(--primary, #2563eb) 10%, var(--bg, #fff)); outline: 2px dashed var(--primary, #2563eb); outline-offset: -2px; border-radius: 12px; }
+
+.anl .anl-fold { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: -4px; border-radius: 6px; transition: background 0.15s; }
+.anl .anl-fold:hover { background: var(--bg-subtle, #f3f4f6); }
+.anl .anl-fold svg { width: 14px; height: 14px; transition: transform 0.15s; }
+.anl .anl-fold.is-open svg { transform: rotate(90deg); }
+
+.anl-tile { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.anl-tile svg { width: 17px; height: 17px; }
+.anl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.anl-kindline { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); line-height: 1.2; }
+.anl-nameline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.anl .anl-nameline .anl-name { font-size: 14px; font-weight: 600; }
+
+.anl .anl-count { padding: 1px 9px; font-size: 12px; font-weight: 600; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.anl .anl-icon { opacity: 1; width: 28px; height: 28px; padding: 0; border: 1.5px solid transparent; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s, color 0.15s; }
+.anl .anl-icon:hover { color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
+.anl .anl-row .anl-menu { margin-left: 0; }
+.anl .anl-row .anl-menu-btn { opacity: 0; transition: opacity 0.15s, background 0.15s; }
+.anl .anl-row:hover .anl-menu-btn, .anl .anl-row:focus-within .anl-menu-btn, .anl .anl-menu-btn[aria-expanded='true'] { opacity: 1; }
+.anl .anl-menu-list { top: 32px; border-radius: 12px; border-color: var(--border, #e5e7eb); }
+.anl .anl-menu-list button { border-radius: 8px; }
+.anl .anl-icon:focus-visible, .anl .anl-fold:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
+
+/* Exemplare (the physical elements): a lighter card under their Objekt */
+.anl .anl-instance { --tone: var(--primary, #2563eb); padding: 4px 10px; border: 1.5px dashed color-mix(in srgb, var(--tone) 35%, var(--border, #e5e7eb)); border-radius: 10px; }
+.anl .anl-instance .anl-icon { opacity: 0; }
+.anl .anl-instance:hover .anl-icon, .anl .anl-instance .anl-icon:focus-visible { opacity: 1; }
+
+/* The add-root button, like Projektstruktur's dashed add buttons */
+.anl > .anl-add-root { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-weight: 600; font-size: 13px; color: var(--primary, #2563eb); border: 1.5px dashed color-mix(in srgb, var(--primary, #2563eb) 45%, var(--border, #e5e7eb)); border-radius: 12px; background: transparent; }
+.anl > .anl-add-root:hover { background: color-mix(in srgb, var(--primary, #2563eb) 10%, var(--bg, #fff)); }
+
+/* A row that folds is clickable all over */
+.anl .anl-row.is-foldable { cursor: pointer; user-select: none; }
+.anl .anl-row.is-foldable .anl-name { cursor: pointer; }
+
+/* A locked Vorlage: the number can be read, not typed over */
+.anl .anl-code.is-readonly input { cursor: default; user-select: none; }
+.anl .anl-code.is-readonly:focus-within { border-color: transparent; box-shadow: none; }
+
+/* The tree is as tall as its content (not squeezed to the card), so the pinned path can stay at the top of the card while it scrolls */
+.vorlage-card > .anl { flex: none; }
+
+/* The selected Objekt: its path on the first line, its properties under it, and the rest of the tree in order after those */
+.anl .anl-row.is-selectable { cursor: pointer; }
+.anl-crumbs { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 10px; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, var(--border, #e5e7eb)); border-radius: 12px; background: color-mix(in srgb, var(--tone) 6%, var(--bg, #fff)); }
+.anl-crumbs ol { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.anl-crumbs li { min-width: 0; display: inline-flex; align-items: center; gap: 6px; }
+.anl-crumbs .anl-tile { width: 24px; height: 24px; border-radius: 7px; }
+.anl-crumbs .anl-tile svg { width: 14px; height: 14px; }
+.anl-crumb-sep { color: var(--text-secondary, #6b7280); font-size: 16px; font-weight: 600; }
+.anl-crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; }
+.anl-crumbs li.is-last .anl-crumb-name { font-weight: 700; color: var(--tone); }
+.anl-props { margin: 0 0 14px; padding: 12px 14px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--bg, #fff); }
+.anl-props h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); }
+.anl-props dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
+.anl-props dl > div { min-width: 0; }
+.anl-props dt { font-size: 12px; color: var(--text-secondary, #6b7280); }
+.anl-props dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.anl-rest { margin-top: 4px; }
+
+/* The path is walked by its segments; every row has an «open» arrow that makes it the selected element */
+.anl-crumb { min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 2px; font: inherit; color: inherit; border: 1.5px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.anl-crumb:hover:not(:disabled) { background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); border-color: color-mix(in srgb, var(--tone) 40%, var(--border, #e5e7eb)); }
+.anl-crumb:disabled { cursor: default; opacity: 1; }
+.anl-crumb:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
+.anl .anl-icon.anl-open { opacity: 0; }
+.anl .anl-icon.anl-open svg { width: 16px; height: 16px; }
+.anl .anl-row:hover .anl-open, .anl .anl-row:focus-within .anl-open { opacity: 1; }

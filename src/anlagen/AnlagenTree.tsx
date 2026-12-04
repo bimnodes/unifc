@@ -1,6 +1,6 @@
 // P2.0 prototype: the Anlagenstruktur tree (replaces the Kostengruppen tab / wizard step when the prototype flag is on).
 // Kategorie > Anlage > Untergruppe > Objekt; each Objekt owns its Exemplare (managed in a panel, each with its own Raum or "Im Modell").
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
 import { classLabel, classLabelWithIfc } from './classNames.ts'
@@ -14,8 +14,10 @@ import {
   categoryColorOf,
   childrenOf,
   codePrefix,
+  fullCode,
   countsOf,
   deleteCascade,
+  foldableIds,
   duplicateNode,
   instancesUnder,
   formatSerial,
@@ -83,6 +85,11 @@ interface Props {
   visibleIds?: ReadonlySet<string> | null
   // The text being searched: where it appears in a name it is marked
   highlight?: string
+  // The selected element (its node id; any level): pressing an Objekt, or the arrow of any row, selects it, and the tree turns into a page about it, whose first line is a path that can be walked: its path (Kategorie > Untergruppe > IFC-Typ > Objekt) on the first line,
+  // its properties under it, and under those the rest of the Objekte of its IFC type and then the Untergruppen and Kategorien that follow, in order.
+  // Selecting changes nothing in the structure, so it also works in a locked Vorlage. Without `onSelect` nothing can be selected.
+  selectedId?: string | null
+  onSelect?: (id: string | null) => void
 }
 
 // The text with the part that matches the search marked
@@ -99,9 +106,27 @@ function markText(text: string, query: string) {
 }
 
 const NODE_KINDS: NodeKind[] = ['category', 'system', 'group', 'type', 'family']
+
+// The icon tile of each level, in the style of Projektstruktur (smaller): a tinted square with a line icon
+const TILE_ICONS: Record<NodeKind, string[]> = {
+  category: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
+  system: ['M12 4v5M12 15v5M4 12h5M15 12h5', 'M12 9a3 3 0 100 6 3 3 0 000-6z'],
+  group: ['M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z'],
+  type: ['M20 12l-8 8-9-9V4h7z', 'M7.5 8.5h.01'],
+  family: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9'],
+}
+const Tile = ({ kind }: { kind: NodeKind }) => (
+  <span className="anl-tile" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      {TILE_ICONS[kind].map(d => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  </span>
+)
 const DRAGGABLE: NodeKind[] = ['group', 'type', 'family']
 
-export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false, geometry, visibleIds, highlight = '' }: Props) {
+export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false, geometry, visibleIds, highlight = '', selectedId = null, onSelect }: Props) {
   const { setState, getLegacy } = store
   const { language } = useLanguage()
   const tx = anlTexts(language)
@@ -135,12 +160,19 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
       return next
     })
 
+  // Making an element the selected one folds everything below it at the same time: what it holds is listed under it (a Kategorie its Untergruppen, an Untergruppe its IFC-Typen, an IFC-Typ its Objekte),
+  // each one folded, so the person picks the next one to go to
+  const choose = (id: string) => {
+    setClosed(current => new Set([...current, ...foldableIds(state, [id])]))
+    onSelect?.(id)
+  }
+
   const legendText = { placed: tx.legendPlaced, partial: tx.legendPartial, empty: tx.legendEmpty }
   const legendTip = { placed: tx.legendPlacedTip, partial: tx.legendPartialTip, empty: tx.legendEmptyTip }
   // An Untergruppe goes onto an Anlage, a Objekt (with its Exemplare) onto an Untergruppe: in the same Kategorie or in another one
   const canDropOn = (target: AnlNode): boolean => {
     const dragged = dragId ? state.nodes[dragId] : undefined
-    return !!dragged && DRAGGABLE.includes(dragged.kind) && canContain(target.kind, dragged.kind, state.levels) && dragged.parentId !== target.id && !subtreeIds(state, dragged.id).includes(target.id)
+    return !readOnly && !!dragged && DRAGGABLE.includes(dragged.kind) && canContain(target.kind, dragged.kind, state.levels) && dragged.parentId !== target.id && !subtreeIds(state, dragged.id).includes(target.id)
   }
   const drop = (target: AnlNode) => {
     const moved = dragId && canDropOn(target) ? apply(moveNode(state, dragId, target.id)) : false
@@ -256,10 +288,11 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
   // A panel sits at the margins of the node it belongs to (one step in, where that node's children start), so it adapts to Untergruppe, Anlage or Kategorie alike
   const panel = (node: AnlNode | null, depth: number) => {
     const content = renderPanel(node)
-    return content && <div className="anl-panel-slot" style={{ marginLeft: Math.max(0, depth + 1) * 16 }}>{content}</div>
+    return content && <div className="anl-panel-slot" style={{ marginLeft: depth < 0 ? 0 : 12 }}>{content}</div>
   }
 
-  const row = (node: AnlNode, depth: number) => {
+  // `indent`: the margin on the left of a row that is not drawn inside its parents (the list after the properties), so its level can still be told apart
+  const row = (node: AnlNode, depth: number, indent = 0) => {
     const kids = childrenOf(state, node.id).filter(kid => !visibleIds || visibleIds.has(kid.id))
     const isFamily = node.kind === 'family'
     const counts = countsOf(state, node.id)
@@ -268,11 +301,21 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
     const open = !closed.has(node.id)
     const folds = kids.length > 0 || (isFamily && count > 0)
     const color = categoryColorOf(state, node.id)
-    const style = { paddingLeft: depth * 16, '--cat': color ? shadeAtDepth(color, depth) : 'transparent' } as CSSProperties
+    const style = { '--cat': color ? shadeAtDepth(color, depth) : 'transparent', '--tone': color ?? 'var(--primary, #2563eb)' } as CSSProperties
     return (
-      <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind} data-category-color={color ?? ''}>
+      <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind} data-category-color={color ?? ''} style={indent > 0 ? { marginLeft: indent } : undefined}>
         <div
-          className={`anl-row anl-cat-row${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
+          className={`anl-row anl-cat-row${folds ? ' is-foldable' : ''}${onSelect && (isFamily || selectedId !== null) ? ' is-selectable' : ''}${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
+          // Like Projektstruktur: the whole row folds and unfolds, except what has a function of its own (buttons, the number and the name being typed, the menu)
+          onClick={event => {
+            if ((event.target as HTMLElement).closest('button, input, select, .anl-code, .anl-menu')) return
+            if (onSelect && selectedId !== null) {
+              choose(node.id)
+              return
+            }
+            if (isFamily && onSelect) onSelect(node.id)
+            if (folds) toggle(node.id)
+          }}
           style={style}
           draggable={!readOnly && DRAGGABLE.includes(node.kind) && typingId !== node.id}
           onFocusCapture={event => event.target instanceof HTMLInputElement && setTypingId(node.id)}
@@ -304,37 +347,52 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           }}
         >
           {folds ? (
-            <button type="button" className="anl-fold" aria-expanded={open} aria-label={node.name} onClick={() => toggle(node.id)}>
-              {open ? '▾' : '▸'}
+            <button type="button" className={`anl-fold${open ? ' is-open' : ''}`} aria-expanded={open} aria-label={node.name} onClick={() => toggle(node.id)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
             </button>
           ) : (
             <span className="anl-fold" aria-hidden="true" />
           )}
-          <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={color ? shadeAtDepth(color, depth) : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} onCommit={text => apply(setNodeCode(state, node.id, text))} />
-          {isFamily && showAssignment && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
-          {ui?.kind === 'rename' && ui.id === node.id ? (
-            <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
-          ) : (
-            <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onClick={folds ? () => toggle(node.id) : undefined} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
-              {node.kind === 'type' ? (
-                <>
-                  {markText(classLabel(node.ifcClass ?? node.name, language), highlight)}
-                  <span className="anl-ifc"> ({node.ifcClass ?? node.name})</span>
-                </>
+          <Tile kind={node.kind} />
+          <span className="anl-text">
+            <span className="anl-kindline">{tx.kind[node.kind]}</span>
+            <span className="anl-nameline">
+              <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={color ? shadeAtDepth(color, depth) : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} readOnly={readOnly} onCommit={text => !readOnly && apply(setNodeCode(state, node.id, text))} />
+              {isFamily && showAssignment && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
+              {ui?.kind === 'rename' && ui.id === node.id ? (
+                <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
               ) : (
-                markText(node.name, highlight)
+                <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
+                  {node.kind === 'type' ? (
+                    <>
+                      {markText(classLabel(node.ifcClass ?? node.name, language), highlight)}
+                      <span className="anl-ifc"> ({node.ifcClass ?? node.name})</span>
+                    </>
+                  ) : (
+                    markText(node.name, highlight)
+                  )}
+                </span>
               )}
             </span>
-          )}
+          </span>
           {isFamily && geometry && node.familyId && state.families[node.familyId]?.geometryId && (
             <button type="button" className="anl-geom-badge" title={tx.geomBadge} aria-label={`${tx.geomBadge}: ${node.name}`} data-testid={`${testId}-geometry-badge-${node.name}`} onClick={() => setUi({ kind: 'geometry', id: node.id })}>
               ◈
             </button>
           )}
           {isFamily && (
-            <span className="anl-count" onClick={folds ? () => toggle(node.id) : undefined} data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
+            <span className="anl-count" data-testid={`${testId}-count-${node.name}`} title={`${counts.total} ${tx.total} · ${counts.withRoom} ${tx.withRoom} · ${counts.withoutRoom} ${tx.withoutRoom}`}>
               {counts.total}
             </span>
+          )}
+          {onSelect && (
+            <button type="button" className="anl-icon anl-open" title={tx.openNode} aria-label={`${tx.openNode}: ${node.name}`} data-testid={`${testId}-open-${node.name}`} onClick={() => choose(node.id)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </button>
           )}
           {!readOnly && (
           <RowMenu
@@ -358,7 +416,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           <ul className="anl-list">
             {isFamily &&
               instancesOfNode(state, node.id).map(instance => (
-                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} data-placement={instance.placement} style={{ paddingLeft: (depth + 1) * 16 + 22, '--cat': color ? shadeAtDepth(color, depth + 1) : 'transparent' } as CSSProperties}
+                <li key={instance.id} className="anl-instance anl-cat-row" data-testid={`${testId}-instance-${instance.id}`} data-room={instance.roomId ?? ''} data-placement={instance.placement} style={{ '--tone': color ?? 'var(--primary, #2563eb)' } as CSSProperties}
                   draggable={roomDrag}
                   onDragStart={
                     roomDrag
@@ -372,9 +430,9 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
                   <span className={`anl-dot ${instance.placement === 'pending' ? 'is-empty' : 'is-placed'}`} />
                   <span className="anl-name">{instanceLabel(state, instance)}</span>
                   <span className={`anl-room-label${instance.roomId === null ? ' is-none' : ''}`}>{placeText(instance, tx)}</span>
-                  <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instanceLabel(state, instance)}`} onClick={() => apply(removeInstance(state, instance.id))}>
+                  {!readOnly && <button type="button" className="anl-icon" title={tx.roomRemove} aria-label={`${tx.roomRemove}: ${instanceLabel(state, instance)}`} onClick={() => apply(removeInstance(state, instance.id))}>
                     ✕
-                  </button>
+                  </button>}
                 </li>
               ))}
             {kids.map(kid => row(kid, depth + 1))}
@@ -385,8 +443,44 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
   }
 
   const roots = childrenOf(state, null)
+  const rootVisible = (node: AnlNode) => (!visibleIds || visibleIds.has(node.id)) && (onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory)
+  // The selected Objekt and its path, from its Kategorie down to it (nothing when none is selected or it is gone)
+  const selectedNode = selectedId ? state.nodes[selectedId] : undefined
+  const path: AnlNode[] = []
+  if (selectedNode) for (let node: AnlNode | undefined = selectedNode; node; node = node.parentId ? state.nodes[node.parentId] : undefined) path.unshift(node)
+  const selectedDef = selectedNode?.familyId ? state.families[selectedNode.familyId] : undefined
+  const selectedColor = path[0]?.color
+  // What follows the selected element: what it holds (a Kategorie, Untergruppe or IFC-Typ); then what comes after it in its parent, after the parent in its own, and so on up to the last Kategorie,
+  // all in the tree's own order. What sits above it in that order is not listed: for an Objekt, only the Objekte of its IFC type that come after it.
+  const rest: AnlNode[] = []
+  const shown = (other: AnlNode) => !visibleIds || visibleIds.has(other.id)
+  if (selectedNode && selectedNode.kind !== 'family') rest.push(...childrenOf(state, selectedNode.id).filter(shown))
+  for (let level = path.length - 1; level >= 0; level--) {
+    const node = path[level]
+    const siblings = childrenOf(state, node.parentId)
+    const after = siblings.slice(siblings.findIndex(other => other.id === node.id) + 1)
+    for (const other of after) if (node.parentId === null ? rootVisible(other) : shown(other)) rest.push(other)
+  }
+  const selectedCounts = selectedNode ? countsOf(state, selectedNode.id) : undefined
+  // The properties are those of an Objekt: any other element (Kategorie, Anlage, Untergruppe, IFC-Typ) has no properties window
+  const properties: [string, ReactNode][] =
+    selectedNode?.kind === 'family' && selectedDef
+      ? [
+          [tx.name, selectedNode.name],
+          [tx.propNumber, fullCode(state, selectedNode.id)],
+          [tx.ifcClass, classLabelWithIfc(selectedDef.ifcClass, language)],
+          [tx.predefined, selectedDef.predefined ?? tx.predefinedNone],
+          ...(geometry ? ([[tx.geometry, selectedDef.geometryId ? '◈' : '—']] as [string, ReactNode][]) : []),
+          ...(showAssignment && selectedCounts ? ([[tx.count, `${selectedCounts.total} (${selectedCounts.withRoom} ${tx.withRoom} · ${selectedCounts.withoutRoom} ${tx.withoutRoom})`]] as [string, ReactNode][]) : []),
+        ]
+      : []
+  // Selecting an Objekt takes the person to the top of the page about it
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selectedId) top.current?.closest<HTMLElement>('.vorlage-card')?.scrollTo({ top: 0 })
+  }, [selectedId])
   return (
-    <div className="anl" data-testid={testId}>
+    <div className="anl" data-testid={testId} ref={top}>
       {showPrototypeNote && (
         <p className="anl-proto" role="note" data-testid={`${testId}-proto-note`}>
           {tx.proto}
@@ -418,12 +512,62 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
         </p>
       )}
       {roots.length === 0 && <p className="anl-note">{tx.empty}</p>}
-      <ul className="anl-list">{roots.filter(node => (!visibleIds || visibleIds.has(node.id)) && (onlyCategory === null || !roots.some(other => other.id === onlyCategory) || node.id === onlyCategory)).map(node => row(node, 0))}</ul>
-      {panel(null, -1)}
-      {!readOnly && (
-      <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
-        + {tx.addCategory}
-      </button>
+      {path.length > 0 && selectedNode ? (
+        <>
+          <nav className="anl-crumbs" aria-label={tx.path} data-testid={`${testId}-crumbs`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)' } as CSSProperties}>
+            <ol>
+              {path.map((node, index) => (
+                <li key={node.id} className={node.id === selectedId ? 'is-last' : undefined} data-kind={node.kind}>
+                  {index > 0 && (
+                    <span className="anl-crumb-sep" aria-hidden="true">
+                      ›
+                    </span>
+                  )}
+                  <button type="button" className="anl-crumb" title={`${tx.kind[node.kind]}: ${node.name}`} aria-current={node.id === selectedId ? 'page' : undefined} data-testid={`${testId}-crumb-${node.kind}`} disabled={!onSelect || node.id === selectedId} onClick={() => choose(node.id)}>
+                    <Tile kind={node.kind} />
+                    <span className="anl-crumb-name">{node.kind === 'type' ? classLabel(node.ifcClass ?? node.name, language) : node.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {onSelect && (
+              <button type="button" className="anl-icon" title={tx.close} aria-label={tx.close} data-testid={`${testId}-selection-close`} onClick={() => onSelect(null)}>
+                ✕
+              </button>
+            )}
+          </nav>
+          {properties.length > 0 && (
+            <section className="anl-props" aria-label={tx.properties} data-testid={`${testId}-properties`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)' } as CSSProperties}>
+              <h3>{tx.properties}</h3>
+              <dl>
+                {properties.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <ul className="anl-list anl-rest" data-testid={`${testId}-rest`}>
+            {rest.map(node => {
+              // The level the element has in the whole tree: its margin is that of the nested lists (14 + 2 + 12 px per level)
+              let level = 0
+              for (let up = node.parentId ? state.nodes[node.parentId] : undefined; up; up = up.parentId ? state.nodes[up.parentId] : undefined) level++
+              return row(node, level, level * 28)
+            })}
+          </ul>
+        </>
+      ) : (
+        <>
+          <ul className="anl-list">{roots.filter(rootVisible).map(node => row(node, 0))}</ul>
+          {panel(null, -1)}
+          {!readOnly && (
+            <button type="button" className="anl-btn anl-add-root" data-testid={`${testId}-add-category`} onClick={() => setUi({ kind: 'add', parentId: null, nodeKind: 'category' })}>
+              + {tx.addCategory}
+            </button>
+          )}
+        </>
       )}
       {showAssignment && (
         <ul className="anl-legend" aria-label={tx.legend} data-testid={`${testId}-legend`}>
@@ -455,19 +599,21 @@ function placeText(instance: { placement: string; roomLabel: string | null }, tx
 
 // The number rectangle of a node: the numbers of its ancestors in front (read only), then its own segment, which can be typed over (a number or any text).
 // An empty text gives the automatic number back.
-function CodeBox({ prefix, value, custom, color, label, testId, onCommit }: { prefix: string; value: string; custom: boolean; color?: string; label: string; testId: string; onCommit: (text: string) => boolean }) {
+function CodeBox({ prefix, value, custom, color, label, testId, readOnly = false, onCommit }: { prefix: string; value: string; custom: boolean; color?: string; label: string; testId: string; readOnly?: boolean; onCommit: (text: string) => boolean }) {
   const [text, setText] = useState(value)
   const commit = () => {
     if ((text.trim() !== value || (text.trim() === '' && custom)) && !onCommit(text)) setText(value)
     else if (text.trim() === '') setText(value)
   }
   return (
-    <span className={`anl-code${color ? ' is-category' : ''}`} style={color ? ({ background: color, '--edge': darken(color), '--ring': darken(color) } as CSSProperties) : undefined}>
+    <span className={`anl-code${color ? ' is-category' : ''}${readOnly ? ' is-readonly' : ''}`} style={color ? ({ background: color, '--edge': darken(color), '--ring': darken(color) } as CSSProperties) : undefined}>
       {prefix !== '' && <span className="anl-code-prefix">{prefix}.</span>}
       <span className="anl-code-fit" data-value={text}>
         <input
           aria-label={label}
           data-testid={testId}
+          readOnly={readOnly}
+          tabIndex={readOnly ? -1 : undefined}
           value={text}
           onChange={event => setText(event.target.value)}
           onFocus={event => event.currentTarget.select()}
