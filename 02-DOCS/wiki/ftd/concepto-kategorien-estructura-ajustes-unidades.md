@@ -3,6 +3,7 @@ author: bimnodes
 branch: work/2026-12-04-1146
 status: done
 merged: 2026-12-04
+pr: #157
 ---
 
 # Concepto: filas de Kategorien más altas, contadores en la línea del nivel, raíl reordenado y Einstellungen › Einheiten (prototipo)
