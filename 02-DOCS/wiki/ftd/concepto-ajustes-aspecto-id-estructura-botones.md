@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: sesion/2026-12-04_15-50
-status: in-progress
+status: done
+merged: 2026-12-04
+pr: #158
 ---
 
 # Concepto: ID en Kategorien, Ajustes › Aspecto con unidades persistentes, botones de Projektstruktur junto al nombre y tests estables (prototipo)
@@ -51,4 +53,4 @@ Seguir puliendo la pantalla Konzept (continuación de `concepto-kategorien-estru
 - Tras las correcciones: `tsc -b` limpio y `npm test` 1321, 1321 ok, 0 fallos, 0 canceladas.
 
 ## Next
-Decidir si las unidades y el aspecto se guardan dentro del IFC para que viajen con el archivo (hoy viven en el navegador de cada máquina). Es el cambio más grande que queda: hay que tocar la escritura y la lectura del IFC y decidir si cambiar de unidad cuenta como cambio sin guardar.
+Fusionado en main el 2026-12-04 (88fe801).
