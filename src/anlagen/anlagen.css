@@ -233,6 +233,27 @@
 
 /* Where the aside puts its buttons in the header (left of the save button): its children join the header's own row */
 .vorlage-slot { display: contents; }
+.vorlage-settings-title { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text-align: left; }
+[data-testid="vorlage-settings"] .anl-note { text-align: left; margin: 0; }
+.vorlage-settings-section { margin: 0 0 14px; padding: 12px 14px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--bg, #fff); text-align: left; }
+.vorlage-settings-section h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary, #2563eb); }
+/* One column for the labels and one for the lists: both lists start where the longest label ends */
+.vorlage-unit-grid { display: grid; grid-template-columns: max-content max-content; column-gap: 8px; justify-content: start; }
+.vorlage-unit-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px solid var(--border, #e5e7eb); }
+.vorlage-unit-row:first-of-type { border-top: 0; }
+.vorlage-unit-label { font-size: 14px; font-weight: 600; }
+.unit-select { position: relative; display: inline-flex; }
+.unit-select-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 72px; padding: 7px 10px 7px 14px; font: inherit; font-size: 14px; font-weight: 600; border: 1.5px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--bg, #fff); color: inherit; cursor: pointer; }
+.unit-select-btn:hover, .unit-select-btn[aria-expanded='true'] { border-color: color-mix(in srgb, var(--primary, #2563eb) 55%, var(--border, #e5e7eb)); }
+.unit-select-btn svg { width: 14px; height: 14px; color: var(--text-secondary, #6b7280); }
+.unit-select-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: max-content; white-space: nowrap; display: flex; flex-direction: column; padding: 6px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--bg, #fff); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14); }
+.unit-select-group { display: flex; flex-direction: column; }
+.unit-select-group + .unit-select-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border, #e5e7eb); }
+.unit-select-head { padding: 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary, #6b7280); }
+.unit-select-option { padding: 6px 8px; font: inherit; font-size: 14px; text-align: left; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.unit-select-option:hover, .unit-select-option:focus-visible { outline: none; background: color-mix(in srgb, var(--primary, #2563eb) 10%, var(--bg, #fff)); }
+.unit-select-option.is-on { font-weight: 700; color: var(--primary, #2563eb); }
+.unit-select-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary, #2563eb) 45%, transparent); outline-offset: 2px; }
 
 /* Anlagenstruktur tree in the style of Projektstruktur (cards, tinted icon tile, small caption, connector line for the sublevels), more compact.
    Everything is scoped to .anl: the instances list that Projektstruktur shows (RoomInstances) keeps its own look. */
@@ -249,10 +270,19 @@
 
 .anl-tile { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
 .anl-tile svg { width: 17px; height: 17px; }
+/* In a row the tile is a square exactly as tall as the text beside it (level label 12 px + 1 px gap + number and name 22 px = 35 px): both lines have a fixed height so the two always match */
+.anl .anl-row > .anl-tile { width: 35px; height: 35px; }
+.anl .anl-row > .anl-tile svg { width: 19px; height: 19px; }
 .anl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.anl-kindline { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); line-height: 1.2; }
-.anl-nameline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.anl-kindline { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); line-height: 12px; height: 12px; }
+.anl-nameline { display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; }
 .anl .anl-nameline .anl-name { font-size: 14px; font-weight: 600; }
+/* In the Konzept page the rows of Kategorien are as tall as those of Projektstruktur (44 px tile, 12 px / 14 px padding, 16 px corners) */
+.vorlage-stage .anl .anl-row { gap: 14px; padding: 12px 14px; border-radius: 16px; }
+.vorlage-stage .anl .anl-row > .anl-tile { width: 44px; height: 44px; border-radius: 12px; }
+.vorlage-stage .anl .anl-row > .anl-tile svg { width: 22px; height: 22px; }
+.vorlage-stage .anl .anl-kindline { height: 14px; line-height: 14px; font-size: 11px; }
+.vorlage-stage .anl .anl-nameline { height: 29px; }
 
 .anl .anl-count { padding: 1px 9px; font-size: 12px; font-weight: 600; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
 .anl .anl-icon { opacity: 1; width: 28px; height: 28px; padding: 0; border: 1.5px solid transparent; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s, color 0.15s; }
@@ -287,6 +317,7 @@
 /* The selected Objekt: its path on the first line, its properties under it, and the rest of the tree in order after those */
 .anl .anl-row.is-selectable { cursor: pointer; }
 .anl-crumbs { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 10px; border: 1.5px solid color-mix(in srgb, var(--tone) 45%, var(--border, #e5e7eb)); border-radius: 12px; background: color-mix(in srgb, var(--tone) 6%, var(--bg, #fff)); }
+.anl .anl-icon.anl-crumbs-close { width: 30px; height: 30px; font-size: 15px; flex: none; }
 .anl-crumbs ol { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .anl-crumbs li { min-width: 0; display: inline-flex; align-items: center; gap: 6px; }
 .anl-crumbs .anl-tile { width: 24px; height: 24px; border-radius: 7px; }

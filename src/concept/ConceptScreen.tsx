@@ -104,7 +104,7 @@ export function ConceptScreen({ onBack, onContinue, saved }: { onBack: () => voi
         protection={fromFile && saved ? saved.protection : { status: 'none' }}
         startUnsaved={!fromFile}
         spatial={spatial}
-        aside={(readOnly, apply, headerSlot) => <StructurePanel rows={spatial} onChange={setSpatial} readOnly={readOnly} onApply={apply} headerSlot={headerSlot} />}
+        aside={(readOnly, apply, headerSlot, units) => <StructurePanel rows={spatial} onChange={setSpatial} readOnly={readOnly} onApply={apply} headerSlot={headerSlot} units={units} />}
         onClose={onBack} />
     )
   }

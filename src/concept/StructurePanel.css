@@ -69,6 +69,12 @@
 .sp-head-actions .anl-btn.is-primary:hover { filter: brightness(1.08); }
 .sp-number { padding: 0; margin: 0; border: 0; border-radius: 4px; line-height: inherit; }
 .sp-number.is-height { text-transform: none; letter-spacing: 0.06em; }
+/* Every Ebene writes its code and its height in boxes of the same width (the height box is as wide as the longest height, an invisible copy of it holds that width), the height flush right, so the numbers line up from one row to the next */
+.sp-kind .sp-levelno { display: inline-block; min-width: 2.6ch; text-align: right; }
+.sp-kind .sp-number.is-height { display: inline-grid; }
+.sp-number.is-height > * { grid-area: 1 / 1; }
+.sp-number.is-height .sp-sizer { visibility: hidden; }
+.sp-number.is-height .sp-val { justify-self: end; }
 .sp-number:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
 .sp-nameline { display: flex; align-items: baseline; min-width: 0; }
 .sp-nameline .sp-name { min-width: 0; flex: 0 1 auto; }
