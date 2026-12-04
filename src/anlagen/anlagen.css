@@ -281,7 +281,7 @@
 .anl .anl-code.is-readonly input { cursor: default; user-select: none; }
 .anl .anl-code.is-readonly:focus-within { border-color: transparent; box-shadow: none; }
 
-/* The tree is as tall as its content (not squeezed to the card), so the pinned path can stay at the top of the card while it scrolls */
+/* The tree is as tall as its content (not squeezed to the card), so the card scrolls the whole page of the selected element and never a squeezed copy of it */
 .vorlage-card > .anl { flex: none; }
 
 /* The selected Objekt: its path on the first line, its properties under it, and the rest of the tree in order after those */

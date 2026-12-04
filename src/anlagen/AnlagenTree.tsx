@@ -141,6 +141,8 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
   const [overId, setOverId] = useState<string | null>(null)
   // The row whose number or name is being typed in: it is not draggable meanwhile, so the text can be selected with the mouse
   const [typingId, setTypingId] = useState<string | null>(null)
+  // A click on a name that can be renamed by double-click waits a moment: the first click of a double-click must not already take the person to another page
+  const nameClick = useRef<number | undefined>(undefined)
   const [legacyHidden, setLegacyHidden] = useState(false)
   const legacy = getLegacy()
 
@@ -305,16 +307,23 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
     return (
       <li key={node.id} data-testid={`${testId}-node-${node.name}`} data-kind={node.kind} data-category-color={color ?? ''} style={indent > 0 ? { marginLeft: indent } : undefined}>
         <div
-          className={`anl-row anl-cat-row${folds ? ' is-foldable' : ''}${onSelect && (isFamily || selectedId !== null) ? ' is-selectable' : ''}${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
+          className={`anl-row anl-cat-row${folds ? ' is-foldable' : ''}${onSelect && (isFamily || selectedNode) ? ' is-selectable' : ''}${dragId === node.id ? ' is-dragging' : ''}${overId === node.id ? ' is-drop-target' : ''}`}
           // Like Projektstruktur: the whole row folds and unfolds, except what has a function of its own (buttons, the number and the name being typed, the menu)
           onClick={event => {
-            if ((event.target as HTMLElement).closest('button, input, select, .anl-code, .anl-menu')) return
-            if (onSelect && selectedId !== null) {
-              choose(node.id)
-              return
+            const target = event.target as HTMLElement
+            if (target.closest('button, input, select, .anl-code, .anl-menu')) return
+            const act = () => {
+              // With a selection active, any row takes the person there (a selected id that is gone does not count)
+              if (onSelect && selectedNode) {
+                choose(node.id)
+                return
+              }
+              if (isFamily && onSelect) onSelect(node.id)
+              if (folds) toggle(node.id)
             }
-            if (isFamily && onSelect) onSelect(node.id)
-            if (folds) toggle(node.id)
+            window.clearTimeout(nameClick.current)
+            if (onSelect && !readOnly && node.kind !== 'type' && target.closest('.anl-name')) nameClick.current = window.setTimeout(act, 250)
+            else act()
           }}
           style={style}
           draggable={!readOnly && DRAGGABLE.includes(node.kind) && typingId !== node.id}
@@ -364,7 +373,7 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
               {ui?.kind === 'rename' && ui.id === node.id ? (
                 <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />
               ) : (
-                <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => setUi({ kind: 'rename', id: node.id })}>
+                <span className={`anl-name${folds ? ' is-foldable' : ''}`} title={readOnly || node.kind === 'type' ? undefined : tx.renameHint} onDoubleClick={readOnly || node.kind === 'type' ? undefined : () => { window.clearTimeout(nameClick.current); setUi({ kind: 'rename', id: node.id }) }}>
                   {node.kind === 'type' ? (
                     <>
                       {markText(classLabel(node.ifcClass ?? node.name, language), highlight)}
