@@ -22,8 +22,11 @@ import { createProtection, sealText, unlockProtection, type Inspection, type Pro
 import { createMemoryStore } from './store.ts'
 import { anlTexts } from './texts.ts'
 import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
-import { DEFAULT_UNITS, type Units } from './units.ts'
+import type { Units } from './units.ts'
+import { readUnits, writeUnits } from './unitsStore.ts'
 import { UnitSelect } from './UnitSelect'
+import { OptionSelect } from './OptionSelect'
+import { readAppearance, writeAppearance, type Appearance } from './appearance.ts'
 
 interface Props {
   // The structure a Vorlage file held (null: a new, empty Vorlage)
@@ -95,6 +98,23 @@ function describeChange(change: Change | Extra, tx: ReturnType<typeof anlTexts>)
     case 'numbered': return tx.changeNumbered.replace('{kind}', kind).replace('{name}', change.name)
     case 'geometry': return tx.changeGeometry.replace('{kind}', kind).replace('{name}', change.name)
   }
+}
+
+// The line icons of Einstellungen: one tile per section and one per setting
+const settingsIcon = (...paths: string[]) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {paths.map(d => (
+      <path key={d} d={d} />
+    ))}
+  </svg>
+)
+const SETTINGS_ICONS = {
+  appearance: settingsIcon('M12 3a9 9 0 100 18 4 4 0 010-8 4 4 0 000-8z'),
+  cards: settingsIcon('M5 4h14a2 2 0 012 2v2a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z', 'M5 14h14a2 2 0 012 2v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 012-2z'),
+  theme: settingsIcon('M12 9a3 3 0 100 6 3 3 0 000-6z', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5'),
+  units: settingsIcon('M3 17L17 3l4 4L7 21z', 'M7 13l2 2M10 10l2 2M13 7l2 2'),
+  height: settingsIcon('M4 20V4M4 6h6M4 12h4M4 18h6'),
+  altitude: settingsIcon('M3 19l6-10 4 6 3-4 5 8z'),
 }
 
 export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose, onBack, startUnsaved, aside, spatial }: Props) {
@@ -290,8 +310,21 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   // The buttons the Projektstruktur puts in the header (the view of a level: 3D / Esquema, back to the structure) belong to that view only: in Kategorien they are not given the header's slot, so they are gone.
   const [view, setView] = useState<'project' | 'categories' | 'settings'>('project')
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  // Einstellungen › Einheiten: how heights and the altitude are written and typed. A way of looking, not part of the structure: it is not saved and does not count as a change.
-  const [units, setUnits] = useState<Units>(DEFAULT_UNITS)
+  // Einstellungen › Einheiten: how heights and the altitude are written and typed. A way of looking, not part of the structure: it is kept in this browser (not in the IFC) and does not count as a change.
+  const [units, setUnitsNow] = useState<Units>(() => readUnits())
+  // Kept in this browser: the file opens again with the units chosen
+  const setUnits = (update: (current: Units) => Units) => {
+    const next = update(units)
+    setUnitsNow(next)
+    writeUnits(next)
+  }
+  // Einstellungen › Aussehen: size of the cards and light / dark. Kept in this browser; not part of the structure either.
+  const [appearance, setAppearance] = useState<Appearance>(() => readAppearance())
+  const setLook = (change: Partial<Appearance>) => {
+    const next = { ...appearance, ...change }
+    setAppearance(next)
+    writeAppearance(next)
+  }
 
   const foldButtons = (
     <span className="vorlage-fold-buttons">
@@ -305,7 +338,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   )
 
   return (
-    <div className={aside ? 'vorlage-shell' : undefined}>
+    <div className={aside ? `vorlage-shell is-cards-${appearance.cards} is-${appearance.theme}` : undefined}>
       <header className="vorlage-header" data-testid="vorlage-header">
         <div className="vorlage-header-id">
           <UniFCLogo size={40} />
@@ -428,22 +461,52 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
       {aside && (
         <section className="vorlage-aside" data-testid="vorlage-settings" hidden={view !== 'settings'}>
           <h2 className="vorlage-settings-title">{tx.viewSettings}</h2>
-          <section className="vorlage-settings-section" data-testid="vorlage-settings-units" aria-label={tx.settingsUnits}>
-            <h3>{tx.settingsUnits}</h3>
-            <div className="vorlage-unit-grid">
+          <div className="vorlage-settings-grid">
+            <section className="vorlage-settings-section is-appearance" data-testid="vorlage-settings-appearance" aria-label={tx.settingsAppearance}>
+              <header className="vorlage-settings-head">
+                <span className="vorlage-settings-tile">{SETTINGS_ICONS.appearance}</span>
+                <h3>{tx.settingsAppearance}</h3>
+                <small>{tx.settingsCount.replace('{n}', '2')}</small>
+              </header>
               {(
                 [
-                  { key: 'height', label: tx.unitHeights },
-                  { key: 'altitude', label: tx.unitAltitude },
+                  { key: 'cards', icon: SETTINGS_ICONS.cards, label: tx.appearanceCards, hint: tx.appearanceCardsHint, options: [{ value: 'large', text: tx.appearanceCardsLarge }, { value: 'small', text: tx.appearanceCardsSmall }] },
+                  { key: 'theme', icon: SETTINGS_ICONS.theme, label: tx.appearanceTheme, hint: tx.appearanceThemeHint, options: [{ value: 'light', text: tx.appearanceLight }, { value: 'dark', text: tx.appearanceDark }] },
+                ] as const
+              ).map(item => (
+                <div key={item.key} className="vorlage-unit-row" role="group" aria-label={item.label} data-testid={`vorlage-look-${item.key}`}>
+                  <span className="vorlage-settings-tile">{item.icon}</span>
+                  <span className="vorlage-unit-text">
+                    <span className="vorlage-unit-label">{item.label}</span>
+                    <em>{item.hint}</em>
+                  </span>
+                  <OptionSelect value={appearance[item.key]} options={item.options} onChange={value => setLook({ [item.key]: value })} label={item.label} testId={`vorlage-look-${item.key}-select`} />
+                </div>
+              ))}
+            </section>
+            <section className="vorlage-settings-section is-units" data-testid="vorlage-settings-units" aria-label={tx.settingsUnits}>
+              <header className="vorlage-settings-head">
+                <span className="vorlage-settings-tile">{SETTINGS_ICONS.units}</span>
+                <h3>{tx.settingsUnits}</h3>
+                <small>{tx.settingsCount.replace('{n}', '2')}</small>
+              </header>
+              {(
+                [
+                  { key: 'height', icon: SETTINGS_ICONS.height, label: tx.unitHeights, hint: tx.unitHeightsHint },
+                  { key: 'altitude', icon: SETTINGS_ICONS.altitude, label: tx.unitAltitude, hint: tx.unitAltitudeHint },
                 ] as const
               ).map(item => (
                 <div key={item.key} className="vorlage-unit-row" role="group" aria-label={item.label} data-testid={`vorlage-unit-${item.key}`}>
-                  <span className="vorlage-unit-label">{item.label}</span>
+                  <span className="vorlage-settings-tile">{item.icon}</span>
+                  <span className="vorlage-unit-text">
+                    <span className="vorlage-unit-label">{item.label}</span>
+                    <em>{item.hint}</em>
+                  </span>
                   <UnitSelect value={units[item.key]} onChange={unit => setUnits(current => ({ ...current, [item.key]: unit }))} label={item.label} names={tx.unitNames} metricLabel={tx.unitMetric} imperialLabel={tx.unitImperial} testId={`vorlage-unit-${item.key}-select`} />
                 </div>
               ))}
-            </div>
-          </section>
+            </section>
+          </div>
         </section>
       )}
       </div>

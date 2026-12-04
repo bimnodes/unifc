@@ -226,15 +226,6 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
           data-testid={`structure-${row.kind}`}
           onClick={event => !(event.target as HTMLElement).closest('button, input') && (folds ? toggle(row.id) : row.kind === 'storey' && toggleList(row.id))}
         >
-          {folds ? (
-            <button type="button" className={`sp-fold${open ? ' is-open' : ''}`} aria-label={tx.fold} aria-expanded={open} data-testid="structure-fold" onClick={() => toggle(row.id)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 6l6 6-6 6" />
-              </svg>
-            </button>
-          ) : (
-            <span className="sp-fold-gap" />
-          )}
           <span className="sp-icon">{ICONS[row.kind]}</span>
           <span className="sp-text">
             <span className="sp-kind">
@@ -321,6 +312,29 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
               )}
             </span>
             <span className="sp-nameline">
+              {(row.kind === 'storey' || row.kind === 'building' || row.kind === 'site') && (
+                <>
+                <span className="sp-tools">
+                  <button type="button" className={`sp-ico${viewing === row.id ? ' is-on' : ''}`} data-testid="structure-view" aria-pressed={viewing === row.id} title={tx.view} aria-label={tx.view} onClick={() => setViewing(current => (current === row.id ? null : row.id))}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                  {row.kind === 'storey' && (
+                  <button type="button" className={`sp-ico${listed.has(row.id) ? ' is-on' : ''}`} data-testid="structure-rooms-toggle" aria-expanded={listed.has(row.id)} title={tx.roomsList} aria-label={tx.roomsList} onClick={() => toggleList(row.id)}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 6h11M9 12h11M9 18h11" />
+                      <circle cx="4.5" cy="6" r="1" />
+                      <circle cx="4.5" cy="12" r="1" />
+                      <circle cx="4.5" cy="18" r="1" />
+                    </svg>
+                  </button>
+                  )}
+                </span>
+                  <span className={`sp-dash${row.kind === 'storey' ? ' is-after-list' : ''}`} aria-hidden="true" />
+                </>
+              )}
               {editingHere('name') ? (
                 editor(row, 'name', row.name, 'sp-input', tx.rename)
               ) : (
@@ -330,26 +344,6 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
               )}
             </span>
           </span>
-          {(row.kind === 'storey' || row.kind === 'building' || row.kind === 'site') && (
-            <span className="sp-tools">
-              <button type="button" className={`sp-ico${viewing === row.id ? ' is-on' : ''}`} data-testid="structure-view" aria-pressed={viewing === row.id} title={tx.view} aria-label={tx.view} onClick={() => setViewing(current => (current === row.id ? null : row.id))}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </button>
-              {row.kind === 'storey' && (
-              <button type="button" className={`sp-ico${listed.has(row.id) ? ' is-on' : ''}`} data-testid="structure-rooms-toggle" aria-expanded={listed.has(row.id)} title={tx.roomsList} aria-label={tx.roomsList} onClick={() => toggleList(row.id)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9 6h11M9 12h11M9 18h11" />
-                  <circle cx="4.5" cy="6" r="1" />
-                  <circle cx="4.5" cy="12" r="1" />
-                  <circle cx="4.5" cy="18" r="1" />
-                </svg>
-              </button>
-              )}
-            </span>
-          )}
           {row.kind !== 'storey' && rooms > 0 && <span className="sp-chip is-soft">{counted(tx, 'rooms', rooms)}</span>}
           {!readOnly && (
             <span className="sp-actions">
@@ -368,6 +362,16 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
                 </svg>
               </button>
             </span>
+          )}
+          {/* The fold arrow sits at the right end of every row, centred, in the same place whatever the level; a row with nothing to fold keeps the gap */}
+          {folds || row.kind === 'storey' ? (
+            <button type="button" className={`sp-fold${open ? ' is-open' : ''}`} aria-label={tx.fold} aria-expanded={open} data-testid="structure-fold" onClick={() => (row.kind === 'storey' ? toggleList(row.id) : toggle(row.id))}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          ) : (
+            <span className="sp-fold-gap" />
           )}
         </div>
         {open && (kids.length > 0 || row.kind === 'storey') && (

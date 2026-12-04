@@ -51,7 +51,7 @@ export function UnitSelect({ value, onChange, label, names, metricLabel, imperia
   }
 
   return (
-    <span className="unit-select" ref={box}>
+    <span className="unit-select" ref={box} onBlur={event => !box.current?.contains(event.relatedTarget as Node | null) && setOpen(false)}>
       <button
         type="button"
         ref={trigger}

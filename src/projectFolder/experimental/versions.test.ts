@@ -19,8 +19,28 @@ import { cardView, noticeKeys, type ButtonId } from './messages.ts'
 const PROJECT = '0AbCdEfGhIjKlMnOpQrStU'
 const OTHER = '3x$Y9zQ8mN1pL5kJ2hG7fD'
 const CREATED = '2026-11-19T10:00:00.000Z'
+// The hashes of the chain (crypto.subtle.digest) run on another thread, so how long they take depends on how busy the machine is: a fixed number of turns is not enough to wait for them.
+// They are counted here, in this file only, so that `flush` can wait until none is running.
+let hashing = 0
+const subtle = globalThis.crypto?.subtle
+if (subtle) {
+  const digest = subtle.digest.bind(subtle)
+  subtle.digest = ((...args: Parameters<SubtleCrypto['digest']>) => {
+    hashing++
+    return digest(...args).finally(() => hashing--)
+  }) as SubtleCrypto['digest']
+}
+// Turns of the event loop until nothing is left to run: 6 turns with no hash in flight at the end (a hash that ends starts the next step, which may start another)
 const flush = async () => {
-  for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0))
+  for (let round = 0; round < 400; round++) {
+    for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    if (hashing === 0) return
+  }
+}
+// Waits (bounded, about a second) until `read()` gives `wanted`; for a state that is reached after the chain is verified, which on a loaded machine takes more turns than `flush` gives.
+// It never hides a wrong state: when the time is up the caller's assert still fails with the value that was read.
+const until = async (read: () => unknown, wanted: unknown) => {
+  for (let tries = 0; tries < 200 && read() !== wanted; tries++) await new Promise(resolve => setTimeout(resolve, 5))
 }
 
 interface Op {
@@ -955,6 +975,8 @@ test('F20 · HEAD de este navegador posterior a `lastSeen` y sin intento: texto 
   w.versions.activate(e.source)
   await flush()
   await w.binding.open(PROJECT)
+  // `open` can answer while HEAD is only observed; the chain is verified right after
+  await until(() => w.binding.getState(PROJECT).phase, 'connected')
   assert.equal(w.binding.getState(PROJECT).phase, 'connected')
   const lines = w.versions.describe(e.source, true).view.lines.map(line => line.key)
   assert.equal(lines.includes('folderStore.interrupted'), true)
@@ -1322,6 +1344,7 @@ test('I-2 · otra sesión del mismo proyecto que encuentra el `open` colgado no 
   assert.equal(view(w, next).entry.baseline, null)
   query.answer('granted')
   await flush()
+  await until(() => view(w, next).view.phase, 'connected')
   assert.equal(view(w, next).view.phase, 'connected')
   assert.equal(view(w, next).entry.notice, null)
   assert.equal(w.saves, 0)

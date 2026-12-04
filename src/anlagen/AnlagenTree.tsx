@@ -366,9 +366,13 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           )}
           <Tile kind={node.kind} />
           <span className="anl-text">
-            <span className="anl-kindline">{tx.kind[node.kind]}</span>
+            <span className="anl-kindline">
+              {tx.kind[node.kind]}
+              <span className="anl-dash" aria-hidden="true" />
+              <span className="anl-id-label">ID:&nbsp;</span>
+              <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} readOnly={readOnly} onCommit={text => !readOnly && apply(setNodeCode(state, node.id, text))} />
+            </span>
             <span className="anl-nameline">
-              <CodeBox key={`${node.id}-${segmentOf(state, node.id)}`} prefix={codePrefix(state, node.id)} value={segmentOf(state, node.id)} custom={node.code !== undefined} color={color ? shadeAtDepth(color, depth) : undefined} label={`${tx.code}: ${node.name}`} testId={`${testId}-code-${node.name}`} readOnly={readOnly} onCommit={text => !readOnly && apply(setNodeCode(state, node.id, text))} />
               {isFamily && showAssignment && <span className={`anl-dot is-${association}`} data-testid={`${testId}-family-icon-${node.name}`} data-state={association} title={legendTip[association]} />}
               {ui?.kind === 'rename' && ui.id === node.id ? (
                 <NameInline key={node.id} initial={node.name} label={tx.rename} testId={`${testId}-name-edit-${node.name}`} onCancel={() => setUi(null)} onSubmit={name => apply(renameNode(state, node.id, name)) && setUi(null)} />

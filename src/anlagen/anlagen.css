@@ -235,13 +235,25 @@
 .vorlage-slot { display: contents; }
 .vorlage-settings-title { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text-align: left; }
 [data-testid="vorlage-settings"] .anl-note { text-align: left; margin: 0; }
-.vorlage-settings-section { margin: 0 0 14px; padding: 12px 14px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--bg, #fff); text-align: left; }
-.vorlage-settings-section h3 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary, #2563eb); }
-/* One column for the labels and one for the lists: both lists start where the longest label ends */
-.vorlage-unit-grid { display: grid; grid-template-columns: max-content max-content; column-gap: 8px; justify-content: start; }
-.vorlage-unit-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-top: 1px solid var(--border, #e5e7eb); }
-.vorlage-unit-row:first-of-type { border-top: 0; }
+/* Two sections side by side, half the width each; every setting is a row with its icon, its name and a hint, and its list flush right in one column */
+.vorlage-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; text-align: left; }
+@media (max-width: 820px) { .vorlage-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+.vorlage-settings-section { --tone: var(--primary, #2563eb); display: flex; flex-direction: column; border: 1.5px solid var(--border, #e5e7eb); border-radius: 16px; background: var(--bg, #fff); text-align: left; }
+.vorlage-settings-section.is-appearance { --tone: #7c3aed; }
+.vorlage-settings-section.is-units { --tone: #0f766e; }
+.vorlage-settings-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border, #e5e7eb); border-radius: 14.5px 14.5px 0 0; background: color-mix(in srgb, var(--tone) 5%, var(--bg, #fff)); }
+.vorlage-settings-head h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); }
+.vorlage-settings-head small { margin-left: auto; font-size: 12px; color: var(--text-secondary, #6b7280); }
+.vorlage-settings-tile { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, var(--bg, #fff)); }
+.vorlage-settings-head .vorlage-settings-tile { width: 28px; height: 28px; border-radius: 8px; }
+.vorlage-settings-tile svg { width: 16px; height: 16px; }
+.vorlage-unit-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 50px; border-top: 1px solid var(--border, #e5e7eb); }
+.vorlage-settings-head + .vorlage-unit-row { border-top: 0; }
+.vorlage-unit-row:hover { background: color-mix(in srgb, var(--tone) 4%, var(--bg, #fff)); }
+.vorlage-unit-row:last-child { border-radius: 0 0 14.5px 14.5px; }
+.vorlage-unit-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .vorlage-unit-label { font-size: 14px; font-weight: 600; }
+.vorlage-unit-text em { font-style: normal; font-size: 12px; color: var(--text-secondary, #6b7280); }
 .unit-select { position: relative; display: inline-flex; }
 .unit-select-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 72px; padding: 7px 10px 7px 14px; font: inherit; font-size: 14px; font-weight: 600; border: 1.5px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--bg, #fff); color: inherit; cursor: pointer; }
 .unit-select-btn:hover, .unit-select-btn[aria-expanded='true'] { border-color: color-mix(in srgb, var(--primary, #2563eb) 55%, var(--border, #e5e7eb)); }
@@ -341,3 +353,30 @@
 .anl .anl-icon.anl-open { opacity: 0; }
 .anl .anl-icon.anl-open svg { width: 16px; height: 16px; }
 .anl .anl-row:hover .anl-open, .anl .anl-row:focus-within .anl-open { opacity: 1; }
+
+/* The number of each level sits in the level line, after a bar, like the counters of Projektstruktur: plain text in the level's colour, still typed over by pressing it */
+.anl-kindline { display: flex; align-items: baseline; }
+.anl-dash { flex: none; align-self: baseline; display: inline-block; width: 1.5px; height: 1em; position: relative; top: 0.14em; margin: 0 0.6em; background: currentColor; opacity: 0.55; }
+.anl .anl-kindline .anl-code { height: auto; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; border-radius: 4px; }
+.anl .anl-kindline .anl-code-prefix { color: inherit; }
+.anl .anl-kindline .anl-code input { text-transform: none; letter-spacing: inherit; }
+.anl-id-label { flex: none; white-space: pre; }
+
+/* Small cards: the rows of Kategorien and Projektstruktur go back to the compact size (35 px tile, 6 / 10 px padding) */
+.vorlage-shell.is-cards-small .anl .anl-row { gap: 8px; padding: 6px 10px; border-radius: 12px; }
+.vorlage-shell.is-cards-small .anl .anl-row > .anl-tile { width: 35px; height: 35px; border-radius: 9px; }
+.vorlage-shell.is-cards-small .anl .anl-row > .anl-tile svg { width: 19px; height: 19px; }
+.vorlage-shell.is-cards-small .anl .anl-kindline { height: 12px; line-height: 12px; font-size: 10px; }
+.vorlage-shell.is-cards-small .anl .anl-nameline { height: 22px; }
+.vorlage-shell.is-cards-small .sp-row { gap: 10px; padding: 6px 10px; border-radius: 12px; }
+.vorlage-shell.is-cards-small .sp-icon { width: 34px; height: 34px; border-radius: 9px; }
+.vorlage-shell.is-cards-small .sp-icon svg { width: 18px; height: 18px; }
+.vorlage-shell.is-cards-small .sp-name { font-size: 14px; }
+
+/* Dark: the whole page is inverted and its hues turned back, so every colour of the page (also the ones written out in the styles) keeps its tone but flips its lightness.
+   What has colours of its own (pictures, the logo, the 3D views) is inverted back so it looks as before. */
+.vorlage-shell.is-dark { background: #fff; filter: invert(0.92) hue-rotate(180deg); }
+.vorlage-shell.is-dark img, .vorlage-shell.is-dark video, .vorlage-shell.is-dark canvas, .vorlage-shell.is-dark .vorlage-header-id > :first-child { filter: invert(1) hue-rotate(180deg); }
+.vorlage-unit-row .unit-select { flex: none; width: 128px; display: flex; }
+.vorlage-unit-row .unit-select-btn { width: 100%; padding-top: 5px; padding-bottom: 5px; }
+.vorlage-unit-row .unit-select-list { left: auto; right: 0; }
