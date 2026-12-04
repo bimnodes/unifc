@@ -22,6 +22,8 @@ import { createProtection, sealText, unlockProtection, type Inspection, type Pro
 import { createMemoryStore } from './store.ts'
 import { anlTexts } from './texts.ts'
 import { readVorlageIfc, writeVorlageIfc } from './vorlageIfc.ts'
+import { DEFAULT_UNITS, type Units } from './units.ts'
+import { UnitSelect } from './UnitSelect'
 
 interface Props {
   // The structure a Vorlage file held (null: a new, empty Vorlage)
@@ -44,7 +46,7 @@ interface Props {
   startUnsaved?: boolean
   // With it, the page is a full-screen stage with a rail of round buttons on the left: Projektstruktur (this aside) or Kategorien (the Anlagenstruktur), one at a time (the Konzept flow); it is told whether the Vorlage is locked
   // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
-  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null) => ReactNode
+  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -283,11 +285,13 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  // The Konzept page shows one view at a time, full screen: the Projektstruktur (the aside) or the Kategorien (the Anlagenstruktur). Both stay mounted, so nothing the person set up in one is lost.
+  // The Konzept page shows one view at a time, full screen: the Kategorien (the Anlagenstruktur), the Projektstruktur (the aside) or the Einstellungen (empty for now), in the order of the rail. Both stay mounted, so nothing the person set up in one is lost.
   // «Übernehmen» in the Projektstruktur takes the person to the Kategorien.
   // The buttons the Projektstruktur puts in the header (the view of a level: 3D / Esquema, back to the structure) belong to that view only: in Kategorien they are not given the header's slot, so they are gone.
-  const [view, setView] = useState<'project' | 'categories'>('project')
+  const [view, setView] = useState<'project' | 'categories' | 'settings'>('project')
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  // Einstellungen › Einheiten: how heights and the altitude are written and typed. A way of looking, not part of the structure: it is not saved and does not count as a change.
+  const [units, setUnits] = useState<Units>(DEFAULT_UNITS)
 
   const foldButtons = (
     <span className="vorlage-fold-buttons">
@@ -370,8 +374,9 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
         <nav className="vorlage-rail" aria-label={tx.showStructure} data-testid="vorlage-rail">
           {(
             [
-              { id: 'project', label: tx.showStructure, path: ['M5 3h14v18H5z', 'M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4'] },
               { id: 'categories', label: tx.viewCategories, path: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5', 'M3 17.5l9 5 9-5'] },
+              { id: 'project', label: tx.showStructure, path: ['M5 3h14v18H5z', 'M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4'] },
+              { id: 'settings', label: tx.viewSettings, path: ['M12 9a3 3 0 100 6 3 3 0 000-6z', 'M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z'] },
             ] as const
           ).map(item => (
             <button key={item.id} type="button" className={`vorlage-rail-btn${view === item.id ? ' is-on' : ''}`} data-label={item.label} title={item.label} aria-label={item.label} aria-pressed={view === item.id} data-testid={`vorlage-rail-${item.id}`} onClick={() => setView(item.id)}>
@@ -419,7 +424,28 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null)}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units)}</section>}
+      {aside && (
+        <section className="vorlage-aside" data-testid="vorlage-settings" hidden={view !== 'settings'}>
+          <h2 className="vorlage-settings-title">{tx.viewSettings}</h2>
+          <section className="vorlage-settings-section" data-testid="vorlage-settings-units" aria-label={tx.settingsUnits}>
+            <h3>{tx.settingsUnits}</h3>
+            <div className="vorlage-unit-grid">
+              {(
+                [
+                  { key: 'height', label: tx.unitHeights },
+                  { key: 'altitude', label: tx.unitAltitude },
+                ] as const
+              ).map(item => (
+                <div key={item.key} className="vorlage-unit-row" role="group" aria-label={item.label} data-testid={`vorlage-unit-${item.key}`}>
+                  <span className="vorlage-unit-label">{item.label}</span>
+                  <UnitSelect value={units[item.key]} onChange={unit => setUnits(current => ({ ...current, [item.key]: unit }))} label={item.label} names={tx.unitNames} metricLabel={tx.unitMetric} imperialLabel={tx.unitImperial} testId={`vorlage-unit-${item.key}-select`} />
+                </div>
+              ))}
+            </div>
+          </section>
+        </section>
+      )}
       </div>
       </div>
       {leaving && <DiscardDialog tx={tx} onStay={() => setLeaving(null)} onLeave={() => (leaving === 'close' ? onClose() : onBack?.())} />}

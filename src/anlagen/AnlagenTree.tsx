@@ -524,6 +524,11 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
       {path.length > 0 && selectedNode ? (
         <>
           <nav className="anl-crumbs" aria-label={tx.path} data-testid={`${testId}-crumbs`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)' } as CSSProperties}>
+            {onSelect && (
+              <button type="button" className="anl-icon anl-crumbs-close" title={tx.close} aria-label={tx.close} data-testid={`${testId}-selection-close`} onClick={() => onSelect(null)}>
+                ✕
+              </button>
+            )}
             <ol>
               {path.map((node, index) => (
                 <li key={node.id} className={node.id === selectedId ? 'is-last' : undefined} data-kind={node.kind}>
@@ -539,14 +544,9 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
                 </li>
               ))}
             </ol>
-            {onSelect && (
-              <button type="button" className="anl-icon" title={tx.close} aria-label={tx.close} data-testid={`${testId}-selection-close`} onClick={() => onSelect(null)}>
-                ✕
-              </button>
-            )}
           </nav>
           {properties.length > 0 && (
-            <section className="anl-props" aria-label={tx.properties} data-testid={`${testId}-properties`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)' } as CSSProperties}>
+            <section className="anl-props" aria-label={tx.properties} data-testid={`${testId}-properties`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)', marginLeft: (path.length - 1) * 28 } as CSSProperties}>
               <h3>{tx.properties}</h3>
               <dl>
                 {properties.map(([label, value]) => (
