@@ -42,11 +42,11 @@
 .sp-start svg { width: 18px; height: 18px; }
 
 /* Fold chevron, editable chips, the two fold buttons at the bottom left */
-.sp-fold, .sp-fold-gap { flex: none; width: 26px; height: 26px; margin-right: -6px; }
+.sp-fold, .sp-fold-gap { flex: none; width: 30px; height: 30px; align-self: center; }
 .sp-fold { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary, #6b7280); cursor: pointer; transition: background 0.15s, transform 0.15s; }
 .sp-fold:hover { background: var(--bg-subtle, #f3f4f6); }
 .sp-fold svg { width: 16px; height: 16px; transition: transform 0.15s; }
-.sp-fold.is-open svg { transform: rotate(90deg); }
+.sp-fold.is-open svg { transform: rotate(180deg); }
 .sp-name.is-static { cursor: default; }
 .sp-chip.is-edit { border: 1.5px solid transparent; font-family: inherit; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .sp-chip.is-edit:hover:not(:disabled) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 20%, var(--bg, #fff)); }
@@ -76,7 +76,7 @@
 .sp-number.is-height .sp-sizer { visibility: hidden; }
 .sp-number.is-height .sp-val { justify-self: end; }
 .sp-number:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 12%, var(--bg, #fff)); }
-.sp-nameline { display: flex; align-items: baseline; min-width: 0; }
+.sp-nameline { display: flex; align-items: center; min-width: 0; }
 .sp-nameline .sp-name { min-width: 0; flex: 0 1 auto; }
 .sp-nameline .sp-input { flex: 1; }
 .sp-count { flex: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--text-secondary, #6b7280); font-variant-numeric: tabular-nums; }
@@ -114,3 +114,12 @@
 .sp-rose-point:disabled { cursor: default; }
 .sp-rose-degrees { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
 .sp-rose-degrees input { width: 64px; font: inherit; padding: 4px 8px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 8px; background: var(--bg, #fff); color: inherit; text-align: right; }
+
+/* The «Ansicht» and «Räume» buttons sit in the name line, before the name and apart from it by a bar; smaller than before so the row keeps its height */
+.sp-nameline .sp-tools { gap: 2px; margin-left: -4px; }
+.sp-nameline .sp-ico { width: 26px; height: 26px; border-radius: 8px; }
+.sp-nameline .sp-ico svg { width: 16px; height: 16px; }
+.sp-nameline .sp-dash { align-self: center; top: 0; height: 1.05em; margin: 0 0.7em; }
+/* The bar sits exactly halfway between the ink of the last icon and the ink of the name: the icons have blank space of their own inside their button (the eye less than the list), taken off the bar's margin */
+.sp-nameline .sp-dash { margin-left: calc(0.7em - 6.67px); }
+.sp-nameline .sp-dash.is-after-list { margin-left: calc(0.7em - 8px); }
