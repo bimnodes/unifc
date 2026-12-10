@@ -196,10 +196,26 @@
 @media (prefers-reduced-motion: reduce) { .vl-backdrop, .vl-dialog { animation: none; } }
 
 /* Shape of an Objekt (Vorlage view) */
+.anl-geom-search { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.anl-geom-search input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+.anl-geom-sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.anl-geom-sources a.anl-btn { text-decoration: none; }
 .anl-geom-view { width: 100%; height: 260px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; overflow: hidden; font-size: 12px; color: var(--text-secondary, #6b7280); }
+.anl-geom-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.anl-geom-body.has-pieces { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+.anl-geom-body.has-pieces .anl-geom-pieces { box-sizing: border-box; max-height: none; }
+/* Side by side, both are as tall as the 3D view is on its own (260 px); the list scrolls inside */
+.anl-geom-body.has-pieces .anl-geom-view { height: 260px; }
+.anl-geom-body.has-pieces .anl-geom-pieces { height: 260px; }
 .anl-geom-badge { flex: none; border: 0; background: transparent; cursor: pointer; padding: 0 2px; font-size: 13px; line-height: 1; color: var(--text-secondary, #6b7280); }
 .anl-geom-badge:hover { color: var(--text-primary, #111827); }
 .anl-geom-pieces { list-style: none; margin: 0; padding: 2px 6px; max-height: 150px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; font-size: 12px; }
+.anl-geom-group + .anl-geom-group { border-top: 1px solid #eef0f3; }
+.anl-geom-group-head { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.anl-geom-group-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: inherit; cursor: pointer; text-align: left; }
+.anl-geom-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anl-geom-chevron { width: 10px; flex: none; color: var(--text-secondary, #6b7280); }
+.anl-geom-group ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 16px; }
 .anl-geom-pieces label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; flex-direction: row; font-size: 12px; color: inherit; }
 .anl-geom-pieces label span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vorlage-filters { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; max-width: 60%; }
@@ -342,6 +358,20 @@
 .anl-props dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
 .anl-props dl > div { min-width: 0; }
 .anl-props dt { font-size: 12px; color: var(--text-secondary, #6b7280); }
+/* With the shape: a square at the left from the label to the Name (14 + 8 + 16 + 2 + 20 = 60 px: fixed line heights keep it exact) */
+.anl-props.has-shape { display: grid; grid-template-columns: 60px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+.anl-props.has-shape h3 { line-height: 14px; }
+.anl-props.has-shape dt { line-height: 16px; }
+.anl-props.has-shape dd { line-height: 20px; }
+.anl-props-head dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anl-props.has-shape dl { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.anl-props-shape { width: 60px; height: 60px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; overflow: hidden; background: #fff; box-sizing: border-box; }
+.anl-props-shape .anl-geom-view { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.anl-props-shape-none { padding: 0; background: transparent; cursor: pointer; }
+.anl-props-shape-none:hover { background: var(--hover, #f3f4f6); }
+.anl-geom-open { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; line-height: inherit; }
+.anl-geom-open:hover { color: var(--tone); }
+.anl-props-shape-none { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 22px; color: var(--text-secondary, #9ca3af); border: 1.5px dashed var(--border, #d1d5db); border-radius: 10px; box-sizing: border-box; }
 .anl-props dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .anl-rest { margin-top: 4px; }
 
