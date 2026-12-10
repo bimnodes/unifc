@@ -34,12 +34,13 @@ Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Ob
 - ✅ Rectángulo: ventana 3 piezas, cruce 13, todo 15 — Playwright
 - ✅ ViewCube: seis caras correctas, 46 px en 308 px de vista — Playwright
 - ✅ Revisor de contexto limpio (tier 1): 2 fallos y 2 detalles, corregidos (ver Evidence)
-- ☐ `npm test`, `oxlint` y `npm run build` completos (en curso)
+- ✅ `npm test`, `oxlint` y `npm run build` completos
 - ☐ Probar en Safari y con una pantalla táctil (el rectángulo usa Shift)
 
 ## Evidence
 - `tsc -b` limpio tras cada cambio; `node --test src/anlagen/*.test.ts`: 87 de 87.
 - `rsc risk`: tier 1, un revisor.
+- Tras las correcciones del revisor: `tsc -b` limpio; `oxlint` sin avisos nuevos; `node --test --test-timeout=180000 "src/**/*.test.ts"`: 1332 tests, 1328 ok, 0 fallos, 0 canceladas, 4 saltados (no son de este trabajo, no se añadieron tests); `npm run build`: construido y `check-dist` limpio. Un primer intento de `npm test` sin tiempo límite no terminó en 10 minutos y se paró a mano (el cuelgue ocasional que ya anota el FTD anterior; con `--test-timeout` terminó).
 - Playwright manual (Chromium, `.env.development` con `VITE_UNIFC_P2_ANLAGEN=1`), 0 errores de consola en todas las pasadas, con la Vorlage HLS y un IFC de prueba con una caja (y con dos cajas) y con `scripts/plan2ifc/demo-piso.ifc` (15 piezas).
 - `oxlint`: los únicos avisos de `ViewCube.tsx` son los 2 que ya había.
 
@@ -50,4 +51,4 @@ Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Ob
   - Anotado, no cambiado: Guardar tras importar un archivo y borrar todas sus piezas descarta la importación sin mensaje y deja la geometría anterior.
 
 ## Next
-Cerrar los controles pendientes, commit, PR y merge a main.
+Fusionar en main.
