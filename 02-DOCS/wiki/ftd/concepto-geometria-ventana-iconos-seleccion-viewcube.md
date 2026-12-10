@@ -33,8 +33,8 @@ Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Ob
 - ✅ Borrar con Supr, por pieza y guardar (24 → 12 triángulos) — Playwright
 - ✅ Rectángulo: ventana 3 piezas, cruce 13, todo 15 — Playwright
 - ✅ ViewCube: seis caras correctas, 46 px en 308 px de vista — Playwright
+- ✅ Revisor de contexto limpio (tier 1): 2 fallos y 2 detalles, corregidos (ver Evidence)
 - ☐ `npm test`, `oxlint` y `npm run build` completos (en curso)
-- ☐ Revisor de contexto limpio (tier 1, en curso)
 - ☐ Probar en Safari y con una pantalla táctil (el rectángulo usa Shift)
 
 ## Evidence
@@ -42,6 +42,12 @@ Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Ob
 - `rsc risk`: tier 1, un revisor.
 - Playwright manual (Chromium, `.env.development` con `VITE_UNIFC_P2_ANLAGEN=1`), 0 errores de consola en todas las pasadas, con la Vorlage HLS y un IFC de prueba con una caja (y con dos cajas) y con `scripts/plan2ifc/demo-piso.ifc` (15 piezas).
 - `oxlint`: los únicos avisos de `ViewCube.tsx` son los 2 que ya había.
+
+- Revisor (agente de contexto limpio, solo lectura), 4 hallazgos:
+  - Shift + clic sin mover dejó de sumar a la selección (el rectángulo se quedaba la pulsación). Corregido: el clic sin movimiento hace el pick aditivo en `endBox`. Comprobado: clic simple 1 pieza, Shift + clic en otra 2 piezas.
+  - Supr y Retroceso borraban con el pop-up de «cambios sin guardar» o el buscador abiertos, y Retroceso se tragaba la tecla sin selección. Corregido: solo actúan con la vista visible y algo marcado. Comprobado con pop-up abierto y con el buscador abierto: la selección sigue y no se borra nada.
+  - Borrar una pieza reconstruía la escena y perdía el ángulo y el cubo parpadeaba. Corregido: si las piezas nuevas son un subconjunto de las anteriores se conserva la cámara; Reset (más piezas) vuelve al encuadre inicial. Comprobado: diferencia máxima del cubo antes y después 0.0000.
+  - Anotado, no cambiado: Guardar tras importar un archivo y borrar todas sus piezas descarta la importación sin mensaje y deja la geometría anterior.
 
 ## Next
 Cerrar los controles pendientes, commit, PR y merge a main.
