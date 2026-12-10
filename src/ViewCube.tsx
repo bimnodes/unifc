@@ -34,7 +34,7 @@ const unit = (a: V3): V3 => {
 }
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-interface Piece {
+export interface Piece {
   id: string
   // Direction in the viewer's axes (y up) the camera goes to
   dir: V3
@@ -187,6 +187,42 @@ export function ViewCube({ context }: ViewCubeProps) {
             {piece.face ? t(`viewcube.${piece.face}`) : ''}
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+// The same cube for a view of its own (no web-ifc viewer): `getMatrix` gives the elements of the camera's view matrix with the axes of the cube (y up) and `onLook` is told the
+// direction, in those axes, the camera is asked to go to. `size` is the edge on screen in pixels: the cube is drawn at SIZE and scaled.
+export function ViewCubeBase({ getMatrix, onLook, size = SIZE }: { getMatrix: () => number[] | null; onLook: (dir: V3, kind: Piece['kind']) => void; size?: number }) {
+  const { t } = useLanguage()
+  const cube = useRef<HTMLDivElement>(null)
+  const pieces = useMemo(() => buildPieces(), [])
+  const latest = useRef(getMatrix)
+  useEffect(() => {
+    latest.current = getMatrix
+  })
+  useEffect(() => {
+    let frame = 0
+    const tick = () => {
+      const e = latest.current()
+      const element = cube.current
+      if (e && element) element.style.transform = `matrix3d(${e[0]},${-e[1]},${e[2]},0,${-e[4]},${e[5]},${-e[6]},0,${e[8]},${-e[9]},${e[10]},0,0,0,0,1)`
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return (
+    <div style={{ width: size, height: size }}>
+      <div className="viewcube" data-testid="viewcube" style={{ width: SIZE, height: SIZE, transform: `scale(${size / SIZE})`, transformOrigin: '0 0' }}>
+        <div className="viewcube-cube" ref={cube}>
+          {pieces.map(piece => (
+            <button key={piece.id} type="button" className={`viewcube-piece viewcube-${piece.kind}`} data-testid={`viewcube-${piece.id}`} style={piece.style} onClick={() => onLook(piece.dir, piece.kind)}>
+              {piece.face ? t(`viewcube.${piece.face}`) : ''}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

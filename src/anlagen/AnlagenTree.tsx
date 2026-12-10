@@ -5,6 +5,7 @@ import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
 import { classLabel, classLabelWithIfc } from './classNames.ts'
 import { GeometryPanel, GeometryThumb, type GeometryApi } from './GeometryPanel'
+import { estimateIfcBytes } from './geometry/mesh'
 import {
   setFamilyGeometry,
   addNode,
@@ -14,7 +15,6 @@ import {
   categoryColorOf,
   childrenOf,
   codePrefix,
-  fullCode,
   countsOf,
   deleteCascade,
   foldableIds,
@@ -125,6 +125,9 @@ const Tile = ({ kind }: { kind: NodeKind }) => (
   </span>
 )
 const DRAGGABLE: NodeKind[] = ['group', 'type', 'family']
+
+// Weight as a person reads it: always KB (decimal, as file managers show it), MB only from one megabyte up
+const formatBytes = (bytes: number): string => (bytes < 1e6 ? `${(bytes / 1e3).toFixed(1)} KB` : `${(bytes / 1e6).toFixed(2)} MB`)
 
 export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenStore, showAssignment = true, closed: closedProp, onClosedChange, onlyCategory = null, showPrototypeNote = true, readOnly = false, geometry, visibleIds, highlight = '', selectedId = null, onSelect }: Props) {
   const { setState, getLegacy } = store
@@ -474,12 +477,21 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
     for (const other of after) if (node.parentId === null ? rootVisible(other) : shown(other)) rest.push(other)
   }
   const selectedCounts = selectedNode ? countsOf(state, selectedNode.id) : undefined
+  const previewMesh = geometry && selectedDef?.geometryId ? geometry.meshOf(selectedDef.geometryId) : undefined
+  // The number of the selected Objekt, in the title line as « | ID: 1.1.2.1 » like in the tree: editable, same rules (unique among siblings, empty gives the automatic number back)
+  const idLine =
+    selectedNode?.kind === 'family' ? (
+      <>
+        <span className="anl-dash" aria-hidden="true" />
+        <span className="anl-id-label">ID:&nbsp;</span>
+        <CodeBox key={`${selectedNode.id}-${segmentOf(state, selectedNode.id)}`} prefix={codePrefix(state, selectedNode.id)} value={segmentOf(state, selectedNode.id)} custom={selectedNode.code !== undefined} label={`${tx.code}: ${selectedNode.name}`} testId={`${testId}-properties-code`} readOnly={readOnly} onCommit={text => !readOnly && apply(setNodeCode(state, selectedNode.id, text))} />
+      </>
+    ) : null
   // The properties are those of an Objekt: any other element (Kategorie, Anlage, Untergruppe, IFC-Typ) has no properties window
   const properties: [string, ReactNode][] =
     selectedNode?.kind === 'family' && selectedDef
       ? [
           [tx.name, selectedNode.name],
-          [tx.propNumber, fullCode(state, selectedNode.id)],
           [tx.ifcClass, classLabelWithIfc(selectedDef.ifcClass, language)],
           [tx.predefined, selectedDef.predefined ?? tx.predefinedNone],
           ...(geometry
@@ -492,12 +504,12 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
                 ],
               ] as [string, ReactNode][])
             : []),
+          ...(geometry ? ([[tx.propWeight, previewMesh ? formatBytes(estimateIfcBytes(previewMesh)) : '—']] as [string, ReactNode][]) : []),
           ...(showAssignment && selectedCounts ? ([[tx.count, `${selectedCounts.total} (${selectedCounts.withRoom} ${tx.withRoom} · ${selectedCounts.withoutRoom} ${tx.withoutRoom})`]] as [string, ReactNode][]) : []),
         ]
       : []
   // The shape of the selected Objekt, only to look at
   const shape = !!geometry && selectedNode?.kind === 'family'
-  const previewMesh = geometry && selectedDef?.geometryId ? geometry.meshOf(selectedDef.geometryId) : undefined
   // Selecting an Objekt takes the person to the top of the page about it
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -566,10 +578,18 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
                 // The shape is a square at the left that spans from the label «Eigenschaften» down to the Name; the properties sit beside each other in the same row as the Name
                 <>
                   <div className="anl-props-shape" data-testid={`${testId}-properties-shape`}>
-                    {previewMesh ? <GeometryThumb mesh={previewMesh} label={tx.geomTitle.replace('{name}', selectedNode.name)} /> : <button type="button" className="anl-props-shape-none" aria-label={`${tx.geomPreviewNone}: ${tx.geomOpen}`} title={`${tx.geomPreviewNone}: ${tx.geomOpen}`} data-testid={`${testId}-properties-shape-open`} onClick={() => setUi({ kind: 'geometry', id: selectedNode.id })}>◈</button>}
+                    {previewMesh ? (
+                      // With a shape the square opens the same geometry window as without one
+                      <button type="button" className="anl-props-shape-open" aria-label={`${tx.geometry}: ${tx.geomOpen}`} title={tx.geomOpen} data-testid={`${testId}-properties-shape-open`} onClick={() => setUi({ kind: 'geometry', id: selectedNode.id })}>
+                        <GeometryThumb mesh={previewMesh} label={tx.geomTitle.replace('{name}', selectedNode.name)} />
+                      </button>
+                    ) : <button type="button" className="anl-props-shape-none" aria-label={`${tx.geomPreviewNone}: ${tx.geomOpen}`} title={`${tx.geomPreviewNone}: ${tx.geomOpen}`} data-testid={`${testId}-properties-shape-open`} onClick={() => setUi({ kind: 'geometry', id: selectedNode.id })}>◈</button>}
                   </div>
                   <div className="anl-props-head">
-                    <h3>{tx.properties}</h3>
+                    <h3 className="anl-props-title">
+                      {tx.properties}
+                      {idLine}
+                    </h3>
                     <dl>
                       {properties.map(([label, value]) => (
                         <div key={label}>
@@ -582,7 +602,10 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
                 </>
               ) : (
                 <>
-                  <h3>{tx.properties}</h3>
+                  <h3 className="anl-props-title">
+                      {tx.properties}
+                      {idLine}
+                    </h3>
                   <dl>
                     {properties.map(([label, value]) => (
                       <div key={label}>
