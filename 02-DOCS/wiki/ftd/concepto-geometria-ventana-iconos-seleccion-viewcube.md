@@ -1,0 +1,47 @@
+---
+author: bimnodes
+branch: sesion/2026-12-10_18-13
+status: in-progress
+---
+
+# Concepto: ventana de geometría con iconos, buscador aparte, selección por rectángulo, ViewCube y propiedades con peso e ID (prototipo)
+
+## Intención
+Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Objekt se vea igual con o sin geometría, con todos los botones como iconos en la fila del título, borrar piezas directamente, seleccionar varias de golpe en la vista 3D, orientarse con un ViewCube, y que la barra de Eigenschaften muestre el peso de la geometría y el ID editable en la línea del título.
+
+## Alcance
+- **Eigenschaften**: el recuadro de geometría (109 px, el alto interior de la barra) se puede pulsar también con geometría y abre la misma ventana; fila «Peso en el modelo» (estimación del IFC, siempre KB, MB desde 1 MB); el ID pasa a la línea del título (`PROPERTIES | ID: 1.1.2.1`, editable con el mismo `CodeBox` y las mismas reglas que en el árbol); Nombre arriba e IFC-Typ debajo en la primera columna, el resto en columnas de dos filas.
+- **Ventana de geometría**: título con nombre y `(triángulos · medidas)` en gris; aviso de cambios pendientes junto al título; todos los botones son iconos arriba a la derecha (carpeta abierta, papelera de la selección, reset, guardar, cerrar), ninguno abajo; la vista 3D y la lista de elementos ganan alto (308 px). Cerrar con cambios abre el pop-up «Cambios sin guardar» (`DiscardDialog`, con etiqueta propia «Volver a la geometría»).
+- **Concepto de acceso**: con o sin geometría se ve la misma ventana; el icono de carpeta la sustituye por la pantalla de búsqueda e importación (buscadores, importar IFC, volver). Importar con éxito vuelve a la vista 3D con Guardar.
+- **Borrar**: Supr y Retroceso borran lo seleccionado al momento; papelera por pieza y por grupo; sigue siendo vista previa hasta Guardar; guardar sin piezas quita la geometría del Objekt. Quitados los botones Eliminar n, Dividir, Sustituir y Quitar.
+- **Selección por rectángulo**: Shift + arrastrar con el botón izquierdo en la vista 3D, suma a la selección; izquierda a derecha = piezas enteras dentro, derecha a izquierda = también las que toca (convención CAD). No tiene en cuenta oclusión.
+- **ViewCube** en la vista 3D (`ViewCubeBase`, reutiliza piezas y estilo del cubo del visor principal con los ejes z arriba convertidos), 15 % del lado menor de la vista (33 a 84 px), 14 px del borde superior y 20 px del derecho.
+- Fuera de alcance: guardar unidades y aspecto en el IFC (ver el FTD anterior); un test automático de la selección por rectángulo y del clic en el recuadro; el peso exacto de un IFC cargado (solo se estima el de la geometría); Safari.
+
+## Dónde cambiar (traspaso)
+- `src/anlagen/GeometryPanel.tsx`: `MeshPreview` (rectángulo, ViewCube por portal), `GeometryPanel` (iconos, `searching`, `asking`, `deletePieces`, `boxSelect`), `IconButton`, `DeleteButton`.
+- `src/anlagen/AnlagenTree.tsx`: `properties`, `idLine`, `formatBytes`, recuadro pulsable.
+- `src/ViewCube.tsx`: `ViewCubeBase`. `src/anlagen/DiscardDialog.tsx`: `stayLabel`, `testId`.
+- `src/anlagen/anlagen.css`, `src/anlagen/texts.ts` (de/en/es).
+
+## Checklist
+- ✅ Recuadro de geometría pulsable con geometría — Playwright: abre la ventana
+- ✅ Peso en el modelo en KB/MB — 0.4 KB y 0.9 KB medidos
+- ✅ ID editable en el título, Nombre e IFC-Typ en la primera columna, barra 135 px / recuadro 109 px — medido
+- ✅ Iconos arriba, nada abajo, pop-up de cambios sin guardar (volver y descartar) — Playwright
+- ✅ Carpeta → buscador; importar un IFC con geometría vuelve a la vista con Guardar; sin geometría se queda con el error — Playwright
+- ✅ Borrar con Supr, por pieza y guardar (24 → 12 triángulos) — Playwright
+- ✅ Rectángulo: ventana 3 piezas, cruce 13, todo 15 — Playwright
+- ✅ ViewCube: seis caras correctas, 46 px en 308 px de vista — Playwright
+- ☐ `npm test`, `oxlint` y `npm run build` completos (en curso)
+- ☐ Revisor de contexto limpio (tier 1, en curso)
+- ☐ Probar en Safari y con una pantalla táctil (el rectángulo usa Shift)
+
+## Evidence
+- `tsc -b` limpio tras cada cambio; `node --test src/anlagen/*.test.ts`: 87 de 87.
+- `rsc risk`: tier 1, un revisor.
+- Playwright manual (Chromium, `.env.development` con `VITE_UNIFC_P2_ANLAGEN=1`), 0 errores de consola en todas las pasadas, con la Vorlage HLS y un IFC de prueba con una caja (y con dos cajas) y con `scripts/plan2ifc/demo-piso.ifc` (15 piezas).
+- `oxlint`: los únicos avisos de `ViewCube.tsx` son los 2 que ya había.
+
+## Next
+Cerrar los controles pendientes, commit, PR y merge a main.
