@@ -1,7 +1,9 @@
 ---
 author: bimnodes
 branch: sesion/2026-12-10_18-13
-status: in-progress
+status: done
+merged: 2026-12-10
+pr: #160
 ---
 
 # Concepto: ventana de geometría con iconos, buscador aparte, selección por rectángulo, ViewCube y propiedades con peso e ID (prototipo)
@@ -51,4 +53,4 @@ Seguir puliendo Kategorien (modo Konzept): que la ventana de geometría de un Ob
   - Anotado, no cambiado: Guardar tras importar un archivo y borrar todas sus piezas descarta la importación sin mensaje y deja la geometría anterior.
 
 ## Next
-Fusionar en main.
+Fusionado en main el 2026-12-10 (dfb422e).
