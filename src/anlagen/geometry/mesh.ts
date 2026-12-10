@@ -177,6 +177,8 @@ export interface Piece {
   id: number
   // What to call it in a list: «IfcPump · Pump», «Piece 3»
   label: string
+  // The IFC class of the element it came from (IfcAnnotation ...); a loose part of a cut shape has none
+  kind?: string
   mesh: Mesh
 }
 

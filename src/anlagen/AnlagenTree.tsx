@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import './anlagen.css'
 import { useLanguage } from '../hooks/useLanguage'
 import { classLabel, classLabelWithIfc } from './classNames.ts'
-import { GeometryPanel, type GeometryApi } from './GeometryPanel'
+import { GeometryPanel, GeometryThumb, type GeometryApi } from './GeometryPanel'
 import {
   setFamilyGeometry,
   addNode,
@@ -415,7 +415,6 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
             items={[
               ...addKinds(node.kind).map((kind, _, kinds) => ({ key: `add-${kind}`, icon: '＋', text: kinds.length > 1 ? `${tx.new}: ${tx.kind[kind]}` : tx.new, run: () => setUi({ kind: 'add', parentId: node.id, nodeKind: kind }) })),
               ...(isFamily ? [{ key: 'exemplare', icon: '▣', text: tx.manage, run: () => setUi({ kind: 'place', id: node.id }) }] : []),
-              ...(isFamily && geometry ? [{ key: 'geometry', icon: '◈', text: tx.geometry, run: () => setUi({ kind: 'geometry', id: node.id }) }] : []),
               ...(node.kind === 'type' ? [] : [{ key: 'rename', icon: '✎', text: tx.rename, run: () => setUi({ kind: 'rename', id: node.id }) }]),
               { key: 'move', icon: '⇄', text: tx.move, run: () => setUi({ kind: 'move', id: node.id }) },
               ...(node.kind === 'type' ? [] : [{ key: 'duplicate', icon: '⧉', text: tx.duplicate, run: () => (instancesUnder(state, node.id) > 0 ? setUi({ kind: 'duplicate', id: node.id }) : apply(duplicateNode(state, node.id, tx.copySuffix))) }]),
@@ -483,10 +482,22 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
           [tx.propNumber, fullCode(state, selectedNode.id)],
           [tx.ifcClass, classLabelWithIfc(selectedDef.ifcClass, language)],
           [tx.predefined, selectedDef.predefined ?? tx.predefinedNone],
-          ...(geometry ? ([[tx.geometry, selectedDef.geometryId ? '◈' : '—']] as [string, ReactNode][]) : []),
+          ...(geometry
+            ? ([
+                [
+                  tx.geometry,
+                  <button key="geometry" type="button" className="anl-geom-open" title={tx.geomOpen} aria-label={`${tx.geometry}: ${tx.geomOpen}`} data-testid={`${testId}-properties-geometry`} onClick={() => setUi({ kind: 'geometry', id: selectedNode.id })}>
+                    {selectedDef.geometryId ? '◈' : '—'}
+                  </button>,
+                ],
+              ] as [string, ReactNode][])
+            : []),
           ...(showAssignment && selectedCounts ? ([[tx.count, `${selectedCounts.total} (${selectedCounts.withRoom} ${tx.withRoom} · ${selectedCounts.withoutRoom} ${tx.withoutRoom})`]] as [string, ReactNode][]) : []),
         ]
       : []
+  // The shape of the selected Objekt, only to look at
+  const shape = !!geometry && selectedNode?.kind === 'family'
+  const previewMesh = geometry && selectedDef?.geometryId ? geometry.meshOf(selectedDef.geometryId) : undefined
   // Selecting an Objekt takes the person to the top of the page about it
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -550,18 +561,41 @@ export function AnlagenTree({ rooms, testId, roomDrag = false, store = anlagenSt
             </ol>
           </nav>
           {properties.length > 0 && (
-            <section className="anl-props" aria-label={tx.properties} data-testid={`${testId}-properties`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)', marginLeft: (path.length - 1) * 28 } as CSSProperties}>
-              <h3>{tx.properties}</h3>
-              <dl>
-                {properties.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
+            <section className={`anl-props${shape ? ' has-shape' : ''}`} aria-label={tx.properties} data-testid={`${testId}-properties`} style={{ '--tone': selectedColor ?? 'var(--primary, #2563eb)', marginLeft: (path.length - 1) * 28 } as CSSProperties}>
+              {shape ? (
+                // The shape is a square at the left that spans from the label «Eigenschaften» down to the Name; the properties sit beside each other in the same row as the Name
+                <>
+                  <div className="anl-props-shape" data-testid={`${testId}-properties-shape`}>
+                    {previewMesh ? <GeometryThumb mesh={previewMesh} label={tx.geomTitle.replace('{name}', selectedNode.name)} /> : <button type="button" className="anl-props-shape-none" aria-label={`${tx.geomPreviewNone}: ${tx.geomOpen}`} title={`${tx.geomPreviewNone}: ${tx.geomOpen}`} data-testid={`${testId}-properties-shape-open`} onClick={() => setUi({ kind: 'geometry', id: selectedNode.id })}>◈</button>}
                   </div>
-                ))}
-              </dl>
+                  <div className="anl-props-head">
+                    <h3>{tx.properties}</h3>
+                    <dl>
+                      {properties.map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3>{tx.properties}</h3>
+                  <dl>
+                    {properties.map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
             </section>
           )}
+          {selectedNode.kind === 'family' && <div style={{ marginLeft: (path.length - 1) * 28 }}>{panel(selectedNode, -1)}</div>}
           <ul className="anl-list anl-rest" data-testid={`${testId}-rest`}>
             {rest.map(node => {
               // The level the element has in the whole tree: its margin is that of the nested lists (14 + 2 + 12 px per level)

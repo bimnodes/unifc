@@ -50,14 +50,16 @@ export function readIfcPieces(api: IfcAPI, bytes: Uint8Array): ReadPiecesResult 
       }
       if (indices.length === 0) return
       let label = ''
+      let kind: string | undefined
       try {
         const className = api.GetNameFromTypeCode(type)
         const name = nameOf((api.GetLine(model, flat.expressID) as { Name?: unknown }).Name)
         label = name ? `${className} · ${name}` : className
+        kind = className
       } catch {
         // an element without a readable name is still a piece
       }
-      pieces.push({ id: flat.expressID, label: label || `#${flat.expressID}`, mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) } })
+      pieces.push({ id: flat.expressID, label: label || `#${flat.expressID}`, ...(kind ? { kind } : {}), mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) } })
     })
     return pieces.length === 0 ? { ok: false, reason: 'no-geometry' } : { ok: true, pieces }
   } finally {

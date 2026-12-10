@@ -2,9 +2,11 @@
 // What is chosen or changed is only a candidate until the person applies it. In the preview the parts of the shape can be clicked and deleted (texts, fittings, anything that is not wanted):
 // the parts of a file are its elements, and they can be cut into loose pieces.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, GridHelper, LineBasicMaterial, LineSegments, Mesh as ThreeMesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Uint32BufferAttribute, Vector2, Vector3, WebGLRenderer } from 'three'
+import { AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh as ThreeMesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Uint32BufferAttribute, Vector2, Vector3, WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { boundsOf, MAX_TRIANGLES, mergeMeshes, prepareMesh, splitPieces, triangleCount, type Mesh, type Piece } from './geometry/mesh.ts'
+import { groupPieces, pieceName } from './geometry/pieceGroups.ts'
+import { geometrySources } from './geometrySearch.ts'
 import type { anlTexts } from './texts.ts'
 
 type Tx = ReturnType<typeof anlTexts>
@@ -24,8 +26,8 @@ const NONE: Piece[] = []
 const COLOR = '#9fb0c3'
 const COLOR_SELECTED = '#e0533d'
 
-// A small three.js scene of its own: the pieces on a grid, turned with the mouse, picked with a click. It draws when something changes and frees the GPU when it goes away.
-function MeshPreview({ pieces, selected, pickable, onPick, label }: { pieces: readonly Piece[]; selected: ReadonlySet<number>; pickable: boolean; onPick: (id: number | null, additive: boolean) => void; label: string }) {
+// A small three.js scene of its own: the pieces, turned with the mouse, picked with a click. It draws when something changes and frees the GPU when it goes away.
+function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }: { pieces: readonly Piece[]; selected: ReadonlySet<number>; pickable: boolean; onPick: (id: number | null, additive: boolean) => void; label: string; zoom?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const sync = useRef<(ids: ReadonlySet<number>) => void>(() => undefined)
   // the latest handler, so that a click never needs the scene to be built again
@@ -54,8 +56,8 @@ function MeshPreview({ pieces, selected, pickable, onPick, label }: { pieces: re
     scene.add(sun)
     const plain = new MeshLambertMaterial({ color: new Color(COLOR), side: DoubleSide })
     const marked = new MeshLambertMaterial({ color: new Color(COLOR_SELECTED), side: DoubleSide })
-    const edgeMaterial = new LineBasicMaterial({ color: new Color('#44546a') })
     const solids: ThreeMesh[] = []
+    const edgeMaterial = new LineBasicMaterial({ color: new Color('#44546a') })
     const disposables: { dispose(): void }[] = [plain, marked, edgeMaterial]
     const withEdges = pieces.reduce((sum, piece) => sum + triangleCount(piece.mesh), 0) <= EDGES_UP_TO
     for (const piece of pieces) {
@@ -78,12 +80,8 @@ function MeshPreview({ pieces, selected, pickable, onPick, label }: { pieces: re
     const { min, max } = pieces.length > 0 ? boundsOf(whole) : { min: [0, 0, 0], max: [1, 1, 1] }
     const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
     const radius = Math.max(0.05, new Vector3(max[0] - min[0], max[1] - min[1], max[2] - min[2]).length() / 2)
-    const grid = new GridHelper(Math.max(1, Math.ceil(radius * 4)), 10, 0xb5bcc6, 0xdde1e6)
-    grid.rotation.x = Math.PI / 2
-    grid.position.set(center.x, center.y, min[2])
-    scene.add(grid)
-    disposables.push(grid.geometry, grid.material as LineBasicMaterial)
     const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableZoom = zoom
     const render = () => renderer.render(scene, camera)
     // Frames the whole shape from the usual corner; the first view, and a double click on the wheel brings it back
     const fit = () => {
@@ -144,10 +142,19 @@ function MeshPreview({ pieces, selected, pickable, onPick, label }: { pieces: re
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [pieces, label])
+  }, [pieces, label, zoom])
   // the marked pieces: after the scene is built, and again each time the marks change
   useEffect(() => sync.current(selected), [selected, pieces])
   return <div ref={host} className="anl-geom-view" role="img" aria-label={label} data-testid="geometry-preview"></div>
+}
+
+const NO_PIECES_SELECTED: ReadonlySet<number> = new Set()
+const NO_PICK = () => undefined
+
+// Only a look at the shape of an Objekt (turn it with the mouse): nothing is picked, changed or placed. The wheel scrolls the page instead of zooming.
+export function GeometryThumb({ mesh, label }: { mesh: Mesh; label: string }) {
+  const pieces = useMemo<Piece[]>(() => [{ id: 0, label: '', mesh }], [mesh])
+  return <MeshPreview pieces={pieces} selected={NO_PIECES_SELECTED} pickable={false} onPick={NO_PICK} label={label} zoom={false} />
 }
 
 const meters = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -189,10 +196,15 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // What to look for online when the Objekt has no shape: it starts as the name of the Objekt
+  const [query, setQuery] = useState(name)
   const input = useRef<HTMLInputElement>(null)
+  // The groups of elements that are open in the list (a kind, '' for the loose pieces)
+  const [openKinds, setOpenKinds] = useState<ReadonlySet<string>>(new Set())
   // a shape that was taken away is not shown any more (what was read from a file still is)
   const shown = edit && (edit.fromFile || current) ? edit.pieces : NONE
   const changed = !!edit && (edit.fromFile || edit.deleted) && shown.length > 0
+  const groups = useMemo(() => groupPieces(shown), [shown])
   const total = useMemo(() => shown.reduce((sum, piece) => sum + triangleCount(piece.mesh), 0), [shown])
   const box = useMemo(() => (shown.length > 0 ? boundsOf(mergeMeshes(shown.map(piece => piece.mesh))) : null), [shown])
 
@@ -230,7 +242,10 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     setEdit({ pieces, initial: pieces, fromFile: false, deleted: false })
     setSelected(new Set())
   }
-  const pick = (id: number | null, additive: boolean) =>
+  const pick = (id: number | null, additive: boolean) => {
+    // A piece picked in the 3D view opens its group, so it is seen in the list
+    const kind = id === null ? undefined : shown.find(piece => piece.id === id)?.kind
+    if (id !== null) setOpenKinds(now => (now.has(kind ?? '') ? now : new Set([...now, kind ?? ''])))
     setSelected(now => {
       if (id === null) return additive ? now : new Set()
       const next = new Set(additive ? now : [])
@@ -238,7 +253,23 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
       else next.add(id)
       return next
     })
+  }
 
+  const toggleKind = (key: string) =>
+    setOpenKinds(now => {
+      const next = new Set(now)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  const selectGroup = (pieces: readonly Piece[], on: boolean) =>
+    setSelected(now => {
+      const next = new Set(now)
+      for (const piece of pieces) {
+        if (on) next.add(piece.id)
+        else next.delete(piece.id)
+      }
+      return next
+    })
   // Delete removes the pieces that are selected (unless the person is typing)
   const press = useRef({ deleteSelected, editable: !readOnly })
   useEffect(() => {
@@ -261,25 +292,75 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
   return (
     <div className="anl-panel anl-geom" role="dialog" aria-label={title} data-testid={`${testId}-geometry-panel`}>
       <strong>{title}</strong>
-      {shown.length > 0 ? <MeshPreview pieces={shown} selected={selected} pickable={!readOnly} onPick={pick} label={title} /> : <p className="anl-note">{edit && edit.fromFile ? tx.geomNothingLeft : tx.geomNone}</p>}
+      {shown.length > 0 ? (
+        // The 3D view at the left (three quarters) and the list of the elements the shape is made of at the right (one quarter)
+        <div className={`anl-geom-body${shown.length > 1 && !readOnly ? ' has-pieces' : ''}`}>
+          <MeshPreview pieces={shown} selected={selected} pickable={!readOnly} onPick={pick} label={title} />
+          {shown.length > 1 && !readOnly && (
+            <div className="anl-geom-pieces" data-testid="geometry-pieces">
+              {groups.map(group => {
+                const key = group.kind ?? ''
+                const open = openKinds.has(key)
+                const marked = group.pieces.filter(piece => selected.has(piece.id)).length
+                return (
+                  <div key={key} className="anl-geom-group" data-testid="geometry-group" data-kind={key}>
+                    <div className="anl-geom-group-head">
+                      <input
+                        type="checkbox"
+                        aria-label={group.kind ?? tx.geomGroupLoose}
+                        checked={marked === group.pieces.length}
+                        ref={element => {
+                          if (element) element.indeterminate = marked > 0 && marked < group.pieces.length
+                        }}
+                        onChange={() => selectGroup(group.pieces, marked !== group.pieces.length)}
+                      />
+                      <button type="button" className="anl-geom-group-toggle" aria-expanded={open} onClick={() => toggleKind(key)}>
+                        <span className="anl-geom-chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
+                        <span className="anl-geom-group-name">{group.kind ?? tx.geomGroupLoose}</span>
+                        <span className="anl-ifc">{group.pieces.length}</span>
+                      </button>
+                    </div>
+                    {open && (
+                      <ul>
+                        {group.pieces.map(piece => (
+                          <li key={piece.id}>
+                            <label>
+                              <input type="checkbox" checked={selected.has(piece.id)} onChange={() => pick(piece.id, true)} />
+                              <span>{pieceName(piece)}</span>
+                              <span className="anl-ifc">{triangleCount(piece.mesh)}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="anl-note">{edit && edit.fromFile ? tx.geomNothingLeft : tx.geomNone}</p>
+      )}
       {info && (
         <p className="anl-note" data-testid="geometry-info">
           {info}
         </p>
       )}
       {shown.length > 0 && !readOnly && <p className="anl-note">{tx.geomEditHint}</p>}
-      {shown.length > 1 && !readOnly && (
-        <ul className="anl-geom-pieces" data-testid="geometry-pieces">
-          {shown.map(piece => (
-            <li key={piece.id}>
-              <label>
-                <input type="checkbox" checked={selected.has(piece.id)} onChange={() => pick(piece.id, true)} />
-                <span>{piece.label}</span>
-                <span className="anl-ifc">{triangleCount(piece.mesh)}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+      {!readOnly && shown.length === 0 && (
+        <section className="anl-geom-search" aria-label={tx.geomSearchTitle} data-testid="geometry-search">
+          <strong>{tx.geomSearchTitle}</strong>
+          <input type="search" value={query} aria-label={tx.geomSearchTitle} data-testid="geometry-search-input" onChange={event => setQuery(event.target.value)} />
+          <div className="anl-geom-sources">
+            {geometrySources(query).map(source => (
+              <a key={source.id} className="anl-btn" href={source.url} target="_blank" rel="noopener noreferrer" data-testid={`geometry-search-${source.id}`}>
+                {source.label ?? (source.id === 'maker' ? tx.geomSearchMaker : tx.geomSearchWeb)} ↗
+              </a>
+            ))}
+          </div>
+          <p className="anl-note">{tx.geomSearchHint}</p>
+        </section>
       )}
       {changed && <p className="anl-note">{tx.geomCandidate}</p>}
       {total > MAX_TRIANGLES && (
