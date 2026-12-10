@@ -1,11 +1,14 @@
 // The shape of an Objekt of the Vorlage: a 3D preview, and the way to give it one (an IFC file, for example from the manufacturer), replace it or take it away.
 // What is chosen or changed is only a candidate until the person applies it. In the preview the parts of the shape can be clicked and deleted (texts, fittings, anything that is not wanted):
 // the parts of a file are its elements, and they can be cut into loose pieces.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh as ThreeMesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Uint32BufferAttribute, Vector2, Vector3, WebGLRenderer } from 'three'
+import { createPortal } from 'react-dom'
+import { ViewCubeBase, type Piece as CubePiece } from '../ViewCube'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { boundsOf, MAX_TRIANGLES, mergeMeshes, prepareMesh, splitPieces, triangleCount, type Mesh, type Piece } from './geometry/mesh.ts'
 import { groupPieces, pieceName } from './geometry/pieceGroups.ts'
+import { DiscardDialog } from './DiscardDialog'
 import { geometrySources } from './geometrySearch.ts'
 import type { anlTexts } from './texts.ts'
 
@@ -27,13 +30,24 @@ const COLOR = '#9fb0c3'
 const COLOR_SELECTED = '#e0533d'
 
 // A small three.js scene of its own: the pieces, turned with the mouse, picked with a click. It draws when something changes and frees the GPU when it goes away.
-function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }: { pieces: readonly Piece[]; selected: ReadonlySet<number>; pickable: boolean; onPick: (id: number | null, additive: boolean) => void; label: string; zoom?: boolean }) {
-  const host = useRef<HTMLDivElement>(null)
+function MeshPreview({ pieces, selected, pickable, onPick, onBox, label, zoom = true, cube = false }: { pieces: readonly Piece[]; selected: ReadonlySet<number>; pickable: boolean; onPick: (id: number | null, additive: boolean) => void; onBox?: (ids: number[]) => void; label: string; zoom?: boolean; cube?: boolean }) {
+  const host = useRef<HTMLDivElement | null>(null)
+  const [hostElement, setHostElement] = useState<HTMLDivElement | null>(null)
+  const hostRef = useCallback((element: HTMLDivElement | null) => {
+    host.current = element
+    setHostElement(element)
+  }, [])
+  // The view cube: drawn once the scene exists, as big as the window allows; it follows the camera and puts it on a side when pressed
+  const [cubeSize, setCubeSize] = useState(0)
+  const camera3d = useRef<PerspectiveCamera | null>(null)
+  // The view when the scene was last taken down: kept when the pieces that come next are some of those (a deletion), so the person does not lose the angle
+  const lastView = useRef<{ ids: Set<number>; position: Vector3; target: Vector3 } | null>(null)
+  const lookAt = useRef<(direction: [number, number, number], kind: CubePiece['kind']) => void>(() => undefined)
   const sync = useRef<(ids: ReadonlySet<number>) => void>(() => undefined)
   // the latest handler, so that a click never needs the scene to be built again
-  const picking = useRef({ pickable, onPick })
+  const picking = useRef({ pickable, onPick, onBox })
   useEffect(() => {
-    picking.current = { pickable, onPick }
+    picking.current = { pickable, onPick, onBox }
   })
   useEffect(() => {
     const element = host.current
@@ -81,6 +95,7 @@ function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }:
     const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
     const radius = Math.max(0.05, new Vector3(max[0] - min[0], max[1] - min[1], max[2] - min[2]).length() / 2)
     const controls = new OrbitControls(camera, renderer.domElement)
+    camera3d.current = camera
     controls.enableZoom = zoom
     const render = () => renderer.render(scene, camera)
     // Frames the whole shape from the usual corner; the first view, and a double click on the wheel brings it back
@@ -91,6 +106,26 @@ function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }:
       render()
     }
     fit()
+    const before = lastView.current
+    if (before && pieces.length > 0 && pieces.every(piece => before.ids.has(piece.id))) {
+      camera.position.copy(before.position)
+      controls.target.copy(before.target)
+      controls.update()
+      render()
+    }
+    // The cube's axes have y up and the front at +z; the shape has z up and its front at -y
+    lookAt.current = (direction, kind) => {
+      const [x, y, z] = [direction[0], -direction[2], direction[1]]
+      const length = Math.hypot(x, y, z) || 1
+      // Straight above or below a hair off the vertical keeps the turning well defined
+      const away = new Vector3(x / length, y / length, z / length)
+      if (Math.abs(away.z) > 0.999) away.set(0, -0.001, Math.sign(away.z)).normalize()
+      const distance = Math.max(camera.position.distanceTo(controls.target), 0.01)
+      void kind
+      camera.position.copy(controls.target).addScaledVector(away, distance)
+      controls.update()
+      render()
+    }
     controls.addEventListener('change', render)
     sync.current = ids => {
       for (const solid of solids) solid.material = ids.has(solid.userData.pieceId as number) ? marked : plain
@@ -106,23 +141,98 @@ function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }:
         if (event.detail === 2) fit()
       } else if (event.button === 0) down = { x: event.clientX, y: event.clientY }
     }
+    const pickAt = (clientX: number, clientY: number, additive: boolean) => {
+      const rect = renderer.domElement.getBoundingClientRect()
+      raycaster.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera)
+      const hit = raycaster.intersectObjects(solids, false)[0]
+      picking.current.onPick(hit ? (hit.object.userData.pieceId as number) : null, additive)
+    }
     const onMouseUp = (event: MouseEvent) => {
       if (event.button !== 0 || !down) return
       const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y)
       down = null
       if (moved > 4 || !picking.current.pickable) return
-      const rect = renderer.domElement.getBoundingClientRect()
-      raycaster.setFromCamera(new Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1), camera)
-      const hit = raycaster.intersectObjects(solids, false)[0]
-      picking.current.onPick(hit ? (hit.object.userData.pieceId as number) : null, event.shiftKey || event.ctrlKey || event.metaKey)
+      pickAt(event.clientX, event.clientY, event.shiftKey || event.ctrlKey || event.metaKey)
     }
     renderer.domElement.addEventListener('mousedown', onMouseDown)
     renderer.domElement.addEventListener('mouseup', onMouseUp)
+    // Shift + drag with the left button draws a rectangle and marks the pieces it takes in. Left to right: the pieces that are wholly inside; right to left: also those it only touches (as in CAD).
+    // It runs before the camera controls see the press, so the view does not turn meanwhile.
+    const frame = document.createElement('div')
+    frame.className = 'anl-geom-marquee'
+    frame.hidden = true
+    element.appendChild(frame)
+    let box: { x: number; y: number; pointer: number } | null = null
+    const drawFrame = (x: number, y: number) => {
+      if (!box) return
+      const host = element.getBoundingClientRect()
+      frame.hidden = Math.hypot(x - box.x, y - box.y) <= 4
+      frame.dataset.mode = x < box.x ? 'touch' : 'inside'
+      frame.style.left = `${Math.min(x, box.x) - host.left}px`
+      frame.style.top = `${Math.min(y, box.y) - host.top}px`
+      frame.style.width = `${Math.abs(x - box.x)}px`
+      frame.style.height = `${Math.abs(y - box.y)}px`
+    }
+    const onBoxDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.shiftKey || !picking.current.pickable || !picking.current.onBox || (event.target as Element).closest('.anl-geom-cube')) return
+      event.stopPropagation()
+      box = { x: event.clientX, y: event.clientY, pointer: event.pointerId }
+      element.setPointerCapture(event.pointerId)
+    }
+    const onBoxMove = (event: PointerEvent) => drawFrame(event.clientX, event.clientY)
+    const endBox = (event: PointerEvent, apply: boolean) => {
+      if (!box) return
+      const start = box
+      box = null
+      frame.hidden = true
+      if (element.hasPointerCapture(start.pointer)) element.releasePointerCapture(start.pointer)
+      if (!apply) return
+      // A Shift press that did not move is the additive click: the rectangle took the press, so the pick is made here
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 4) {
+        pickAt(event.clientX, event.clientY, true)
+        return
+      }
+      const area = renderer.domElement.getBoundingClientRect()
+      const ndc = (x: number, y: number) => [((x - area.left) / area.width) * 2 - 1, -((y - area.top) / area.height) * 2 + 1]
+      const [ax, ay] = ndc(start.x, start.y)
+      const [bx, by] = ndc(event.clientX, event.clientY)
+      const [left, right, bottom, top] = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)]
+      const whole = event.clientX >= start.x
+      camera.updateMatrixWorld()
+      const point = new Vector3()
+      const ids: number[] = []
+      for (const piece of pieces) {
+        // The piece as the screen sees it: the box around its vertices (the ones behind the camera are left out)
+        let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
+        const positions = piece.mesh.positions
+        for (let i = 0; i < positions.length; i += 3) {
+          point.set(positions[i], positions[i + 1], positions[i + 2]).applyMatrix4(camera.matrixWorldInverse)
+          if (point.z >= 0) continue
+          point.applyMatrix4(camera.projectionMatrix)
+          if (point.x < x0) x0 = point.x
+          if (point.x > x1) x1 = point.x
+          if (point.y < y0) y0 = point.y
+          if (point.y > y1) y1 = point.y
+        }
+        if (x0 > x1) continue
+        const inside = x0 >= left && x1 <= right && y0 >= bottom && y1 <= top
+        const touches = x1 >= left && x0 <= right && y1 >= bottom && y0 <= top
+        if (whole ? inside : touches) ids.push(piece.id)
+      }
+      picking.current.onBox?.(ids)
+    }
+    const onBoxUp = (event: PointerEvent) => endBox(event, true)
+    const onBoxCancel = (event: PointerEvent) => endBox(event, false)
+    element.addEventListener('pointerdown', onBoxDown, true)
+    element.addEventListener('pointermove', onBoxMove)
+    element.addEventListener('pointerup', onBoxUp)
+    element.addEventListener('pointercancel', onBoxCancel)
     const resize = () => {
       const width = Math.max(1, element.clientWidth)
       const height = Math.max(1, element.clientHeight)
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.setSize(width, height, false)
+      setCubeSize(Math.round(Math.min(84, Math.max(33, Math.min(width, height) * 0.15))))
       renderer.domElement.style.width = '100%'
       renderer.domElement.style.height = '100%'
       camera.aspect = width / height
@@ -134,9 +244,16 @@ function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }:
     resize()
     return () => {
       sync.current = () => undefined
+      lastView.current = { ids: new Set(pieces.map(piece => piece.id)), position: camera.position.clone(), target: controls.target.clone() }
+      camera3d.current = null
       observer.disconnect()
       renderer.domElement.removeEventListener('mousedown', onMouseDown)
       renderer.domElement.removeEventListener('mouseup', onMouseUp)
+      element.removeEventListener('pointerdown', onBoxDown, true)
+      element.removeEventListener('pointermove', onBoxMove)
+      element.removeEventListener('pointerup', onBoxUp)
+      element.removeEventListener('pointercancel', onBoxCancel)
+      frame.remove()
       controls.dispose()
       for (const item of disposables) item.dispose()
       renderer.dispose()
@@ -145,7 +262,24 @@ function MeshPreview({ pieces, selected, pickable, onPick, label, zoom = true }:
   }, [pieces, label, zoom])
   // the marked pieces: after the scene is built, and again each time the marks change
   useEffect(() => sync.current(selected), [selected, pieces])
-  return <div ref={host} className="anl-geom-view" role="img" aria-label={label} data-testid="geometry-preview"></div>
+  // The camera's view matrix with the axes of the cube (y up): a vector of the cube's world is turned into the shape's (x, -z, y) before the camera's rotation
+  const cubeMatrix = useCallback(() => {
+    const camera = camera3d.current
+    if (!camera) return null
+    camera.updateMatrixWorld()
+    const v = camera.matrixWorldInverse.elements
+    return [v[0], v[1], v[2], 0, v[8], v[9], v[10], 0, -v[4], -v[5], -v[6], 0, 0, 0, 0, 1]
+  }, [])
+  return (
+    <div ref={hostRef} className="anl-geom-view" role="img" aria-label={label} data-testid="geometry-preview">
+      {cube && cubeSize > 0 && hostElement && createPortal(
+        <div className="anl-geom-cube">
+          <ViewCubeBase size={cubeSize} getMatrix={cubeMatrix} onLook={(direction, kind) => lookAt.current(direction, kind)} />
+        </div>,
+        hostElement,
+      )}
+    </div>
+  )
 }
 
 const NO_PIECES_SELECTED: ReadonlySet<number> = new Set()
@@ -185,6 +319,29 @@ interface Props {
   onClose(): void
 }
 
+function IconButton({ label, testId, disabled, onClick, children }: { label: string; testId: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="anl-btn anl-geom-icon" title={label} aria-label={label} data-testid={testId} disabled={disabled} onClick={onClick}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {children}
+      </svg>
+    </button>
+  )
+}
+
+function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="anl-geom-del" title={label} aria-label={label} data-testid="geometry-delete" onClick={onClick}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 6h18" />
+        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6M14 11v6" />
+      </svg>
+    </button>
+  )
+}
+
 export function GeometryPanel({ name, tx, testId, current, readOnly, api, onApply, onRemove, onClose }: Props) {
   const pieceLabel = (n: number) => tx.geomPieceN.replace('{n}', String(n))
   const piecesOf = (mesh: Mesh): Piece[] => splitPieces([{ id: 0, label: '', mesh }], pieceLabel)
@@ -195,6 +352,10 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
   })
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)
+  // The «unsaved changes» question, asked when the window is closed with changes not saved
+  const [asking, setAsking] = useState(false)
+  // The search / import screen: it takes the place of the 3D view and the list of elements (an Objekt with or without a shape gets there with the folder button)
+  const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
   // What to look for online when the Objekt has no shape: it starts as the name of the Objekt
   const [query, setQuery] = useState(name)
@@ -203,7 +364,8 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
   const [openKinds, setOpenKinds] = useState<ReadonlySet<string>>(new Set())
   // a shape that was taken away is not shown any more (what was read from a file still is)
   const shown = edit && (edit.fromFile || current) ? edit.pieces : NONE
-  const changed = !!edit && (edit.fromFile || edit.deleted) && shown.length > 0
+  // Something to save: a shape read from a file, or pieces taken away (all of them taken away saves as «no shape»)
+  const changed = !!edit && (edit.fromFile || edit.deleted)
   const groups = useMemo(() => groupPieces(shown), [shown])
   const total = useMemo(() => shown.reduce((sum, piece) => sum + triangleCount(piece.mesh), 0), [shown])
   const box = useMemo(() => (shown.length > 0 ? boundsOf(mergeMeshes(shown.map(piece => piece.mesh))) : null), [shown])
@@ -215,27 +377,32 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     setBusy(false)
     if (result.ok) {
       setEdit({ pieces: result.pieces, initial: result.pieces, fromFile: true, deleted: false })
+      setSearching(false)
       setSelected(new Set())
     } else setError(result.reason === 'not-ifc' ? tx.geomNotIfc : result.reason === 'no-geometry' ? tx.geomNoGeometry : tx.geomFailed)
   }
 
-  const deleteSelected = () => {
-    if (!edit || selected.size === 0) return
-    setEdit({ ...edit, pieces: edit.pieces.filter(piece => !selected.has(piece.id)), deleted: true })
-    setSelected(new Set())
+  // Taking pieces away is immediate; it is only given to the Objekt with Save
+  const deletePieces = (ids: ReadonlySet<number>) => {
+    if (!edit || ids.size === 0) return
+    setEdit({ ...edit, pieces: edit.pieces.filter(piece => !ids.has(piece.id)), deleted: true })
+    setSelected(now => new Set([...now].filter(id => !ids.has(id))))
   }
-  const split = () => {
-    if (!edit) return
-    setEdit({ ...edit, pieces: splitPieces(edit.pieces, pieceLabel) })
-    setSelected(new Set())
-  }
+  const deleteSelected = () => deletePieces(selected)
   const restore = () => {
     if (!edit) return
     setEdit({ ...edit, pieces: edit.initial, deleted: false })
     setSelected(new Set())
   }
   const apply = () => {
-    if (!edit || shown.length === 0) return
+    if (!edit) return
+    if (shown.length === 0) {
+      // Nothing left: a shape the Objekt had is taken away; what was only read from a file is dropped
+      if (current && !edit.fromFile) onRemove()
+      setEdit(current && edit.fromFile ? { pieces: piecesOf(current), initial: piecesOf(current), fromFile: false, deleted: false } : null)
+      setSelected(new Set())
+      return
+    }
     const { mesh } = prepareMesh(mergeMeshes(shown.map(piece => piece.mesh)))
     onApply(mesh)
     const pieces = piecesOf(mesh)
@@ -255,6 +422,13 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     })
   }
 
+  // The pieces a rectangle took in are added to the marked ones, and their groups open so they are seen in the list
+  const boxSelect = (ids: number[]) => {
+    if (ids.length === 0) return
+    const kinds = new Set(shown.filter(piece => ids.includes(piece.id)).map(piece => piece.kind ?? ''))
+    setOpenKinds(now => (kinds.size === 0 || [...kinds].every(kind => now.has(kind)) ? now : new Set([...now, ...kinds])))
+    setSelected(now => new Set([...now, ...ids]))
+  }
   const toggleKind = (key: string) =>
     setOpenKinds(now => {
       const next = new Set(now)
@@ -271,15 +445,18 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
       return next
     })
   // Delete removes the pieces that are selected (unless the person is typing)
-  const press = useRef({ deleteSelected, editable: !readOnly })
+  // (not while the discard question or the search screen is on, and Backspace is left alone when nothing is marked)
+  const press = useRef({ deleteSelected, active: false })
   useEffect(() => {
-    press.current = { deleteSelected, editable: !readOnly }
+    press.current = { deleteSelected, active: !readOnly && !asking && !searching && selected.size > 0 }
   })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Delete' || isTyping(event.target)) return
+      // Delete, and Backspace (the delete key of a Mac keyboard)
+      if ((event.key !== 'Delete' && event.key !== 'Backspace') || isTyping(event.target)) return
+      if (!press.current.active) return
       event.preventDefault()
-      if (press.current.editable) press.current.deleteSelected()
+      press.current.deleteSelected()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -291,11 +468,67 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
 
   return (
     <div className="anl-panel anl-geom" role="dialog" aria-label={title} data-testid={`${testId}-geometry-panel`}>
-      <strong>{title}</strong>
-      {shown.length > 0 ? (
+      <div className="anl-geom-head">
+        <div className="anl-geom-head-text">
+          <strong>
+            {title}
+            {info && !searching && (
+              <span className="anl-geom-info" data-testid="geometry-info">
+                {' '}
+                ({info})
+              </span>
+            )}
+          </strong>
+          {changed && !searching && <span className="anl-geom-info anl-geom-head-note">{tx.geomCandidate}</span>}
+        </div>
+        <div className="anl-geom-head-actions">
+          {!readOnly && !searching && (
+            <IconButton label={tx.geomSearchOpen} testId="geometry-search-open" onClick={() => setSearching(true)}>
+              <path d="M6 14l1.5-2.9A2 2 0 0 1 9.3 10H20a2 2 0 0 1 1.9 2.6l-1.6 5A2 2 0 0 1 18.4 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.6.9H18a2 2 0 0 1 2 2v2" />
+            </IconButton>
+          )}
+          {!readOnly && searching && (
+            <>
+              <IconButton label={tx.geomAdd} testId="geometry-add" disabled={busy} onClick={() => input.current?.click()}>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="M17 8l-5-5-5 5" />
+                <path d="M12 3v12" />
+              </IconButton>
+              <IconButton label={tx.geomDiscardStay} testId="geometry-search-back" onClick={() => setSearching(false)}>
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </IconButton>
+            </>
+          )}
+          {!readOnly && !searching && selected.size > 0 && (
+            <IconButton label={`${tx.geomDeletePiece} (${selected.size})`} testId="geometry-delete-selected" onClick={deleteSelected}>
+              <path d="M3 6h18" />
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6M14 11v6" />
+            </IconButton>
+          )}
+          {!readOnly && modified && (
+            <IconButton label={tx.geomRestore} testId="geometry-restore" onClick={restore}>
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </IconButton>
+          )}
+          {!readOnly && changed && (
+            <IconButton label={tx.save} testId="geometry-apply" onClick={apply}>
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <path d="M17 21v-8H7v8" />
+              <path d="M7 3v5h8" />
+            </IconButton>
+          )}
+          <IconButton label={tx.geomClose} testId="geometry-close" onClick={() => (changed ? setAsking(true) : onClose())}>
+            <path d="M18 6 6 18M6 6l12 12" />
+          </IconButton>
+        </div>
+      </div>
+      {searching ? null : shown.length > 0 ? (
         // The 3D view at the left (three quarters) and the list of the elements the shape is made of at the right (one quarter)
         <div className={`anl-geom-body${shown.length > 1 && !readOnly ? ' has-pieces' : ''}`}>
-          <MeshPreview pieces={shown} selected={selected} pickable={!readOnly} onPick={pick} label={title} />
+          <MeshPreview pieces={shown} selected={selected} pickable={!readOnly} onPick={pick} onBox={boxSelect} label={title} cube />
           {shown.length > 1 && !readOnly && (
             <div className="anl-geom-pieces" data-testid="geometry-pieces">
               {groups.map(group => {
@@ -319,6 +552,7 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
                         <span className="anl-geom-group-name">{group.kind ?? tx.geomGroupLoose}</span>
                         <span className="anl-ifc">{group.pieces.length}</span>
                       </button>
+                      {!readOnly && <DeleteButton label={`${tx.geomDeletePiece}: ${group.kind ?? tx.geomGroupLoose}`} onClick={() => deletePieces(new Set(group.pieces.map(piece => piece.id)))} />}
                     </div>
                     {open && (
                       <ul>
@@ -329,6 +563,7 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
                               <span>{pieceName(piece)}</span>
                               <span className="anl-ifc">{triangleCount(piece.mesh)}</span>
                             </label>
+                            <DeleteButton label={`${tx.geomDeletePiece}: ${pieceName(piece)}`} onClick={() => deletePieces(new Set([piece.id]))} />
                           </li>
                         ))}
                       </ul>
@@ -342,13 +577,7 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
       ) : (
         <p className="anl-note">{edit && edit.fromFile ? tx.geomNothingLeft : tx.geomNone}</p>
       )}
-      {info && (
-        <p className="anl-note" data-testid="geometry-info">
-          {info}
-        </p>
-      )}
-      {shown.length > 0 && !readOnly && <p className="anl-note">{tx.geomEditHint}</p>}
-      {!readOnly && shown.length === 0 && (
+      {!readOnly && searching && (
         <section className="anl-geom-search" aria-label={tx.geomSearchTitle} data-testid="geometry-search">
           <strong>{tx.geomSearchTitle}</strong>
           <input type="search" value={query} aria-label={tx.geomSearchTitle} data-testid="geometry-search-input" onChange={event => setQuery(event.target.value)} />
@@ -362,7 +591,6 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
           <p className="anl-note">{tx.geomSearchHint}</p>
         </section>
       )}
-      {changed && <p className="anl-note">{tx.geomCandidate}</p>}
       {total > MAX_TRIANGLES && (
         <p className="anl-note" data-testid="geometry-simplified">
           {tx.geomWillSimplify.replace('{from}', String(total)).replace('{to}', String(MAX_TRIANGLES))}
@@ -386,41 +614,7 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
           if (file) void choose(file)
         }}
       />
-      <div className="anl-actions">
-        {!readOnly && shown.length > 0 && (
-          <>
-            <button type="button" className="anl-btn anl-btn-danger" data-testid="geometry-delete" disabled={selected.size === 0} onClick={deleteSelected}>
-              {tx.geomDeleteSel.replace('{n}', String(selected.size))}
-            </button>
-            <button type="button" className="anl-btn" data-testid="geometry-split" onClick={split}>
-              {tx.geomSplit}
-            </button>
-            {modified && (
-              <button type="button" className="anl-btn" data-testid="geometry-restore" onClick={restore}>
-                {tx.geomRestore}
-              </button>
-            )}
-          </>
-        )}
-        {!readOnly && changed && (
-          <button type="button" className="anl-btn" data-testid="geometry-apply" onClick={apply}>
-            {tx.geomApply}
-          </button>
-        )}
-        {!readOnly && (
-          <button type="button" className="anl-btn" data-testid="geometry-add" disabled={busy} onClick={() => input.current?.click()}>
-            {current || edit?.fromFile ? tx.geomReplace : tx.geomAdd}
-          </button>
-        )}
-        {!readOnly && current && !changed && (
-          <button type="button" className="anl-btn anl-btn-danger" data-testid="geometry-remove" onClick={onRemove}>
-            {tx.geomRemove}
-          </button>
-        )}
-        <button type="button" className="anl-btn" data-testid="geometry-close" onClick={onClose}>
-          {changed ? tx.cancel : tx.geomClose}
-        </button>
-      </div>
+      {asking && <DiscardDialog tx={tx} stayLabel={tx.geomDiscardStay} testId="geometry-discard" onStay={() => setAsking(false)} onLeave={onClose} />}
     </div>
   )
 }
