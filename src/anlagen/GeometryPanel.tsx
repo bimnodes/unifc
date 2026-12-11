@@ -6,7 +6,8 @@ import { AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, Edge
 import { createPortal } from 'react-dom'
 import { ViewCubeBase, type Piece as CubePiece } from '../ViewCube'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { boundsOf, MAX_TRIANGLES, mergeMeshes, prepareMesh, splitPieces, triangleCount, type Mesh, type Piece } from './geometry/mesh.ts'
+import { compressMesh } from './geometry/compress.ts'
+import { boundsOf, MAX_TRIANGLES, meshId, mergeMeshes, prepareMesh, splitPieces, triangleCount, type Mesh, type Piece } from './geometry/mesh.ts'
 import { groupPieces, pieceName } from './geometry/pieceGroups.ts'
 import { DiscardDialog } from './DiscardDialog'
 import { geometrySources } from './geometrySearch.ts'
@@ -297,6 +298,9 @@ const isTyping = (target: EventTarget | null) => {
   return !!element && (element.isContentEditable || (/^(INPUT|SELECT|TEXTAREA)$/.test(element.tagName) && (element as HTMLInputElement).type !== 'checkbox'))
 }
 
+// Shapes the person fused with «compress»: they are shown as one part when opened again, not cut into loose pieces
+const FUSED = new Set<string>()
+
 interface Edit {
   pieces: Piece[]
   // The pieces as they were read, to go back to
@@ -304,6 +308,8 @@ interface Edit {
   // Read from a file just now (not given to the Objekt yet)
   fromFile: boolean
   deleted: boolean
+  // Fused with «compress»: the shape stays one part
+  fused?: boolean
 }
 
 interface Props {
@@ -344,7 +350,7 @@ function DeleteButton({ label, onClick }: { label: string; onClick: () => void }
 
 export function GeometryPanel({ name, tx, testId, current, readOnly, api, onApply, onRemove, onClose }: Props) {
   const pieceLabel = (n: number) => tx.geomPieceN.replace('{n}', String(n))
-  const piecesOf = (mesh: Mesh): Piece[] => splitPieces([{ id: 0, label: '', mesh }], pieceLabel)
+  const piecesOf = (mesh: Mesh): Piece[] => (FUSED.has(meshId(mesh)) ? [{ id: 1, label: pieceLabel(1), mesh }] : splitPieces([{ id: 0, label: '', mesh }], pieceLabel))
   const [edit, setEdit] = useState<Edit | null>(() => {
     if (!current) return null
     const pieces = piecesOf(current)
@@ -376,6 +382,7 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     const result = await api.read(file)
     setBusy(false)
     if (result.ok) {
+      setCompressed(null)
       setEdit({ pieces: result.pieces, initial: result.pieces, fromFile: true, deleted: false })
       setSearching(false)
       setSelected(new Set())
@@ -393,6 +400,20 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     if (!edit) return
     setEdit({ ...edit, pieces: edit.initial, deleted: false })
     setSelected(new Set())
+    setCompressed(null)
+  }
+  // All the parts fused into one, with only what can be seen from outside; like a deletion it is a candidate until Save
+  const [compressed, setCompressed] = useState<{ from: number; to: number } | null>(null)
+  const compress = async () => {
+    if (!edit || shown.length === 0) return
+    setBusy(true)
+    // let the «reading» note paint before the work holds the page
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const { mesh, before, after } = compressMesh(mergeMeshes(shown.map(piece => piece.mesh)))
+    setBusy(false)
+    setEdit({ ...edit, pieces: after > 0 ? [{ id: 1, label: pieceLabel(1), mesh }] : [], deleted: true, fused: after > 0 })
+    setSelected(new Set())
+    setCompressed({ from: before, to: after })
   }
   const apply = () => {
     if (!edit) return
@@ -405,6 +426,8 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
     }
     const { mesh } = prepareMesh(mergeMeshes(shown.map(piece => piece.mesh)))
     onApply(mesh)
+    setCompressed(null)
+    if (edit.fused) FUSED.add(meshId(mesh))
     const pieces = piecesOf(mesh)
     setEdit({ pieces, initial: pieces, fromFile: false, deleted: false })
     setSelected(new Set())
@@ -520,6 +543,14 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
               <path d="M7 3v5h8" />
             </IconButton>
           )}
+          {!readOnly && !searching && shown.length > 0 && (
+            <IconButton label={tx.geomCompress} testId="geometry-compress" disabled={busy} onClick={() => void compress()}>
+              <path d="M2 12h8" />
+              <path d="M6 8l4 4-4 4" />
+              <path d="M22 12h-8" />
+              <path d="M18 8l-4 4 4 4" />
+            </IconButton>
+          )}
           <IconButton label={tx.geomClose} testId="geometry-close" onClick={() => (changed ? setAsking(true) : onClose())}>
             <path d="M18 6 6 18M6 6l12 12" />
           </IconButton>
@@ -597,6 +628,11 @@ export function GeometryPanel({ name, tx, testId, current, readOnly, api, onAppl
         </p>
       )}
       {busy && <p className="anl-note">{tx.geomReading}</p>}
+      {compressed && !searching && !busy && changed && (
+        <p className="anl-note" data-testid="geometry-compressed">
+          {tx.geomCompressed.replace('{from}', String(compressed.from)).replace('{to}', String(compressed.to))}
+        </p>
+      )}
       {error && (
         <p className="anl-error" role="alert" data-testid="geometry-error">
           {error}
