@@ -710,6 +710,8 @@ export function absorbStrips(outline: readonly Pt[], segments: ArrayLike<number>
     for (let k = 0; k < covering.length; k++) {
       const gap = covering[k].offset - previous
       if (k === 0 ? covering[0].offset > wall : gap > strip) break
+      // Layers of the wall itself: lines at the same small spacing as the one before (a wall drawn with three lines 0.12 m apart) go on being the wall, not a strip behind it
+      if (k > 0 && gap <= (THIN + 0.03) / unit && Math.abs(gap - (covering[k - 1].offset - (k > 1 ? covering[k - 2].offset : 0))) <= 0.02 / unit) break
       if (k > 0 && (gap < MIN_STRIP / unit || (k + 1 < covering.length && covering[k + 1].offset - covering[k].offset < MIN_STRIP / unit))) break
       // Something crossing the strip (a dimension tick, a rib) makes it more than a strip
       const lo = previous + tol
@@ -737,6 +739,197 @@ export function absorbStrips(outline: readonly Pt[], segments: ArrayLike<number>
   const was = Math.abs(polygonArea(outline))
   const now = Math.abs(polygonArea(out))
   return was > 0 && now >= 0.9 * was && now <= 1.35 * was ? out : [...outline]
+}
+
+// ---- The swing of a door is no wall ----
+
+// A door that opens into a room is drawn with its leaf (a straight line from the hinge) and the arc the leaf sweeps (a quarter of a circle, cut in short pieces). Together with the wall they close a pocket that
+// the room cannot reach: the outline would go round the arc. The arc, and the leaf when it is only as long as the radius, are left out so the room goes on to the wall.
+const SWING_MIN_TURN = (55 * Math.PI) / 180
+const SWING_MAX_TURN = (110 * Math.PI) / 180
+const MAX_SWING_LINES = 6000
+export function dropDoorSwings(segments: ArrayLike<number>, unit: number, within: Box): ArrayLike<number> {
+  const eps = 0.02 / unit
+  const piece = 0.25 / unit
+  const list: number[] = []
+  const shortOnes: number[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const ax = segments[i]
+    const ay = segments[i + 1]
+    const bx = segments[i + 2]
+    const by = segments[i + 3]
+    if (![ax, ay, bx, by].every(Number.isFinite)) continue
+    if (Math.max(ax, bx) < within.minX || Math.min(ax, bx) > within.maxX || Math.max(ay, by) < within.minY || Math.min(ay, by) > within.maxY) continue
+    const long = Math.hypot(bx - ax, by - ay)
+    if (long <= eps) continue
+    list.push(i)
+    if (long <= piece) shortOnes.push(i)
+  }
+  if (list.length > MAX_SWING_LINES || shortOnes.length < 4) return segments
+  const near = (px: number, py: number, qx: number, qy: number) => Math.hypot(px - qx, py - qy) <= eps
+  // The short lines that meet end to end: the walk of each chain from one of its ends
+  const at = (i: number, end: 0 | 1) => (end === 0 ? [segments[i], segments[i + 1]] : [segments[i + 2], segments[i + 3]])
+  const neighbours = new Map<number, { i: number; end: 0 | 1; other: 0 | 1 }[][]>()
+  for (const i of shortOnes) neighbours.set(i, [[], []])
+  for (let a = 0; a < shortOnes.length; a++) {
+    for (let b = a + 1; b < shortOnes.length; b++) {
+      const i = shortOnes[a]
+      const j = shortOnes[b]
+      for (const ei of [0, 1] as const) {
+        for (const ej of [0, 1] as const) {
+          const [px, py] = at(i, ei)
+          const [qx, qy] = at(j, ej)
+          if (near(px, py, qx, qy)) {
+            neighbours.get(i)![ei].push({ i: j, end: ej, other: (1 - ej) as 0 | 1 })
+            neighbours.get(j)![ej].push({ i, end: ei, other: (1 - ei) as 0 | 1 })
+          }
+        }
+      }
+    }
+  }
+  const seen = new Set<number>()
+  const drop = new Set<number>()
+  const taken: [number, number][] = []
+  const waiting: { sub: { i: number; from: 0 | 1 }[]; ends: [number, number][] }[] = []
+  for (const start of shortOnes) {
+    if (seen.has(start)) continue
+    // Find an end of the chain: walk back while there is exactly one neighbour
+    let first = start
+    let enter: 0 | 1 = 0
+    const guard = new Set<number>([start])
+    for (;;) {
+      const back: { i: number; end: 0 | 1; other: 0 | 1 }[] = neighbours.get(first)![enter]
+      if (back.length !== 1 || guard.has(back[0].i)) break
+      guard.add(back[0].i)
+      // Looking further back from the other end of the line that was found
+      first = back[0].i
+      enter = back[0].other
+    }
+    // Walk forward from `first`, leaving it by the end that is not `enter`
+    const chain: { i: number; from: 0 | 1 }[] = []
+    let cur = first
+    let out: 0 | 1 = (1 - enter) as 0 | 1
+    let ok = true
+    const inChain = new Set<number>()
+    for (;;) {
+      inChain.add(cur)
+      chain.push({ i: cur, from: (1 - out) as 0 | 1 })
+      const next = neighbours.get(cur)![out]
+      if (next.length === 0) break
+      if (next.length > 1 || inChain.has(next[0].i)) {
+        ok = false
+        break
+      }
+      cur = next[0].i
+      out = next[0].other
+    }
+    for (const c of chain) seen.add(c.i)
+    if (!ok || chain.length < 4) continue
+    const all: [number, number][] = []
+    for (const c of chain) all.push(at(c.i, c.from) as [number, number])
+    const lastC = chain[chain.length - 1]
+    all.push(at(lastC.i, (1 - lastC.from) as 0 | 1) as [number, number])
+    const turns: number[] = []
+    for (let k = 1; k + 1 < all.length; k++) {
+      const ux = all[k][0] - all[k - 1][0]
+      const uy = all[k][1] - all[k - 1][1]
+      const vx = all[k + 1][0] - all[k][0]
+      const vy = all[k + 1][1] - all[k][1]
+      turns.push(Math.atan2(cross(ux, uy, vx, vy), dot(ux, uy, vx, vy)))
+    }
+    // The chain is cut where it turns sharply or changes the side it bends to: two arcs that meet at a point (the leaves of a double door) are two chains
+    const runs: [number, number][] = []
+    let from = 0
+    let bend = 0
+    for (let k = 0; k < turns.length; k++) {
+      const t = turns[k]
+      const flips = Math.abs(t) > 0.02 && bend !== 0 && Math.sign(t) !== bend
+      if (Math.abs(t) > (35 * Math.PI) / 180 || flips) {
+        runs.push([from, k + 1])
+        from = k + 1
+        bend = 0
+        continue
+      }
+      if (Math.abs(t) > 0.02 && bend === 0) bend = Math.sign(t)
+    }
+    runs.push([from, chain.length])
+    for (const [r0, r1] of runs) {
+    if (r1 - r0 < 4) continue
+    const pts = all.slice(r0, r1 + 1)
+    const sub = chain.slice(r0, r1)
+    let turn = 0
+    let sign = 0
+    for (let k = r0; k + 1 <= r1 - 1; k++) {
+      turn += turns[k]
+      if (Math.abs(turns[k]) > 0.02 && sign === 0) sign = Math.sign(turns[k])
+    }
+    if (sign === 0) continue
+    const [sx, sy] = pts[0]
+    const [ex, ey] = pts[pts.length - 1]
+    const chord = Math.hypot(ex - sx, ey - sy)
+    // The turns at the points between the pieces leave out the turn of one piece
+    const sweep = (Math.abs(turn) * (r1 - r0)) / (r1 - r0 - 1)
+    const radius = chord / (2 * Math.sin(sweep / 2))
+    if (sweep < SWING_MIN_TURN || sweep > SWING_MAX_TURN || radius < 0.4 / unit || radius > 1.5 / unit) continue
+    let arcLength = 0
+    for (let k = 1; k < pts.length; k++) arcLength += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
+    if (Math.abs(arcLength - radius * sweep) > 0.12 * radius * sweep) continue
+    // The centre is on the side the chain bends to
+    const nx = (-(ey - sy) / chord) * sign
+    const ny = ((ex - sx) / chord) * sign
+    const height = radius * Math.cos(sweep / 2)
+    const cx = (sx + ex) / 2 + nx * height
+    const cy = (sy + ey) / 2 + ny * height
+    // The leaf: a line through the centre and one end of the arc
+    const tol = 0.03 / unit
+    let leaf = -1
+    let leafIsLeaf = false
+    for (const i of list) {
+      if (sub.some(c => c.i === i)) continue
+      const ax = segments[i]
+      const ay = segments[i + 1]
+      const dx = segments[i + 2] - ax
+      const dy = segments[i + 3] - ay
+      const length = Math.hypot(dx, dy)
+      const side = (x: number, y: number) => Math.abs(cross(dx, dy, x - ax, y - ay)) / length
+      const along = (x: number, y: number) => dot(dx, dy, x - ax, y - ay) / length
+      if (side(cx, cy) > tol) continue
+      for (const [px, py] of [[sx, sy], [ex, ey]]) {
+        if (side(px, py) > tol) continue
+        const lo = Math.min(along(cx, cy), along(px, py))
+        const hi = Math.max(along(cx, cy), along(px, py))
+        if (lo >= -tol && hi <= length + tol) {
+          leaf = i
+          leafIsLeaf = length <= 1.3 * radius
+        }
+      }
+      if (leaf >= 0) break
+    }
+    if (leaf < 0) {
+      waiting.push({ sub, ends: [[sx, sy], [ex, ey]] })
+      continue
+    }
+    for (const c of sub) drop.add(c.i)
+    if (leafIsLeaf) drop.add(leaf)
+    taken.push([sx, sy], [ex, ey])
+    }
+  }
+  // The second leaf of a double door has no leaf line of its own where the door is drawn half open: an arc that starts where an arc with its leaf ends is the same door
+  for (let again = true; again; ) {
+    again = false
+    for (let k = waiting.length - 1; k >= 0; k--) {
+      const w = waiting[k]
+      if (!w.ends.some(([x, y]) => taken.some(([tx, ty]) => near(x, y, tx, ty)))) continue
+      for (const c of w.sub) drop.add(c.i)
+      taken.push(...w.ends)
+      waiting.splice(k, 1)
+      again = true
+    }
+  }
+  if (drop.size === 0) return segments
+  const out: number[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) if (!drop.has(i)) out.push(segments[i], segments[i + 1], segments[i + 2], segments[i + 3])
+  return new Float32Array(out)
 }
 
 // ---- Pipes laid over the plan are no walls ----
@@ -796,8 +989,10 @@ export function dropPipes(segments: ArrayLike<number>, unit: number, within: Box
   }
   const candidate = new Uint8Array(m)
   // Thin parallel pairs. A line belongs to the pair it is closest to, and only if that line is as close to it: the face of a wall 0.08 m from a pipe is not the pipe's second line, the other line of the pipe is
-  const pairs: [number, number, number][] = []
+  const pairs: [number, number, number, number][] = []
   const nearest = new Float64Array(m).fill(Infinity)
+  // The sides (1 and 2) on which a line has a thin parallel neighbour: a pipe is drawn with two lines, a wall drawn with three or more (layers 0.12 m apart) has neighbours on both sides of its middle lines
+  const sides = new Uint8Array(m)
   for (let p = 0; p < m; p++) {
     const dx = (bx[p] - ax[p]) / len[p]
     const dy = (by[p] - ay[p]) / len[p]
@@ -812,14 +1007,24 @@ export function dropPipes(segments: ArrayLike<number>, unit: number, within: Box
       const overlap = Math.min(len[p], Math.max(t0, t1)) - Math.max(0, Math.min(t0, t1))
       // The two lines of a pipe are drawn alike: about as long, and side by side along (nearly) all of it. A short line beside a long wall is not its pair
       if (overlap < 0.9 * Math.min(len[p], len[q]) || Math.min(len[p], len[q]) < 0.75 * Math.max(len[p], len[q])) continue
-      pairs.push([p, q, d])
+      // On which side of p the line q lies, seen from the same normal for both
+      const flip = dx < 0 || (dx === 0 && dy < 0) ? -1 : 1
+      pairs.push([p, q, d, flip * cross(dx, dy, (ax[q] + bx[q]) / 2 - ax[p], (ay[q] + by[q]) / 2 - ay[p]) > 0 ? 1 : 2])
       if (d < nearest[p]) nearest[p] = d
       if (d < nearest[q]) nearest[q] = d
     }
   }
+  // Lines of one wall are about as far from each other (0.12 and 0.125 m); a pipe has a wall face a little further (0.05 and 0.08 m) that is not one of its lines
+  const alike = 0.02 / unit
+  for (const [p, q, d, side] of pairs) {
+    if (d > nearest[p] + alike || d > nearest[q] + alike) continue
+    sides[p] |= side
+    sides[q] |= 3 - side
+  }
   const same = 0.005 / unit
   for (const [p, q, d] of pairs) {
     if (d > nearest[p] + same || d > nearest[q] + same) continue
+    if (sides[p] === 3 || sides[q] === 3) continue
     candidate[p] = candidate[q] = 1
     join(p, q)
   }
@@ -959,13 +1164,19 @@ export function findRoom(raster: RoomRaster, point: Pt): DetectResult {
   for (const extra of [0, 4, 12, 40]) {
     const pad = base + extra / raster.unit
     const around = { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad }
-    const cleaned = dropPipes(raster.segments, raster.unit, around)
+    const cleaned = dropDoorSwings(dropPipes(raster.segments, raster.unit, around), raster.unit, around)
     const piped = cleaned !== raster.segments
     if (extra === 0 || piped) segments = cleaned
     const fine = rasterize(cleaned, raster.unit, around)
     if (!fine) break
     const boxes = findCrossBoxes(cleaned, raster.unit, around)
-    const second = detectRoom(fine, point, [coarse.gap], CLOSE, boxes)
+    let second = detectRoom(fine, point, [coarse.gap], CLOSE, boxes)
+    // The coarse grid closes a gap by whole cells (a gap of 6 cm is closed as 10 cm when a cell is 5 cm); the fine one closes exactly the gap that is asked for, so the door the coarse look closed may stay
+    // open for it. The next bigger gap is tried then
+    if (!second.ok && second.reason === 'open') {
+      const bigger = GAPS.filter(g => g > coarse.gap).sort((a, b) => a - b)[0]
+      if (bigger !== undefined) second = detectRoom(fine, point, [bigger], CLOSE, boxes)
+    }
     if (!second.ok) {
       if (piped && second.reason === 'open') continue
       break
