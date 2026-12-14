@@ -3,7 +3,7 @@ author: bimnodes
 branch: work/2026-12-14-1344
 status: done
 merged: 2026-12-14
-pr: pendiente
+pr: #163
 ---
 
 # Concepto: habitaciones en el Grundriss, ajuste con tuberías, ascensor y pilares
