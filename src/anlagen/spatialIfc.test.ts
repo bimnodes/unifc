@@ -31,3 +31,23 @@ test('the Vorlage part still reads back without skipping anything, and no struct
   assert.equal(appendSpatial(base, []), base)
   assert.deepEqual(readSpatialIfc(base), [])
 })
+
+test('the outline of a room is written as its footprint and read back', () => {
+  const outline = [{ x: 0.5, y: 0.25 }, { x: 4.5, y: 0.25 }, { x: 4.5, y: 3.75 }, { x: 0.5, y: 3.75 }]
+  const withShape = rows.map(row => (row.id === 'e' ? { ...row, outline } : row))
+  const text = appendSpatial(base, withShape)
+  assert.match(text, /IFCEXTRUDEDAREASOLID\(#\d+,#\d+,#\d+,3\.000000\)/)
+  const back = readSpatialIfc(text)
+  assert.deepEqual(back.find(row => row.name === 'Technikzentrale')?.outline, outline)
+  assert.equal(back.find(row => row.name === 'Hausanschluss Süd')?.outline, undefined)
+  // The Vorlage part is untouched
+  const read = readVorlageIfc(text)
+  assert.ok(read.ok && read.skipped === 0)
+})
+
+test('a clockwise outline is written counter-clockwise', () => {
+  const clockwise = [{ x: 0, y: 0 }, { x: 0, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 0 }]
+  const back = readSpatialIfc(appendSpatial(base, rows.map(row => (row.id === 'e' ? { ...row, outline: clockwise } : row)))).find(row => row.name === 'Technikzentrale')?.outline ?? []
+  const area = back.reduce((sum, p, i) => sum + p.x * back[(i + 1) % back.length].y - back[(i + 1) % back.length].x * p.y, 0)
+  assert.ok(area > 0)
+})

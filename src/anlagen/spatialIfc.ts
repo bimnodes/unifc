@@ -2,7 +2,7 @@
 //   IFCSITE > IFCBUILDING > IFCBUILDINGSTOREY (Elevation, in metres) > IFCSPACE (Name = the room number, LongName = its name), each linked to its parent by IFCRELAGGREGATES.
 // It is added to the Vorlage file of the concept (which holds IFCPROJECT as #1) and read from it. Pure: text in, text out.
 import { encodeStepString } from '../projectSetup/ifcSetup.ts'
-import { entitiesOf, guidOf, isRef, type Entity } from './vorlageIfc.ts'
+import { entitiesOf, guidOf, isRef, type Arg, type Entity } from './vorlageIfc.ts'
 
 export type SpatialKind = 'site' | 'building' | 'storey' | 'space'
 
@@ -18,12 +18,18 @@ export interface SpatialRow {
   orientation?: number
   // Räume only
   number?: string
+  // Räume only: the shape of the room in the Grundriss, the corners in metres east and north of the point 0,0 of its Ebene. Written as the footprint of the IfcSpace (an extrusion over the Ebene's height)
+  outline?: { x: number; y: number }[]
 }
 
 const ENTITY: Record<SpatialKind, string> = { site: 'IFCSITE', building: 'IFCBUILDING', storey: 'IFCBUILDINGSTOREY', space: 'IFCSPACE' }
 const KIND_OF = new Map(Object.entries(ENTITY).map(([kind, name]) => [name, kind as SpatialKind]))
 const text = (value: string) => `'${encodeStepString(value)}'`
 const real = (value: number) => (Number.isInteger(value) ? `${value}.` : String(value))
+// A length of a footprint: fixed decimals, never an exponent (the reader takes plain numbers)
+const fixed = (value: number) => (Math.round(value * 1e6) / 1e6).toFixed(6)
+// A room without a Gebäude above it, or the top Ebene, is this high, in metres
+const DEFAULT_STOREY_HEIGHT = 3
 
 // The same rows in the order they are written: each parent before its children, siblings as they are listed
 function ordered(rows: readonly SpatialRow[]): SpatialRow[] {
@@ -62,11 +68,42 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     const direction = add(`IFCDIRECTION((${real(Number(Math.sin(radians).toFixed(10)))},${real(Number(Math.cos(radians).toFixed(10)))}))`)
     context = source.replace(/^(#\d+=IFCGEOMETRICREPRESENTATIONCONTEXT\(.*),\$\);/m, `$1,${direction});`)
   }
+  // The representation context the footprints are drawn in (the one the Vorlage file declares)
+  const contextRef = /^(#\d+)=IFCGEOMETRICREPRESENTATIONCONTEXT\(/m.exec(source)?.[1] ?? '#2'
+  // The footprint of a Raum: its outline extruded over the height of its Ebene, placed at the height of the Ebene. [placement, representation]
+  const footprint = (row: SpatialRow): [string, string] | null => {
+    const outline = row.outline
+    if (row.kind !== 'space' || !outline || outline.length < 3) return null
+    const storey = rows.find(item => item.id === row.parentId)
+    const elevation = storey?.elevation ?? 0
+    const above = rows.filter(item => item.kind === 'storey' && item.parentId === storey?.parentId && (item.elevation ?? 0) > elevation).map(item => item.elevation ?? 0)
+    const height = above.length > 0 ? Math.min(...above) - elevation : DEFAULT_STOREY_HEIGHT
+    // Counter-clockwise, as a profile is
+    let area = 0
+    outline.forEach((p, i) => {
+      const q = outline[(i + 1) % outline.length]
+      area += p.x * q.y - q.x * p.y
+    })
+    const corners = area < 0 ? [...outline].reverse() : outline
+    const points = corners.map(p => add(`IFCCARTESIANPOINT((${fixed(p.x)},${fixed(p.y)}))`))
+    const line = add(`IFCPOLYLINE((${[...points, points[0]].join(',')}))`)
+    const profile = add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${line})`)
+    const origin = add('IFCCARTESIANPOINT((0.,0.,0.))')
+    const position = add(`IFCAXIS2PLACEMENT3D(${origin},$,$)`)
+    const up = add('IFCDIRECTION((0.,0.,1.))')
+    const solid = add(`IFCEXTRUDEDAREASOLID(${profile},${position},${up},${fixed(height)})`)
+    const shape = add(`IFCSHAPEREPRESENTATION(${contextRef},'Body','SweptSolid',(${solid}))`)
+    const definition = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`)
+    const floor = add(`IFCCARTESIANPOINT((0.,0.,${fixed(elevation)}))`)
+    const floorAxis = add(`IFCAXIS2PLACEMENT3D(${floor},$,$)`)
+    return [add(`IFCLOCALPLACEMENT($,${floorAxis})`), definition]
+  }
   for (const row of walked) {
     const path = `${row.parentId ? paths.get(row.parentId) : ''}/${row.kind}:${row.name}`
     paths.set(row.id, path)
     const guid = `'${guidOf(`spatial:${path}:${row.id}`)}'`
-    const head = `${guid},$,${text(row.kind === 'space' ? (row.number ?? '') : row.name)},$,$,$,$,${row.kind === 'space' ? text(row.name) : '$'},.ELEMENT.`
+    const shape = footprint(row)
+    const head = `${guid},$,${text(row.kind === 'space' ? (row.number ?? '') : row.name)},$,$,${shape?.[0] ?? '$'},${shape?.[1] ?? '$'},${row.kind === 'space' ? text(row.name) : '$'},.ELEMENT.`
     const body =
       row.kind === 'site'
         ? `IFCSITE(${head},$,$,${row.elevation === undefined ? '$' : real(row.elevation)},$,$)`
@@ -87,6 +124,32 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
   // The replacement above keeps the line breaks, only the TrueNorth of the context changed length
   const cut = context.lastIndexOf('ENDSEC;')
   return `${context.slice(0, cut)}${lines.join('\n')}\n${context.slice(cut)}`
+}
+
+// The corners of the footprint an IfcSpace carries (IFCPRODUCTDEFINITIONSHAPE > IFCSHAPEREPRESENTATION > IFCEXTRUDEDAREASOLID > closed profile > polyline), or null when it has none of that kind
+function footprintOf(space: Entity, byId: Map<number, Entity>): { x: number; y: number }[] | null {
+  const get = (arg: Arg) => (isRef(arg) ? byId.get(arg.ref) : undefined)
+  const definition = get(space.args[6])
+  const shapes = definition?.name === 'IFCPRODUCTDEFINITIONSHAPE' && Array.isArray(definition.args[2]) ? definition.args[2] : []
+  for (const shapeRef of shapes) {
+    const shape = get(shapeRef)
+    for (const item of shape?.name === 'IFCSHAPEREPRESENTATION' && Array.isArray(shape.args[3]) ? shape.args[3] : []) {
+      const solid = get(item)
+      const profile = solid?.name === 'IFCEXTRUDEDAREASOLID' ? get(solid.args[0]) : undefined
+      const line = profile?.name === 'IFCARBITRARYCLOSEDPROFILEDEF' ? get(profile.args[2]) : undefined
+      if (line?.name !== 'IFCPOLYLINE' || !Array.isArray(line.args[0])) continue
+      const corners: { x: number; y: number }[] = []
+      for (const pointRef of line.args[0]) {
+        const point = get(pointRef)
+        const xy = point?.name === 'IFCCARTESIANPOINT' ? point.args[0] : undefined
+        if (Array.isArray(xy) && typeof xy[0] === 'number' && typeof xy[1] === 'number') corners.push({ x: xy[0], y: xy[1] })
+      }
+      // The polyline closes on its first point
+      if (corners.length > 1 && corners[0].x === corners[corners.length - 1].x && corners[0].y === corners[corners.length - 1].y) corners.pop()
+      if (corners.length >= 3) return corners
+    }
+  }
+  return null
 }
 
 // The structure a file holds (empty when it has none), with the ids of its rows made fresh
@@ -115,7 +178,11 @@ export function readSpatialIfc(source: string): SpatialRow[] {
       row.orientation = north
       northTaken = true
     }
-    if (kind === 'space') row.number = name(2)
+    if (kind === 'space') {
+      row.number = name(2)
+      const outline = footprintOf(entity, byId)
+      if (outline) row.outline = outline
+    }
     rows.push(row)
     for (const childRef of children.get(entity.id) ?? []) {
       const child = byId.get(childRef)

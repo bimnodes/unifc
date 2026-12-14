@@ -113,7 +113,7 @@ export function writeVorlageIfc(state: AnlState, title: string, fileName: string
 
 // ── Reading ──
 
-type Arg = string | number | null | Ref | Arg[]
+export type Arg = string | number | null | Ref | Arg[]
 interface Ref {
   ref: number
 }
