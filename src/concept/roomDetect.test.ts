@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detectRoom, dropPipes, findRoom, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
+import { detectRoom, dropDoorSwings, dropPipes, findRoom, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
 
 // A rectangle of walls as segments x1,y1,x2,y2 (a door gap leaves a piece of the left wall out)
 const box = (x0: number, y0: number, x1: number, y1: number, gap?: [number, number]): number[] => {
@@ -325,4 +325,61 @@ test('a column that stands on its own is left out of the lines; one against a wa
   assert.deepEqual([...out], [0, 0, 8, 0, 0, 6, 8, 6])
   const attached = new Float32Array([...rectSegs(2, 0.0, 2.5, 0.5), 0, 0, 8, 0, 0, 6, 8, 6])
   assert.equal(dropPipes(attached, 1, { minX: -1, minY: -1, maxX: 9, maxY: 7 }), attached)
+})
+
+// A rectangle drawn as `layers` lines, each `gap` further out than the one before (a wall drawn with its layers)
+const layered = (x0: number, y0: number, x1: number, y1: number, layers: number, gap: number): number[] => {
+  const out: number[] = []
+  for (let k = 0; k < layers; k++) out.push(...box(x0 - k * gap, y0 - k * gap, x1 + k * gap, y1 + k * gap))
+  return out
+}
+
+test('dropPipes: a wall drawn with three lines 0.12 m apart is no pipe, even where a line crosses it', () => {
+  // Three vertical lines 0.12 m apart, the same length, and a line across them in the middle
+  const plan = new Float32Array([5, 0, 5, 4, 5.12, 0, 5.12, 4, 5.24, 0, 5.24, 4, 0, 2, 10, 2])
+  const result = dropPipes(plan, 1, { minX: -1, minY: -1, maxX: 11, maxY: 5 })
+  assert.equal(result, plan)
+})
+
+test('findRoom: a wall drawn with three layers 0.12 m apart: the room ends on its face, not inside the wall', () => {
+  const plan = new Float32Array([...layered(2, 2, 8, 6, 3, 0.12), ...box(0, 0, 10, 8)])
+  const result = findRoom(rasterize(plan, 1)!, { x: 5, y: 4 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  const area = Math.abs(polygonArea(result.outline))
+  assert.ok(Math.abs(area - 24) < 0.5, `area ${area}`)
+})
+
+test('dropDoorSwings: the arc of a door leaf and its leaf are left out, an arc with no leaf is kept', () => {
+  // A leaf from the hinge (0,0) to (1,0) and its arc to (0,1), in eight pieces; and a second arc of the same size with no leaf
+  const arc = (cx: number, cy: number): number[] => {
+    const out: number[] = []
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k * Math.PI) / 16
+      const a1 = ((k + 1) * Math.PI) / 16
+      out.push(cx + Math.cos(a0), cy + Math.sin(a0), cx + Math.cos(a1), cy + Math.sin(a1))
+    }
+    return out
+  }
+  const wall = [-1, 0, -1, 5]
+  const within = { minX: -3, minY: -3, maxX: 12, maxY: 8 }
+  const withLeaf = new Float32Array([...wall, 0, 0, 1, 0, ...arc(0, 0)])
+  assert.deepEqual([...dropDoorSwings(withLeaf, 1, within)], wall)
+  const without = new Float32Array([...wall, ...arc(5, 5)])
+  assert.equal(dropDoorSwings(without, 1, within), without)
+})
+
+test('findRoom: the swing of a door inside the room does not cut a pocket out of it', () => {
+  // A room of 6 by 4 m with a door leaf on its left wall (hinge in the corner) and the arc it sweeps
+  const arc: number[] = []
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k * Math.PI) / 16
+    const a1 = ((k + 1) * Math.PI) / 16
+    arc.push(2 + Math.cos(a0), 2 + Math.sin(a0), 2 + Math.cos(a1), 2 + Math.sin(a1))
+  }
+  const plan = new Float32Array([...box(2, 2, 8, 6), ...arc, 2, 2, 3, 2, 0, 0, 10, 0, 10, 0, 10, 8, 10, 8, 0, 8, 0, 8, 0, 0])
+  const result = findRoom(rasterize(plan, 1)!, { x: 5, y: 4 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 24) < 0.6, `area ${polygonArea(result.outline)}`)
 })
