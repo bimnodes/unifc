@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261214-1619
 status: done
 merged: 2026-12-14
-pr: pendiente
+pr: #164
 ---
 
 # Concepto: habitaciones en el Grundriss, muros de tres líneas y arcos de puerta
