@@ -37,6 +37,8 @@ export const DEPTH = 0.5
 export const WALL = 0.35
 export const STRIP = 0.6
 export const MAX_REACH = 0.95
+// A strip narrower than this, in metres, is no strip: two lines that close are a pipe drawn with two lines (or one line drawn twice), not the edge of a layer of the wall. The absorbing stops at a line that is that close to the one before it or to the one after it
+export const MIN_STRIP = 0.1
 export interface RoomRaster {
   // Drawing units per cell
   cell: number
@@ -708,9 +710,12 @@ export function absorbStrips(outline: readonly Pt[], segments: ArrayLike<number>
     for (let k = 0; k < covering.length; k++) {
       const gap = covering[k].offset - previous
       if (k === 0 ? covering[0].offset > wall : gap > strip) break
+      if (k > 0 && (gap < MIN_STRIP / unit || (k + 1 < covering.length && covering[k + 1].offset - covering[k].offset < MIN_STRIP / unit))) break
       // Something crossing the strip (a dimension tick, a rib) makes it more than a strip
       const lo = previous + tol
       const hi = covering[k].offset - tol
+      // A band cut into cells by lines that cross it from side to side (a column of boxes, a duct in sections) is no wall: nothing behind it is a strip of the room
+      if (k === 0 && across.some(c => c.v0 <= tol && c.v1 >= covering[0].offset - tol && c.u1 > 0.05 * length && c.u0 < 0.95 * length)) break
       if (k > 0 && across.some(c => c.v1 > lo && c.v0 < hi && c.u1 > 0.05 * length && c.u0 < 0.95 * length)) break
       if (k > 0) last = k
       previous = covering[k].offset
@@ -734,6 +739,201 @@ export function absorbStrips(outline: readonly Pt[], segments: ArrayLike<number>
   return was > 0 && now >= 0.9 * was && now <= 1.35 * was ? out : [...outline]
 }
 
+// ---- Pipes laid over the plan are no walls ----
+
+// Two lines closer than this, in metres, can be the two sides of a pipe or a duct run (the plan of another trade laid over this one); a wall that divides rooms is thicker, or ends at other walls and is kept
+export const THIN = 0.15
+// A closed box of four lines no bigger than this on a side, in metres, standing on its own, is a column: it does not close the gap between two walls (a door is between wall ends, not between a wall and a column)
+export const COLUMN = 0.8
+// More lines than this near the room and the search for pipes is not made (it compares them in pairs)
+const MAX_PIPE_LINES = 4000
+
+// The plan without the pipes in `within`: runs of thin parallel pairs of lines (a pipe is drawn with two) that cross other lines of the plan. A wall's lines end at the walls they meet, a pipe goes through
+// them; that is what tells a pipe from a thin partition (which is kept). The bends of a run are followed through the ends that meet, so one crossing marks the whole run. Returns the same lines when
+// there is no pipe.
+export function dropPipes(segments: ArrayLike<number>, unit: number, within: Box): ArrayLike<number> {
+  const thin = THIN / unit
+  // Two lines closer than this are one line drawn twice (a wall drawn by two overlapping elements), not the two sides of a pipe
+  const dust = 0.03 / unit
+  const eps = 0.02 / unit
+  const list: number[] = []
+  // The very short lines (the pieces of a small circle) are kept apart: they are not compared, only followed from the end of a pipe
+  const tiny: number[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const ax = segments[i]
+    const ay = segments[i + 1]
+    const bx = segments[i + 2]
+    const by = segments[i + 3]
+    if (![ax, ay, bx, by].every(Number.isFinite)) continue
+    if (Math.max(ax, bx) < within.minX || Math.min(ax, bx) > within.maxX || Math.max(ay, by) < within.minY || Math.min(ay, by) > within.maxY) continue
+    const long = Math.hypot(bx - ax, by - ay)
+    if (long > eps) list.push(i)
+    else if (long > 0) tiny.push(i)
+  }
+  const m = list.length
+  // Three lines at least: the two of a pipe and one it crosses
+  if (m < 3 || m > MAX_PIPE_LINES) return segments
+  const ax = new Float64Array(m)
+  const ay = new Float64Array(m)
+  const bx = new Float64Array(m)
+  const by = new Float64Array(m)
+  const len = new Float64Array(m)
+  for (let k = 0; k < m; k++) {
+    const i = list[k]
+    ax[k] = segments[i]
+    ay[k] = segments[i + 1]
+    bx[k] = segments[i + 2]
+    by[k] = segments[i + 3]
+    len[k] = Math.hypot(bx[k] - ax[k], by[k] - ay[k])
+  }
+  const parent = Int32Array.from({ length: m }, (_, k) => k)
+  const root = (k: number): number => {
+    while (parent[k] !== k) k = parent[k] = parent[parent[k]]
+    return k
+  }
+  const join = (p: number, q: number) => {
+    parent[root(p)] = root(q)
+  }
+  const candidate = new Uint8Array(m)
+  // Thin parallel pairs. A line belongs to the pair it is closest to, and only if that line is as close to it: the face of a wall 0.08 m from a pipe is not the pipe's second line, the other line of the pipe is
+  const pairs: [number, number, number][] = []
+  const nearest = new Float64Array(m).fill(Infinity)
+  for (let p = 0; p < m; p++) {
+    const dx = (bx[p] - ax[p]) / len[p]
+    const dy = (by[p] - ay[p]) / len[p]
+    for (let q = p + 1; q < m; q++) {
+      const ex = (bx[q] - ax[q]) / len[q]
+      const ey = (by[q] - ay[q]) / len[q]
+      if (Math.abs(cross(dx, dy, ex, ey)) > 0.03) continue
+      const d = Math.abs(cross(dx, dy, (ax[q] + bx[q]) / 2 - ax[p], (ay[q] + by[q]) / 2 - ay[p]))
+      if (d < dust || d > thin) continue
+      const t0 = dot(dx, dy, ax[q] - ax[p], ay[q] - ay[p])
+      const t1 = dot(dx, dy, bx[q] - ax[p], by[q] - ay[p])
+      const overlap = Math.min(len[p], Math.max(t0, t1)) - Math.max(0, Math.min(t0, t1))
+      // The two lines of a pipe are drawn alike: about as long, and side by side along (nearly) all of it. A short line beside a long wall is not its pair
+      if (overlap < 0.9 * Math.min(len[p], len[q]) || Math.min(len[p], len[q]) < 0.75 * Math.max(len[p], len[q])) continue
+      pairs.push([p, q, d])
+      if (d < nearest[p]) nearest[p] = d
+      if (d < nearest[q]) nearest[q] = d
+    }
+  }
+  const same = 0.005 / unit
+  for (const [p, q, d] of pairs) {
+    if (d > nearest[p] + same || d > nearest[q] + same) continue
+    candidate[p] = candidate[q] = 1
+    join(p, q)
+  }
+  const near = (px: number, py: number, qx: number, qy: number) => Math.hypot(px - qx, py - qy) <= eps
+  // Columns: four lines that meet end to end in a closed box
+  const side = COLUMN / unit
+  const columns: number[][] = []
+  const link = Int32Array.from({ length: m }, (_, k) => k)
+  const top = (k: number): number => {
+    while (link[k] !== k) k = link[k] = link[link[k]]
+    return k
+  }
+  const touching = (p: number, q: number) => near(ax[p], ay[p], ax[q], ay[q]) || near(ax[p], ay[p], bx[q], by[q]) || near(bx[p], by[p], ax[q], ay[q]) || near(bx[p], by[p], bx[q], by[q])
+  const smallList: number[] = []
+  for (let k = 0; k < m; k++) if (len[k] <= side) smallList.push(k)
+  for (let a = 0; a < smallList.length; a++) for (let b = a + 1; b < smallList.length; b++) if (touching(smallList[a], smallList[b])) link[top(smallList[a])] = top(smallList[b])
+  const byBox = new Map<number, number[]>()
+  for (const k of smallList) byBox.set(top(k), [...(byBox.get(top(k)) ?? []), k])
+  const meets = (p: number, x: number, y: number, among: number[]) => among.some(q => q !== p && (near(ax[q], ay[q], x, y) || near(bx[q], by[q], x, y)))
+  for (const box of byBox.values()) {
+    if (box.length !== 4 || !box.every(p => meets(p, ax[p], ay[p], box) && meets(p, bx[p], by[p], box))) continue
+    const xs = box.flatMap(p => [ax[p], bx[p]])
+    const ys = box.flatMap(p => [ay[p], by[p]])
+    if (Math.max(...xs) - Math.min(...xs) <= side && Math.max(...ys) - Math.min(...ys) <= side) columns.push(box)
+  }
+  const onColumn = (x: number, y: number) =>
+    columns.some(box => box.some(q => {
+      const dx = bx[q] - ax[q]
+      const dy = by[q] - ay[q]
+      const t = Math.min(1, Math.max(0, ((x - ax[q]) * dx + (y - ay[q]) * dy) / (dx * dx + dy * dy)))
+      return Math.hypot(ax[q] + dx * t - x, ay[q] + dy * t - y) <= eps
+    }))
+  const members = [...candidate.keys()].filter(k => candidate[k])
+  // The runs go on round their bends: lines of pairs that meet at an end are one run
+  for (let a = 0; a < members.length; a++) {
+    for (let b = a + 1; b < members.length; b++) {
+      const p = members[a]
+      const q = members[b]
+      if (near(ax[p], ay[p], ax[q], ay[q]) || near(ax[p], ay[p], bx[q], by[q]) || near(bx[p], by[p], ax[q], ay[q]) || near(bx[p], by[p], bx[q], by[q])) join(p, q)
+    }
+  }
+  // A run that goes through a line of the plan (in the middle of both, not at an end) is a pipe
+  const pipes = new Set<number>()
+  for (const p of members) {
+    if (pipes.has(root(p))) continue
+    for (let q = 0; q < m; q++) {
+      // Only a line of the plan itself is crossed: a pair of thin lines crossing another pair is no proof of a pipe (a wall drawn twice would be taken for one)
+      if (candidate[q] || root(q) === root(p)) continue
+      const rx = bx[p] - ax[p]
+      const ry = by[p] - ay[p]
+      const sx = bx[q] - ax[q]
+      const sy = by[q] - ay[q]
+      const c = cross(rx, ry, sx, sy)
+      if (Math.abs(c) < 1e-9 * len[p] * len[q]) continue
+      const t = cross(ax[q] - ax[p], ay[q] - ay[p], sx, sy) / c
+      const u = cross(ax[q] - ax[p], ay[q] - ay[p], rx, ry) / c
+      if (t * len[p] > eps && (1 - t) * len[p] > eps && u * len[q] > eps && (1 - u) * len[q] > eps) {
+        pipes.add(root(p))
+        break
+      }
+    }
+  }
+  // A pair of thin lines that starts at a column is a pipe too (it need not cross anything: it runs from the column to a wall)
+  for (const p of members) if (!pipes.has(root(p)) && (onColumn(ax[p], ay[p]) || onColumn(bx[p], by[p]))) pipes.add(root(p))
+  const drop = new Set<number>()
+  const dropped: number[] = []
+  for (const p of members) {
+    if (!pipes.has(root(p))) continue
+    drop.add(list[p])
+    dropped.push(p)
+  }
+  // The symbol a pipe starts or ends in (a small circle, cut in many short pieces) goes with it: short lines that follow on from an end of the pipe, and from each other
+  const small = 0.05 / unit
+  const bucket = 2 * eps
+  const key = (x: number, y: number) => Math.round(x / bucket) + ',' + Math.round(y / bucket)
+  // Short lines, by where they start and end (their index in `segments`)
+  const shorts = new Map<string, number[]>()
+  const addShort = (i: number) => {
+    for (const id of [key(segments[i], segments[i + 1]), key(segments[i + 2], segments[i + 3])]) shorts.set(id, [...(shorts.get(id) ?? []), i])
+  }
+  for (const i of tiny) addShort(i)
+  for (let k = 0; k < m; k++) if (len[k] <= small) addShort(list[k])
+  const queue: [number, number][] = []
+  for (const p of dropped) queue.push([ax[p], ay[p]], [bx[p], by[p]])
+  while (queue.length > 0) {
+    const [px, py] = queue.pop()!
+    for (let u = -1; u <= 1; u++) {
+      for (let v = -1; v <= 1; v++) {
+        for (const i of shorts.get(Math.round(px / bucket) + u + ',' + (Math.round(py / bucket) + v)) ?? []) {
+          if (drop.has(i)) continue
+          if (!near(px, py, segments[i], segments[i + 1]) && !near(px, py, segments[i + 2], segments[i + 3])) continue
+          drop.add(i)
+          queue.push([segments[i], segments[i + 1]], [segments[i + 2], segments[i + 3]])
+        }
+      }
+    }
+  }
+  // A column that stands on its own (nothing touches it, a pipe that came from it is gone) closes nothing: it is left out, so it does not make a door of the way between two walls
+  for (const box of columns) {
+    const xs = box.flatMap(p => [ax[p], bx[p]])
+    const ys = box.flatMap(p => [ay[p], by[p]])
+    const x0 = Math.min(...xs) - 2 * eps
+    const x1 = Math.max(...xs) + 2 * eps
+    const y0 = Math.min(...ys) - 2 * eps
+    const y1 = Math.max(...ys) + 2 * eps
+    const alone = list.every((i, k) => box.includes(k) || drop.has(i) || Math.max(ax[k], bx[k]) < x0 || Math.min(ax[k], bx[k]) > x1 || Math.max(ay[k], by[k]) < y0 || Math.min(ay[k], by[k]) > y1)
+    if (alone) for (const p of box) drop.add(list[p])
+  }
+  if (drop.size === 0) return segments
+  const out: number[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) if (!drop.has(i)) out.push(segments[i], segments[i + 1], segments[i + 2], segments[i + 3])
+  return new Float32Array(out)
+}
+
 // The room under the point, in two looks: a whole-plan one that finds it, and a second one of that room alone at the finest the grid allows, whose outline is then put on the plan's own walls
 export function findRoom(raster: RoomRaster, point: Pt): DetectResult {
   const coarse = detectRoom(raster, point)
@@ -749,22 +949,36 @@ export function findRoom(raster: RoomRaster, point: Pt): DetectResult {
     maxY = Math.max(maxY, p.y)
   }
   // Around the room: the gap that was closed and a little more, so the closing sees the same walls
-  const pad = coarse.gap / raster.unit + Math.max(0.3 / raster.unit, 4 * raster.cell)
-  const fine = rasterize(raster.segments, raster.unit, { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad })
+  const base = coarse.gap / raster.unit + Math.max(0.3 / raster.unit, 4 * raster.cell)
+  const first = Math.abs(polygonArea(coarse.outline))
   let outline = coarse.outline
   let cell = raster.cell
-  if (fine) {
-    const boxes = findCrossBoxes(raster.segments, raster.unit, { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad })
+  let segments: ArrayLike<number> = raster.segments
+  // The pipes that run through the room are not its walls: the second look, and the fitting to the walls, are made without them. Without a pipe the room can be bigger than the first look found it
+  // (a pipe along a wall or round a shaft cut it short), so when the room runs out of the window it is looked at again in a bigger one
+  for (const extra of [0, 4, 12, 40]) {
+    const pad = base + extra / raster.unit
+    const around = { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad }
+    const cleaned = dropPipes(raster.segments, raster.unit, around)
+    const piped = cleaned !== raster.segments
+    if (extra === 0 || piped) segments = cleaned
+    const fine = rasterize(cleaned, raster.unit, around)
+    if (!fine) break
+    const boxes = findCrossBoxes(cleaned, raster.unit, around)
     const second = detectRoom(fine, point, [coarse.gap], CLOSE, boxes)
-    // The second look must find the same room: about the same area, and more only by as much as the shafts it took in
-    const first = Math.abs(polygonArea(coarse.outline))
-    const area = second.ok ? Math.abs(polygonArea(second.outline)) : 0
+    if (!second.ok) {
+      if (piped && second.reason === 'open') continue
+      break
+    }
+    // The second look must find the same room: about the same area, and more only by as much as the shafts it took in (or as much as the pipes took away from the first look)
+    const area = Math.abs(polygonArea(second.outline))
     const shafts = boxes.reduce((sum, box) => sum + (box.maxX - box.minX) * (box.maxY - box.minY), 0)
-    if (second.ok && area >= 0.85 * first && area <= 1.15 * first + 1.1 * shafts) {
+    if (area >= 0.85 * first && (piped || area <= 1.15 * first + 1.1 * shafts)) {
       outline = second.outline
       cell = fine.cell
     }
+    break
   }
   const tolerance = Math.max(4 * cell, 0.01 / raster.unit)
-  return { ok: true, outline: snapOutline(absorbStrips(flattenSmallFeatures(outline, STEP / raster.unit, DEPTH / raster.unit), raster.segments, raster.unit, tolerance), raster.segments, tolerance), gap: coarse.gap }
+  return { ok: true, outline: snapOutline(absorbStrips(flattenSmallFeatures(outline, STEP / raster.unit, DEPTH / raster.unit), segments, raster.unit, tolerance), segments, tolerance), gap: coarse.gap }
 }
