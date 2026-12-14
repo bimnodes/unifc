@@ -3,6 +3,7 @@ author: bimnodes
 branch: sesion/2026-12-14_18-48
 status: done
 merged: 2026-12-14
+pr: #165
 ---
 
 # Concepto: habitaciones en el Grundriss, Agrupar, Perímetro del edificio y tabiques finos
