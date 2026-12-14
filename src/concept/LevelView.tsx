@@ -14,12 +14,14 @@ import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
 import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
 import { SnapIndex } from '../newProject/underlay/snap.ts'
 import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
+import { PlanRooms, type RoomsApi } from './PlanRooms.tsx'
+import { loadConceptPlan, saveConceptPlacement, saveConceptPlan } from './conceptPlanStore.ts'
 import './LevelView.css'
 
 const TEXT = {
-  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen' },
-  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand' },
-  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano' },
+  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen' },
+  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand' },
+  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano' },
 }
 
 const SLICE_GAP = 0.3
@@ -69,10 +71,14 @@ interface Props {
   // A place in the page header, left of the save button: the buttons «3D», «Grundriss» and «Zurück zur Struktur» go there
   headerSlot: HTMLElement | null
   groups: SchemaGroup[]
+  // Where the Grundriss of this Ebene is kept between sessions (Konzept + path of the Ebene); undefined = not kept
+  planKey?: string
+  // The Räume of this Ebene (Ebene only): drawn over the Grundriss, and made, changed and deleted there
+  rooms?: RoomsApi
   onClose: () => void
 }
 
-export function LevelView({ name, kind, elevation, upper, headerSlot, groups, onClose }: Props) {
+export function LevelView({ name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const simple = kind !== 'storey'
@@ -91,7 +97,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
   // so the pressed one can still be seen when the pointer goes to the plan.
   const [pinned, setPinned] = useState(false)
   const [hovered, setHovered] = useState(false)
-  const [tool, setTool] = useState<'scale' | 'origin' | null>(null)
+  const [tool, setTool] = useState<'scale' | 'origin' | 'rooms' | null>(null)
   // A Gebäude or a Gelände only takes an IFC file: its clip opens the file window at once, with no row of tools
   const tools = !simple && (pinned || hovered || tool !== null)
   // Where the attached plan lies: its scale (metres per drawing unit) and where its lower-left corner is, in metres east and north of the point 0,0. The point 0,0 never moves: the plan as a whole does.
@@ -100,6 +106,29 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
   const [placement, setPlacement] = useState<Placement | null>(null)
   const placementRef = useRef<Placement | null>(null)
   placementRef.current = placement
+  // The Grundriss is kept in this browser: it is read back when the Ebene is opened, and written when a file is attached or the plan is scaled or moved. The writes go one after the other.
+  const touched = useRef(false)
+  const writes = useRef<Promise<unknown>>(Promise.resolve())
+  const keep = (job: () => Promise<unknown>) => {
+    writes.current = writes.current.then(job, job)
+  }
+  useEffect(() => {
+    if (simple || !planKey) return
+    let alive = true
+    void loadConceptPlan(planKey).then(stored => {
+      // A file the person attached meanwhile wins over what was stored
+      if (!alive || !stored || touched.current) return
+      setPlacement(stored.placement)
+      setAttached(stored.file)
+    })
+    return () => {
+      alive = false
+    }
+  }, [simple, planKey])
+  useEffect(() => {
+    if (simple || !planKey || !placement || !touched.current) return
+    keep(() => saveConceptPlacement(planKey, placement))
+  }, [simple, planKey, placement])
   // What the plan on screen has now (set once it is drawn)
   const planInfo = useRef<Placement | null>(null)
   // The points marked for the scale, in metres east and north of 0,0, and the real distance typed for them
@@ -285,7 +314,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
   useEffect(() => {
     snapIndex.current = null
     setSnapNote(null)
-    if (mode !== 'plan' || !attached || !tool) return
+    if (mode !== 'plan' || !attached || !tool || tool === 'rooms') return
     let alive = true
     void (async () => {
       try {
@@ -315,7 +344,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
   useEffect(() => {
     const element = host.current
     const context = (viewer as any)?.context
-    if (mode !== 'plan' || !tool || !element || !context) return
+    if (mode !== 'plan' || !tool || tool === 'rooms' || !element || !context) return
     let down: { x: number; y: number } | null = null
     let frame = 0
     const ray = new Raycaster()
@@ -614,6 +643,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
         <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
+        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} active={tool === 'rooms'} api={rooms} />}
         {mode === 'plan' && (
           <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
             <svg viewBox="-22 -22 44 44" width={ORIGIN_SIZE} height={ORIGIN_SIZE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -631,8 +661,8 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
               {i + 1}
             </div>
           ))}
-        {mode === 'plan' && tool && <div ref={snapSquare} className="lv-snap" data-testid="level-view-snap" style={{ width: SNAP_SQUARE, height: SNAP_SQUARE, visibility: 'hidden' }} />}
-        {mode === 'plan' && tool && picks.length < 2 && (
+        {mode === 'plan' && tool && tool !== 'rooms' && <div ref={snapSquare} className="lv-snap" data-testid="level-view-snap" style={{ width: SNAP_SQUARE, height: SNAP_SQUARE, visibility: 'hidden' }} />}
+        {mode === 'plan' && tool && tool !== 'rooms' && picks.length < 2 && (
           <p className="lv-hint" data-testid="level-view-hint">
             {tool === 'scale' ? tx.hintScale : tx.hintOrigin}
             {snapNote && <span className="lv-hint-note" data-testid="level-view-snap-note">{snapNote === 'none' ? tx.noSnap : tx.snapTooBig}</span>}
@@ -741,6 +771,13 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
                     </svg>
                   </button>
                   )}
+                  {!simple && rooms && (
+                  <button type="button" className={`lv-attach${tool === 'rooms' ? ' is-on' : ''}`} data-testid="level-view-rooms-tool" data-tip={tx.rooms} aria-label={tx.rooms} aria-pressed={tool === 'rooms'} disabled={!attached} onClick={() => setTool(tool === 'rooms' ? null : 'rooms')}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 4h16v16H4zM4 12h7M11 12v8M15 4v5h5" />
+                    </svg>
+                  </button>
+                  )}
                 </>
               )}
               <button
@@ -788,6 +825,8 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, on
                 }
                 setPlacement(null)
                 setAttached(chosen)
+                touched.current = true
+                if (chosen && planKey) keep(() => saveConceptPlan(planKey, chosen, null))
                 // Done: the row folds up
                 setTool(null)
                 setPinned(false)

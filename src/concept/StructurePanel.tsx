@@ -6,6 +6,8 @@ import { collapseLevel, expandLevel } from '../anlagen/fold'
 import { DEFAULT_UNITS, formatHeight, parseLength, plainLength, type LengthUnit, type Units } from '../anlagen/units'
 import type { SpatialKind, SpatialRow } from '../anlagen/spatialIfc'
 import { LevelView } from './LevelView'
+import type { RoomsApi } from './PlanRooms'
+import { conceptPlanKey } from './conceptPlanStore'
 import './StructurePanel.css'
 
 
@@ -100,9 +102,11 @@ interface Props {
   headerSlot?: HTMLElement | null
   // The units heights and the altitude are written and typed in (Einstellungen › Einheiten)
   units?: Units
+  // The file name of the Konzept: the Grundrisse of its Ebenen are kept in this browser under it
+  conceptName?: string
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const heightText = (metres: number) => formatHeight(metres, units.height, language)
@@ -123,21 +127,48 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
   }
   const below = (id: string): Row[] => childrenOf(id).flatMap(child => [child, ...below(child.id)])
 
+  // A new Raum is numbered with the number of its Ebene and its own, the first free one: 00.01, 00.02 ... or -1.01 below the ground floor
+  function nextRoomNumber(parentId: string | null): string {
+    const code = (parentId && levelCodes(rows).get(parentId)) || '00'
+    // No number is repeated anywhere in the structure, even after the numbers of the Ebenen moved
+    const taken = new Set(rows.filter(item => item.kind === 'space').map(item => item.number))
+    let own = 1
+    while (taken.has(`${code}.${String(own).padStart(2, '0')}`)) own += 1
+    return `${code}.${String(own).padStart(2, '0')}`
+  }
+
+  // What the Grundriss of an Ebene may do with its Räume: the same rows as this list (a Raum made, renamed, given an outline or deleted there is that here)
+  const gridRoomsApi = (storey: Row): RoomsApi => ({
+    readOnly,
+    rooms: childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '', outline: row.outline })),
+    add: outline => {
+      const id = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      onChange([...rows, { id, kind: 'space', parentId: storey.id, name: `${tx.space} ${rows.filter(item => item.kind === 'space').length + 1}`, number: nextRoomNumber(storey.id), ...(outline ? { outline } : {}) }])
+      setClosed(current => new Set([...current].filter(item => item !== storey.id)))
+      setListed(current => new Set(current).add(storey.id))
+      return id
+    },
+    patch: (id, change) =>
+      onChange(
+        rows.map(row => {
+          if (row.id !== id) return row
+          const { outline, ...rest } = change
+          const next: Row = { ...row, ...rest }
+          if (outline === null) delete next.outline
+          else if (outline) next.outline = outline
+          return next
+        })
+      ),
+    remove: id => onChange(rows.filter(row => row.id !== id))
+  })
+
   function add(parentId: string | null, kind: Kind) {
     const sameParent = rows.filter(row => row.parentId === parentId)
     const id = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     let row: Row = { id, kind, parentId, name: `${tx[kind]} ${rows.filter(item => item.kind === kind).length + 1}` }
     // A new Ebene proposes the height 3 m above the last one of its Gebäude
     if (kind === 'storey') row = { ...row, elevation: sameParent.length === 0 ? 0 : Math.max(...sameParent.map(item => item.elevation ?? 0)) + 3 }
-    // A new Raum is numbered with the number of its Ebene and its own, the first free one: 00.01, 00.02 ... or -1.01 below the ground floor
-    if (kind === 'space') {
-      const code = (parentId && levelCodes(rows).get(parentId)) || '00'
-      // No number is repeated anywhere in the structure, even after the numbers of the Ebenen moved
-      const taken = new Set(rows.filter(item => item.kind === 'space').map(item => item.number))
-      let own = 1
-      while (taken.has(`${code}.${String(own).padStart(2, '0')}`)) own += 1
-      row = { ...row, number: `${code}.${String(own).padStart(2, '0')}` }
-    }
+    if (kind === 'space') row = { ...row, number: nextRoomNumber(parentId) }
     onChange([...rows, row])
     setClosed(current => new Set([...current].filter(item => item !== parentId)))
     if (kind === 'space' && parentId) setListed(current => new Set(current).add(parentId))
@@ -416,12 +447,20 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
       const above = rows.filter(row => row.kind === 'storey' && row.parentId === storey.parentId && (row.elevation ?? 0) > (storey.elevation ?? 0)).map(row => row.elevation ?? 0)
       return above.length > 0 ? Math.min(...above) - (storey.elevation ?? 0) : 3
     }
+    // Gelände / Gebäude / Ebene by name: the row ids are renumbered whenever an IFC is read, the names are what the file keeps
+    const pathOf = (row: Row): string[] => {
+      const path: string[] = []
+      for (let at: Row | undefined = row; at; at = rows.find(other => other.id === at!.parentId)) path.unshift(at.name)
+      return path
+    }
     const buildingName = (storey: Row) => rows.find(row => row.id === storey.parentId)?.name ?? ''
     const groups = storeys.map(storey => ({ id: storey.id, label: storey.name, buildingId: storey.parentId ?? '', buildingName: buildingName(storey), floor: storey.elevation ?? 0, height: heightText(storey.elevation ?? 0), span: spanOf(storey), ceiling: heightText((storey.elevation ?? 0) + spanOf(storey)), rooms: roomsOf(storey) }))
     return (
       <LevelView
         key={looked.id}
         name={looked.name}
+        rooms={looked.kind === 'storey' ? gridRoomsApi(looked) : undefined}
+        planKey={conceptName && looked.kind === 'storey' ? conceptPlanKey(conceptName, pathOf(looked)) : undefined}
         kind={looked.kind as 'storey' | 'building' | 'site'}
         elevation={looked.kind !== 'storey' ? (own.length > 0 ? Math.min(...own) : 0) : (looked.elevation ?? 0)}
         upper={looked.kind !== 'storey' ? (own.length > 0 ? Math.max(...own) + 3 : null) : above.length > 0 ? Math.min(...above) : null}

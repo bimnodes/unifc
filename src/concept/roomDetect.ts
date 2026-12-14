@@ -1,0 +1,770 @@
+// P2.0 prototype: finds the room a click lies in, from the lines of a plan (PDF, DXF or DWG). Pure: numbers in, numbers out.
+//
+// The lines are drawn into a grid (a raster), thickened a little so that small gaps in the walls close, and the grid is flooded from the clicked point. If the flood stays inside, the area it filled
+// is the room: it is grown back by the thickness (so the outline lies on the faces of the walls, not inside them) and its edge is traced and reduced to a polygon. The biggest gap that works
+// is used (a door drawn as an opening is closed); if the flood escapes even with the smallest one the room is said to be open.
+//
+// Everything is in the plan's own drawing units (the picture's corner is 0,0); `unit` (metres per drawing unit) is only used to say how big a gap is.
+
+export interface Pt {
+  x: number
+  y: number
+}
+
+export interface Box {
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+}
+
+export type DetectResult = { ok: true; outline: Pt[]; gap: number } | { ok: false; reason: 'none' | 'open' | 'outside' | 'wall' }
+
+// The gaps in the walls that are closed, in metres. The BIGGEST that still leaves the clicked point a room to itself is used: with a small one a door that is drawn as an opening lets the room
+// run into the corridor, and the answer would be both
+export const GAPS = [0.06, 0.25, 0.6, 1.1]
+// The longest side of the grid, in cells. A plan of 60 m is then cells of 2 cm
+export const GRID = 3000
+// A box that stands on a wall (a shaft, a column) and is narrower than twice this, in metres, is part of the room
+export const CLOSE = 0.4
+// Floor, in square metres, that a smaller gap may add and still be taken as the same room (a pocket beside a wall that the big gap lost; a room behind a door adds more than this)
+export const MAX_POCKET = 1.2
+// A jog in a wall shorter than this, in metres (the thickness of a wall that changes), is straightened
+export const STEP = 0.25
+// A recess or a bump in a wall that goes less deep than this, in metres (a niche, a window reveal, a pilaster), is levelled with the wall
+export const DEPTH = 0.5
+// A wall is drawn with lines up to this far apart, in metres; a strip no wider than STRIP behind it (a duct, a lining, a layer) is part of the room, as far as MAX_REACH from its edge
+export const WALL = 0.35
+export const STRIP = 0.6
+export const MAX_REACH = 0.95
+export interface RoomRaster {
+  // Drawing units per cell
+  cell: number
+  width: number
+  height: number
+  minX: number
+  minY: number
+  // 1 where a line lies (not thickened)
+  lines: Uint8Array
+  unit: number
+  // The lines it was made from (to put the outline on the real walls afterwards)
+  segments: ArrayLike<number>
+}
+
+// The lines of a plan, as pairs of points (x1, y1, x2, y2), drawn into a grid. With a `window` only that part of the plan is drawn, as big as the grid allows: the second, finer look at one room.
+export function rasterize(segments: ArrayLike<number>, unit: number, window?: { minX: number; minY: number; maxX: number; maxY: number }): RoomRaster | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  if (window) {
+    ;({ minX, minY, maxX, maxY } = window)
+  } else {
+    for (let i = 0; i + 3 < segments.length; i += 2) {
+      const x = segments[i]
+      const y = segments[i + 1]
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  if (!Number.isFinite(minX) || !(maxX > minX) || !(maxY > minY)) return null
+  const cell = Math.max(maxX - minX, maxY - minY) / GRID
+  // A margin of free cells around the drawing: the flood of the outside has somewhere to go
+  const margin = 4
+  const width = Math.ceil((maxX - minX) / cell) + 2 * margin + 1
+  const height = Math.ceil((maxY - minY) / cell) + 2 * margin + 1
+  const lines = new Uint8Array(width * height)
+  const toX = (x: number) => Math.round((x - minX) / cell) + margin
+  const toY = (y: number) => Math.round((y - minY) / cell) + margin
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    let ax = segments[i]
+    let ay = segments[i + 1]
+    let bx = segments[i + 2]
+    let by = segments[i + 3]
+    if (![ax, ay, bx, by].every(Number.isFinite)) continue
+    if (window) {
+      // Only the part of the line inside the window (Liang-Barsky), so a long wall far outside costs nothing
+      const pad = margin * cell
+      const lo = { x: minX - pad, y: minY - pad }
+      const hi = { x: maxX + pad, y: maxY + pad }
+      const dxl = bx - ax
+      const dyl = by - ay
+      let t0 = 0
+      let t1 = 1
+      const clip = (p: number, q: number) => {
+        if (p === 0) return q >= 0
+        const r = q / p
+        if (p < 0) {
+          if (r > t1) return false
+          if (r > t0) t0 = r
+        } else {
+          if (r < t0) return false
+          if (r < t1) t1 = r
+        }
+        return true
+      }
+      if (!(clip(-dxl, ax - lo.x) && clip(dxl, hi.x - ax) && clip(-dyl, ay - lo.y) && clip(dyl, hi.y - ay))) continue
+      const nx = ax + t0 * dxl
+      const ny = ay + t0 * dyl
+      bx = ax + t1 * dxl
+      by = ay + t1 * dyl
+      ax = nx
+      ay = ny
+    }
+    let x0 = toX(ax)
+    let y0 = toY(ay)
+    const x1 = toX(bx)
+    const y1 = toY(by)
+    // Bresenham
+    const dx = Math.abs(x1 - x0)
+    const dy = -Math.abs(y1 - y0)
+    const sx = x0 < x1 ? 1 : -1
+    const sy = y0 < y1 ? 1 : -1
+    let err = dx + dy
+    for (;;) {
+      if (x0 >= 0 && x0 < width && y0 >= 0 && y0 < height) lines[y0 * width + x0] = 1
+      if (x0 === x1 && y0 === y1) break
+      const e2 = 2 * err
+      if (e2 >= dy) {
+        err += dy
+        x0 += sx
+      }
+      if (e2 <= dx) {
+        err += dx
+        y0 += sy
+      }
+    }
+  }
+  return { cell, width, height, minX: minX - margin * cell, minY: minY - margin * cell, lines, unit, segments }
+}
+
+// The lines thickened by `radius` cells (a square brush, in two passes: along x and then along y)
+function thicken(lines: Uint8Array, width: number, height: number, radius: number): Uint8Array {
+  if (radius <= 0) return lines
+  const across = new Uint8Array(lines.length)
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    let last = -Infinity
+    for (let x = 0; x < width; x++) {
+      if (lines[row + x]) last = x
+      if (x - last <= radius) across[row + x] = 1
+    }
+    last = Infinity
+    for (let x = width - 1; x >= 0; x--) {
+      if (lines[row + x]) last = x
+      if (last - x <= radius) across[row + x] = 1
+    }
+  }
+  const out = new Uint8Array(lines.length)
+  for (let x = 0; x < width; x++) {
+    let last = -Infinity
+    for (let y = 0; y < height; y++) {
+      if (across[y * width + x]) last = y
+      if (y - last <= radius) out[y * width + x] = 1
+    }
+    last = Infinity
+    for (let y = height - 1; y >= 0; y--) {
+      if (across[y * width + x]) last = y
+      if (last - y <= radius) out[y * width + x] = 1
+    }
+  }
+  return out
+}
+
+// Flood from (sx, sy) over the free cells (4 neighbours). Returns the filled cells, or null when it ran into the border of the grid (the outside: the room is not closed)
+function flood(blocked: Uint8Array, width: number, height: number, sx: number, sy: number): Uint8Array | null {
+  const filled = new Uint8Array(blocked.length)
+  const stack = new Int32Array(blocked.length)
+  let top = 0
+  stack[top++] = sy * width + sx
+  filled[sy * width + sx] = 1
+  while (top > 0) {
+    const at = stack[--top]
+    const x = at % width
+    const y = (at - x) / width
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1) return null
+    const left = at - 1
+    const right = at + 1
+    const up = at - width
+    const down = at + width
+    if (!blocked[left] && !filled[left]) {
+      filled[left] = 1
+      stack[top++] = left
+    }
+    if (!blocked[right] && !filled[right]) {
+      filled[right] = 1
+      stack[top++] = right
+    }
+    if (!blocked[up] && !filled[up]) {
+      filled[up] = 1
+      stack[top++] = up
+    }
+    if (!blocked[down] && !filled[down]) {
+      filled[down] = 1
+      stack[top++] = down
+    }
+  }
+  return filled
+}
+
+// The region with its narrow inlets filled: a shaft, a column or a chimney breast that stands on a wall and is drawn as a closed box would otherwise cut a notch out of the room. A closing with the
+// same square brush as the rest (grown by `radius` cells, then shrunk by as many): what lies in a slot narrower than twice the radius is taken into the room, the corners of the room stay as they are.
+function closeRegion(mask: Uint8Array, width: number, height: number, radius: number): Uint8Array {
+  if (radius <= 0) return mask
+  // Padded by the radius with cells that are not the room: the grid's own edge must not stop the shrinking short
+  const W = width + 2 * radius
+  const H = height + 2 * radius
+  const padded = new Uint8Array(W * H)
+  for (let y = 0; y < height; y++) padded.set(mask.subarray(y * width, (y + 1) * width), (y + radius) * W + radius)
+  const grown = thicken(padded, W, H, radius)
+  const outside = new Uint8Array(grown.length)
+  for (let i = 0; i < grown.length; i++) outside[i] = grown[i] ? 0 : 1
+  const shrunk = thicken(outside, W, H, radius)
+  const out = new Uint8Array(mask.length)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) out[y * width + x] = shrunk[(y + radius) * W + x + radius] ? 0 : 1
+  }
+  return out
+}
+
+// The filled cells grown back by `radius` cells: every free cell within that reach (a square, like the brush the lines were thickened with) that can be got to from the room without crossing a
+// real line. Walls thinner than the reach are not crossed, so the neighbour room is left alone.
+function growBack(filled: Uint8Array, lines: Uint8Array, width: number, height: number, radius: number): Uint8Array {
+  if (radius <= 0) return filled
+  const reach = thicken(filled, width, height, radius)
+  const out = filled.slice()
+  const stack = new Int32Array(filled.length)
+  let top = 0
+  for (let i = filled.indexOf(1); i >= 0 && i < filled.length; i++) if (filled[i]) stack[top++] = i
+  while (top > 0) {
+    const at = stack[--top]
+    const x = at % width
+    const y = (at - x) / width
+    if (x <= 0 || y <= 0 || x >= width - 1 || y >= height - 1) continue
+    for (const n of [at - 1, at + 1, at - width, at + width]) {
+      if (!out[n] && reach[n] && !lines[n]) {
+        out[n] = 1
+        stack[top++] = n
+      }
+    }
+  }
+  return out
+}
+
+// The outer edge of a set of cells, as the corners of the cells where the edge turns. The walk keeps the filled cells on its right (grid y grows down; directions 0 right, 1 down, 2 left, 3 up).
+export function traceOutline(mask: Uint8Array, width: number, height: number): Pt[] {
+  const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < width && y < height ? mask[y * width + x] : 0)
+  const start = mask.indexOf(1)
+  if (start < 0) return []
+  const sx = start % width
+  const sy = (start - sx) / width
+  // The two cells ahead of a step from the corner (x, y) in direction d: [ahead-left, ahead-right]
+  const AHEAD = [
+    (x: number, y: number) => [at(x, y - 1), at(x, y)],
+    (x: number, y: number) => [at(x, y), at(x - 1, y)],
+    (x: number, y: number) => [at(x - 1, y), at(x - 1, y - 1)],
+    (x: number, y: number) => [at(x - 1, y - 1), at(x, y - 1)]
+  ]
+  const DX = [1, 0, -1, 0]
+  const DY = [0, 1, 0, -1]
+  const points: Pt[] = []
+  let x = sx
+  let y = sy
+  // As if the walk had arrived going up: the first corner then turns right and is kept
+  let dir = 3
+  const limit = (width + height) * 4 + mask.length
+  for (let steps = 0; steps < limit; steps++) {
+    // Turn right when the cell ahead on the right is empty, left when the one ahead on the left is filled, else go on
+    const [aheadLeft, aheadRight] = AHEAD[dir](x, y)
+    const next = !aheadRight ? (dir + 1) % 4 : aheadLeft ? (dir + 3) % 4 : dir
+    if (next !== dir) points.push({ x, y })
+    dir = next
+    x += DX[dir]
+    y += DY[dir]
+    if (x === sx && y === sy) break
+  }
+  return points
+}
+
+// Douglas-Peucker on a closed polygon: the corners that matter, within `tolerance` of the full outline
+export function simplify(points: Pt[], tolerance: number): Pt[] {
+  if (points.length <= 3) return points
+  // The two points furthest apart split the loop in two open runs
+  let a = 0
+  let b = 0
+  let best = -1
+  for (let i = 0; i < points.length; i++) {
+    const d = Math.hypot(points[i].x - points[0].x, points[i].y - points[0].y)
+    if (d > best) {
+      best = d
+      a = i
+    }
+  }
+  best = -1
+  for (let i = 0; i < points.length; i++) {
+    const d = Math.hypot(points[i].x - points[a].x, points[i].y - points[a].y)
+    if (d > best) {
+      best = d
+      b = i
+    }
+  }
+  const lo = Math.min(a, b)
+  const hi = Math.max(a, b)
+  const first = points.slice(lo, hi + 1)
+  const second = [...points.slice(hi), ...points.slice(0, lo + 1)]
+  const run = (list: Pt[]): Pt[] => {
+    if (list.length < 3) return list
+    const p = list[0]
+    const q = list[list.length - 1]
+    const length = Math.hypot(q.x - p.x, q.y - p.y) || 1e-9
+    let far = -1
+    let at = 0
+    for (let i = 1; i < list.length - 1; i++) {
+      const d = Math.abs((q.x - p.x) * (p.y - list[i].y) - (p.x - list[i].x) * (q.y - p.y)) / length
+      if (d > far) {
+        far = d
+        at = i
+      }
+    }
+    if (far <= tolerance) return [p, q]
+    return [...run(list.slice(0, at + 1)).slice(0, -1), ...run(list.slice(at))]
+  }
+  const out = [...run(first).slice(0, -1), ...run(second).slice(0, -1)]
+  return out.length >= 3 ? out : points
+}
+
+export const polygonArea = (points: readonly Pt[]): number => {
+  let sum = 0
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    const q = points[(i + 1) % points.length]
+    sum += p.x * q.y - q.x * p.y
+  }
+  return sum / 2
+}
+
+export function pointInPolygon(point: Pt, polygon: readonly Pt[]): boolean {
+  let inside = false
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i]
+    const b = polygon[j]
+    if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+
+// The room the point (drawing units, from the corner of the picture) lies in
+export function detectRoom(raster: RoomRaster, point: Pt, gaps: readonly number[] = GAPS, close = 0, boxes: readonly Box[] = []): DetectResult {
+  const { width, height, cell, lines } = raster
+  const margin = 4
+  const sx = Math.round((point.x - raster.minX) / cell)
+  const sy = Math.round((point.y - raster.minY) / cell)
+  if (sx <= margin || sy <= margin || sx >= width - margin || sy >= height - margin) return { ok: false, reason: 'outside' }
+  // The click lies on a line: the nearest free cell around it
+  let startX = sx
+  let startY = sy
+  if (lines[sy * width + sx]) {
+    let found = false
+    for (let r = 1; r <= 6 && !found; r++) {
+      for (let dy = -r; dy <= r && !found; dy++) {
+        for (let dx = -r; dx <= r && !found; dx++) {
+          if (!lines[(sy + dy) * width + (sx + dx)]) {
+            startX = sx + dx
+            startY = sy + dy
+            found = true
+          }
+        }
+      }
+    }
+    if (!found) return { ok: false, reason: 'none' }
+  }
+  // The region of the clicked point when gaps of g metres are closed, or null when it runs out (the room is open) or the point is walled in by the thickening itself
+  const regionAt = (gap: number): Uint8Array | null => {
+    // A gap of g metres is closed by lines that grow g / 2 on each side
+    const radius = Math.max(0, Math.round(gap / raster.unit / cell / 2))
+    const blocked = thicken(lines, width, height, radius)
+    if (blocked[startY * width + startX]) return null
+    const filled = flood(blocked, width, height, startX, startY)
+    return filled ? growBack(filled, lines, width, height, radius) : null
+  }
+  const cells = (mask: Uint8Array) => {
+    let n = 0
+    for (let i = mask.indexOf(1); i >= 0 && i < mask.length; i++) n += mask[i]
+    return n
+  }
+  const metresOf = (count: number) => count * (cell * raster.unit) ** 2
+  const ordered = [...gaps].sort((p, q) => q - p)
+  // The biggest gap that still leaves the point a room of its own (a door drawn as an opening is closed)
+  let chosen: { gap: number; mask: Uint8Array } | null = null
+  for (const gap of ordered) {
+    const mask = regionAt(gap)
+    if (mask) {
+      chosen = { gap, mask }
+      break
+    }
+  }
+  if (!chosen) return { ok: false, reason: 'open' }
+  // Closing big gaps also loses small pockets beside a wall or a box (narrower than the gap). If a smaller gap finds the room with no more than this much more floor, that one is the room
+  const base = cells(chosen.mask)
+  for (const gap of [...ordered].reverse()) {
+    if (gap >= chosen.gap) break
+    const mask = regionAt(gap)
+    if (mask && metresOf(cells(mask) - base) <= MAX_POCKET) {
+      chosen = { gap, mask }
+      break
+    }
+  }
+  let grown = chosen.mask
+  // A shaft (a box with an X) that touches the room belongs to it, however big it is: its cells, lines and all, are the room's
+  if (boxes.length > 0) {
+    grown = grown.slice()
+    for (const box of boxes) {
+      const x0 = Math.max(1, Math.round((box.minX - raster.minX) / cell) - 2)
+      const x1 = Math.min(width - 2, Math.round((box.maxX - raster.minX) / cell) + 2)
+      const y0 = Math.max(1, Math.round((box.minY - raster.minY) / cell) - 2)
+      const y1 = Math.min(height - 2, Math.round((box.maxY - raster.minY) / cell) + 2)
+      let touches = false
+      for (let y = y0; y <= y1 && !touches; y++) for (let x = x0; x <= x1; x++) if (grown[y * width + x]) { touches = true; break }
+      if (!touches) continue
+      for (let y = y0; y <= y1; y++) grown.fill(1, y * width + x0, y * width + x1 + 1)
+    }
+  }
+  if (close > 0) grown = closeRegion(grown, width, height, Math.round(close / raster.unit / cell))
+  const traced = traceOutline(grown, width, height)
+  if (traced.length < 3) return { ok: false, reason: 'open' }
+  // Corners of cells -> drawing units, y up like the drawing
+  const polygon = simplify(traced, 2).map(p => ({ x: raster.minX + p.x * cell, y: raster.minY + p.y * cell }))
+  if (polygon.length < 3) return { ok: false, reason: 'open' }
+  // A click between the two lines of a wall finds a ring that holds the whole building: what it fills is a small part of what it encloses
+  if (cells(grown) < 0.5 * Math.abs(polygonArea(polygon)) / (cell * cell)) return { ok: false, reason: 'wall' }
+  return { ok: true, outline: polygon, gap: chosen.gap }
+}
+
+// ---- Putting the outline on the real walls ----
+
+const cross = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx
+
+// Every edge of the outline is laid on the line of the wall it follows (the plan's own segment, parallel to the edge, no further than `tol` from it and covering a good part of it); each corner is
+// then where two such lines meet. An edge that follows no segment (a door that was closed over) keeps its own line; a corner that would jump away or between nearly parallel edges stays where it was.
+export function snapOutline(outline: readonly Pt[], segments: ArrayLike<number>, tol: number): Pt[] {
+  const n = outline.length
+  if (n < 3) return [...outline]
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of outline) {
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
+  }
+  // The segments that lie near the outline at all
+  const near: { ax: number; ay: number; bx: number; by: number; length: number }[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const ax = segments[i]
+    const ay = segments[i + 1]
+    const bx = segments[i + 2]
+    const by = segments[i + 3]
+    if (Math.max(ax, bx) < minX - tol || Math.min(ax, bx) > maxX + tol || Math.max(ay, by) < minY - tol || Math.min(ay, by) > maxY + tol) continue
+    const length = Math.hypot(bx - ax, by - ay)
+    if (length >= 2 * tol) near.push({ ax, ay, bx, by, length })
+  }
+  // The line each edge lies on: a point and a direction (unit)
+  type Line = { x: number; y: number; dx: number; dy: number; fitted: boolean }
+  const lines: Line[] = []
+  for (let i = 0; i < n; i++) {
+    const p = outline[i]
+    const q = outline[(i + 1) % n]
+    const length = Math.hypot(q.x - p.x, q.y - p.y) || 1e-12
+    const dx = (q.x - p.x) / length
+    const dy = (q.y - p.y) / length
+    let best: { line: Line; overlap: number; away: number } | null = null
+    for (const s of near) {
+      const ex = (s.bx - s.ax) / s.length
+      const ey = (s.by - s.ay) / s.length
+      // Nearly parallel (under 3 degrees)
+      if (Math.abs(cross(dx, dy, ex, ey)) > 0.052) continue
+      const away = Math.max(Math.abs(cross(dx, dy, s.ax - p.x, s.ay - p.y)), Math.abs(cross(dx, dy, s.bx - p.x, s.by - p.y)))
+      if (away > tol) continue
+      // How much of the edge the segment covers, along the edge
+      const t0 = (s.ax - p.x) * dx + (s.ay - p.y) * dy
+      const t1 = (s.bx - p.x) * dx + (s.by - p.y) * dy
+      const overlap = Math.min(length, Math.max(t0, t1)) - Math.max(0, Math.min(t0, t1))
+      if (overlap < Math.min(length, s.length) * 0.5 || overlap < 2 * tol) continue
+      if (!best || overlap > best.overlap + 1e-9 || (Math.abs(overlap - best.overlap) <= 1e-9 && away < best.away)) best = { line: { x: s.ax, y: s.ay, dx: ex, dy: ey, fitted: true }, overlap, away }
+    }
+    lines.push(best ? best.line : { x: p.x, y: p.y, dx, dy, fitted: false })
+  }
+  const out: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    const before = lines[(i + n - 1) % n]
+    const after = lines[i]
+    const p = outline[i]
+    const c = cross(before.dx, before.dy, after.dx, after.dy)
+    let corner: Pt = p
+    if (Math.abs(c) > 0.17) {
+      // Where the two lines meet
+      const t = cross(after.x - before.x, after.y - before.y, after.dx, after.dy) / c
+      const meet = { x: before.x + before.dx * t, y: before.y + before.dy * t }
+      if (Math.hypot(meet.x - p.x, meet.y - p.y) <= 4 * tol) corner = meet
+    } else {
+      // Nearly parallel: only the fitted one moves the corner, along its own line
+      const fitted = after.fitted ? after : before.fitted ? before : null
+      if (fitted) {
+        const along = (p.x - fitted.x) * fitted.dx + (p.y - fitted.y) * fitted.dy
+        corner = { x: fitted.x + fitted.dx * along, y: fitted.y + fitted.dy * along }
+      }
+    }
+    out.push(corner)
+  }
+  // Corners that fell on a straight run or on each other are dropped
+  const clean = out.filter((p, i) => {
+    const a = out[(i + out.length - 1) % out.length]
+    const b = out[(i + 1) % out.length]
+    return Math.hypot(p.x - a.x, p.y - a.y) > tol * 0.25 && Math.abs(cross(p.x - a.x, p.y - a.y, b.x - p.x, b.y - p.y)) > tol * 0.05 * Math.hypot(b.x - a.x, b.y - a.y)
+  })
+  // A result that is no longer the room (the area moved by more than a few per cent) is not trusted
+  const before = Math.abs(polygonArea(outline))
+  const after = Math.abs(polygonArea(clean))
+  return clean.length >= 3 && before > 0 && Math.abs(after - before) / before < 0.08 ? clean : [...outline]
+}
+
+// The boxes that are drawn with an X (both diagonals of the same rectangle): the sign of a shaft or an opening. In the plan's own units; `unit` is metres per unit.
+export function findCrossBoxes(segments: ArrayLike<number>, unit: number, within: Box): Box[] {
+  const q = 0.01 / unit
+  const min = 0.4 / unit
+  const found = new Map<string, { box: Box; up: boolean; down: boolean }>()
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const ax = segments[i]
+    const ay = segments[i + 1]
+    const bx = segments[i + 2]
+    const by = segments[i + 3]
+    const minX = Math.min(ax, bx)
+    const maxX = Math.max(ax, bx)
+    const minY = Math.min(ay, by)
+    const maxY = Math.max(ay, by)
+    if (maxX < within.minX || minX > within.maxX || maxY < within.minY || minY > within.maxY) continue
+    // A diagonal: not along an axis, and big enough to be more than a hatch or a mark
+    if (maxX - minX < min || maxY - minY < min) continue
+    const key = [minX, minY, maxX, maxY].map(v => Math.round(v / q)).join('|')
+    const entry = found.get(key) ?? { box: { minX, minY, maxX, maxY }, up: false, down: false }
+    if ((bx - ax) * (by - ay) > 0) entry.up = true
+    else entry.down = true
+    found.set(key, entry)
+  }
+  return [...found.values()].filter(entry => entry.up && entry.down).map(entry => entry.box)
+}
+
+const dot = (ax: number, ay: number, bx: number, by: number) => ax * bx + ay * by
+
+// A line through (p, q) and a line through (r, s) meet here; null when they are nearly parallel
+function meeting(p: Pt, q: Pt, r: Pt, s: Pt): Pt | null {
+  const d1x = q.x - p.x
+  const d1y = q.y - p.y
+  const d2x = s.x - r.x
+  const d2y = s.y - r.y
+  const l1 = Math.hypot(d1x, d1y)
+  const l2 = Math.hypot(d2x, d2y)
+  if (l1 < 1e-12 || l2 < 1e-12) return null
+  const c = cross(d1x, d1y, d2x, d2y)
+  if (Math.abs(c) / (l1 * l2) < 0.5) return null
+  const t = cross(r.x - p.x, r.y - p.y, d2x, d2y) / c
+  return { x: p.x + d1x * t, y: p.y + d1y * t }
+}
+
+// Small things in a wall are not the shape of a room: a jog shorter than `step` (a wall that gets thicker) is straightened onto the longer of its two sides, and a bump or a recess shallower than
+// `depth` (a niche, a pilaster, a window reveal) is levelled with the wall it is in.
+export function flattenSmallFeatures(outline: readonly Pt[], step: number, depth: number): Pt[] {
+  let pts = [...outline]
+  for (let guard = 0; guard < 200; guard++) {
+    const n = pts.length
+    if (n < 6) break
+    let next: Pt[] | null = null
+    // Bumps and recesses first (a recess is also two jogs, and must not be straightened as if it were)
+    for (let pass = 0; pass < 2 && !next; pass++) for (let i = 0; i < n && !next; i++) {
+      const r = (k: number) => pts[(i - 1 + k + n) % n]
+      const a = r(1)
+      const b = r(2)
+      const c = r(3)
+      const d = r(4)
+      const e1x = b.x - a.x
+      const e1y = b.y - a.y
+      const bx = c.x - b.x
+      const by = c.y - b.y
+      const e3x = d.x - c.x
+      const e3y = d.y - c.y
+      const l1 = Math.hypot(e1x, e1y)
+      const lB = Math.hypot(bx, by)
+      const l3 = Math.hypot(e3x, e3y)
+      if (l1 < 1e-12 || lB < 1e-12 || l3 < 1e-12) continue
+      const rest = Array.from({ length: n - 5 }, (_, k) => r(5 + k))
+      // A bump or a recess: out, across, back by the same depth
+      const perpendicular = Math.abs(dot(e1x, e1y, bx, by)) / (l1 * lB) < 0.1 && Math.abs(dot(e3x, e3y, bx, by)) / (l3 * lB) < 0.1
+      if (pass === 0 && perpendicular && dot(e1x, e1y, e3x, e3y) / (l1 * l3) < -0.9 && Math.max(l1, l3) <= depth && Math.abs(l1 - l3) <= 0.1 * depth) {
+        next = [r(0), a, d, ...rest]
+        continue
+      }
+      // A jog: along, a short step sideways, along again in the same direction
+      if (pass === 1 && lB <= step && Math.abs(dot(e1x, e1y, bx, by)) / (l1 * lB) < 0.1 && dot(e1x, e1y, e3x, e3y) / (l1 * l3) > 0.9) {
+        if (l1 >= l3) {
+          const w = meeting(a, b, d, r(5))
+          if (w) next = [r(0), a, w, ...rest]
+        } else {
+          const w = meeting(r(0), a, c, d)
+          if (w) next = [r(0), w, d, ...rest]
+        }
+      }
+    }
+    if (!next) break
+    pts = next
+  }
+  return pts
+}
+
+// A strip that is no room of its own: behind a wall, a long clean strip of free space not wider than STRIP, closed by one more line, belongs to the room next to it. The edge of the outline moves out to
+// that last line. `scale` is metres per drawing unit; `tol` is how far a line may be off the others and still be the same one.
+export function absorbStrips(outline: readonly Pt[], segments: ArrayLike<number>, unit: number, tol: number): Pt[] {
+  const n = outline.length
+  if (n < 3) return [...outline]
+  const wall = WALL / unit
+  const strip = STRIP / unit
+  const reach = MAX_REACH / unit
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of outline) {
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
+  }
+  const near: { ax: number; ay: number; bx: number; by: number }[] = []
+  for (let i = 0; i + 3 < segments.length; i += 4) {
+    const ax = segments[i]
+    const ay = segments[i + 1]
+    const bx = segments[i + 2]
+    const by = segments[i + 3]
+    if (Math.max(ax, bx) < minX - reach || Math.min(ax, bx) > maxX + reach || Math.max(ay, by) < minY - reach || Math.min(ay, by) > maxY + reach) continue
+    near.push({ ax, ay, bx, by })
+  }
+  let area = 0
+  for (let i = 0; i < n; i++) area += cross(outline[i].x, outline[i].y, outline[(i + 1) % n].x, outline[(i + 1) % n].y)
+  // Outward is to the right of the walk for a counter-clockwise outline
+  const turn = area >= 0 ? 1 : -1
+  type Line = { x: number; y: number; dx: number; dy: number }
+  const lines: Line[] = []
+  let moved = false
+  for (let i = 0; i < n; i++) {
+    const p = outline[i]
+    const q = outline[(i + 1) % n]
+    const length = Math.hypot(q.x - p.x, q.y - p.y)
+    const dx = length > 0 ? (q.x - p.x) / length : 1
+    const dy = length > 0 ? (q.y - p.y) / length : 0
+    const own: Line = { x: p.x, y: p.y, dx, dy }
+    lines.push(own)
+    if (length < 1 / unit) continue
+    const nx = dy * turn
+    const ny = -dx * turn
+    // The lines parallel to this edge, further out: [offset, covered length along the edge]
+    const found: { offset: number; from: number; to: number }[] = []
+    const across: { v0: number; v1: number; u0: number; u1: number }[] = []
+    for (const s of near) {
+      const ux0 = (s.ax - p.x) * dx + (s.ay - p.y) * dy
+      const ux1 = (s.bx - p.x) * dx + (s.by - p.y) * dy
+      const v0 = (s.ax - p.x) * nx + (s.ay - p.y) * ny
+      const v1 = (s.bx - p.x) * nx + (s.by - p.y) * ny
+      if (Math.abs(v0 - v1) <= tol) {
+        const v = (v0 + v1) / 2
+        if (v > tol && v <= reach) found.push({ offset: v, from: Math.min(ux0, ux1), to: Math.max(ux0, ux1) })
+      } else across.push({ v0: Math.min(v0, v1), v1: Math.max(v0, v1), u0: Math.min(ux0, ux1), u1: Math.max(ux0, ux1) })
+    }
+    // Group by offset; keep the ones that run along (nearly) the whole edge
+    found.sort((a, b) => a.offset - b.offset)
+    const groups: { offset: number; spans: [number, number][] }[] = []
+    for (const f of found) {
+      const g = groups[groups.length - 1]
+      if (g && Math.abs(f.offset - g.offset) <= 1.5 * tol) g.spans.push([f.from, f.to])
+      else groups.push({ offset: f.offset, spans: [[f.from, f.to]] })
+    }
+    const covering = groups.filter(g => {
+      const spans = g.spans.map(([a, b]) => [Math.max(0, a), Math.min(length, b)] as [number, number]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0])
+      let covered = 0
+      let end = 0
+      for (const [a, b] of spans) {
+        const from = Math.max(a, end)
+        if (b > from) covered += b - from
+        end = Math.max(end, b)
+      }
+      return covered >= 0.9 * length
+    })
+    // The wall, then the strip: the first line within WALL, the next within STRIP of it, and so on while the strip is clean
+    let last = -1
+    let previous = 0
+    for (let k = 0; k < covering.length; k++) {
+      const gap = covering[k].offset - previous
+      if (k === 0 ? covering[0].offset > wall : gap > strip) break
+      // Something crossing the strip (a dimension tick, a rib) makes it more than a strip
+      const lo = previous + tol
+      const hi = covering[k].offset - tol
+      if (k > 0 && across.some(c => c.v1 > lo && c.v0 < hi && c.u1 > 0.05 * length && c.u0 < 0.95 * length)) break
+      if (k > 0) last = k
+      previous = covering[k].offset
+    }
+    if (last >= 1) {
+      const offset = covering[last].offset
+      lines[i] = { x: p.x + nx * offset, y: p.y + ny * offset, dx, dy }
+      moved = true
+    }
+  }
+  if (!moved) return [...outline]
+  const out: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    const before = lines[(i + n - 1) % n]
+    const after = lines[i]
+    out.push(meeting({ x: before.x, y: before.y }, { x: before.x + before.dx, y: before.y + before.dy }, { x: after.x, y: after.y }, { x: after.x + after.dx, y: after.y + after.dy }) ?? outline[i])
+  }
+  // A result that is no longer the room (more than a third bigger or smaller) is not trusted
+  const was = Math.abs(polygonArea(outline))
+  const now = Math.abs(polygonArea(out))
+  return was > 0 && now >= 0.9 * was && now <= 1.35 * was ? out : [...outline]
+}
+
+// The room under the point, in two looks: a whole-plan one that finds it, and a second one of that room alone at the finest the grid allows, whose outline is then put on the plan's own walls
+export function findRoom(raster: RoomRaster, point: Pt): DetectResult {
+  const coarse = detectRoom(raster, point)
+  if (!coarse.ok) return coarse
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of coarse.outline) {
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
+  }
+  // Around the room: the gap that was closed and a little more, so the closing sees the same walls
+  const pad = coarse.gap / raster.unit + Math.max(0.3 / raster.unit, 4 * raster.cell)
+  const fine = rasterize(raster.segments, raster.unit, { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad })
+  let outline = coarse.outline
+  let cell = raster.cell
+  if (fine) {
+    const boxes = findCrossBoxes(raster.segments, raster.unit, { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad })
+    const second = detectRoom(fine, point, [coarse.gap], CLOSE, boxes)
+    // The second look must find the same room: about the same area, and more only by as much as the shafts it took in
+    const first = Math.abs(polygonArea(coarse.outline))
+    const area = second.ok ? Math.abs(polygonArea(second.outline)) : 0
+    const shafts = boxes.reduce((sum, box) => sum + (box.maxX - box.minX) * (box.maxY - box.minY), 0)
+    if (second.ok && area >= 0.85 * first && area <= 1.15 * first + 1.1 * shafts) {
+      outline = second.outline
+      cell = fine.cell
+    }
+  }
+  const tolerance = Math.max(4 * cell, 0.01 / raster.unit)
+  return { ok: true, outline: snapOutline(absorbStrips(flattenSmallFeatures(outline, STEP / raster.unit, DEPTH / raster.unit), raster.segments, raster.unit, tolerance), raster.segments, tolerance), gap: coarse.gap }
+}
