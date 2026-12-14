@@ -3,7 +3,7 @@ author: bimnodes
 branch: work/2026-12-14-1119
 status: done
 merged: 2026-12-14
-pr: "#PR"
+pr: #162
 ---
 
 # Concepto: habitaciones en el Grundriss (detección por clic, edición y contorno en el IFC)
