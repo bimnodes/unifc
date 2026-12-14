@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detectRoom, dropDoorSwings, dropPipes, findRoom, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
+import { detectRoom, dropDoorSwings, dropPipes, findPerimeter, findRoom, mergeOutlines, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
 
 // A rectangle of walls as segments x1,y1,x2,y2 (a door gap leaves a piece of the left wall out)
 const box = (x0: number, y0: number, x1: number, y1: number, gap?: [number, number]): number[] => {
@@ -382,4 +382,48 @@ test('findRoom: the swing of a door inside the room does not cut a pocket out of
   assert.equal(result.ok, true)
   if (!result.ok) return
   assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 24) < 0.6, `area ${polygonArea(result.outline)}`)
+})
+
+const rect = (x0: number, y0: number, x1: number, y1: number) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
+
+test('mergeOutlines: two rooms a wall apart become one rectangle', () => {
+  const merged = mergeOutlines([rect(0, 0, 5, 4), rect(5.2, 0, 9, 4)])!
+  assert.ok(merged)
+  assert.ok(Math.abs(Math.abs(polygonArea(merged)) - 9 * 4) < 0.3, `area ${polygonArea(merged)}`)
+  assert.equal(merged.length, 4)
+})
+
+test('mergeOutlines: an L of three rooms keeps its notch', () => {
+  const merged = mergeOutlines([rect(0, 0, 4, 4), rect(4.15, 0, 8, 4), rect(0, 4.15, 4, 8)])!
+  assert.ok(merged)
+  assert.ok(Math.abs(Math.abs(polygonArea(merged)) - (32 + 16)) < 0.8, `area ${polygonArea(merged)}`)
+  assert.equal(pointInPolygon({ x: 6, y: 6 }, merged), false)
+  assert.equal(pointInPolygon({ x: 2, y: 6 }, merged), true)
+})
+
+test('mergeOutlines: rooms far apart do not merge; a single room stays itself', () => {
+  assert.equal(mergeOutlines([rect(0, 0, 4, 4), rect(8, 0, 12, 4)]), null)
+  const one = mergeOutlines([rect(0, 0, 4, 3)])!
+  assert.ok(Math.abs(Math.abs(polygonArea(one)) - 12) < 0.2)
+})
+
+test('findPerimeter: the outer face of the outer walls; a pipe that loops back to the wall is left out', () => {
+  // A building of 20 x 12 m (mm), its outer wall two faces 0.5 m apart, one room inside, and a pipe drawn with two lines 0.1 m apart that runs out of the wall and back into it
+  const lines = [...box(0, 0, 20000, 12000), ...box(500, 500, 19500, 11500), ...box(6000, 3000, 12000, 8000)]
+  const pipe = [-4000, 2000, 0, 2000, -4000, 2100, 0, 2100, -4000, 2000, -4000, 8000, -4100, 2000, -4100, 8000, -4000, 8000, 0, 8000, -4000, 8100, 0, 8100]
+  const outline = findPerimeter(new Float32Array([...lines, ...pipe]), 0.001)!
+  assert.ok(outline)
+  // On the lines of the outer faces, to the millimetre (the walls stand on the edge of the drawing: nothing is outside them in the grid)
+  assert.ok(Math.abs(Math.abs(polygonArea(outline)) - 20000 * 12000) < 20000 * 12000 * 0.002, `area ${polygonArea(outline)}`)
+  assert.equal(findPerimeter(new Float32Array([0, 0, 10, 0]), 0.001), null)
+})
+
+test('dropPipes: a thin partition that ends on the walls at both ends is kept, even where a pipe crosses it', () => {
+  // A room of 10 x 6 m (units are metres) with a partition of two lines 0.13 m apart from the top wall to the bottom wall, and a pipe drawn with three lines that goes through it
+  const walls = [...box(0, 0, 10, 6)]
+  const partition = [5, 0, 5, 6, 5.13, 0, 5.13, 6]
+  const pipe = [2, 3, 8, 3, 2, 3.05, 8, 3.05, 2, 3.1, 8, 3.1]
+  const kept = dropPipes(new Float32Array([...walls, ...partition, ...pipe]), 1, { minX: -1, minY: -1, maxX: 11, maxY: 7 })
+  const has = (x: number) => Array.from({ length: kept.length / 4 }, (_, i) => i).some(i => Math.abs(kept[4 * i] - x) < 1e-3 && Math.abs(kept[4 * i + 2] - x) < 1e-3 && Math.abs(kept[4 * i + 3] - kept[4 * i + 1]) > 5)
+  assert.ok(has(5) && has(5.13), 'both lines of the partition stay')
 })

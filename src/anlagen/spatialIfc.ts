@@ -18,7 +18,7 @@ export interface SpatialRow {
   orientation?: number
   // Räume only
   number?: string
-  // Räume only: the shape of the room in the Grundriss, the corners in metres east and north of the point 0,0 of its Ebene. Written as the footprint of the IfcSpace (an extrusion over the Ebene's height)
+  // Räume: the shape of the room in the Grundriss; Ebenen: the perimeter of the building (the outer face of its outer walls), the corners in metres east and north of the point 0,0 of its Ebene. Written as the footprint of the IfcSpace (an extrusion over the Ebene's height)
   outline?: { x: number; y: number }[]
 }
 
@@ -73,8 +73,9 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
   // The footprint of a Raum: its outline extruded over the height of its Ebene, placed at the height of the Ebene. [placement, representation]
   const footprint = (row: SpatialRow): [string, string] | null => {
     const outline = row.outline
-    if (row.kind !== 'space' || !outline || outline.length < 3) return null
-    const storey = rows.find(item => item.id === row.parentId)
+    if ((row.kind !== 'space' && row.kind !== 'storey') || !outline || outline.length < 3) return null
+    // A Raum stands on its Ebene; an Ebene (its outline is the perimeter of the building) on its own height
+    const storey = row.kind === 'storey' ? row : rows.find(item => item.id === row.parentId)
     const elevation = storey?.elevation ?? 0
     const above = rows.filter(item => item.kind === 'storey' && item.parentId === storey?.parentId && (item.elevation ?? 0) > elevation).map(item => item.elevation ?? 0)
     const height = above.length > 0 ? Math.min(...above) - elevation : DEFAULT_STOREY_HEIGHT
@@ -178,8 +179,8 @@ export function readSpatialIfc(source: string): SpatialRow[] {
       row.orientation = north
       northTaken = true
     }
-    if (kind === 'space') {
-      row.number = name(2)
+    if (kind === 'space') row.number = name(2)
+    if (kind === 'space' || kind === 'storey') {
       const outline = footprintOf(entity, byId)
       if (outline) row.outline = outline
     }

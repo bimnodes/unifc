@@ -1087,6 +1087,26 @@ export function dropPipes(segments: ArrayLike<number>, unit: number, within: Box
       }
     }
   }
+  // A thin partition (two lines 0.12 m apart) is not a pipe even when a pipe's lines cross it: all its lines end, at both ends, on lines of the plan (at least 0.5 m long, not the side of a column) that are not part of it: the walls it divides. A pipe
+  // ends at a column, a unit or a bend, or goes through the wall
+  const WALL_LINE = 0.5 / unit
+  const inColumn = new Set(columns.flat())
+  const onWall = (run: number, x: number, y: number) => {
+    for (let q = 0; q < m; q++) {
+      if (len[q] < WALL_LINE || root(q) === run || candidate[q] || inColumn.has(q)) continue
+      const dx = bx[q] - ax[q]
+      const dy = by[q] - ay[q]
+      const t = ((x - ax[q]) * dx + (y - ay[q]) * dy) / (dx * dx + dy * dy)
+      if (t < -eps / len[q] || t > 1 + eps / len[q]) continue
+      const tc = Math.min(1, Math.max(0, t))
+      if (Math.hypot(ax[q] + dx * tc - x, ay[q] + dy * tc - y) <= eps) return true
+    }
+    return false
+  }
+  for (const root0 of [...pipes]) {
+    const run = members.filter(p => root(p) === root0)
+    if (run.length > 0 && run.every(p => onWall(root0, ax[p], ay[p]) && onWall(root0, bx[p], by[p]))) pipes.delete(root0)
+  }
   // A pair of thin lines that starts at a column is a pipe too (it need not cross anything: it runs from the column to a wall)
   for (const p of members) if (!pipes.has(root(p)) && (onColumn(ax[p], ay[p]) || onColumn(bx[p], by[p]))) pipes.add(root(p))
   const drop = new Set<number>()
@@ -1192,4 +1212,213 @@ export function findRoom(raster: RoomRaster, point: Pt): DetectResult {
   }
   const tolerance = Math.max(4 * cell, 0.01 / raster.unit)
   return { ok: true, outline: snapOutline(absorbStrips(flattenSmallFeatures(outline, STEP / raster.unit, DEPTH / raster.unit), segments, raster.unit, tolerance), segments, tolerance), gap: coarse.gap }
+}
+
+// The outline of several rooms taken as one: the union of their outlines. Neighbouring rooms stand a wall apart (each outline lies on the face of the wall), so the union is drawn into a grid and the
+// walls between them are closed, the smallest gap (in metres) that makes ONE piece; the edge of that piece is traced and reduced. Null when the rooms do not touch even across the biggest gap.
+export const MERGE_GAPS = [0.3, 0.6, 1.2]
+export function mergeOutlines(outlines: readonly (readonly Pt[])[]): Pt[] | null {
+  const polygons = outlines.filter(outline => outline.length >= 3)
+  if (polygons.length === 0) return null
+  const all = polygons.flat()
+  const minX = Math.min(...all.map(p => p.x))
+  const maxX = Math.max(...all.map(p => p.x))
+  const minY = Math.min(...all.map(p => p.y))
+  const maxY = Math.max(...all.map(p => p.y))
+  const cell = Math.max(0.02, (Math.max(maxX - minX, maxY - minY) + 2 * MERGE_GAPS[2]) / 1500)
+  const pad = Math.ceil(MERGE_GAPS[2] / cell) + 2
+  const width = Math.ceil((maxX - minX) / cell) + 2 * pad + 1
+  const height = Math.ceil((maxY - minY) / cell) + 2 * pad + 1
+  // The rooms, filled row by row: the cells whose centre lies between a pair of crossings of the row with an edge
+  const mask = new Uint8Array(width * height)
+  for (const polygon of polygons) {
+    for (let row = 0; row < height; row++) {
+      const y = minY + (row - pad + 0.5) * cell
+      const crossings: number[] = []
+      for (let i = 0; i < polygon.length; i++) {
+        const a = polygon[i]
+        const b = polygon[(i + 1) % polygon.length]
+        if (a.y > y !== b.y > y) crossings.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x))
+      }
+      crossings.sort((p, q) => p - q)
+      for (let k = 0; k + 1 < crossings.length; k += 2) {
+        const from = Math.max(0, Math.ceil((crossings[k] - minX) / cell + pad - 0.5))
+        const to = Math.min(width - 1, Math.floor((crossings[k + 1] - minX) / cell + pad - 0.5))
+        for (let x = from; x <= to; x++) mask[row * width + x] = 1
+      }
+    }
+  }
+  for (const gap of MERGE_GAPS) {
+    const closed = closeRegion(mask, width, height, Math.ceil(gap / 2 / cell))
+    if (pieces(closed, width) !== 1) continue
+    const corners = traceOutline(closed, width, height).map(p => ({ x: minX + (p.x - pad) * cell, y: minY + (p.y - pad) * cell }))
+    const outline = simplify(corners, cell * 1.5)
+    return outline.length >= 3 ? outline : null
+  }
+  return null
+}
+
+// How many separate pieces the filled cells make (4 neighbours)
+function pieces(mask: Uint8Array, width: number): number {
+  const seen = new Uint8Array(mask.length)
+  const stack = new Int32Array(mask.length)
+  let count = 0
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || seen[start]) continue
+    count++
+    let top = 0
+    stack[top++] = start
+    seen[start] = 1
+    while (top > 0) {
+      const at = stack[--top]
+      const x = at % width
+      for (const n of [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, at - width, at + width]) {
+        if (n >= 0 && n < mask.length && mask[n] && !seen[n]) {
+          seen[n] = 1
+          stack[top++] = n
+        }
+      }
+    }
+  }
+  return count
+}
+
+// ---- The outer outline of a building ----
+
+// The biggest gap in the outer wall (a door or a window drawn as an opening) that is still closed, in metres
+export const PERIMETER_GAP = 0.3
+// Two lines this close or closer (metres) are a pipe, not a wall
+export const PAIR = 0.16
+export const MIN_BUILDING = 4
+
+// The outline of the whole building: the outer face of its outer walls. Everything the walls enclose counts, so no room has to be found; the lines are drawn into a grid and thickened until the gaps of the
+// outer wall close, the grid is flooded from outside, and what the flood did not reach is the building (the flood's own skirt, the thickness it was blocked early by, is taken off again). Pipes and door
+// swings are left out first, as for a room: a pipe that runs into the wall would otherwise enclose a piece of its own. Null when the walls do not close (the flood gets in everywhere).
+export function findPerimeter(segments: ArrayLike<number>, unit: number): Pt[] | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (let i = 0; i + 1 < segments.length; i += 2) {
+    const x = segments[i]
+    const y = segments[i + 1]
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+    minX = Math.min(minX, x)
+    maxX = Math.max(maxX, x)
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+  }
+  if (!Number.isFinite(minX)) return null
+  const all = { minX, minY, maxX, maxY }
+  // Two lines a hand apart (a pipe drawn with two lines, the thickness of a duct) are no wall of the building: a pipe that loops back to the wall would enclose a piece of its own
+  const cleaned = dropLinePairs(dropDoorSwings(dropPipes(segments, unit, all), unit, all), PAIR / unit)
+  // Free space round the drawing, wider than the walls are thickened: a building that fills its sheet would otherwise have no outside for the flood to start from
+  const air = (2 * PERIMETER_GAP + 1) / unit
+  const raster = rasterize(cleaned, unit, { minX: minX - air, minY: minY - air, maxX: maxX + air, maxY: maxY + air })
+  if (!raster) return null
+  const { width, height, cell } = raster
+  const radius = Math.max(1, Math.ceil(PERIMETER_GAP / unit / cell / 2))
+  const blocked = thicken(raster.lines, width, height, radius)
+  // The flood from the corner of the grid (a margin of free cells surrounds the plan)
+  const outside = new Uint8Array(blocked.length)
+  const stack = new Int32Array(blocked.length)
+  let top = 0
+  stack[top++] = 0
+  outside[0] = 1
+  while (top > 0) {
+    const at = stack[--top]
+    const x = at % width
+    for (const n of [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, at - width, at + width]) {
+      if (n >= 0 && n < blocked.length && !blocked[n] && !outside[n]) {
+        outside[n] = 1
+        stack[top++] = n
+      }
+    }
+  }
+  // The skirt is taken off on a grid with a band of outside cells all round: a wall on the very edge of the drawing must be taken back to its line like any other
+  const padded = width + 2 * radius
+  const heightPadded = height + 2 * radius
+  const around = new Uint8Array(padded * heightPadded).fill(1)
+  for (let y = 0; y < height; y++) around.set(outside.subarray(y * width, (y + 1) * width), (y + radius) * padded + radius)
+  const skirt = thicken(around, padded, heightPadded, radius)
+  const inside = new Uint8Array(blocked.length)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) inside[y * width + x] = skirt[(y + radius) * padded + x + radius] ? 0 : 1
+  // Only the biggest piece: a loose shape that the walls enclose elsewhere in the drawing is not the building
+  const label = new Int32Array(inside.length)
+  let best = 0
+  let bestSize = 0
+  let next = 0
+  for (let start = 0; start < inside.length; start++) {
+    if (!inside[start] || label[start]) continue
+    next++
+    let size = 0
+    top = 0
+    stack[top++] = start
+    label[start] = next
+    while (top > 0) {
+      const at = stack[--top]
+      size++
+      const x = at % width
+      for (const n of [x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, at - width, at + width]) {
+        if (n >= 0 && n < inside.length && inside[n] && !label[n]) {
+          label[n] = next
+          stack[top++] = n
+        }
+      }
+    }
+    if (size > bestSize) {
+      bestSize = size
+      best = next
+    }
+  }
+  // Walls that enclose less than this (square metres) are no building: a lone line is a sliver one cell wide
+  if (best === 0 || bestSize * (cell * unit) ** 2 < MIN_BUILDING) return null
+  const mask = new Uint8Array(inside.length)
+  for (let i = 0; i < mask.length; i++) mask[i] = label[i] === best ? 1 : 0
+  const traced = traceOutline(mask, width, height)
+  const polygon = simplify(traced, 2).map(p => ({ x: raster.minX + p.x * cell, y: raster.minY + p.y * cell }))
+  if (polygon.length < 3) return null
+  const tolerance = Math.max(4 * cell, 0.01 / unit)
+  return snapOutline(polygon, cleaned, tolerance)
+}
+
+// The lines that have a parallel one no further than `reach` (and not on top of it: 2 % of the reach is a line drawn twice) that covers at least half of the shorter of the two are dropped, both of them
+export function dropLinePairs(segments: ArrayLike<number>, reach: number): ArrayLike<number> {
+  const count = Math.floor(segments.length / 4)
+  if (count > 20000) return segments
+  const drop = new Uint8Array(count)
+  let any = false
+  const ux = new Float64Array(count)
+  const uy = new Float64Array(count)
+  const length = new Float64Array(count)
+  for (let i = 0; i < count; i++) {
+    const dx = segments[4 * i + 2] - segments[4 * i]
+    const dy = segments[4 * i + 3] - segments[4 * i + 1]
+    length[i] = Math.hypot(dx, dy)
+    ux[i] = length[i] > 0 ? dx / length[i] : 0
+    uy[i] = length[i] > 0 ? dy / length[i] : 0
+  }
+  for (let i = 0; i < count; i++) {
+    if (length[i] < 2 * reach) continue
+    const x = segments[4 * i]
+    const y = segments[4 * i + 1]
+    for (let j = i + 1; j < count; j++) {
+      if (length[j] < 2 * reach || Math.abs(ux[i] * uy[j] - uy[i] * ux[j]) > 0.01) continue
+      // Distance of j from the line of i, and how much of the two overlap along it
+      const across = Math.abs((segments[4 * j] - x) * -uy[i] + (segments[4 * j + 1] - y) * ux[i])
+      if (across > reach || across < 0.02 * reach) continue
+      const a0 = (segments[4 * j] - x) * ux[i] + (segments[4 * j + 1] - y) * uy[i]
+      const a1 = (segments[4 * j + 2] - x) * ux[i] + (segments[4 * j + 3] - y) * uy[i]
+      const overlap = Math.min(length[i], Math.max(a0, a1)) - Math.max(0, Math.min(a0, a1))
+      if (overlap >= 0.5 * Math.min(length[i], length[j])) {
+        drop[i] = 1
+        drop[j] = 1
+        any = true
+      }
+    }
+  }
+  if (!any) return segments
+  const kept: number[] = []
+  for (let i = 0; i < count; i++) if (!drop[i]) kept.push(segments[4 * i], segments[4 * i + 1], segments[4 * i + 2], segments[4 * i + 3])
+  return new Float32Array(kept)
 }

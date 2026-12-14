@@ -51,3 +51,11 @@ test('a clockwise outline is written counter-clockwise', () => {
   const area = back.reduce((sum, p, i) => sum + p.x * back[(i + 1) % back.length].y - back[(i + 1) % back.length].x * p.y, 0)
   assert.ok(area > 0)
 })
+
+test('the perimeter of a building (the outline of its Ebene) is written and read back', () => {
+  const storey = rows.find(row => row.kind === 'storey')!
+  const perimeter = [{ x: -0.5, y: -0.5 }, { x: 20, y: -0.5 }, { x: 20, y: 15 }, { x: -0.5, y: 15 }]
+  const back = readSpatialIfc(appendSpatial(base, rows.map(row => (row.id === storey.id ? { ...row, outline: perimeter } : row))))
+  assert.deepEqual(back.find(row => row.name === storey.name)?.outline, perimeter)
+  assert.equal(back.find(row => row.kind === 'site')?.outline, undefined)
+})

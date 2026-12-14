@@ -7,7 +7,7 @@ import type { IfcViewerAPI } from 'web-ifc-viewer'
 import { useLanguage } from '../hooks/useLanguage'
 import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
 import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
-import { findRoom, pointInPolygon, rasterize, type Pt, type RoomRaster } from './roomDetect.ts'
+import { findPerimeter, findRoom, mergeOutlines, pointInPolygon, rasterize, type Pt, type RoomRaster } from './roomDetect.ts'
 
 export interface PlanRoom {
   id: string
@@ -24,14 +24,19 @@ export interface RoomsApi {
   add: (outline?: Pt[]) => string
   patch: (id: string, change: { name?: string; number?: string; outline?: Pt[] | null }) => void
   remove: (id: string) => void
+  // `others` are dropped and `keep` takes `outline`: the Räume made one
+  merge: (keep: string, others: string[], outline: Pt[]) => void
+  // The outer outline of the building on this Ebene (the outer face of its outer walls), in metres like a room's; null takes it away
+  perimeter?: Pt[]
+  setPerimeter: (outline: Pt[] | null) => void
 }
 
 type Placement = { scale: number; offset: { x: number; y: number } }
 
 const TEXT = {
-  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum' },
-  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room' },
-  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación' }
+  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum', group: 'Gruppieren', groupHint: 'Räume im Plan oder in der Liste auswählen', groupApply: 'Zu einem Raum zusammenfassen ({n})', groupApart: 'Die Räume grenzen nicht aneinander', groupNoOutline: 'Ohne Umriss: nicht gruppierbar', perimeter: 'Umriss des Gebäudes', perimeterRemove: 'Umriss des Gebäudes entfernen', perimeterOpen: 'Die Außenwände schließen nicht: kein Umriss gefunden' },
+  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room', group: 'Group', groupHint: 'Select rooms on the plan or in the list', groupApply: 'Make one room of them ({n})', groupApart: 'The rooms do not touch each other', groupNoOutline: 'No outline: cannot be grouped', perimeter: 'Perimeter', perimeterRemove: 'Remove the perimeter', perimeterOpen: 'The outer walls do not close: no perimeter found' },
+  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación', group: 'Agrupar', groupHint: 'Selecciona habitaciones en el plano o en la lista', groupApply: 'Hacer una sola habitación ({n})', groupApart: 'Las habitaciones no son contiguas', groupNoOutline: 'Sin contorno: no se puede agrupar', perimeter: 'Perímetro', perimeterRemove: 'Quitar el perímetro', perimeterOpen: 'Los muros exteriores no cierran: no se encontró el perímetro' }
 }
 
 // The centre of mass of a polygon (the label goes there); the mean of the corners for a degenerate one
@@ -61,10 +66,12 @@ interface Props {
   placement: Placement | null
   // The tool «Räume» is on: the panel is shown and the plan listens to clicks
   active: boolean
+  // The button of the tool, in the column under the attach button
+  onToggle: () => void
   api: RoomsApi
 }
 
-export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, api }: Props) {
+export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const apiRef = useRef(api)
@@ -75,6 +82,11 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   const [editing, setEditing] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Grouping: the Räume ticked, to be made one
+  const [grouping, setGrouping] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const groupingRef = useRef(grouping)
+  groupingRef.current = grouping
   const selectedRef = useRef(selected)
   selectedRef.current = selected
   const armedRef = useRef(armed)
@@ -83,8 +95,8 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   // What a click can find: the lines of the plan in a grid, made once for the file and the scale (the size of a gap that closes depends on it)
   const segments = useRef<{ file: File; lines: Float32Array | null; note: string | null } | null>(null)
   const raster = useRef<{ file: File; scale: number; value: RoomRaster | null } | null>(null)
-  async function ensureRaster(scale: number): Promise<{ raster: RoomRaster } | { note: string }> {
-    if (raster.current && raster.current.file === attached && raster.current.scale === scale && raster.current.value) return { raster: raster.current.value }
+  // The lines of the plan, read once per file
+  async function ensureSegments(): Promise<{ lines: Float32Array } | { note: string }> {
     if (!segments.current || segments.current.file !== attached) {
       let lines: Float32Array | null = null
       let why: string | null = null
@@ -100,7 +112,12 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
       segments.current = { file: attached, lines, note: why }
     }
     const read = segments.current
-    if (!read.lines) return { note: read.note ?? tx.noLines }
+    return read.lines ? { lines: read.lines } : { note: read.note ?? tx.noLines }
+  }
+  async function ensureRaster(scale: number): Promise<{ raster: RoomRaster } | { note: string }> {
+    if (raster.current && raster.current.file === attached && raster.current.scale === scale && raster.current.value) return { raster: raster.current.value }
+    const read = await ensureSegments()
+    if ('note' in read) return read
     // Let the screen show «busy» before the grid is drawn: it holds the page for a moment
     await new Promise(resolve => setTimeout(resolve, 0))
     const value = rasterize(read.lines, scale)
@@ -119,6 +136,8 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     setArmed(false)
     setEditing(null)
     setNote(null)
+    setGrouping(false)
+    setPicked([])
   }, [active])
   // A room deleted in the Projektstruktur while it is selected here
   useEffect(() => {
@@ -126,7 +145,55 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
       setSelected(null)
       setArmed(false)
     }
+    setPicked(current => (current.every(id => api.rooms.some(room => room.id === id)) ? current : current.filter(id => api.rooms.some(room => room.id === id))))
   }, [api.rooms, selected])
+
+  const togglePick = (id: string) => setPicked(current => (current.includes(id) ? current.filter(item => item !== id) : [...current, id]))
+  // The outer outline of the building, found from the lines of the plan; pressed again it is taken away
+  const togglePerimeter = async () => {
+    if (api.readOnly) return
+    setNote(null)
+    if (api.perimeter) return api.setPerimeter(null)
+    const info = planInfo.current
+    if (!info) return
+    setBusy(true)
+    try {
+      const read = await ensureSegments()
+      if ('note' in read) return setNote(read.note)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const outline = findPerimeter(read.lines, info.scale)
+      if (!outline) return setNote(tx.perimeterOpen)
+      apiRef.current.setPerimeter(outline.map(p => metres(p, info)))
+    } catch (error) {
+      console.error('Could not find the perimeter:', error)
+      setNote(tx.perimeterOpen)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const startGroup = () => {
+    setGrouping(true)
+    setPicked([])
+    setSelected(null)
+    setArmed(false)
+    setEditing(null)
+    setNote(null)
+  }
+  const stopGroup = () => {
+    setGrouping(false)
+    setPicked([])
+    setNote(null)
+  }
+  const applyGroup = () => {
+    // In the order of the list: the first keeps its name and number
+    const chosen = api.rooms.filter(room => picked.includes(room.id) && room.outline)
+    if (chosen.length < 2) return
+    const outline = mergeOutlines(chosen.map(room => room.outline!))
+    if (!outline) return setNote(tx.groupApart)
+    api.merge(chosen[0].id, chosen.slice(1).map(room => room.id), outline)
+    setSelected(chosen[0].id)
+    stopGroup()
+  }
 
   const metres = (p: Pt, info: Placement): Pt => ({ x: info.offset.x + p.x * info.scale, y: info.offset.y + p.y * info.scale })
 
@@ -156,6 +223,12 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
       const current = apiRef.current
       setNote(null)
       if (current.readOnly) return setNote(tx.locked)
+      // Grouping: a click inside a room with an outline ticks or unticks it, and does nothing else
+      if (groupingRef.current) {
+        const hitRoom = current.rooms.find(room => room.outline && pointInPolygon(spot, room.outline))
+        if (hitRoom) togglePick(hitRoom.id)
+        return
+      }
       const target = current.rooms.find(room => room.id === selectedRef.current)
       // Waiting for the outline of a room: this click is it
       if (target && armedRef.current) return void find(spot, info, target.id)
@@ -208,6 +281,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
 
   // The outlines over the plan follow the camera
   const drawn = useMemo(() => api.rooms.filter(room => room.outline && room.outline.length >= 3), [api.rooms])
+  const perimeterShape = useRef<SVGPolygonElement | null>(null)
   const shapes = useRef(new Map<string, SVGPolygonElement | null>())
   const labels = useRef(new Map<string, SVGTextElement | null>())
   useEffect(() => {
@@ -225,6 +299,8 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
           point.set(p.x, elevation, -p.y).project(camera)
           return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height }
         }
+        const ring = apiRef.current.perimeter
+        if (ring && ring.length >= 3) perimeterShape.current?.setAttribute('points', ring.map(p => { const s = screen(p); return `${s.x.toFixed(1)},${s.y.toFixed(1)}` }).join(' '))
         for (const room of drawn) {
           const outline = room.outline!
           shapes.current.get(room.id)?.setAttribute('points', outline.map(p => { const s = screen(p); return `${s.x.toFixed(1)},${s.y.toFixed(1)}` }).join(' '))
@@ -260,8 +336,9 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   return (
     <>
       <svg className="lv-rooms-svg" data-testid="level-view-rooms-layer" aria-hidden="true">
+        {api.perimeter && api.perimeter.length >= 3 && <polygon ref={perimeterShape} className="lv-perimeter" data-testid="plan-perimeter" />}
         {drawn.map(room => (
-          <g key={room.id} className={`lv-room${room.id === selected ? ' is-selected' : ''}`} data-testid="plan-room" data-room={room.id}>
+          <g key={room.id} className={`lv-room${room.id === selected ? ' is-selected' : ''}${picked.includes(room.id) ? ' is-picked' : ''}`} data-testid="plan-room" data-room={room.id}>
             <polygon ref={node => void shapes.current.set(room.id, node)} />
             <text ref={node => void labels.current.set(room.id, node)} textAnchor="middle" dominantBaseline="middle">
               {[room.number, room.name].filter(Boolean).join(' · ')}
@@ -269,13 +346,28 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
           </g>
         ))}
       </svg>
+      <div className="lv-tools-col" data-testid="level-view-tools-col" onPointerDown={event => event.stopPropagation()}>
+        <button type="button" className={`lv-attach${active ? ' is-on' : ''}`} data-testid="level-view-rooms-tool" data-tip={tx.title} aria-label={tx.title} aria-pressed={active} onClick={onToggle}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 4h16v16H4zM4 12h7M11 12v8M15 4v5h5" />
+          </svg>
+        </button>
+        <button type="button" className={`lv-attach${api.perimeter ? ' is-on' : ''}`} data-testid="level-view-rooms-perimeter" data-tip={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-label={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-pressed={!!api.perimeter} disabled={api.readOnly || busy || grouping} onClick={() => void togglePerimeter()}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h12v5h6v9H3z" strokeDasharray="3 2" /></svg>
+        </button>
+      </div>
       {active && (
         <div className="lv-rooms" data-testid="level-view-rooms" onPointerDown={event => event.stopPropagation()}>
           <div className="lv-rooms-head">
             <strong>{tx.title}</strong>
-            <button type="button" className="lv-rooms-add" data-testid="level-view-rooms-add" disabled={api.readOnly} onClick={startAdd}>
-              + {tx.add}
-            </button>
+            <span className="lv-rooms-actions">
+              <button type="button" className={`lv-rooms-tool${grouping ? ' is-on' : ''}`} data-testid="level-view-rooms-group" data-tip={tx.group} aria-label={tx.group} aria-pressed={grouping} disabled={api.readOnly || api.rooms.filter(room => room.outline).length < 2} onClick={grouping ? stopGroup : startGroup}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h9v9H4zM11 11h9v9h-9z" /></svg>
+              </button>
+              <button type="button" className="lv-rooms-tool" data-testid="level-view-rooms-add" data-tip={tx.add} aria-label={tx.add} disabled={api.readOnly || grouping} onClick={startAdd}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </span>
           </div>
           {api.rooms.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
           <ul className="lv-rooms-list">
@@ -293,6 +385,12 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
                     <button type="submit" className="lv-rooms-btn" aria-label={tx.save} title={tx.save}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg></button>
                     <button type="button" className="lv-rooms-btn" aria-label={tx.cancel} title={tx.cancel} onClick={() => setEditing(null)}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
                   </form>
+                ) : grouping ? (
+                  <label className={`lv-rooms-pick lv-rooms-check${room.outline ? '' : ' is-off'}`} title={room.outline ? undefined : tx.groupNoOutline}>
+                    <input type="checkbox" data-testid="level-view-room-check" checked={picked.includes(room.id)} disabled={!room.outline} onChange={() => togglePick(room.id)} />
+                    <span className="lv-rooms-number">{room.number}</span>
+                    <span className="lv-rooms-name">{room.name || tx.unnamed}</span>
+                  </label>
                 ) : (
                   <>
                     <button
@@ -316,6 +414,14 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
               </li>
             ))}
           </ul>
+          {grouping && (
+            <div className="lv-rooms-group">
+              <p className="lv-rooms-hint">{tx.groupHint}</p>
+              <button type="button" className="lv-rooms-apply" data-testid="level-view-rooms-group-apply" disabled={picked.length < 2} onClick={applyGroup}>
+                {tx.groupApply.replace('{n}', String(picked.length))}
+              </button>
+            </div>
+          )}
           {armed && selected && <p className="lv-rooms-hint">{tx.hintPick}</p>}
           {busy && <p className="lv-rooms-hint">{tx.busy}</p>}
           {note && <p className="lv-rooms-note" role="alert" data-testid="level-view-rooms-note">{note}</p>}
