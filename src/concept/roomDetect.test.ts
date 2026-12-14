@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detectRoom, findRoom, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
+import { detectRoom, dropPipes, findRoom, pointInPolygon, polygonArea, rasterize } from './roomDetect.ts'
 
 // A rectangle of walls as segments x1,y1,x2,y2 (a door gap leaves a piece of the left wall out)
 const box = (x0: number, y0: number, x1: number, y1: number, gap?: [number, number]): number[] => {
@@ -193,4 +193,136 @@ test('a plain double wall is not taken for a strip', () => {
   const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 3, y: 4 })
   assert.equal(result.ok, true)
   if (result.ok) assert.ok(Math.abs(Math.max(...result.outline.map(p => p.x)) - 6.9) < 0.01, JSON.stringify(result.outline))
+})
+
+test('a strip divided into cells by cross lines is not a wall: the clean strip behind it is not absorbed', () => {
+  // The room ends at x 6.9. Behind it a column of closed cells 0.32 m wide (lines at 6.9 and 7.22, cross lines at y 3 and 6), then a clean strip up to 7.5
+  const plan = [0, 0, 7.5, 0, 0, 9, 7.5, 9, 0, 0, 0, 9, 6.9, -1, 6.9, 10, 7.22, -1, 7.22, 10, 7.5, -1, 7.5, 10, 6.9, 3, 7.22, 3, 6.9, 6, 7.22, 6]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 3, y: 4 })
+  assert.equal(result.ok, true)
+  if (result.ok) assert.ok(Math.abs(Math.max(...result.outline.map(p => p.x)) - 6.9) < 0.01, JSON.stringify(result.outline))
+})
+
+// ---- Pipes laid over the plan ----
+
+test('a pipe (two thin lines) that runs along two walls and goes through them is not the edge of the room', () => {
+  // Room 0..8 x 0..6 with single-line walls. A pipe in an L, 0.1 m inside the left and bottom walls: it comes in through the left wall (y 4.5), runs down and along, and leaves through the bottom wall at x 5
+  const room = [0, 0, 8, 0, 8, 0, 8, 6, 8, 6, 0, 6, 0, 6, 0, 0]
+  const pipe = [
+    -1, 4.5, 0.1, 4.5, -1, 4.55, 0.15, 4.55,
+    0.1, 4.5, 0.1, 0.1, 0.15, 4.55, 0.15, 0.15,
+    0.1, 0.1, 5, 0.1, 0.15, 0.15, 5.05, 0.15,
+    5, 0.1, 5, -1, 5.05, 0.15, 5.05, -1
+  ]
+  const result = findRoom(rasterize(new Float32Array([...room, ...pipe]), 1)!, { x: 3, y: 3 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  const xs = result.outline.map(p => p.x)
+  const ys = result.outline.map(p => p.y)
+  assert.ok(Math.abs(Math.min(...xs)) < 0.02 && Math.abs(Math.min(...ys)) < 0.02, JSON.stringify(result.outline))
+  assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 48) < 0.3, `area ${polygonArea(result.outline)}`)
+})
+
+test('a thin partition whose lines end at the walls still divides two rooms', () => {
+  const plan = [0, 0, 8, 0, 8, 0, 8, 6, 8, 6, 0, 6, 0, 6, 0, 0, 4, 0, 4, 6, 4.08, 0, 4.08, 6]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 2, y: 3 })
+  assert.equal(result.ok, true)
+  if (result.ok) assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 24) < 0.5, `area ${polygonArea(result.outline)}`)
+})
+
+test('dropPipes keeps the plan as it is when there is no pipe', () => {
+  const plan = new Float32Array([0, 0, 8, 0, 8, 0, 8, 6, 8, 6, 0, 6, 0, 6, 0, 0])
+  assert.equal(dropPipes(plan, 1, { minX: -1, minY: -1, maxX: 9, maxY: 7 }), plan)
+})
+
+test('a lift shaft: the pipe lines that run along under its wall do not widen the room', () => {
+  // The shaft 2.12 x 1.75 m (x 0..2.12, y 0..1.75), its wall on the left 0.42 m thick and below 0.21 m (outer face at y -0.21), then two lines of pipes: one 0.02 m under the face and another 0.16 m further down
+  const plan = [
+    ...rectSegs(0, 0, 2.12, 1.75),
+    -0.42, 1.8, -0.42, -0.21, -0.42, -0.21, 2.4, -0.21,
+    -0.55, 1.7, -0.55, -0.233, -0.55, -0.233, 2.8, -0.233,
+    -0.6, 1.7, -0.6, -0.396, -0.6, -0.396, 2.8, -0.396,
+    2.4, 1.8, 2.4, -0.21
+  ]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 1, y: 1 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.ok(Math.abs(Math.min(...result.outline.map(p => p.y))) < 0.01, JSON.stringify(result.outline))
+})
+
+test('a lift shaft: a pair of pipe lines 0.055 m apart, further out than the wall, does not widen the room either', () => {
+  // The wall below is 0.22 m thick (outer face at y -0.22); then a pipe drawn with two lines, 0.125 m and 0.18 m under the face
+  const plan = [
+    ...rectSegs(0, 0, 2.1, 1.75),
+    -0.45, 1.8, -0.45, -0.22, -0.45, -0.22, 2.5, -0.22,
+    -0.6, 1.7, -0.6, -0.345, -0.6, -0.345, 2.8, -0.345,
+    -0.66, 1.7, -0.66, -0.4, -0.66, -0.4, 2.8, -0.4,
+    2.5, 1.8, 2.5, -0.22
+  ]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 1, y: 1 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.ok(Math.abs(Math.min(...result.outline.map(p => p.y))) < 0.01, JSON.stringify(result.outline))
+})
+
+test('dropPipes: the face of a wall next to a pipe is not the pipe\'s second line', () => {
+  // A line across the plan, a pipe of two lines 0.05 m apart that goes through it, and a wall 0.08 m from the pipe (shorter, so not its pair)
+  const plan = new Float32Array([0, 3, 8, 3, 2, -1, 2, 7, 2.05, -1, 2.05, 7, 2.13, 0, 2.13, 6])
+  const result = dropPipes(plan, 1, { minX: -1, minY: -2, maxX: 9, maxY: 8 })
+  assert.deepEqual([...result], [...new Float32Array([0, 3, 8, 3, 2.13, 0, 2.13, 6])])
+})
+
+test('dropPipes: a wall drawn twice (lines a few mm apart) is not a pipe, even where a pipe crosses it', () => {
+  const plan = new Float32Array([0, 6, 8, 6, 0, 6.004, 8, 6.004, 3, 0, 3, 7, 3.05, 0, 3.05, 7])
+  const result = dropPipes(plan, 1, { minX: -1, minY: -1, maxX: 9, maxY: 8 })
+  assert.deepEqual([...result], [...new Float32Array([0, 6, 8, 6, 0, 6.004, 8, 6.004])])
+})
+
+test('dropPipes: the small circle a pipe starts in goes with it', () => {
+  const circle: number[] = []
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * 2 * Math.PI
+    const b = ((k + 1) / 16) * 2 * Math.PI
+    circle.push(2.025 + 0.03 * Math.cos(a), 0.4 + 0.03 * Math.sin(a), 2.025 + 0.03 * Math.cos(b), 0.4 + 0.03 * Math.sin(b))
+  }
+  // The pipe's two lines come down from the circle (their ends touch it) and cross the line y = 3 on their way up out of the plan
+  const plan = new Float32Array([0, 3, 8, 3, 2, 0.4, 2, 7, 2.05, 0.4, 2.05, 7, ...circle])
+  const result = dropPipes(plan, 1, { minX: -1, minY: -1, maxX: 9, maxY: 8 })
+  assert.deepEqual([...result], [...new Float32Array([0, 3, 8, 3])])
+})
+
+test('a lift block in a bigger room is cut out along its walls, not along the pipes that go round it', () => {
+  // Room 10 x 6; a lift block 3..6 x 4..6 on its top wall; a pipe of two lines 0.05 m apart goes round the block (0.1 m from its walls) and out through the top wall on both sides
+  const plan = [
+    ...rectSegs(0, 0, 10, 6),
+    3, 4, 6, 4, 3, 4, 3, 6, 6, 4, 6, 6,
+    2.9, 3.9, 6.1, 3.9, 2.9, 3.9, 2.9, 7, 6.1, 3.9, 6.1, 7,
+    2.85, 3.85, 6.15, 3.85, 2.85, 3.85, 2.85, 7, 6.15, 3.85, 6.15, 7
+  ]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 1, y: 1 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 54) < 0.15, `area ${polygonArea(result.outline)} ${JSON.stringify(result.outline)}`)
+})
+
+test('a column with a pipe running from it to the wall does not split the room: its gap to a shaft is no door', () => {
+  // Room 10 x 6 with a lift block 3..6 x 3..6 on the top wall; a column 0.5 m wide (4 .. 4.5 x 1.5 .. 2) 1 m under the block; from the column a pipe of two lines 0.12 m apart runs down to the bottom wall
+  const plan = [
+    ...rectSegs(0, 0, 10, 6),
+    3, 3, 6, 3, 3, 3, 3, 6, 6, 3, 6, 6,
+    ...rectSegs(4, 1.5, 4.5, 2),
+    4.2, 0, 4.2, 1.5, 4.32, 0, 4.32, 1.5
+  ]
+  const result = findRoom(rasterize(new Float32Array(plan), 1)!, { x: 1, y: 1 })
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.ok(Math.abs(Math.abs(polygonArea(result.outline)) - 51) < 0.15, `area ${polygonArea(result.outline)} ${JSON.stringify(result.outline)}`)
+})
+
+test('a column that stands on its own is left out of the lines; one against a wall is kept', () => {
+  const free = new Float32Array([...rectSegs(2, 2, 2.5, 2.5), 0, 0, 8, 0, 0, 6, 8, 6])
+  const out = dropPipes(free, 1, { minX: -1, minY: -1, maxX: 9, maxY: 7 })
+  assert.deepEqual([...out], [0, 0, 8, 0, 0, 6, 8, 6])
+  const attached = new Float32Array([...rectSegs(2, 0.0, 2.5, 0.5), 0, 0, 8, 0, 0, 6, 8, 6])
+  assert.equal(dropPipes(attached, 1, { minX: -1, minY: -1, maxX: 9, maxY: 7 }), attached)
 })
