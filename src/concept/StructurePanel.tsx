@@ -159,7 +159,11 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
           return next
         })
       ),
-    remove: id => onChange(rows.filter(row => row.id !== id))
+    remove: id => onChange(rows.filter(row => row.id !== id)),
+    // Several Räume become the first of them (its name and number), with the outline of the whole; the others go, in one change
+    perimeter: storey.outline,
+    setPerimeter: outline => onChange(rows.map(row => { if (row.id !== storey.id) return row; const { outline: _old, ...rest } = row; return outline ? { ...rest, outline } : rest })),
+    merge: (keep, others, outline) => onChange(rows.filter(row => !others.includes(row.id)).map(row => (row.id === keep ? { ...row, outline } : row)))
   })
 
   function add(parentId: string | null, kind: Kind) {

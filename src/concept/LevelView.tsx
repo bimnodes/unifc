@@ -643,7 +643,7 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, pl
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
         <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
-        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} active={tool === 'rooms'} api={rooms} />}
+        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} active={tool === 'rooms'} onToggle={() => setTool(tool === 'rooms' ? null : 'rooms')} api={rooms} />}
         {mode === 'plan' && (
           <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
             <svg viewBox="-22 -22 44 44" width={ORIGIN_SIZE} height={ORIGIN_SIZE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -768,13 +768,6 @@ export function LevelView({ name, kind, elevation, upper, headerSlot, groups, pl
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                       <circle cx="12" cy="12" r="4" />
                       <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
-                    </svg>
-                  </button>
-                  )}
-                  {!simple && rooms && (
-                  <button type="button" className={`lv-attach${tool === 'rooms' ? ' is-on' : ''}`} data-testid="level-view-rooms-tool" data-tip={tx.rooms} aria-label={tx.rooms} aria-pressed={tool === 'rooms'} disabled={!attached} onClick={() => setTool(tool === 'rooms' ? null : 'rooms')}>
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 4h16v16H4zM4 12h7M11 12v8M15 4v5h5" />
                     </svg>
                   </button>
                   )}
