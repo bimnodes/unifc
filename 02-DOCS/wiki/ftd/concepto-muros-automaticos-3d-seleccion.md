@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261215-1049
 status: done
 merged: 2026-12-15
-pr: pendiente
+pr: #166
 ---
 
 # Concepto: muros automáticos entre perímetro y habitaciones, 3D de los niveles y selección/borrado
