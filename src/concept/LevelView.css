@@ -161,3 +161,8 @@
 /* The tools of the Räume: their own column under the attach button, not part of what it unfolds */
 .lv-tools-col { position: absolute; top: 104px; right: 12px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
 .lv-tools-col .lv-attach::after { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
+.lv-wall { fill: rgba(120, 120, 130, 0.45); stroke: #555; stroke-width: 1; stroke-linejoin: round; pointer-events: none; }
+.lv-wall.is-exterior { fill: rgba(60, 60, 70, 0.6); }
+.lv-wall.is-selected, .lv-wall.is-exterior.is-selected { fill: rgba(245, 158, 11, 0.7); stroke: #b45309; stroke-width: 2; }
+.lv-remove-walls { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px solid #b91c1c; border-radius: 10px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+.lv-remove-walls:hover { background: #b91c1c; color: #fff; }

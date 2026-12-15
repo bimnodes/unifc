@@ -4,6 +4,12 @@
 import { encodeStepString } from '../projectSetup/ifcSetup.ts'
 import { entitiesOf, guidOf, isRef, type Arg, type Entity } from './vorlageIfc.ts'
 
+// A wall of an Ebene: a rectangle in plan (four corners, metres east and north of the point 0,0 of the Ebene), extruded over the height of the Ebene. Written as an IfcWall of an IfcWallType per kind and thickness
+export interface SpatialWall {
+  corners: { x: number; y: number }[]
+  exterior: boolean
+}
+
 export type SpatialKind = 'site' | 'building' | 'storey' | 'space'
 
 export interface SpatialRow {
@@ -20,10 +26,15 @@ export interface SpatialRow {
   number?: string
   // Räume: the shape of the room in the Grundriss; Ebenen: the perimeter of the building (the outer face of its outer walls), the corners in metres east and north of the point 0,0 of its Ebene. Written as the footprint of the IfcSpace (an extrusion over the Ebene's height)
   outline?: { x: number; y: number }[]
+  // Ebenen only: the walls found in the gap between the perimeter and the Räume
+  walls?: SpatialWall[]
 }
 
 const ENTITY: Record<SpatialKind, string> = { site: 'IFCSITE', building: 'IFCBUILDING', storey: 'IFCBUILDINGSTOREY', space: 'IFCSPACE' }
 const KIND_OF = new Map(Object.entries(ENTITY).map(([kind, name]) => [name, kind as SpatialKind]))
+// The thickness of a wall: the shorter side of its rectangle, to the centimetre
+const wallThickness = (corners: readonly { x: number; y: number }[]): number => Math.round(Math.min(Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y), Math.hypot(corners[2].x - corners[1].x, corners[2].y - corners[1].y)) * 100) / 100
+const wallTypeName = (exterior: boolean, thickness: number): string => `${exterior ? 'Außenwand' : 'Innenwand'} ${Math.round(thickness * 100)} cm`
 const text = (value: string) => `'${encodeStepString(value)}'`
 const real = (value: number) => (Number.isInteger(value) ? `${value}.` : String(value))
 // A length of a footprint: fixed decimals, never an exponent (the reader takes plain numbers)
@@ -70,15 +81,8 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
   }
   // The representation context the footprints are drawn in (the one the Vorlage file declares)
   const contextRef = /^(#\d+)=IFCGEOMETRICREPRESENTATIONCONTEXT\(/m.exec(source)?.[1] ?? '#2'
-  // The footprint of a Raum: its outline extruded over the height of its Ebene, placed at the height of the Ebene. [placement, representation]
-  const footprint = (row: SpatialRow): [string, string] | null => {
-    const outline = row.outline
-    if ((row.kind !== 'space' && row.kind !== 'storey') || !outline || outline.length < 3) return null
-    // A Raum stands on its Ebene; an Ebene (its outline is the perimeter of the building) on its own height
-    const storey = row.kind === 'storey' ? row : rows.find(item => item.id === row.parentId)
-    const elevation = storey?.elevation ?? 0
-    const above = rows.filter(item => item.kind === 'storey' && item.parentId === storey?.parentId && (item.elevation ?? 0) > elevation).map(item => item.elevation ?? 0)
-    const height = above.length > 0 ? Math.min(...above) - elevation : DEFAULT_STOREY_HEIGHT
+  // `outline` extruded `height` metres up from `elevation`. [placement, representation]
+  const extrude = (outline: readonly { x: number; y: number }[], elevation: number, height: number): [string, string] => {
     // Counter-clockwise, as a profile is
     let area = 0
     outline.forEach((p, i) => {
@@ -98,6 +102,21 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     const floor = add(`IFCCARTESIANPOINT((0.,0.,${fixed(elevation)}))`)
     const floorAxis = add(`IFCAXIS2PLACEMENT3D(${floor},$,$)`)
     return [add(`IFCLOCALPLACEMENT($,${floorAxis})`), definition]
+  }
+  // The footprint of a Raum: its outline extruded over the height of its Ebene, placed at the height of the Ebene. [placement, representation]
+  const heightOf = (storey: SpatialRow | undefined): number => {
+    const elevation = storey?.elevation ?? 0
+    const above = rows.filter(item => item.kind === 'storey' && item.parentId === storey?.parentId && (item.elevation ?? 0) > elevation).map(item => item.elevation ?? 0)
+    return above.length > 0 ? Math.min(...above) - elevation : DEFAULT_STOREY_HEIGHT
+  }
+  const footprint = (row: SpatialRow): [string, string] | null => {
+    const outline = row.outline
+    if ((row.kind !== 'space' && row.kind !== 'storey') || !outline || outline.length < 3) return null
+    // A Raum stands on its Ebene; an Ebene (its outline is the perimeter of the building) on its own height
+    const storey = row.kind === 'storey' ? row : rows.find(item => item.id === row.parentId)
+    const elevation = storey?.elevation ?? 0
+    const height = heightOf(storey)
+    return extrude(outline, elevation, height)
   }
   for (const row of walked) {
     const path = `${row.parentId ? paths.get(row.parentId) : ''}/${row.kind}:${row.name}`
@@ -121,6 +140,35 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     const from = parent === null ? '#1' : refs.get(parent)
     const guid = guidOf(`spatial-aggregates:${parent ?? 'project'}:${kids.map(kid => kid.id).join(',')}`)
     add(`IFCRELAGGREGATES('${guid}',$,$,$,${from},(${kids.map(kid => refs.get(kid.id)).join(',')}))`)
+  }
+  // The walls of each Ebene: one IfcWallType per kind (Außenwand / Innenwand) and thickness, with its material layer; each IfcWall is of its type and contained in its Ebene
+  for (const storey of walked) {
+    if (storey.kind !== 'storey' || !storey.walls || storey.walls.length === 0) continue
+    const height = heightOf(storey)
+    const elevation = storey.elevation ?? 0
+    const types = new Map<string, string>()
+    const members = new Map<string, string[]>()
+    const all: string[] = []
+    storey.walls.forEach((wall, index) => {
+      const thickness = wallThickness(wall.corners)
+      const label = wallTypeName(wall.exterior, thickness)
+      let type = types.get(label)
+      if (!type) {
+        type = add(`IFCWALLTYPE('${guidOf(`wall-type:${paths.get(storey.id)}:${label}`)}',$,${text(label)},$,$,$,$,$,$,.STANDARD.)`)
+        types.set(label, type)
+        members.set(type, [])
+        const material = add(`IFCMATERIAL(${text(wall.exterior ? 'Außenwand' : 'Innenwand')},$,$)`)
+        const layer = add(`IFCMATERIALLAYER(${material},${fixed(thickness)},$,$,$,$,$)`)
+        const set = add(`IFCMATERIALLAYERSET((${layer}),${text(label)},$)`)
+        add(`IFCRELASSOCIATESMATERIAL('${guidOf(`wall-material:${paths.get(storey.id)}:${label}`)}',$,$,$,(${type}),${set})`)
+      }
+      const [placement, definition] = extrude(wall.corners, elevation, height)
+      const ref = add(`IFCWALL('${guidOf(`wall:${paths.get(storey.id)}:${index}`)}',$,${text(`${wall.exterior ? 'Außenwand' : 'Innenwand'} ${index + 1}`)},$,$,${placement},${definition},$,.STANDARD.)`)
+      members.get(type)!.push(ref)
+      all.push(ref)
+    })
+    for (const [type, walls] of members) add(`IFCRELDEFINESBYTYPE('${guidOf(`wall-defines:${paths.get(storey.id)}:${type}:${walls.join(',')}`)}',$,$,$,(${walls.join(',')}),${type})`)
+    add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guidOf(`wall-contained:${paths.get(storey.id)}`)}',$,$,$,(${all.join(',')}),${refs.get(storey.id)})`)
   }
   // The replacement above keeps the line breaks, only the TrueNorth of the context changed length
   const cut = context.lastIndexOf('ENDSEC;')
@@ -165,6 +213,7 @@ export function readSpatialIfc(source: string): SpatialRow[] {
     if (isRef(parent) && Array.isArray(related)) children.set(parent.ref, [...(children.get(parent.ref) ?? []), ...related.filter(isRef).map(item => item.ref)])
   }
   const rows: SpatialRow[] = []
+  const rowOf = new Map<number, SpatialRow>()
   let count = 0
   const read = (entity: Entity, parentId: string | null) => {
     const kind = KIND_OF.get(entity.name)
@@ -185,6 +234,7 @@ export function readSpatialIfc(source: string): SpatialRow[] {
       if (outline) row.outline = outline
     }
     rows.push(row)
+    rowOf.set(entity.id, row)
     for (const childRef of children.get(entity.id) ?? []) {
       const child = byId.get(childRef)
       if (child) read(child, id)
@@ -205,6 +255,27 @@ export function readSpatialIfc(source: string): SpatialRow[] {
   for (const siteRef of project ? (children.get(project.id) ?? []) : []) {
     const site = byId.get(siteRef)
     if (site) read(site, null)
+  }
+  // The walls: each IfcWall contained in an Ebene, with the kind its type says (a type named Außenwand...)
+  const typeOf = new Map<number, Entity>()
+  for (const entity of found) {
+    if (entity.name !== 'IFCRELDEFINESBYTYPE' || !isRef(entity.args[5]) || !Array.isArray(entity.args[4])) continue
+    const type = byId.get(entity.args[5].ref)
+    if (type) for (const item of entity.args[4]) if (isRef(item)) typeOf.set(item.ref, type)
+  }
+  for (const entity of found) {
+    if (entity.name !== 'IFCRELCONTAINEDINSPATIALSTRUCTURE' || !isRef(entity.args[5]) || !Array.isArray(entity.args[4])) continue
+    const storey = rowOf.get(entity.args[5].ref)
+    if (!storey || storey.kind !== 'storey') continue
+    for (const item of entity.args[4]) {
+      const wall = isRef(item) ? byId.get(item.ref) : undefined
+      if (wall?.name !== 'IFCWALL') continue
+      const corners = footprintOf(wall, byId)
+      if (!corners || corners.length !== 4) continue
+      const type = typeOf.get(wall.id)
+      const exterior = typeof type?.args[2] === 'string' && type.args[2].startsWith('Außenwand')
+      storey.walls = [...(storey.walls ?? []), { corners, exterior }]
+    }
   }
   return rows
 }

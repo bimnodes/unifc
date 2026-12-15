@@ -59,3 +59,20 @@ test('the perimeter of a building (the outline of its Ebene) is written and read
   assert.deepEqual(back.find(row => row.name === storey.name)?.outline, perimeter)
   assert.equal(back.find(row => row.kind === 'site')?.outline, undefined)
 })
+
+test('the walls of an Ebene are written as IfcWalls of their type, contained in the Ebene, and read back', () => {
+  const rect = (x0: number, y0: number, x1: number, y1: number) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
+  const walls = [{ corners: rect(0, 0, 10, 0.3), exterior: true }, { corners: rect(4.9, 0.3, 5.1, 4.7), exterior: false }, { corners: rect(0, 4.7, 10, 5), exterior: true }]
+  const text = appendSpatial(base, rows.map(row => (row.id === 'd' ? { ...row, walls } : row)))
+  assert.equal((text.match(/=IFCWALL\(/g) ?? []).length, 3)
+  assert.equal((text.match(/=IFCWALLTYPE\(/g) ?? []).length, 2)
+  assert.match(text, /IFCWALLTYPE\('[^']+',\$,'Au.*wand 30 cm'/)
+  assert.match(text, /IFCWALLTYPE\('[^']+',\$,'Innenwand 20 cm'/)
+  assert.match(text, /IFCMATERIALLAYER\(#\d+,0\.2/)
+  assert.match(text, /IFCRELCONTAINEDINSPATIALSTRUCTURE\(/)
+  const back = readSpatialIfc(text).find(row => row.name === 'EG')!
+  assert.equal(back.walls?.length, 3)
+  assert.deepEqual(back.walls?.map(wall => wall.exterior), [true, false, true])
+  assert.deepEqual(back.walls?.[1].corners, walls[1].corners)
+  assert.equal(readSpatialIfc(text).find(row => row.name === 'UG')?.walls, undefined)
+})
