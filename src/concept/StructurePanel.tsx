@@ -162,6 +162,8 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     remove: id => onChange(rows.filter(row => row.id !== id)),
     // Several Räume become the first of them (its name and number), with the outline of the whole; the others go, in one change
     perimeter: storey.outline,
+    walls: storey.walls,
+    setWalls: walls => onChange(rows.map(row => { if (row.id !== storey.id) return row; const { walls: _old, ...rest } = row; return walls && walls.length > 0 ? { ...rest, walls } : rest })),
     setPerimeter: outline => onChange(rows.map(row => { if (row.id !== storey.id) return row; const { outline: _old, ...rest } = row; return outline ? { ...rest, outline } : rest })),
     merge: (keep, others, outline) => onChange(rows.filter(row => !others.includes(row.id)).map(row => (row.id === keep ? { ...row, outline } : row)))
   })
@@ -459,8 +461,18 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     }
     const buildingName = (storey: Row) => rows.find(row => row.id === storey.parentId)?.name ?? ''
     const groups = storeys.map(storey => ({ id: storey.id, label: storey.name, buildingId: storey.parentId ?? '', buildingName: buildingName(storey), floor: storey.elevation ?? 0, height: heightText(storey.elevation ?? 0), span: spanOf(storey), ceiling: heightText((storey.elevation ?? 0) + spanOf(storey)), rooms: roomsOf(storey) }))
+    // What the 3D view draws of each Ebene looked at (one for an Ebene, all of them for a Gebäude or a Gelände): its walls and its perimeter. The Räume are not drawn in 3D
+    const geometry = storeys.map(storey => ({ id: storey.id, elevation: storey.elevation ?? 0, height: spanOf(storey), walls: storey.walls ?? [], perimeter: storey.outline }))
     return (
       <LevelView
+        geometry={geometry}
+        onRemoveWalls={readOnly ? undefined : picks => onChange(rows.map(row => {
+          const gone = new Set(picks.filter(pick => pick.level === row.id).map(pick => pick.index))
+          if (gone.size === 0 || !row.walls) return row
+          const { walls: _old, ...rest } = row
+          const left = row.walls.filter((_, index) => !gone.has(index))
+          return left.length > 0 ? { ...rest, walls: left } : rest
+        }))}
         key={looked.id}
         name={looked.name}
         rooms={looked.kind === 'storey' ? gridRoomsApi(looked) : undefined}

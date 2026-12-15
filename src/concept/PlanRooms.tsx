@@ -7,6 +7,7 @@ import type { IfcViewerAPI } from 'web-ifc-viewer'
 import { useLanguage } from '../hooks/useLanguage'
 import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
 import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
+import { fillWalls } from './wallFill.ts'
 import { findPerimeter, findRoom, mergeOutlines, pointInPolygon, rasterize, type Pt, type RoomRaster } from './roomDetect.ts'
 
 export interface PlanRoom {
@@ -29,14 +30,17 @@ export interface RoomsApi {
   // The outer outline of the building on this Ebene (the outer face of its outer walls), in metres like a room's; null takes it away
   perimeter?: Pt[]
   setPerimeter: (outline: Pt[] | null) => void
+  // The walls of this Ebene, found between the perimeter and the Räume (rectangles, four corners each); null takes them away
+  walls?: { corners: Pt[]; exterior: boolean }[]
+  setWalls: (walls: { corners: Pt[]; exterior: boolean }[] | null) => void
 }
 
 type Placement = { scale: number; offset: { x: number; y: number } }
 
 const TEXT = {
-  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum', group: 'Gruppieren', groupHint: 'Räume im Plan oder in der Liste auswählen', groupApply: 'Zu einem Raum zusammenfassen ({n})', groupApart: 'Die Räume grenzen nicht aneinander', groupNoOutline: 'Ohne Umriss: nicht gruppierbar', perimeter: 'Umriss des Gebäudes', perimeterRemove: 'Umriss des Gebäudes entfernen', perimeterOpen: 'Die Außenwände schließen nicht: kein Umriss gefunden' },
-  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room', group: 'Group', groupHint: 'Select rooms on the plan or in the list', groupApply: 'Make one room of them ({n})', groupApart: 'The rooms do not touch each other', groupNoOutline: 'No outline: cannot be grouped', perimeter: 'Perimeter', perimeterRemove: 'Remove the perimeter', perimeterOpen: 'The outer walls do not close: no perimeter found' },
-  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación', group: 'Agrupar', groupHint: 'Selecciona habitaciones en el plano o en la lista', groupApply: 'Hacer una sola habitación ({n})', groupApart: 'Las habitaciones no son contiguas', groupNoOutline: 'Sin contorno: no se puede agrupar', perimeter: 'Perímetro', perimeterRemove: 'Quitar el perímetro', perimeterOpen: 'Los muros exteriores no cierran: no se encontró el perímetro' }
+  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum', group: 'Gruppieren', groupHint: 'Räume im Plan oder in der Liste auswählen', groupApply: 'Zu einem Raum zusammenfassen ({n})', groupApart: 'Die Räume grenzen nicht aneinander', groupNoOutline: 'Ohne Umriss: nicht gruppierbar', perimeter: 'Umriss des Gebäudes', perimeterRemove: 'Umriss des Gebäudes entfernen', perimeterOpen: 'Die Außenwände schließen nicht: kein Umriss gefunden', walls: 'Wände erzeugen', wallsRemove: 'Wände entfernen', wallsNeed: 'Zuerst den Gebäudeumriss und mindestens einen Raum festlegen', wallsUnfilled: '{n} m² zwischen den Räumen sind keine Wand (zu dick): dort fehlt noch ein Raum' },
+  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room', group: 'Group', groupHint: 'Select rooms on the plan or in the list', groupApply: 'Make one room of them ({n})', groupApart: 'The rooms do not touch each other', groupNoOutline: 'No outline: cannot be grouped', perimeter: 'Perimeter', perimeterRemove: 'Remove the perimeter', perimeterOpen: 'The outer walls do not close: no perimeter found', walls: 'Create walls', wallsRemove: 'Remove the walls', wallsNeed: 'Set the perimeter and at least one room first', wallsUnfilled: '{n} m² between the rooms is too thick to be a wall: a room is still missing there' },
+  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación', group: 'Agrupar', groupHint: 'Selecciona habitaciones en el plano o en la lista', groupApply: 'Hacer una sola habitación ({n})', groupApart: 'Las habitaciones no son contiguas', groupNoOutline: 'Sin contorno: no se puede agrupar', perimeter: 'Perímetro', perimeterRemove: 'Quitar el perímetro', perimeterOpen: 'Los muros exteriores no cierran: no se encontró el perímetro', walls: 'Crear muros', wallsRemove: 'Quitar los muros', wallsNeed: 'Antes fija el perímetro y al menos una habitación', wallsUnfilled: '{n} m² entre las habitaciones son demasiado gruesos para ser un muro: falta una habitación ahí' }
 }
 
 // The centre of mass of a polygon (the label goes there); the mean of the corners for a degenerate one
@@ -69,9 +73,11 @@ interface Props {
   // The button of the tool, in the column under the attach button
   onToggle: () => void
   api: RoomsApi
+  // The walls (places in api.walls) selected: drawn in orange
+  selectedWalls?: ReadonlySet<number>
 }
 
-export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api }: Props) {
+export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api, selectedWalls }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const apiRef = useRef(api)
@@ -170,6 +176,18 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     } finally {
       setBusy(false)
     }
+  }
+  // The walls: everything between the perimeter and the rooms, found at once; pressed again they are taken away
+  const toggleWalls = () => {
+    if (api.readOnly) return
+    setNote(null)
+    if (api.walls) return api.setWalls(null)
+    const rings = api.rooms.flatMap(room => (room.outline && room.outline.length >= 3 ? [room.outline] : []))
+    if (!api.perimeter || api.perimeter.length < 3 || rings.length === 0) return setNote(tx.wallsNeed)
+    const { walls, unfilled } = fillWalls(api.perimeter, rings)
+    if (walls.length === 0) return setNote(tx.wallsNeed)
+    api.setWalls(walls.map(wall => ({ corners: wall.corners, exterior: wall.exterior })))
+    if (unfilled > 0.5) setNote(tx.wallsUnfilled.replace('{n}', unfilled.toFixed(1)))
   }
   const startGroup = () => {
     setGrouping(true)
@@ -282,6 +300,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   // The outlines over the plan follow the camera
   const drawn = useMemo(() => api.rooms.filter(room => room.outline && room.outline.length >= 3), [api.rooms])
   const perimeterShape = useRef<SVGPolygonElement | null>(null)
+  const wallShapes = useRef(new Map<number, SVGPolygonElement | null>())
   const shapes = useRef(new Map<string, SVGPolygonElement | null>())
   const labels = useRef(new Map<string, SVGTextElement | null>())
   useEffect(() => {
@@ -301,6 +320,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
         }
         const ring = apiRef.current.perimeter
         if (ring && ring.length >= 3) perimeterShape.current?.setAttribute('points', ring.map(p => { const s = screen(p); return `${s.x.toFixed(1)},${s.y.toFixed(1)}` }).join(' '))
+        apiRef.current.walls?.forEach((wall, index) => wallShapes.current.get(index)?.setAttribute('points', wall.corners.map(p => { const s = screen(p); return `${s.x.toFixed(1)},${s.y.toFixed(1)}` }).join(' ')))
         for (const room of drawn) {
           const outline = room.outline!
           shapes.current.get(room.id)?.setAttribute('points', outline.map(p => { const s = screen(p); return `${s.x.toFixed(1)},${s.y.toFixed(1)}` }).join(' '))
@@ -337,6 +357,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     <>
       <svg className="lv-rooms-svg" data-testid="level-view-rooms-layer" aria-hidden="true">
         {api.perimeter && api.perimeter.length >= 3 && <polygon ref={perimeterShape} className="lv-perimeter" data-testid="plan-perimeter" />}
+        {api.walls?.map((wall, index) => <polygon key={index} ref={node => void wallShapes.current.set(index, node)} className={`lv-wall${wall.exterior ? ' is-exterior' : ''}${selectedWalls?.has(index) ? ' is-selected' : ''}`} data-testid="plan-wall" />)}
         {drawn.map(room => (
           <g key={room.id} className={`lv-room${room.id === selected ? ' is-selected' : ''}${picked.includes(room.id) ? ' is-picked' : ''}`} data-testid="plan-room" data-room={room.id}>
             <polygon ref={node => void shapes.current.set(room.id, node)} />
@@ -354,6 +375,9 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
         </button>
         <button type="button" className={`lv-attach${api.perimeter ? ' is-on' : ''}`} data-testid="level-view-rooms-perimeter" data-tip={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-label={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-pressed={!!api.perimeter} disabled={api.readOnly || busy || grouping} onClick={() => void togglePerimeter()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h12v5h6v9H3z" strokeDasharray="3 2" /></svg>
+        </button>
+        <button type="button" className={`lv-attach${api.walls ? ' is-on' : ''}`} data-testid="level-view-rooms-walls" data-tip={api.walls ? tx.wallsRemove : tx.walls} aria-label={api.walls ? tx.wallsRemove : tx.walls} aria-pressed={!!api.walls} disabled={api.readOnly || busy || grouping || (!api.walls && !api.perimeter)} onClick={toggleWalls}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 12h18M9 4v8M15 12v8" /></svg>
         </button>
       </div>
       {active && (
