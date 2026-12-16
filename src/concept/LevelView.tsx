@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IfcViewerAPI } from 'web-ifc-viewer'
+import { wallsInRect, type ScreenRect } from './wallPick.ts'
 import { Box3, Color, Group, Mesh as ThreeMesh, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
 import { SectionSlider } from '../SectionSlider'
@@ -159,6 +160,8 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
   const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void } | null>(null)
   // The walls selected (keys `Ebene#number`), in the floor plan and in 3D alike; Delete takes them away
   const [selection, setSelection] = useState<string[]>([])
+  // The rectangle being dragged with Ctrl held, in screen pixels
+  const [marquee, setMarquee] = useState<ScreenRect | null>(null)
   const geometryKey = JSON.stringify(geometry ?? [])
   // Schema: the cards are drawn at their natural size and scaled as one to fit the whole area, centred
   const schemaArea = useRef<HTMLDivElement>(null)
@@ -356,13 +359,12 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
     const onDown = (event: PointerEvent) => {
       down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
     }
-    const onUp = (event: PointerEvent) => {
-      const from = down
-      down = null
+    // The wall under a point of the screen (key of the wall) or none
+    const keyAt = (clientX: number, clientY: number): string | null => {
       const camera = context.ifcCamera?.activeCamera
-      if (!from || !camera || event.button !== 0 || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+      if (!camera) return null
       const box = element.getBoundingClientRect()
-      ray.setFromCamera(new Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -(((event.clientY - box.top) / box.height) * 2 - 1)), camera)
+      ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -(((clientY - box.top) / box.height) * 2 - 1)), camera)
       let key: string | null = null
       if (mode === '3d') {
         const meshes: ThreeMesh[] = []
@@ -376,8 +378,48 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
           if (index >= 0) key = wallKey(level.id, index)
         }
       }
+      return key
+    }
+    const keysIn = (r: ScreenRect): string[] => {
+      const camera = context.ifcCamera?.activeCamera
+      return camera ? wallsInRect(JSON.parse(geometryKey) as LevelGeometry[], camera, element.getBoundingClientRect(), r, mode === '3d') : []
+    }
+    const onUp = (event: PointerEvent) => {
+      const from = down
+      down = null
+      if (!from || event.button !== 0 || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+      const key = keyAt(event.clientX, event.clientY)
       const additive = event.shiftKey || event.ctrlKey || event.metaKey
       setSelection(current => (key === null ? (additive ? current : []) : additive ? (current.includes(key) ? current.filter(item => item !== key) : [...current, key]) : [key]))
+    }
+    // Ctrl held and dragged: a rectangle takes in every wall it touches (the camera does not move). Ctrl and a click without moving still add or take away the one wall under it.
+    const onDownCapture = (event: PointerEvent) => {
+      if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return
+      event.stopPropagation()
+      const start = { x: event.clientX, y: event.clientY }
+      let moved = false
+      const move = (e: PointerEvent) => {
+        if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 4) return
+        moved = true
+        setMarquee({ x0: start.x, y0: start.y, x1: e.clientX, y1: e.clientY })
+      }
+      const end = (e: PointerEvent) => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
+        setMarquee(null)
+        if (e.type === 'pointercancel') return
+        if (moved) {
+          const inside = keysIn({ x0: start.x, y0: start.y, x1: e.clientX, y1: e.clientY })
+          setSelection(current => [...current, ...inside.filter(key => !current.includes(key))])
+          return
+        }
+        const key = keyAt(e.clientX, e.clientY)
+        if (key) setSelection(current => (current.includes(key) ? current.filter(item => item !== key) : [...current, key]))
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end)
+      window.addEventListener('pointercancel', end)
     }
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -385,10 +427,12 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
       if (event.key === 'Delete' || event.key === 'Backspace') takeAwayRef.current()
       else if (event.key === 'Escape') setSelection([])
     }
+    element.addEventListener('pointerdown', onDownCapture, true)
     element.addEventListener('pointerdown', onDown)
     element.addEventListener('pointerup', onUp)
     window.addEventListener('keydown', onKey)
     return () => {
+      element.removeEventListener('pointerdown', onDownCapture, true)
       element.removeEventListener('pointerdown', onDown)
       element.removeEventListener('pointerup', onUp)
       window.removeEventListener('keydown', onKey)
@@ -938,6 +982,7 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
             />
           </>
         )}
+        {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
         {selection.length > 0 && onRemoveWalls && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
