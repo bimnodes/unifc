@@ -190,8 +190,6 @@
 .lv-vis-panel { top: 52px; left: 12px; z-index: 8; }
 .lv-vis-panel::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
 .lv-vis-row.is-locked > :not(.lv-vis-add) { opacity: 0.4; }
-.lv-vis-target { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--text-secondary, #6b7280); }
-.lv-vis-target select { flex: 1 1 auto; min-width: 0; padding: 5px 6px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 8px; background: #fff; color: var(--text-primary, #111827); font: inherit; font-weight: 500; }
 .lv-vis-row.is-locked .lv-vis-name { cursor: default; }
 .lv-vis-row .lv-rooms-btn:disabled { cursor: default; opacity: 0.5; }
 
@@ -237,3 +235,15 @@
 .lv-zoom.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
 /* The hints that stand at the bottom centre rise above the Crop view / Zoom alles row */
 .lv-hint.is-above { bottom: 62px; }
+
+/* The Exemplare in the rooms: a dot and a name over the plan and over 3D; a line in the room of the Schema */
+.lv-markers { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.lv-marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; margin: -6px 0 0 -6px; white-space: nowrap; }
+.lv-marker-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+.lv-marker-name { font-size: 11px; font-weight: 600; color: #111827; paint-order: stroke; -webkit-text-stroke: 3px #fff; }
+.lv-canvas.is-placing { cursor: crosshair; }
+.lv-room-items { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; font-size: 12px; font-weight: 500; color: var(--text-primary, #111827); }
+.lv-room-items li { display: flex; align-items: center; gap: 6px; }
+.lv-room-item-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.lv-vis-row[draggable='true'] { cursor: grab; }
+.lv-vis-add.is-on { background: #2563eb; color: #fff; border-radius: 6px; }

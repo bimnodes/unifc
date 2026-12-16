@@ -1,6 +1,6 @@
 // P2.0 prototype: the project structure of a Konzept, defined by hand: Gelände > Gebäude > Ebene > Raum.
 // Empty at first (one button starts it); each row adds only the level that comes next. The rows are held by the caller, which saves them with the concept.
-import type { ProjectCategory, ProjectNode } from '../anlagen/VorlageView'
+import type { PlacedInstance, ProjectCategory, ProjectNode } from '../anlagen/VorlageView'
 import { useState, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { collapseLevel, expandLevel } from '../anlagen/fold'
@@ -106,12 +106,14 @@ interface Props {
   // The Kategorien of the project (its Anlagenstruktur): the eye menu of the views lists them
   categories?: ProjectCategory[]
   // A new Exemplar of an Objekt, in a Raum (the Konzept's structure puts it there)
-  onInsert?: (nodeId: string, room: { id: string; label: string }) => void
+  onInsert?: (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => void
+  // The Exemplare in rooms, for the markers and the Schema
+  placed?: PlacedInstance[]
   // The file name of the Konzept: the Grundrisse of its Ebenen are kept in this browser under it
   conceptName?: string
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [], onInsert }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [], onInsert, placed = [] }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const heightText = (metres: number) => formatHeight(metres, units.height, language)
@@ -477,6 +479,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
         geometry={geometry}
         categories={viewCategories}
         onInsert={readOnly ? undefined : onInsert}
+        placed={placed}
         onRemoveWalls={readOnly ? undefined : picks => onChange(rows.map(row => {
           const gone = new Set(picks.filter(pick => pick.level === row.id).map(pick => pick.index))
           if (gone.size === 0 || !row.walls) return row

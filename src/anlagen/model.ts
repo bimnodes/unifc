@@ -117,6 +117,8 @@ export interface Instance {
   roomId: string | null
   // What the room was called when it was placed: shown if the room is not in the file any more (null together with roomId)
   roomLabel: string | null
+  // Where in the room it was put on the floor plan: metres east and north of the plan's 0,0 (absent: put into the room without pointing at a spot)
+  position?: { x: number; y: number }
 }
 
 export interface AnlState {
@@ -434,9 +436,12 @@ export function applyInstancePlan(state: AnlState, nodeId: string, plan: Instanc
 }
 
 // One new Exemplar (room or null)
-export function addInstance(state: AnlState, nodeId: string, room: Place, newId: IdMaker = makeId): Result<string> {
+export function addInstance(state: AnlState, nodeId: string, room: Place, newId: IdMaker = makeId, position?: { x: number; y: number }): Result<string> {
   const result = applyInstancePlan(state, nodeId, { add: [room] }, newId)
-  return result.ok ? { ok: true, state: result.state, value: result.value.added[0] } : result
+  if (!result.ok) return result
+  const id = result.value.added[0]
+  const next = position && Number.isFinite(position.x) && Number.isFinite(position.y) ? { ...result.state, instances: { ...result.state.instances, [id]: { ...result.state.instances[id], position: { x: position.x, y: position.y } } } } : result.state
+  return { ok: true, state: next, value: id }
 }
 
 // The Raum of an Exemplar changes (or goes to null); the Exemplar is the same one afterwards

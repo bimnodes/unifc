@@ -7,9 +7,9 @@ import { useLanguage } from '../hooks/useLanguage'
 import { isolate, stateOf, toggle, type Hidden, type VisMenu, type VisNode } from './levelVisibility.ts'
 
 const TEXT = {
-  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien', rooms: 'Räume', insert: 'In den Raum einfügen', insertIn: 'Einfügen in', noRoom: 'Kein Raum gewählt', chooseRoom: 'Raum wählen …', noRooms: 'Hier gibt es keine Räume zum Einfügen' },
-  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories', rooms: 'Rooms', insert: 'Insert into the room', insertIn: 'Insert into', noRoom: 'No room chosen', chooseRoom: 'Choose a room …', noRooms: 'There are no rooms here to insert into' },
-  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías', rooms: 'Habitaciones', insert: 'Insertar en la habitación', insertIn: 'Insertar en', noRoom: 'Ninguna habitación elegida', chooseRoom: 'Elegir habitación …', noRooms: 'No hay habitaciones donde insertar' },
+  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien', rooms: 'Räume', insert: 'Einfügen: anklicken, dann in einen Raum klicken (oder in den Plan ziehen)', insertOff: 'Einfügen beenden' },
+  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories', rooms: 'Rooms', insert: 'Insert: click, then click inside a room (or drag it onto the plan)', insertOff: 'Stop inserting' },
+  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías', rooms: 'Habitaciones', insert: 'Insertar: haz clic y luego clic dentro de una habitación (o arrástralo a la planta)', insertOff: 'Dejar de insertar' },
 }
 
 interface Props {
@@ -20,8 +20,9 @@ interface Props {
   onChange: (next: Set<string>) => void
   // The third tab, Räume: the list of the Räume of the Ebene (drawn by PlanRooms into `setSlot`'s element). Only in the floor plan of an Ebene with a plan attached.
   // `listOnly` (3D): the tab is just the list to isolate a Raum, it switches no tool on. `active`: the tab is the one in use (the plan listens to clicks to find rooms), so the menu stays open until it is switched off
-  // Inserting a new Exemplar of an Objekt of a Kategorie into the view: the Räume it can go into (those of what is looked at), the one chosen (null: none yet) and the insertion itself. Absent: the structure is locked
-  insert?: { rooms: { id: string; label: string }[]; room: string | null; onRoom: (id: string | null) => void; onInsert: (nodeId: string) => void }
+  // Inserting a new Exemplar of an Objekt of a Kategorie into a room of the view: dragging its row onto the plan (the room under the drop), or its «+» and then a click in a room (`placing`: the Objekt armed).
+  // Absent: the structure is locked
+  insert?: { placing: string | null; onPlacing: (nodeId: string | null, label: string) => void }
   rooms: { available: boolean; listOnly?: boolean; active: boolean; onActive: (on: boolean) => void; setSlot: (element: HTMLDivElement | null) => void }
 }
 type Tab = 'elements' | 'categories' | 'rooms'
@@ -29,6 +30,7 @@ type Tab = 'elements' | 'categories' | 'rooms'
 const EYE = <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
 const EYE_OFF = <path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.5A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2" />
 const SOLO = <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3" />
+export const INSERT_MIME = 'application/x-unifc-insert'
 const PLUS = <path d="M12 5v14M5 12h14" />
 const icon = (path: React.ReactNode) => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>
 
@@ -85,7 +87,7 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
     const isOpen = expanded.has(node.id)
     return (
       <li key={node.id} data-testid="vis-node" data-node={node.id}>
-        <div className={`lv-rooms-item lv-vis-row${state === 'hidden' ? ' is-off' : ''}${node.disabled ? ' is-locked' : ''}`} data-locked={node.disabled ? 'true' : undefined} style={{ paddingLeft: depth * 18 }}>
+        <div className={`lv-rooms-item lv-vis-row${state === 'hidden' ? ' is-off' : ''}${node.disabled ? ' is-locked' : ''}`} draggable={insert && node.insert ? true : undefined} onDragStart={insert && node.insert ? event => { event.dataTransfer.setData(INSERT_MIME, node.insert as string); event.dataTransfer.setData('text/plain', node.label); event.dataTransfer.effectAllowed = 'copy' } : undefined} data-locked={node.disabled ? 'true' : undefined} style={{ paddingLeft: depth * 18 }}>
           {node.children.length > 0 ? (
             <button type="button" className="lv-rooms-btn" aria-label={isOpen ? tx.collapse : tx.expand} aria-expanded={isOpen} data-testid="vis-expand" onClick={() => setExpanded(current => { const next = new Set(current); if (isOpen) next.delete(node.id); else next.add(node.id); return next })}>
               {icon(<path d={isOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />)}
@@ -97,7 +99,7 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
           <span className="lv-rooms-name lv-vis-name">{node.label}</span>
           {state === 'mixed' && <span className="lv-vis-mixed" aria-hidden="true" />}
           {insert && node.insert && (
-            <button type="button" className="lv-rooms-btn lv-vis-add" title={insert.room ? `${tx.insert}: ${insert.rooms.find(room => room.id === insert.room)?.label ?? ''}` : tx.noRoom} aria-label={tx.insert} disabled={!insert.room} data-testid="vis-insert" onClick={() => node.insert && insert.onInsert(node.insert)}>
+            <button type="button" className={`lv-rooms-btn lv-vis-add${insert.placing === node.insert ? ' is-on' : ''}`} title={insert.placing === node.insert ? tx.insertOff : tx.insert} aria-label={tx.insert} aria-pressed={insert.placing === node.insert} data-testid="vis-insert" onClick={() => node.insert && insert.onPlacing(insert.placing === node.insert ? null : node.insert, node.label)}>
               {icon(PLUS)}
             </button>
           )}
@@ -144,15 +146,6 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
             )}
             {tab === 'categories' && (
               <section data-testid="vis-section-categories">
-                {insert && (
-                  <label className="lv-vis-target">
-                    <span>{tx.insertIn}</span>
-                    <select value={insert.room ?? ''} data-testid="vis-insert-room" onChange={event => insert.onRoom(event.target.value || null)}>
-                      <option value="">{insert.rooms.length === 0 ? tx.noRooms : tx.chooseRoom}</option>
-                      {insert.rooms.map(room => <option key={room.id} value={room.id}>{room.label}</option>)}
-                    </select>
-                  </label>
-                )}
                 {menu.categories.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
                 <ul className="lv-rooms-list">{menu.categories.map(node => row(node, 0))}</ul>
               </section>

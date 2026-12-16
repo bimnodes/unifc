@@ -711,3 +711,14 @@ test('foldableIds: only the rows that hold something, within the subtrees asked 
   const other = ok(addNode(s, null, { kind: 'category', name: 'Luft' }, id))
   assert.deepEqual(foldableIds(other.state, [other.value]), [])
 })
+
+test('an Exemplar put on the floor plan remembers its room and the spot; without a spot it has none', () => {
+  const { s, pump } = demo()
+  const withSpot = ok(addInstance(s, pump, UG, id, { x: 1.5, y: -2 }))
+  assert.deepEqual(withSpot.state.instances[withSpot.value].position, { x: 1.5, y: -2 })
+  assert.equal(withSpot.state.instances[withSpot.value].roomId, UG.id)
+  const without = ok(addInstance(s, pump, UG, id))
+  assert.equal('position' in without.state.instances[without.value], false)
+  const bad = ok(addInstance(s, pump, UG, id, { x: Number.NaN, y: 0 }))
+  assert.equal('position' in bad.state.instances[bad.value], false)
+})

@@ -3,7 +3,7 @@
 // (App recognises it by its content, vorlagen/Vorlage-Anlagenstruktur-HLS.ifc). «Speichern» writes the IFC file; «Schließen» goes back to the home screen. Reached only with the prototype flag.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from '../fileAccess'
-import { addInstance, childrenOf, EMPTY_FLAT, foldableIds, type AnlState } from './model.ts'
+import { addInstance, categoryColorOf, childrenOf, EMPTY_FLAT, foldableIds, instanceLabel, type AnlState } from './model.ts'
 import { collapseStep, expandStep } from './fold.ts'
 import './anlagen.css'
 import { diffStates, type Change } from './changes'
@@ -49,7 +49,7 @@ interface Props {
   startUnsaved?: boolean
   // With it, the page is a full-screen stage with a rail of round buttons on the left: Projektstruktur (this aside) or Kategorien (the Anlagenstruktur), one at a time (the Konzept flow); it is told whether the Vorlage is locked
   // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
-  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units, categories: ProjectCategory[], insert: (nodeId: string, room: { id: string; label: string }) => void) => ReactNode
+  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units, categories: ProjectCategory[], insert: (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => void, placed: PlacedInstance[]) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -127,6 +127,17 @@ export interface ProjectNode {
   // The rooms (ids of the Projektstruktur) that hold Exemplare of what is under it
   rooms: string[]
   children: ProjectNode[]
+}
+
+// An Exemplar in a room, as the views draw it: a marker on the plan and in 3D, a line in the room of the Schema
+export interface PlacedInstance {
+  id: string
+  // The Objekt it is an Exemplar of (its key in the eye menu is the one of this node)
+  nodeId: string
+  roomId: string
+  label: string
+  color?: string
+  position?: { x: number; y: number }
 }
 
 export interface ProjectCategory {
@@ -215,9 +226,10 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const categories = childrenOf(state, null)
   // The Kategorien as the Projektstruktur's views see them, down to the Objekte (greyed in the eye menu while they have no Exemplar in the view)
   const projectCategories = useMemo<ProjectCategory[]>(() => childrenOf(state, null).map(node => { const tree = projectTree(state, node.id); return { id: node.id, name: node.name, color: node.color, rooms: tree.rooms, children: tree.children } }), [state])
+  const placedInstances = useMemo<PlacedInstance[]>(() => Object.values(state.instances).filter(instance => instance.roomId !== null).map(instance => ({ id: instance.id, nodeId: instance.nodeId, roomId: instance.roomId as string, label: instanceLabel(state, instance), color: categoryColorOf(state, instance.nodeId), ...(instance.position ? { position: instance.position } : {}) })), [state])
   // A new Exemplar of an Objekt, in the room the person is looking at: the room is what the Schema and the Projektstruktur read
-  const insertInstance = (nodeId: string, room: { id: string; label: string }) => {
-    const result = addInstance(store.getState(), nodeId, room)
+  const insertInstance = (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => {
+    const result = addInstance(store.getState(), nodeId, room, undefined, position)
     if (result.ok) store.setState(result.state)
   }
   // '' is «all»; a Kategorie that was deleted since goes back to «all» by itself
@@ -502,7 +514,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units, projectCategories, insertInstance)}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units, projectCategories, insertInstance, placedInstances)}</section>}
       {aside && (
         <section className="vorlage-aside" data-testid="vorlage-settings" hidden={view !== 'settings'}>
           <h2 className="vorlage-settings-title">{tx.viewSettings}</h2>

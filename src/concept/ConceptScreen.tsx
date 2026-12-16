@@ -104,7 +104,7 @@ export function ConceptScreen({ onBack, onContinue, saved }: { onBack: () => voi
         protection={fromFile && saved ? saved.protection : { status: 'none' }}
         startUnsaved={!fromFile}
         spatial={spatial}
-        aside={(readOnly, apply, headerSlot, units, categories, insert) => <StructurePanel categories={categories} onInsert={insert} rows={spatial} onChange={setSpatial} readOnly={readOnly} onApply={apply} headerSlot={headerSlot} units={units} conceptName={fromFile && saved ? saved.name : 'Konzept.ifc'} />}
+        aside={(readOnly, apply, headerSlot, units, categories, insert, placed) => <StructurePanel categories={categories} onInsert={insert} placed={placed} rows={spatial} onChange={setSpatial} readOnly={readOnly} onApply={apply} headerSlot={headerSlot} units={units} conceptName={fromFile && saved ? saved.name : 'Konzept.ifc'} />}
         onClose={onBack} />
     )
   }
