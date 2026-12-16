@@ -166,3 +166,6 @@
 .lv-wall.is-selected, .lv-wall.is-exterior.is-selected { fill: rgba(245, 158, 11, 0.7); stroke: #b45309; stroke-width: 2; }
 .lv-remove-walls { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px solid #b91c1c; border-radius: 10px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
 .lv-remove-walls:hover { background: #b91c1c; color: #fff; }
+
+/* Rectangle of the Ctrl selection (screen pixels) */
+.lv-marquee { position: fixed; z-index: 30; pointer-events: none; border: 1px solid #f59e0b; background: rgba(245, 158, 11, 0.15); }

@@ -46,3 +46,30 @@ test('no perimeter or no rooms: nothing', () => {
   assert.deepEqual(fillWalls([], [rect(0, 0, 1, 1)]).walls, [])
   assert.deepEqual(fillWalls(rect(0, 0, 10, 5), []).walls, [])
 })
+
+test('an outer wall whose inner face is not in line is one wall, not two parallel ones', () => {
+  // Left room's face at 0.3, right room's at 0.5: the outer wall at the bottom is 0.3 thick on one half and 0.5 on the other
+  const { walls } = fillWalls(rect(0, 0, 10, 5), [rect(0.3, 0.3, 4.9, 4.7), rect(5.1, 0.5, 9.7, 4.7)])
+  const bottom = walls.filter(w => w.corners.every(c => c.y <= 0.5 + 1e-6))
+  assert.ok(bottom.every(w => w.exterior))
+  assert.equal(walls.filter(w => !w.exterior).length, 1)
+})
+
+test('a side wall that gets thicker along its length is one slab per stretch, not strips side by side', () => {
+  const { walls } = fillWalls(rect(0, 0, 10, 10), [rect(0.3, 0.3, 9.7, 3), rect(0.6, 3, 9.7, 5), rect(0.4, 5, 9.7, 9.7)])
+  const left = walls.filter(w => w.exterior && w.corners.every(c => c.x <= 0.6 + 1e-6) && Math.max(...w.corners.map(c => c.y)) - Math.min(...w.corners.map(c => c.y)) < 9)
+  // The strips of the left side never overlap each other in y
+  for (const a of left) for (const b of left) {
+    if (a === b) continue
+    const [a0, a1] = [Math.min(...a.corners.map(c => c.y)), Math.max(...a.corners.map(c => c.y))]
+    const [b0, b1] = [Math.min(...b.corners.map(c => c.y)), Math.max(...b.corners.map(c => c.y))]
+    assert.ok(a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6)
+  }
+})
+
+test('where the perimeter steps out, the outer wall is thicker and still one wall', () => {
+  const perimeter = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }, { x: 0, y: 5 }]
+  const { walls, unfilled } = fillWalls(perimeter, [rect(0.9, 0.3, 9.7, 4.7)])
+  assert.equal(unfilled, 0)
+  assert.ok(walls.some(w => w.exterior && w.thickness === 0.9))
+})
