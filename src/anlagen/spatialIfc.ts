@@ -187,7 +187,20 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[], insta
   }
   // The Exemplare: each an element of its Objekt's class, of its type, contained in its Raum (at the spot it was put, when it was put at one)
   if (instances.length > 0) {
-    const typeRef = new Map(entitiesOf(source).filter(entity => typeof entity.args[0] === 'string').map(entity => [entity.args[0] as string, `#${entity.id}`]))
+    const sourceEntities = entitiesOf(source)
+    const typeRef = new Map(sourceEntities.filter(entity => typeof entity.args[0] === 'string').map(entity => [entity.args[0] as string, `#${entity.id}`]))
+    const typeEntity = new Map(sourceEntities.map(entity => [`#${entity.id}`, entity]))
+    // The shape of an Exemplar is its type's representation map, mapped to where it stands (IfcMappedItem): what other programs draw. The shape has Z up, like the IFC.
+    let transform: string | null = null
+    const shapeOf = (type: string): string => {
+      const maps = typeEntity.get(type)?.args[6]
+      const map = Array.isArray(maps) ? maps.find(isRef) : undefined
+      if (!map || !isRef(map)) return '$'
+      transform ??= add(`IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,${add('IFCCARTESIANPOINT((0.,0.,0.))')},$,$)`)
+      const item = add(`IFCMAPPEDITEM(#${map.ref},${transform})`)
+      const representation = add(`IFCSHAPEREPRESENTATION(${contextRef},'Body','MappedRepresentation',(${item}))`)
+      return add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${representation}))`)
+    }
     const perType = new Map<string, string[]>()
     const perRoom = new Map<string, string[]>()
     for (const instance of instances) {
@@ -196,13 +209,18 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[], insta
       if (!type || !room) continue
       const entity = instance.ifcClass.toUpperCase().replace(/TYPE$/, '')
       let placement = '$'
-      if (instance.position) {
+      const representation = shapeOf(type)
+      // With a shape it needs a place to stand: where it was put, or the middle of its Raum
+      const outline = rows.find(row => row.id === instance.roomId)?.outline
+      const middle = outline && outline.length >= 3 ? { x: outline.reduce((sum, p) => sum + p.x, 0) / outline.length, y: outline.reduce((sum, p) => sum + p.y, 0) / outline.length } : { x: 0, y: 0 }
+      const spot = instance.position ?? (representation === '$' ? null : middle)
+      if (spot) {
         const storey = rows.find(row => row.id === rows.find(item => item.id === instance.roomId)?.parentId)
-        const point = add(`IFCCARTESIANPOINT((${fixed(instance.position.x)},${fixed(instance.position.y)},${fixed(storey?.elevation ?? 0)}))`)
+        const point = add(`IFCCARTESIANPOINT((${fixed(spot.x)},${fixed(spot.y)},${fixed(storey?.elevation ?? 0)}))`)
         placement = add(`IFCLOCALPLACEMENT($,${add(`IFCAXIS2PLACEMENT3D(${point},$,$)`)})`)
       }
       const predefined = instance.ifcClass === 'IfcDistributionElementType' ? '' : `,.${instance.predefined ?? 'NOTDEFINED'}.`
-      const ref = add(`${entity}('${guidOf(`instance:${instance.typeGuid}:${instance.serial}`)}',$,${text(instance.name)},$,$,${placement},$,${text(String(instance.serial))}${predefined})`)
+      const ref = add(`${entity}('${guidOf(`instance:${instance.typeGuid}:${instance.serial}`)}',$,${text(instance.name)},$,$,${placement},${representation},${text(String(instance.serial))}${predefined})`)
       perType.set(type, [...(perType.get(type) ?? []), ref])
       perRoom.set(instance.roomId, [...(perRoom.get(instance.roomId) ?? []), ref])
     }

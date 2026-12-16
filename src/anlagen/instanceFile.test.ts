@@ -52,3 +52,20 @@ test('an Exemplar in a Raum that is no longer in the structure is not written', 
   assert.ok(result.ok)
   assert.deepEqual(spatialInstancesOf(result.state, rows), [])
 })
+
+test('an Exemplar of an Objekt with a shape is written with that shape (a mapped item of the type), so other programs draw it', () => {
+  const family = Object.values(state0.nodes).find(node => node.kind === 'family')!
+  const geometryId = 'g1'
+  const withShape: AnlState = { ...state0, families: { ...state0.families, [family.familyId!]: { ...state0.families[family.familyId!], geometryId } } }
+  const added = addInstance(withShape, family.id, { id: 'e', label: 'e' }, () => 'i-shape', { x: 2, y: 3 })
+  assert.ok(added.ok)
+  const mesh = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 1, 3, 0, 2, 3, 1, 2, 3]) }
+  const text = appendSpatial(writeVorlageIfc(added.state, 'Konzept', 'Konzept.ifc', undefined, new Map([[geometryId, mesh]])), rows, spatialInstancesOf(added.state, rows))
+  assert.match(text, /IFCMAPPEDITEM\(#\d+,#\d+\)/)
+  assert.match(text, /'MappedRepresentation'/)
+  // the element has a representation (not $) and the spot it was put at
+  const element = text.split('\n').find(line => /^#\d+=IFC[A-Z]+\('[^']+',\$,'[^']*',\$,\$,#\d+,#\d+,'1'/.test(line))
+  assert.ok(element, 'an element with a placement and a representation')
+  assert.equal(readVorlageIfc(text).ok, true)
+  assert.equal(Object.keys(withFileInstances(readVorlageIfc(text).ok ? (readVorlageIfc(text) as { state: AnlState }).state : state0, text).instances).length, 1)
+})
