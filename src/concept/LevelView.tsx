@@ -16,15 +16,17 @@ import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
 import { SnapIndex } from '../newProject/underlay/snap.ts'
 import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
 import { pointInPolygon } from './roomDetect.ts'
-import { buildLevelGroup, wallKey, type LevelGeometry } from './levelGroup3d.ts'
+import { buildLevelGroup, wallKey, type LevelGeometry, type ShownRule } from './levelGroup3d.ts'
+import { LevelVisibility } from './LevelVisibility.tsx'
+import { allLeaves, buildMenu, perimeterShown, planShown, wallShown, type VisLabels } from './levelVisibility.ts'
 import { PlanRooms, type RoomsApi } from './PlanRooms.tsx'
 import { loadConceptPlan, saveConceptPlacement, saveConceptPlan } from './conceptPlanStore.ts'
 import './LevelView.css'
 
 const TEXT = {
-  de: { plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})' },
-  en: { plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})' },
-  es: { plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})' },
+  de: { visPlan: 'Plan', visRooms: 'Räume', visPerimeter: 'Gebäudeumriss', visWalls: 'Wände', visExterior: 'Außenwände', visInterior: 'Innenwände', visLevels: 'Ebenen', plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})' },
+  en: { visPlan: 'Plan', visRooms: 'Rooms', visPerimeter: 'Perimeter', visWalls: 'Walls', visExterior: 'Exterior walls', visInterior: 'Interior walls', visLevels: 'Levels', plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})' },
+  es: { visPlan: 'Plano', visRooms: 'Habitaciones', visPerimeter: 'Perímetro', visWalls: 'Muros', visExterior: 'Muros exteriores', visInterior: 'Muros interiores', visLevels: 'Niveles', plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})' },
 }
 
 const SLICE_GAP = 0.3
@@ -68,6 +70,8 @@ const SCHEMA_ZOOM_MAX = 8
 
 interface Props {
   geometry?: LevelGeometry[]
+  // The Kategorien of the project, for the eye menu
+  categories?: { id: string; name: string; color?: string; present: boolean; children: { id: string; name: string; present: boolean }[] }[]
   name: string
   // What is looked at. A Gebäude or a Gelände is shown in 3D and Schema only, and what is attached to it is another IFC file, nothing else (no floor plan, no scale, no zero point)
   kind: 'storey' | 'building' | 'site'
@@ -86,7 +90,7 @@ interface Props {
   onClose: () => void
 }
 
-export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
+export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const simple = kind !== 'storey'
@@ -157,7 +161,11 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
   const planMesh = useRef<Mesh | null>(null)
   // The walls and perimeters of the Ebenen, drawn in the 3D view
   const levelGroup = useRef<Group | null>(null)
-  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void } | null>(null)
+  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void } | null>(null)
+  // What the eye menu has hidden (keys of levelVisibility.ts); the refs let the effects that draw read it without being made again
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  const hiddenRef = useRef(hidden)
+  hiddenRef.current = hidden
   // The walls selected (keys `Ebene#number`), in the floor plan and in 3D alike; Delete takes them away
   const [selection, setSelection] = useState<string[]>([])
   // The rectangle being dragged with Ctrl held, in screen pixels
@@ -291,6 +299,7 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
         built = mesh
         planMesh.current = mesh
         planInfo.current = place
+        mesh.visible = planShown(hiddenRef.current)
         scene.add(mesh)
         zoomAll.current()
       } catch (error) {
@@ -315,10 +324,11 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
     const scene = context?.scene?.scene
     if (mode !== '3d' || !scene) return
     const levels: LevelGeometry[] = JSON.parse(geometryKey)
-    const { group, dispose, setSelected, setClip } = buildLevelGroup(levels)
+    const { group, dispose, setSelected, setClip, setShown } = buildLevelGroup(levels)
     scene.add(group)
     levelGroup.current = group
-    levelApi.current = { setSelected, setClip }
+    levelApi.current = { setSelected, setClip, setShown }
+    setShown({ wall: (id, exterior) => wallShown(hiddenRef.current, id, exterior), perimeter: id => perimeterShown(hiddenRef.current, id) })
     zoomAll.current()
     return () => {
       scene.remove(group)
@@ -335,6 +345,20 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
     levelApi.current.setClip([new Plane(new Vector3(0, -1, 0), slice[1] + CLIP_PAD), new Plane(new Vector3(0, 1, 0), -slice[0] + CLIP_PAD)])
   }, [viewer, slice, geometryKey, mode])
 
+  // The eye menu: what is hidden is not drawn (the 3D walls and perimeters, the attached plan; the plan's outlines are PlanRooms'), and a wall that is hidden is no longer selected
+  useEffect(() => {
+    levelApi.current?.setShown({ wall: (id, exterior) => wallShown(hidden, id, exterior), perimeter: id => perimeterShown(hidden, id) })
+    if (planMesh.current) planMesh.current.visible = planShown(hidden)
+    setSelection(current => {
+      const levels = JSON.parse(geometryKey) as LevelGeometry[]
+      const keep = current.filter(key => {
+        const level = levels.find(item => key.startsWith(`${item.id}#`))
+        const wall = level?.walls[Number(key.slice(key.lastIndexOf('#') + 1))]
+        return !level || !wall || wallShown(hidden, level.id, wall.exterior)
+      })
+      return keep.length === current.length ? current : keep
+    })
+  }, [hidden, geometryKey, mode, viewer, attached])
   // The selected walls are shown in orange in 3D (and in the floor plan: PlanRooms), and the selection ends with the view or the walls it was made of
   useEffect(() => {
     levelApi.current?.setSelected(new Set(selection))
@@ -368,13 +392,13 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
       let key: string | null = null
       if (mode === '3d') {
         const meshes: ThreeMesh[] = []
-        levelGroup.current?.traverse(object => void ((object as ThreeMesh).isMesh && meshes.push(object as ThreeMesh)))
+        levelGroup.current?.traverse(object => void ((object as ThreeMesh).isMesh && object.visible && meshes.push(object as ThreeMesh)))
         key = (ray.intersectObjects(meshes, false)[0]?.object.userData.wall as string | undefined) ?? null
       } else if (ray.ray.intersectPlane(floor, hit)) {
         // The floor plan: the point of the Ebene under the pointer (metres east and north; north is the scene's -z) inside a wall
         const point = { x: hit.x, y: -hit.z }
         for (const level of JSON.parse(geometryKey) as LevelGeometry[]) {
-          const index = level.walls.findIndex(wall => pointInPolygon(point, wall.corners))
+          const index = level.walls.findIndex(wall => wallShown(hiddenRef.current, level.id, wall.exterior) && pointInPolygon(point, wall.corners))
           if (index >= 0) key = wallKey(level.id, index)
         }
       }
@@ -382,7 +406,7 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
     }
     const keysIn = (r: ScreenRect): string[] => {
       const camera = context.ifcCamera?.activeCamera
-      return camera ? wallsInRect(JSON.parse(geometryKey) as LevelGeometry[], camera, element.getBoundingClientRect(), r, mode === '3d') : []
+      return camera ? wallsInRect(JSON.parse(geometryKey) as LevelGeometry[], camera, element.getBoundingClientRect(), r, mode === '3d', (id, exterior) => wallShown(hiddenRef.current, id, exterior)) : []
     }
     const onUp = (event: PointerEvent) => {
       const from = down
@@ -718,6 +742,23 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
 
   const shown = groups.filter(group => group.rooms.length > 0)
 
+  // The eye menu: the categories this view draws (the plan and the Räume only in the floor plan; the Ebenen when there are several)
+  const visLabels: VisLabels = { plan: tx.visPlan, rooms: tx.visRooms, perimeter: tx.visPerimeter, walls: tx.visWalls, exterior: tx.visExterior, interior: tx.visInterior, levels: tx.visLevels }
+  const levels = geometry ?? []
+  // One bar for the plan and for 3D: what is hidden stays hidden when the view changes. The menu lists what the view in front draws; `universe` is what either of them can draw, so isolating hides the
+  // rest in both
+  const entries = (view: 'plan' | '3d') => ({
+    hasPlan: view === 'plan' && !!attached,
+    hasPerimeter: levels.some(level => (level.perimeter?.length ?? 0) >= 3),
+    exteriorWalls: levels.some(level => level.walls.some(wall => wall.exterior)),
+    interiorWalls: levels.some(level => level.walls.some(wall => !wall.exterior)),
+    rooms: view === 'plan' ? (rooms?.rooms ?? []).filter(room => (room.outline?.length ?? 0) >= 3).map(room => ({ id: room.id, label: [room.number, room.name].filter(Boolean).join(' · ') || room.id })) : [],
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present, children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present })) })),
+    levels: view === '3d' ? levels.filter(level => level.walls.length > 0 || (level.perimeter?.length ?? 0) >= 3).map(level => ({ id: level.id, label: groups.find(group => group.id === level.id)?.label ?? level.id })) : [],
+  })
+  const menu = buildMenu(entries(mode === 'plan' ? 'plan' : '3d'), visLabels)
+  const universe = allLeaves({ elements: [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
+
   // The roof and the Ebenen of one Gebäude (the top Ebene first): a Gelände draws one of these for each of its Gebäude, side by side
   // roof: the height written on the roof. Only when the Gebäude's last Ebene has no Räume (it then stands as the top height); null when the last Ebene has Räume: no height is made up above it
   const renderBuilding = (list: SchemaGroup[], roof: string | null = null) => (
@@ -796,7 +837,7 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
         <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
-        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} selectedWalls={new Set(selection.filter(key => key.startsWith(`${geometry?.[0]?.id}#`)).map(key => Number(key.slice(key.lastIndexOf('#') + 1))))} active={tool === 'rooms'} onToggle={() => setTool(tool === 'rooms' ? null : 'rooms')} api={rooms} />}
+        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} hidden={hidden} selectedWalls={new Set(selection.filter(key => key.startsWith(`${geometry?.[0]?.id}#`)).map(key => Number(key.slice(key.lastIndexOf('#') + 1))))} active={tool === 'rooms'} onToggle={() => setTool(tool === 'rooms' ? null : 'rooms')} api={rooms} />}
         {mode === 'plan' && (
           <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
             <svg viewBox="-22 -22 44 44" width={ORIGIN_SIZE} height={ORIGIN_SIZE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -982,6 +1023,7 @@ export function LevelView({ onRemoveWalls, geometry, name, kind, elevation, uppe
             />
           </>
         )}
+        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={setHidden} />}
         {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
         {selection.length > 0 && onRemoveWalls && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
