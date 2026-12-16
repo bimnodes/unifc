@@ -8,7 +8,7 @@ import { boundsInCrop } from './cropBounds.ts'
 import { roomRing, roomWallKinds, type RoomRing } from './roomWalls.ts'
 import { RoomIsolateList } from './RoomIsolateList.tsx'
 import { wallsInRect, type ScreenRect } from './wallPick.ts'
-import { Box3, Color, Group, Mesh as ThreeMesh, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
+import { Box3, BufferGeometry, Color, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh as ThreeMesh, MeshLambertMaterial, Plane, Raycaster, Uint32BufferAttribute, Vector2, Vector3, type Mesh } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
 import { SectionSlider } from '../SectionSlider'
 import { ViewCube } from '../ViewCube'
@@ -20,16 +20,18 @@ import { SnapIndex } from '../newProject/underlay/snap.ts'
 import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
 import { pointInPolygon } from './roomDetect.ts'
 import { buildLevelGroup, wallKey, type LevelGeometry, type ShownRule } from './levelGroup3d.ts'
-import { LevelVisibility } from './LevelVisibility.tsx'
-import { allLeaves, buildMenu, isolatedRoom, perimeterShown, planShown, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, type VisLabels } from './levelVisibility.ts'
+import { LevelVisibility, INSERT_MIME } from './LevelVisibility.tsx'
+import { InstanceMarkers, type Marker } from './InstanceMarkers.tsx'
+import type { PlacedInstance } from '../anlagen/VorlageView'
+import { allLeaves, buildMenu, categoryKey, instanceKey, roomKey, isolatedRoom, perimeterShown, planShown, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, type VisCategoryNode, type VisLabels } from './levelVisibility.ts'
 import { PlanRooms, type RoomsApi } from './PlanRooms.tsx'
 import { loadConceptPlan, saveConceptPlacement, saveConceptPlan } from './conceptPlanStore.ts'
 import './LevelView.css'
 
 const TEXT = {
-  de: { visPlan: 'Plan', visRooms: 'Räume', visPerimeter: 'Gebäudeumriss', visWalls: 'Wände', visExterior: 'Außenwände', visInterior: 'Innenwände', visLevels: 'Ebenen', plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', crop: 'Ansicht zuschneiden', cropOff: 'Zuschnitt entfernen', hintCrop: 'Rechteck aufziehen: alles außerhalb wird abgeschnitten', attach: 'Anhängen', viewMenu: 'Ansicht', arch: 'Architektur', replaceAsk: 'Es ist bereits ein Plan angehängt. Ersetzen?', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})' },
-  en: { visPlan: 'Plan', visRooms: 'Rooms', visPerimeter: 'Perimeter', visWalls: 'Walls', visExterior: 'Exterior walls', visInterior: 'Interior walls', visLevels: 'Levels', plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', crop: 'Crop view', cropOff: 'Remove the crop', hintCrop: 'Drag a rectangle: everything outside it is cut away', attach: 'Attach', viewMenu: 'View', arch: 'Architecture', replaceAsk: 'A plan is already attached. Replace it?', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})' },
-  es: { visPlan: 'Plano', visRooms: 'Habitaciones', visPerimeter: 'Perímetro', visWalls: 'Muros', visExterior: 'Muros exteriores', visInterior: 'Muros interiores', visLevels: 'Niveles', plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', crop: 'Recortar vista', cropOff: 'Quitar el recorte', hintCrop: 'Arrastra un rectángulo: se recorta todo lo que quede fuera', attach: 'Adjuntar', viewMenu: 'Vista', arch: 'Arquitectura', replaceAsk: 'Ya hay un plano adjunto. ¿Quieres reemplazarlo?', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})' },
+  de: { visPlan: 'Plan', visRooms: 'Räume', visPerimeter: 'Gebäudeumriss', visWalls: 'Wände', visExterior: 'Außenwände', visInterior: 'Innenwände', visLevels: 'Ebenen', visInstances: 'Objekte', plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', crop: 'Ansicht zuschneiden', cropOff: 'Zuschnitt entfernen', hintCrop: 'Rechteck aufziehen: alles außerhalb wird abgeschnitten', attach: 'Anhängen', viewMenu: 'Ansicht', arch: 'Architektur', replaceAsk: 'Es ist bereits ein Plan angehängt. Ersetzen?', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})', placeHint: 'In einen Raum klicken, um „{name}“ einzufügen · Esc beendet', placeOutside: 'Nicht in einem Raum: in einen Raum mit Umriss klicken oder ziehen' },
+  en: { visPlan: 'Plan', visRooms: 'Rooms', visPerimeter: 'Perimeter', visWalls: 'Walls', visExterior: 'Exterior walls', visInterior: 'Interior walls', visLevels: 'Levels', visInstances: 'Objects', plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', crop: 'Crop view', cropOff: 'Remove the crop', hintCrop: 'Drag a rectangle: everything outside it is cut away', attach: 'Attach', viewMenu: 'View', arch: 'Architecture', replaceAsk: 'A plan is already attached. Replace it?', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})', placeHint: 'Click inside a room to insert “{name}” · Esc to stop', placeOutside: 'Not inside a room: click or drop inside a room that has an outline' },
+  es: { visPlan: 'Plano', visRooms: 'Habitaciones', visPerimeter: 'Perímetro', visWalls: 'Muros', visExterior: 'Muros exteriores', visInterior: 'Muros interiores', visLevels: 'Niveles', visInstances: 'Objetos', plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', crop: 'Recortar vista', cropOff: 'Quitar el recorte', hintCrop: 'Arrastra un rectángulo: se recorta todo lo que quede fuera', attach: 'Adjuntar', viewMenu: 'Vista', arch: 'Arquitectura', replaceAsk: 'Ya hay un plano adjunto. ¿Quieres reemplazarlo?', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})', placeHint: 'Haz clic dentro de una habitación para insertar «{name}» · Esc para terminar', placeOutside: 'No es una habitación: haz clic o suelta dentro de una habitación con contorno' },
 }
 
 const SLICE_GAP = 0.3
@@ -71,11 +73,21 @@ const SLAB_PX = (SLAB_MM / 1000) * SCHEMA_PX_PER_METRE
 const SCHEMA_ZOOM_MIN = 0.05
 const SCHEMA_ZOOM_MAX = 8
 
+// A Kategorie, or something under it down to its Objekte, as the eye menu lists it
+export interface ViewCategoryNode { id: string; name: string; present: boolean; insertable?: boolean; rooms?: string[]; children?: ViewCategoryNode[] }
+export interface ViewCategory { id: string; name: string; color?: string; present: boolean; rooms?: string[]; children: ViewCategoryNode[] }
+
 interface Props {
   geometry?: LevelGeometry[]
   // The Kategorien of the project, for the eye menu
   // `rooms`: the Räume that have Exemplare of it (with a Raum isolated in 3D, a Kategorie is only present when it has some in that Raum)
-  categories?: { id: string; name: string; color?: string; present: boolean; rooms?: string[]; children: { id: string; name: string; present: boolean; rooms?: string[] }[] }[]
+  categories?: ViewCategory[]
+  // Puts a new Exemplar of an Objekt of a Kategorie into a Raum of what is looked at (the Raum is what the Schema and the Projektstruktur then show it in); absent: the structure is locked
+  onInsert?: (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => void
+  // The Exemplare in rooms (all the Konzept's): the ones in the Räume of what is looked at are drawn
+  placed?: PlacedInstance[]
+  // Deletes Exemplare by id; absent: they cannot be deleted
+  onRemoveInstances?: (ids: string[]) => void
   name: string
   // What is looked at. A Gebäude or a Gelände is shown in 3D and Schema only, and what is attached to it is another IFC file, nothing else (no floor plan, no scale, no zero point)
   kind: 'storey' | 'building' | 'site'
@@ -94,7 +106,7 @@ interface Props {
   onClose: () => void
 }
 
-export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
+export function LevelView({ categories = [], onInsert, placed = [], onRemoveInstances, onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const simple = kind !== 'storey'
@@ -454,11 +466,20 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     levelApi.current?.setSelected(new Set(selection))
   }, [selection, geometryKey, mode, viewer])
   useEffect(() => setSelection([]), [mode, geometryKey])
+  // The selection holds walls (`Ebene#number`) and Exemplare (`inst:id`): Delete takes both away
   const takeAway = () => {
-    if (selection.length === 0 || !onRemoveWalls) return
-    onRemoveWalls(selection.map(key => ({ level: key.slice(0, key.lastIndexOf('#')), index: Number(key.slice(key.lastIndexOf('#') + 1)) })))
+    const wallKeys = selection.filter(key => !key.startsWith('inst:'))
+    const instanceIds = selection.filter(key => key.startsWith('inst:')).map(key => key.slice(5))
+    if (wallKeys.length > 0 && onRemoveWalls) onRemoveWalls(wallKeys.map(key => ({ level: key.slice(0, key.lastIndexOf('#')), index: Number(key.slice(key.lastIndexOf('#') + 1)) })))
+    if (instanceIds.length > 0 && onRemoveInstances) onRemoveInstances(instanceIds)
     setSelection([])
   }
+  const selectedInstances = useMemo<ReadonlySet<string>>(() => new Set(selection.filter(key => key.startsWith('inst:')).map(key => key.slice(5))), [selection])
+  // Selecting an Exemplar (a click on it or on its row in the menu); Shift or Ctrl adds it to, or takes it from, the selection
+  const pickInstance = (id: string, additive: boolean) => setSelection(current => {
+    const key = `inst:${id}`
+    return additive ? (current.includes(key) ? current.filter(item => item !== key) : [...current, key]) : [key]
+  })
   const takeAwayRef = useRef(takeAway)
   takeAwayRef.current = takeAway
   // A click (not a drag) on a wall selects it (Shift or Ctrl adds or takes it from the selection), a click on nothing empties the selection. Not while a tool of the plan is on.
@@ -922,29 +943,185 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
   )
 
   // The eye menu: the categories this view draws (the plan and the Räume only in the floor plan; the Ebenen when there are several)
-  const visLabels: VisLabels = { plan: tx.visPlan, rooms: tx.visRooms, perimeter: tx.visPerimeter, walls: tx.visWalls, exterior: tx.visExterior, interior: tx.visInterior, levels: tx.visLevels }
+  const visLabels: VisLabels = { plan: tx.visPlan, rooms: tx.visRooms, perimeter: tx.visPerimeter, walls: tx.visWalls, exterior: tx.visExterior, interior: tx.visInterior, levels: tx.visLevels, instances: tx.visInstances }
   const levels = geometry ?? []
   // One bar for the plan and for 3D: what is hidden stays hidden when the view changes. The menu lists what the view in front draws; `universe` is what either of them can draw, so isolating hides the
   // rest in both
   // With a Raum isolated in 3D the menu is about that Raum: its kinds of wall, and the Kategorien that have Exemplare in it (no perimeter, plan or Ebenen)
   const inRoom = (ids: string[] | undefined) => !!isolatedId && (ids ?? []).includes(isolatedId)
+  // A node of a Kategorie for the menu: present when it has Exemplare (in the Raum isolated, when there is one), everything under it likewise
+  const visNode = (here: (rooms: string[] | undefined) => boolean) => function make(node: ViewCategoryNode): VisCategoryNode {
+    return { id: node.id, label: node.name, present: node.present && here(node.rooms), ...(node.insertable ? { insertable: true } : {}), children: (node.children ?? []).map(make) }
+  }
+  // The Exemplare in the Räume of what is looked at (in the Raum isolated, when there is one), listed in Elemente
+  const viewRooms = new Map(groups.flatMap(group => group.rooms.map(room => [room.id, room] as const)))
+  const instancesHere = placed.filter(item => viewRooms.has(item.roomId) && (!isolatedId || item.roomId === isolatedId)).map(item => {
+    const room = viewRooms.get(item.roomId)!
+    return { id: item.id, label: `${item.label} · ${[room.number, room.name].filter(Boolean).join(' ') || room.id}` }
+  })
   const entries = (view: 'plan' | '3d') => view === '3d' && around ? ({
     hasPlan: false,
     hasPerimeter: false,
     exteriorWalls: around.kinds.exterior,
     interiorWalls: around.kinds.interior,
+    instances: instancesHere,
     rooms: [],
     levels: [],
-    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present && inRoom(category.rooms), children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present && inRoom(child.rooms) })) })),
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present && inRoom(category.rooms), children: category.children.map(visNode(inRoom)) })),
   }) : ({
     hasPlan: view === 'plan' && !!attached,
     hasPerimeter: levels.some(level => (level.perimeter?.length ?? 0) >= 3),
+    instances: instancesHere,
     exteriorWalls: levels.some(level => level.walls.some(wall => wall.exterior)),
     interiorWalls: levels.some(level => level.walls.some(wall => !wall.exterior)),
     rooms: view === 'plan' ? (rooms?.rooms ?? []).filter(room => (room.outline?.length ?? 0) >= 3).map(room => ({ id: room.id, label: [room.number, room.name].filter(Boolean).join(' · ') || room.id })) : [],
-    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present, children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present })) })),
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present, children: category.children.map(visNode(() => true)) })),
     levels: view === '3d' ? levels.filter(level => level.walls.length > 0 || (level.perimeter?.length ?? 0) >= 3).map(level => ({ id: level.id, label: groups.find(group => group.id === level.id)?.label ?? level.id })) : [],
   })
+  // Inserting an Objekt into the view: it goes into a Raum of what is looked at. The Raum isolated in 3D is the one; otherwise the one chosen in the menu (the only Raum there is, when there is just one)
+  const insertRooms = groups.flatMap(group => group.rooms.map(room => ({ id: room.id, label: `${group.label} / ${[room.number, room.name].filter(Boolean).join(' · ') || room.id}` })))
+  // The Objekt armed by its «+» (a click in a room puts an Exemplar there; Esc ends it) and the message when a drop or click is not inside a room
+  const [placing, setPlacing] = useState<{ id: string; label: string } | null>(null)
+  const [placeNote, setPlaceNote] = useState(false)
+  const insertCtx = useRef({ rooms, insertRooms, isolatedId, onInsert, placing })
+  insertCtx.current = { rooms, insertRooms, isolatedId, onInsert, placing }
+  const objectsApi = onRemoveInstances || onInsert ? { selected: new Set([...selectedInstances].map(id => `inst:${id}`)), onSelect: pickInstance, onRemove: onRemoveInstances ? (id: string) => onRemoveInstances([id]) : undefined } : undefined
+  const insertApi = onInsert ? { placing: placing?.id ?? null, onPlacing: (id: string | null, label: string) => setPlacing(id ? { id, label } : null) } : undefined
+  useEffect(() => {
+    if (!placing) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setPlacing(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [placing])
+  useEffect(() => {
+    if (!placeNote) return
+    const timer = setTimeout(() => setPlaceNote(false), 3500)
+    return () => clearTimeout(timer)
+  }, [placeNote])
+  // Dragging an Objekt from the menu onto the view, or a click while one is armed: the Raum under the spot (the one isolated in 3D, whatever the spot) gets a new Exemplar there
+  useEffect(() => {
+    const element = host.current
+    const context = (viewer as any)?.context
+    if (!element || !context || mode === 'schema') return
+    const ray = new Raycaster()
+    const floor = new Plane(new Vector3(0, 1, 0), -elevation)
+    const hit = new Vector3()
+    const spotAt = (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const camera = context.ifcCamera?.activeCamera
+      if (!camera) return null
+      const box = element.getBoundingClientRect()
+      ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -(((clientY - box.top) / box.height) * 2 - 1)), camera)
+      return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, y: -hit.z } : null
+    }
+    const put = (nodeId: string, clientX: number, clientY: number) => {
+      const now = insertCtx.current
+      const spot = spotAt(clientX, clientY)
+      if (!now.onInsert || !spot) return
+      const outlined = (now.rooms?.rooms ?? []).filter(room => (room.outline?.length ?? 0) >= 3)
+      const target = now.isolatedId ? now.rooms?.rooms.find(room => room.id === now.isolatedId) : outlined.find(room => pointInPolygon(spot, room.outline!))
+      const label = target ? now.insertRooms.find(room => room.id === target.id)?.label : undefined
+      if (!target || label === undefined) return setPlaceNote(true)
+      setPlaceNote(false)
+      now.onInsert(nodeId, { id: target.id, label }, target.outline && pointInPolygon(spot, target.outline) ? spot : undefined)
+    }
+    const onOver = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes(INSERT_MIME)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+    const onDrop = (event: DragEvent) => {
+      const nodeId = event.dataTransfer?.getData(INSERT_MIME)
+      if (!nodeId) return
+      event.preventDefault()
+      put(nodeId, event.clientX, event.clientY)
+    }
+    let down: { x: number; y: number } | null = null
+    const onDown = (event: PointerEvent) => {
+      down = event.button === 0 ? { x: event.clientX, y: event.clientY } : null
+    }
+    const onUp = (event: PointerEvent) => {
+      const from = down
+      down = null
+      const armed = insertCtx.current.placing
+      if (!from || !armed || event.button !== 0 || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4) return
+      put(armed.id, event.clientX, event.clientY)
+    }
+    element.addEventListener('dragover', onOver)
+    element.addEventListener('drop', onDrop)
+    element.addEventListener('pointerdown', onDown)
+    element.addEventListener('pointerup', onUp)
+    return () => {
+      element.removeEventListener('dragover', onOver)
+      element.removeEventListener('drop', onDrop)
+      element.removeEventListener('pointerdown', onDown)
+      element.removeEventListener('pointerup', onUp)
+    }
+  }, [viewer, mode, elevation])
+  // The Exemplare in the Räume of this Ebene, as markers (where they were put; the middle of the Raum for one put without a spot), when their Kategorie and their Raum are shown
+  const markers = useMemo<Marker[]>(() => {
+    if (kind !== 'storey' || mode === 'schema') return []
+    const list: Marker[] = []
+    const counted = new Map<string, number>()
+    for (const instance of placed) {
+      const room = rooms?.rooms.find(item => item.id === instance.roomId)
+      if (!room || hidden.has(instanceKey(instance.id)) || hidden.has(categoryKey(instance.nodeId)) || hidden.has(roomKey(room.id)) || (isolatedId && isolatedId !== room.id)) continue
+      let spot = instance.position
+      if (!spot && room.outline && room.outline.length >= 3) {
+        const index = counted.get(room.id) ?? 0
+        counted.set(room.id, index + 1)
+        const sum = room.outline.reduce((total, p) => ({ x: total.x + p.x, y: total.y + p.y }), { x: 0, y: 0 })
+        spot = { x: sum.x / room.outline.length + index * 0.4, y: sum.y / room.outline.length }
+      }
+      if (spot) list.push({ id: instance.id, label: instance.label, color: instance.color, mesh: instance.mesh, x: spot.x, y: spot.y })
+    }
+    return list
+  }, [placed, rooms, hidden, isolatedId, kind, mode])
+  // The shapes of the Exemplare, standing in their Räume (floor plan and 3D): one mesh each, in the colour of its Kategorie, with its edges. The geometry of an Objekt is made once and shared by its Exemplare.
+  const shapes = useRef(new Map<object, BufferGeometry>())
+  useEffect(() => {
+    const scene = (viewer as any)?.context?.scene?.scene
+    if (!scene || mode === 'schema') return
+    const group = new Group()
+    const materials: (MeshLambertMaterial | LineBasicMaterial)[] = []
+    const edges: EdgesGeometry[] = []
+    for (const marker of markers) {
+      if (!marker.mesh || marker.mesh.indices.length === 0) continue
+      let geometry = shapes.current.get(marker.mesh)
+      if (!geometry) {
+        geometry = new BufferGeometry()
+        geometry.setAttribute('position', new Float32BufferAttribute(marker.mesh.positions, 3))
+        geometry.setIndex(new Uint32BufferAttribute(marker.mesh.indices, 1))
+        geometry.computeVertexNormals()
+        shapes.current.set(marker.mesh, geometry)
+      }
+      const solid = new ThreeMesh(geometry, new MeshLambertMaterial({ color: new Color(selectedInstances.has(marker.id) ? '#f97316' : (marker.color ?? '#2563eb')), side: DoubleSide }))
+      materials.push(solid.material as MeshLambertMaterial)
+      const outline = new EdgesGeometry(geometry, 30)
+      edges.push(outline)
+      const lines = new LineSegments(outline, new LineBasicMaterial({ color: 0x1f2937 }))
+      materials.push(lines.material as LineBasicMaterial)
+      const body = new Group()
+      body.add(solid, lines)
+      // The shape has Z up and its front at -y; the scene has Y up with north at -z: (x, y, z) goes to (x, z, -y)
+      body.rotation.x = -Math.PI / 2
+      body.position.set(marker.x, elevation, -marker.y)
+      group.add(body)
+    }
+    scene.add(group)
+    return () => {
+      scene.remove(group)
+      for (const material of materials) material.dispose()
+      for (const outline of edges) outline.dispose()
+    }
+  }, [viewer, mode, elevation, markers, selectedInstances])
+  useEffect(() => {
+    const kept = shapes.current
+    return () => {
+      for (const geometry of kept.values()) geometry.dispose()
+      kept.clear()
+    }
+  }, [])
+
   const menu = buildMenu(entries(mode === 'plan' ? 'plan' : '3d'), visLabels)
   const universe = allLeaves({ elements: around ? buildMenu(entries('3d'), visLabels).elements : [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
   // Isolating or hiding in the menu never clears the Räume that make the isolation
@@ -991,6 +1168,13 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
                         )}
                         <span className="lv-room-number">{room.number || '–'}</span>
                         <span className="lv-room-name">{room.name}</span>
+                        {placed.some(item => item.roomId === room.id) && (
+                          <ul className="lv-room-items" data-testid="schema-room-items">
+                            {placed.filter(item => item.roomId === room.id).map(item => (
+                              <li key={item.id} data-testid="schema-room-item"><span className="lv-room-item-dot" style={{ background: item.color ?? '#2563eb' }} />{item.label}</li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     ))}
                     <div className="lv-level-mark" data-testid="schema-level-height">
@@ -1027,7 +1211,10 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
       {headerSlot && createPortal(toolbar, headerSlot)}
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
-        <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
+        <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}${placing ? ' is-placing' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
+        {markers.length > 0 && <InstanceMarkers viewer={viewer} host={host} elevation={elevation} markers={markers} selected={selectedInstances} onPick={onRemoveInstances || onInsert ? pickInstance : undefined} />}
+        {placing && mode !== 'schema' && <p className="lv-hint" data-testid="level-view-place-hint">{tx.placeHint.replace('{name}', placing.label)}</p>}
+        {placeNote && <p className="lv-hint is-above" data-testid="level-view-place-note">{tx.placeOutside}</p>}
         {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} hidden={hidden} onHiddenChange={setHidden} selectedWalls={new Set(selection.filter(key => key.startsWith(`${geometry?.[0]?.id}#`)).map(key => Number(key.slice(key.lastIndexOf('#') + 1))))} active={tool === 'rooms'} slot={archSlot} panelSlot={roomsSlot} api={rooms} />}
         {mode === 'plan' && (
           <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
@@ -1206,9 +1393,9 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
           </>
         )}
         {mode === '3d' && !simple && rooms && <RoomIsolateList slot={roomsSlot} rooms={rooms.rooms} hidden={hidden} onChange={setHidden} />}
-        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
+        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} insert={insertApi} objects={objectsApi} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
         {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
-        {selection.length > 0 && onRemoveWalls && mode !== 'schema' && (
+        {selection.length > 0 && (onRemoveWalls || onRemoveInstances) && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
             {tx.removeWalls.replace('{n}', String(selection.length))}

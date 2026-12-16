@@ -132,7 +132,9 @@ function App() {
     const result = readVorlageIfc(text)
     if (!result.ok) return null
     const { readSpatialIfc } = await import('./anlagen/spatialIfc')
-    return { result, protection: await inspectProtection(text), spatial: readSpatialIfc(text) }
+    const { withFileInstances } = await import('./anlagen/instanceFile')
+    // The Exemplare in the Räume of the structure come back with it
+    return { result, protection: await inspectProtection(text), spatial: readSpatialIfc(text), state: withFileInstances(result.state, text) }
   }
 
   async function openAsVorlage(file: File, handle: IfcFileHandle | null): Promise<boolean> {
@@ -148,8 +150,8 @@ function App() {
   async function openAsConcept(file: File, handle: IfcFileHandle | null): Promise<boolean> {
     const read = await readVorlageFile(file)
     if (!read) return false
-    const { result, protection, spatial } = read
-    setConcept(current => ({ key: current.key + 1, saved: { initial: result.state, meshes: result.meshes, name: file.name, handle, skipped: result.skipped, modified: file.lastModified, protection, spatial } }))
+    const { result, protection, spatial, state } = read
+    setConcept(current => ({ key: current.key + 1, saved: { initial: state, meshes: result.meshes, name: file.name, handle, skipped: result.skipped, modified: file.lastModified, protection, spatial } }))
     setView('concept')
     return true
   }

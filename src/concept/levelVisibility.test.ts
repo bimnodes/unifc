@@ -91,3 +91,26 @@ test('isolating a Raum from the list touches only the Räume, and is told apart 
   assert.equal(isolatedRoom(new Set([roomKey('a')]), ids), null)
   assert.deepEqual([...isolateRoom(one, ids, 'b')], [PERIMETER])
 })
+
+test('a Kategorie with nothing in the view is greyed but can be browsed down to its Objekte, which can be inserted', () => {
+  const objekt = (id: string, present: boolean) => ({ id, label: id, present, insertable: true })
+  const menu = buildMenu({ ...input, categories: [{ id: 'k', label: 'Wasser', present: false, children: [{ id: 'g', label: 'Pumpen', present: false, children: [{ id: 't', label: 'IfcPumpType', present: false, children: [objekt('o1', false), objekt('o2', true)] }] }] }] }, labels)
+  const category = menu.categories[0]
+  assert.equal(category.children[0].children[0].children.length, 2)
+  const [a, b] = category.children[0].children[0].children
+  assert.deepEqual([a.disabled, a.leaves, a.insert], [true, [], 'o1'])
+  assert.deepEqual([b.disabled ?? false, b.insert], [false, 'o2'])
+  // the parts above the present Objekt are not greyed any more; the Kategorie stands for it
+  assert.deepEqual(category.leaves, ['cat:o2'])
+  assert.equal(category.disabled ?? false, false)
+  // nothing present at all: greyed, no leaves, yet still holds its children
+  const none = buildMenu({ ...input, categories: [{ id: 'k', label: 'Wasser', present: false, children: [{ id: 'o1', label: 'o1', present: false, insertable: true }] }] }, labels).categories[0]
+  assert.deepEqual([none.disabled, none.leaves, none.children.length], [true, [], 1])
+})
+
+test('the Exemplare in the view are listed in Elemente, each a leaf of its own that can be hidden and tells which Exemplar it is', () => {
+  const menu = buildMenu({ ...input, instances: [{ id: 'i2', label: 'Pumpe 002' }, { id: 'i1', label: 'Pumpe 001' }] }, { ...labels, instances: 'Objekte' })
+  const group = menu.elements.find(node => node.id === 'instances')!
+  assert.deepEqual(group.children.map(node => [node.label, node.instance, node.leaves]), [['Pumpe 001', 'i1', ['inst:i1']], ['Pumpe 002', 'i2', ['inst:i2']]])
+  assert.equal(buildMenu(input, labels).elements.some(node => node.id === 'instances'), false)
+})

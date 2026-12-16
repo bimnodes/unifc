@@ -8,7 +8,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { decodeStepString, encodeStepString } from '../projectSetup/ifcSetup.ts'
 import { meshId, stepReal, type Mesh } from './geometry/mesh.ts'
-import { addNode, childrenOf, EMPTY_FLAT, IFC_CLASSES, validPredefined, type AnlState, type IfcClass } from './model.ts'
+import { addNode, childrenOf, EMPTY_FLAT, IFC_CLASSES, validPredefined, type AnlNode, type AnlState, type IfcClass } from './model.ts'
 
 export const KATEGORIE_TYPE = 'UniFC.Kategorie'
 export const UNTERGRUPPE_TYPE = 'UniFC.Untergruppe'
@@ -30,6 +30,13 @@ export function guidOf(text: string): string {
     value >>= 6n
   }
   return out
+}
+
+// The GlobalId the writer gives the IFC type of an Objekt (the path of its node in the tree decides it): how an Exemplar in a file finds the Objekt it is of
+export function nodeGuidOf(state: AnlState, nodeId: string): string {
+  const chain: string[] = []
+  for (let node: AnlNode | undefined = state.nodes[nodeId]; node; node = node.parentId ? state.nodes[node.parentId] : undefined) chain.unshift(`${node.kind}:${node.name}`)
+  return guidOf(`root/${chain.join('/')}`)
 }
 
 const text = (value: string) => `'${encodeStepString(value)}'`
