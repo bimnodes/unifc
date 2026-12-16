@@ -28,8 +28,10 @@ export interface VisNode {
   label: string
   // The colour of a Kategorie (a dot beside its name)
   color?: string
-  // Greyed out and locked: nothing of it in the view (it has no leaves, so no click reaches it)
+  // Greyed out: nothing of it in the view. Its eye and isolate are locked (it has no leaves), but it can still be opened to browse what is under it
   disabled?: boolean
+  // An Objekt of a Kategorie: a new Exemplar of it can be inserted into the view (the id of its node in the Anlagenstruktur)
+  insert?: string
   // The leaves it stands for (a leaf: itself); none for a disabled node
   leaves: string[]
   children: VisNode[]
@@ -47,8 +49,17 @@ export interface VisInput {
   // The Ebenen with walls, when there is more than one (3D of a Gebäude or a Gelände)
   levels: { id: string; label: string }[]
   // The Kategorien of the project and their systems
-  // `present`: there are Exemplare of it in what the view shows; a Kategorie that has none is listed but greyed out and locked
-  categories: { id: string; label: string; color?: string; present: boolean; children: { id: string; label: string; present: boolean }[] }[]
+  // `present`: there are Exemplare of it in what the view shows; a Kategorie (or anything under it) that has none is listed, greyed out, and can be browsed down to its Objekte
+  // `insertable`: an Objekt, of which a new Exemplar can be put into the view
+  categories: { id: string; label: string; color?: string; present: boolean; children: VisCategoryNode[] }[]
+}
+
+export interface VisCategoryNode {
+  id: string
+  label: string
+  present: boolean
+  insertable?: boolean
+  children?: VisCategoryNode[]
 }
 
 export interface VisLabels {
@@ -78,14 +89,17 @@ export function buildMenu(input: VisInput, labels: VisLabels): VisMenu {
   const walls = [...(input.exteriorWalls ? [leaf(WALLS_EXTERIOR, labels.exterior)] : []), ...(input.interiorWalls ? [leaf(WALLS_INTERIOR, labels.interior)] : [])]
   if (walls.length > 0) menu.push(group('walls', labels.walls, walls))
   if (input.levels.length > 1) menu.push(group('levels', labels.levels, input.levels.map(level => leaf(levelKey(level.id), level.label))))
-  const locked = (node: VisNode): VisNode => ({ ...node, disabled: true, leaves: [], children: node.children.map(locked) })
-  const categories = input.categories.map(category => {
-    const node =
-      category.children.length > 0
-        ? group(categoryKey(category.id), category.label, category.children.map(child => (child.present ? leaf(categoryKey(child.id), child.label) : locked(leaf(categoryKey(child.id), child.label)))))
-        : category.present ? leaf(categoryKey(category.id), category.label) : locked(leaf(categoryKey(category.id), category.label))
-    return { ...(node.leaves.length === 0 ? locked(node) : node), ...(category.color ? { color: category.color } : {}) }
-  })
+  // A node of a Kategorie: with things under it it stands for those that are present; without any present (or with nothing under it and not present) it is greyed and has no leaves, yet stays open to browse
+  const categoryNode = (node: VisCategoryNode): VisNode => {
+    const children = (node.children ?? []).map(categoryNode)
+    const insert = node.insertable ? { insert: node.id } : {}
+    if (children.length > 0) {
+      const made = group(categoryKey(node.id), node.label, children)
+      return { ...made, ...(made.leaves.length === 0 ? { disabled: true } : {}), ...insert }
+    }
+    return { ...leaf(categoryKey(node.id), node.label), ...(node.present ? {} : { disabled: true, leaves: [] }), ...insert }
+  }
+  const categories = input.categories.map(category => ({ ...categoryNode({ id: category.id, label: category.label, present: category.present, children: category.children }), ...(category.color ? { color: category.color } : {}) }))
   // Elemente and Kategorien in alphabetical order (numbers by value), and so the things inside each of them
   const byLabel = (list: VisNode[]): VisNode[] => [...list].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' })).map(node => ({ ...node, children: byLabel(node.children) }))
   return { elements: byLabel(menu), categories: byLabel(categories) }

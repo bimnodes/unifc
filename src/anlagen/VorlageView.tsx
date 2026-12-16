@@ -3,7 +3,7 @@
 // (App recognises it by its content, vorlagen/Vorlage-Anlagenstruktur-HLS.ifc). «Speichern» writes the IFC file; «Schließen» goes back to the home screen. Reached only with the prototype flag.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from '../fileAccess'
-import { childrenOf, EMPTY_FLAT, foldableIds, subtreeIds, type AnlState } from './model.ts'
+import { addInstance, childrenOf, EMPTY_FLAT, foldableIds, type AnlState } from './model.ts'
 import { collapseStep, expandStep } from './fold.ts'
 import './anlagen.css'
 import { diffStates, type Change } from './changes'
@@ -49,7 +49,7 @@ interface Props {
   startUnsaved?: boolean
   // With it, the page is a full-screen stage with a rail of round buttons on the left: Projektstruktur (this aside) or Kategorien (the Anlagenstruktur), one at a time (the Konzept flow); it is told whether the Vorlage is locked
   // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
-  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units, categories: ProjectCategory[]) => ReactNode
+  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units, categories: ProjectCategory[], insert: (nodeId: string, room: { id: string; label: string }) => void) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -118,10 +118,15 @@ const SETTINGS_ICONS = {
 }
 
 // A Kategorie of the Anlagenstruktur as the Projektstruktur's views see it: its name, colour and the systems under it
-// The rooms in which the Exemplare of the Objekte under a node stand
-const roomsUnder = (state: AnlState, id: string): string[] => {
-  const nodes = new Set(subtreeIds(state, id))
-  return [...new Set(Object.values(state.instances).filter(instance => nodes.has(instance.nodeId) && instance.roomId !== null).map(instance => instance.roomId as string))]
+// A node of a Kategorie, down to its Objekte: what the eye menu lists, greyed when there is no Exemplar of it in the view, and where a new Exemplar can be inserted (an Objekt)
+export interface ProjectNode {
+  id: string
+  name: string
+  // An Objekt (family): a new Exemplar of it can be inserted into a room
+  insertable: boolean
+  // The rooms (ids of the Projektstruktur) that hold Exemplare of what is under it
+  rooms: string[]
+  children: ProjectNode[]
 }
 
 export interface ProjectCategory {
@@ -130,7 +135,24 @@ export interface ProjectCategory {
   color?: string
   // The rooms (ids of the Projektstruktur) that hold Exemplare of the Objekte under it
   rooms: string[]
-  children: { id: string; name: string; rooms: string[] }[]
+  children: ProjectNode[]
+}
+
+// The tree under a node with the rooms of the Exemplare under each part (one pass over the Exemplare)
+function projectTree(state: AnlState, id: string): ProjectNode {
+  const own = new Map<string, Set<string>>()
+  for (const instance of Object.values(state.instances)) {
+    if (instance.roomId === null) continue
+    if (!own.has(instance.nodeId)) own.set(instance.nodeId, new Set())
+    own.get(instance.nodeId)!.add(instance.roomId)
+  }
+  const build = (nodeId: string): ProjectNode => {
+    const node = state.nodes[nodeId]
+    const children = childrenOf(state, nodeId).map(child => build(child.id))
+    const rooms = new Set([...(own.get(nodeId) ?? []), ...children.flatMap(child => child.rooms)])
+    return { id: nodeId, name: node?.name ?? '', insertable: node?.kind === 'family', rooms: [...rooms], children }
+  }
+  return build(id)
 }
 
 export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose, onBack, startUnsaved, aside, spatial }: Props) {
@@ -191,6 +213,13 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   // The Objekt selected in the tree: the tree then shows its path, its properties and what follows
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const categories = childrenOf(state, null)
+  // The Kategorien as the Projektstruktur's views see them, down to the Objekte (greyed in the eye menu while they have no Exemplar in the view)
+  const projectCategories = useMemo<ProjectCategory[]>(() => childrenOf(state, null).map(node => { const tree = projectTree(state, node.id); return { id: node.id, name: node.name, color: node.color, rooms: tree.rooms, children: tree.children } }), [state])
+  // A new Exemplar of an Objekt, in the room the person is looking at: the room is what the Schema and the Projektstruktur read
+  const insertInstance = (nodeId: string, room: { id: string; label: string }) => {
+    const result = addInstance(store.getState(), nodeId, room)
+    if (result.ok) store.setState(result.state)
+  }
   // '' is «all»; a Kategorie that was deleted since goes back to «all» by itself
   const selected = categories.some(node => node.id === category) ? category : ''
   // The Konzept page opens with everything folded: Kategorien, Untergruppen and IFC-Typen
@@ -473,7 +502,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units, categories.map(node => ({ id: node.id, name: node.name, color: node.color, rooms: roomsUnder(state, node.id), children: childrenOf(state, node.id).map(child => ({ id: child.id, name: child.name, rooms: roomsUnder(state, child.id) })) })))}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units, projectCategories, insertInstance)}</section>}
       {aside && (
         <section className="vorlage-aside" data-testid="vorlage-settings" hidden={view !== 'settings'}>
           <h2 className="vorlage-settings-title">{tx.viewSettings}</h2>

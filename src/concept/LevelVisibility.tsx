@@ -7,9 +7,9 @@ import { useLanguage } from '../hooks/useLanguage'
 import { isolate, stateOf, toggle, type Hidden, type VisMenu, type VisNode } from './levelVisibility.ts'
 
 const TEXT = {
-  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien', rooms: 'Räume' },
-  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories', rooms: 'Rooms' },
-  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías', rooms: 'Habitaciones' },
+  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien', rooms: 'Räume', insert: 'In den Raum einfügen', insertIn: 'Einfügen in', noRoom: 'Kein Raum gewählt', chooseRoom: 'Raum wählen …', noRooms: 'Hier gibt es keine Räume zum Einfügen' },
+  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories', rooms: 'Rooms', insert: 'Insert into the room', insertIn: 'Insert into', noRoom: 'No room chosen', chooseRoom: 'Choose a room …', noRooms: 'There are no rooms here to insert into' },
+  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías', rooms: 'Habitaciones', insert: 'Insertar en la habitación', insertIn: 'Insertar en', noRoom: 'Ninguna habitación elegida', chooseRoom: 'Elegir habitación …', noRooms: 'No hay habitaciones donde insertar' },
 }
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
   onChange: (next: Set<string>) => void
   // The third tab, Räume: the list of the Räume of the Ebene (drawn by PlanRooms into `setSlot`'s element). Only in the floor plan of an Ebene with a plan attached.
   // `listOnly` (3D): the tab is just the list to isolate a Raum, it switches no tool on. `active`: the tab is the one in use (the plan listens to clicks to find rooms), so the menu stays open until it is switched off
+  // Inserting a new Exemplar of an Objekt of a Kategorie into the view: the Räume it can go into (those of what is looked at), the one chosen (null: none yet) and the insertion itself. Absent: the structure is locked
+  insert?: { rooms: { id: string; label: string }[]; room: string | null; onRoom: (id: string | null) => void; onInsert: (nodeId: string) => void }
   rooms: { available: boolean; listOnly?: boolean; active: boolean; onActive: (on: boolean) => void; setSlot: (element: HTMLDivElement | null) => void }
 }
 type Tab = 'elements' | 'categories' | 'rooms'
@@ -27,12 +29,13 @@ type Tab = 'elements' | 'categories' | 'rooms'
 const EYE = <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
 const EYE_OFF = <path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.5A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2" />
 const SOLO = <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3" />
+const PLUS = <path d="M12 5v14M5 12h14" />
 const icon = (path: React.ReactNode) => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>
 
 // The pointer may cross the few pixels between the button and the panel without the menu closing
 const CLOSE_DELAY = 150
 
-export function LevelVisibility({ menu, universe, hidden, onChange, rooms }: Props) {
+export function LevelVisibility({ menu, universe, hidden, onChange, rooms, insert }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   // pinned: opened by a click, stays until the next click; hovered: the pointer is on the button or the panel
@@ -93,6 +96,11 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms }: Pro
           {node.color && <span className="lv-vis-color" style={{ background: node.color }} aria-hidden="true" />}
           <span className="lv-rooms-name lv-vis-name">{node.label}</span>
           {state === 'mixed' && <span className="lv-vis-mixed" aria-hidden="true" />}
+          {insert && node.insert && (
+            <button type="button" className="lv-rooms-btn lv-vis-add" title={insert.room ? `${tx.insert}: ${insert.rooms.find(room => room.id === insert.room)?.label ?? ''}` : tx.noRoom} aria-label={tx.insert} disabled={!insert.room} data-testid="vis-insert" onClick={() => node.insert && insert.onInsert(node.insert)}>
+              {icon(PLUS)}
+            </button>
+          )}
           <button type="button" className="lv-rooms-btn" data-tip={state === 'hidden' ? tx.show : tx.hide} title={state === 'hidden' ? tx.show : tx.hide} aria-label={state === 'hidden' ? tx.show : tx.hide} aria-pressed={state === 'hidden'} disabled={node.disabled} data-testid="vis-eye" onClick={() => onChange(toggle(hidden, node.leaves))}>
             {icon(state === 'hidden' ? EYE_OFF : EYE)}
           </button>
@@ -136,6 +144,15 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms }: Pro
             )}
             {tab === 'categories' && (
               <section data-testid="vis-section-categories">
+                {insert && (
+                  <label className="lv-vis-target">
+                    <span>{tx.insertIn}</span>
+                    <select value={insert.room ?? ''} data-testid="vis-insert-room" onChange={event => insert.onRoom(event.target.value || null)}>
+                      <option value="">{insert.rooms.length === 0 ? tx.noRooms : tx.chooseRoom}</option>
+                      {insert.rooms.map(room => <option key={room.id} value={room.id}>{room.label}</option>)}
+                    </select>
+                  </label>
+                )}
                 {menu.categories.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
                 <ul className="lv-rooms-list">{menu.categories.map(node => row(node, 0))}</ul>
               </section>

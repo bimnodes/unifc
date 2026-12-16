@@ -1,12 +1,12 @@
 // P2.0 prototype: the project structure of a Konzept, defined by hand: Gelände > Gebäude > Ebene > Raum.
 // Empty at first (one button starts it); each row adds only the level that comes next. The rows are held by the caller, which saves them with the concept.
-import type { ProjectCategory } from '../anlagen/VorlageView'
+import type { ProjectCategory, ProjectNode } from '../anlagen/VorlageView'
 import { useState, type ReactNode } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 import { collapseLevel, expandLevel } from '../anlagen/fold'
 import { DEFAULT_UNITS, formatHeight, parseLength, plainLength, type LengthUnit, type Units } from '../anlagen/units'
 import type { SpatialKind, SpatialRow } from '../anlagen/spatialIfc'
-import { LevelView } from './LevelView'
+import { LevelView, type ViewCategoryNode } from './LevelView'
 import type { RoomsApi } from './PlanRooms'
 import { conceptPlanKey } from './conceptPlanStore'
 import './StructurePanel.css'
@@ -105,11 +105,13 @@ interface Props {
   units?: Units
   // The Kategorien of the project (its Anlagenstruktur): the eye menu of the views lists them
   categories?: ProjectCategory[]
+  // A new Exemplar of an Objekt, in a Raum (the Konzept's structure puts it there)
+  onInsert?: (nodeId: string, room: { id: string; label: string }) => void
   // The file name of the Konzept: the Grundrisse of its Ebenen are kept in this browser under it
   conceptName?: string
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [] }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [], onInsert }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const heightText = (metres: number) => formatHeight(metres, units.height, language)
@@ -468,12 +470,13 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     // The Kategorien and systems with Exemplare in the rooms of what is looked at (the eye menu greys out the others)
     const hereRooms = new Set(storeys.flatMap(storey => roomsOf(storey).map(room => room.id)))
     const holds = (rooms: string[]) => rooms.some(id => hereRooms.has(id))
-    const viewCategories = categories.map(category => ({ id: category.id, name: category.name, color: category.color, present: holds(category.rooms), rooms: category.rooms, children: category.children.map(child => ({ id: child.id, name: child.name, present: holds(child.rooms), rooms: child.rooms })) }))
+    const viewCategories = categories.map(category => ({ id: category.id, name: category.name, color: category.color, present: holds(category.rooms), rooms: category.rooms, children: category.children.map(function make(child: ProjectNode): ViewCategoryNode { return { id: child.id, name: child.name, present: holds(child.rooms), rooms: child.rooms, insertable: child.insertable, children: child.children.map(make) } }) }))
     const geometry = storeys.map(storey => ({ id: storey.id, elevation: storey.elevation ?? 0, height: spanOf(storey), walls: storey.walls ?? [], perimeter: storey.outline }))
     return (
       <LevelView
         geometry={geometry}
         categories={viewCategories}
+        onInsert={readOnly ? undefined : onInsert}
         onRemoveWalls={readOnly ? undefined : picks => onChange(rows.map(row => {
           const gone = new Set(picks.filter(pick => pick.level === row.id).map(pick => pick.index))
           if (gone.size === 0 || !row.walls) return row

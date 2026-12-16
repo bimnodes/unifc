@@ -21,7 +21,7 @@ import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
 import { pointInPolygon } from './roomDetect.ts'
 import { buildLevelGroup, wallKey, type LevelGeometry, type ShownRule } from './levelGroup3d.ts'
 import { LevelVisibility } from './LevelVisibility.tsx'
-import { allLeaves, buildMenu, isolatedRoom, perimeterShown, planShown, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, type VisLabels } from './levelVisibility.ts'
+import { allLeaves, buildMenu, isolatedRoom, perimeterShown, planShown, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, type VisCategoryNode, type VisLabels } from './levelVisibility.ts'
 import { PlanRooms, type RoomsApi } from './PlanRooms.tsx'
 import { loadConceptPlan, saveConceptPlacement, saveConceptPlan } from './conceptPlanStore.ts'
 import './LevelView.css'
@@ -71,11 +71,17 @@ const SLAB_PX = (SLAB_MM / 1000) * SCHEMA_PX_PER_METRE
 const SCHEMA_ZOOM_MIN = 0.05
 const SCHEMA_ZOOM_MAX = 8
 
+// A Kategorie, or something under it down to its Objekte, as the eye menu lists it
+export interface ViewCategoryNode { id: string; name: string; present: boolean; insertable?: boolean; rooms?: string[]; children?: ViewCategoryNode[] }
+export interface ViewCategory { id: string; name: string; color?: string; present: boolean; rooms?: string[]; children: ViewCategoryNode[] }
+
 interface Props {
   geometry?: LevelGeometry[]
   // The Kategorien of the project, for the eye menu
   // `rooms`: the Räume that have Exemplare of it (with a Raum isolated in 3D, a Kategorie is only present when it has some in that Raum)
-  categories?: { id: string; name: string; color?: string; present: boolean; rooms?: string[]; children: { id: string; name: string; present: boolean; rooms?: string[] }[] }[]
+  categories?: ViewCategory[]
+  // Puts a new Exemplar of an Objekt of a Kategorie into a Raum of what is looked at (the Raum is what the Schema and the Projektstruktur then show it in); absent: the structure is locked
+  onInsert?: (nodeId: string, room: { id: string; label: string }) => void
   name: string
   // What is looked at. A Gebäude or a Gelände is shown in 3D and Schema only, and what is attached to it is another IFC file, nothing else (no floor plan, no scale, no zero point)
   kind: 'storey' | 'building' | 'site'
@@ -94,7 +100,7 @@ interface Props {
   onClose: () => void
 }
 
-export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
+export function LevelView({ categories = [], onInsert, onRemoveWalls, geometry, name, kind, elevation, upper, headerSlot, groups, planKey, rooms, onClose }: Props) {
   const { language, t } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const simple = kind !== 'storey'
@@ -928,6 +934,10 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
   // rest in both
   // With a Raum isolated in 3D the menu is about that Raum: its kinds of wall, and the Kategorien that have Exemplare in it (no perimeter, plan or Ebenen)
   const inRoom = (ids: string[] | undefined) => !!isolatedId && (ids ?? []).includes(isolatedId)
+  // A node of a Kategorie for the menu: present when it has Exemplare (in the Raum isolated, when there is one), everything under it likewise
+  const visNode = (here: (rooms: string[] | undefined) => boolean) => function make(node: ViewCategoryNode): VisCategoryNode {
+    return { id: node.id, label: node.name, present: node.present && here(node.rooms), ...(node.insertable ? { insertable: true } : {}), children: (node.children ?? []).map(make) }
+  }
   const entries = (view: 'plan' | '3d') => view === '3d' && around ? ({
     hasPlan: false,
     hasPerimeter: false,
@@ -935,16 +945,21 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     interiorWalls: around.kinds.interior,
     rooms: [],
     levels: [],
-    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present && inRoom(category.rooms), children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present && inRoom(child.rooms) })) })),
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present && inRoom(category.rooms), children: category.children.map(visNode(inRoom)) })),
   }) : ({
     hasPlan: view === 'plan' && !!attached,
     hasPerimeter: levels.some(level => (level.perimeter?.length ?? 0) >= 3),
     exteriorWalls: levels.some(level => level.walls.some(wall => wall.exterior)),
     interiorWalls: levels.some(level => level.walls.some(wall => !wall.exterior)),
     rooms: view === 'plan' ? (rooms?.rooms ?? []).filter(room => (room.outline?.length ?? 0) >= 3).map(room => ({ id: room.id, label: [room.number, room.name].filter(Boolean).join(' · ') || room.id })) : [],
-    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present, children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present })) })),
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present, children: category.children.map(visNode(() => true)) })),
     levels: view === '3d' ? levels.filter(level => level.walls.length > 0 || (level.perimeter?.length ?? 0) >= 3).map(level => ({ id: level.id, label: groups.find(group => group.id === level.id)?.label ?? level.id })) : [],
   })
+  // Inserting an Objekt into the view: it goes into a Raum of what is looked at. The Raum isolated in 3D is the one; otherwise the one chosen in the menu (the only Raum there is, when there is just one)
+  const insertRooms = groups.flatMap(group => group.rooms.map(room => ({ id: room.id, label: `${group.label} / ${[room.number, room.name].filter(Boolean).join(' · ') || room.id}` })))
+  const [chosenRoom, setChosenRoom] = useState<string | null>(null)
+  const insertRoom = isolatedId && insertRooms.some(room => room.id === isolatedId) ? isolatedId : insertRooms.some(room => room.id === chosenRoom) ? chosenRoom : insertRooms.length === 1 ? insertRooms[0].id : null
+  const insertApi = onInsert ? { rooms: insertRooms, room: insertRoom, onRoom: (id: string | null) => { if (!isolatedId) setChosenRoom(id) }, onInsert: (nodeId: string) => { const room = insertRooms.find(item => item.id === insertRoom); if (room) onInsert(nodeId, room) } } : undefined
   const menu = buildMenu(entries(mode === 'plan' ? 'plan' : '3d'), visLabels)
   const universe = allLeaves({ elements: around ? buildMenu(entries('3d'), visLabels).elements : [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
   // Isolating or hiding in the menu never clears the Räume that make the isolation
@@ -1206,7 +1221,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
           </>
         )}
         {mode === '3d' && !simple && rooms && <RoomIsolateList slot={roomsSlot} rooms={rooms.rooms} hidden={hidden} onChange={setHidden} />}
-        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
+        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} insert={insertApi} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
         {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
         {selection.length > 0 && onRemoveWalls && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
