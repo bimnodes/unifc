@@ -17,7 +17,8 @@ import { readMeshFile } from './geometry/readFile.ts'
 import { searchRows } from './search.ts'
 import { ProtectionDialog, type DialogKind } from './ProtectionDialog'
 import { DiscardDialog } from './DiscardDialog'
-import { appendSpatial, readSpatialIfc, type SpatialRow } from './spatialIfc.ts'
+import { appendSpatial, readSpatialIfc, readSpatialInstances, type SpatialRow } from './spatialIfc.ts'
+import { spatialInstancesOf } from './instanceFile.ts'
 import { createProtection, sealText, unlockProtection, type Inspection, type ProtectionRecord, type Unlocked } from './protection.ts'
 import { createMemoryStore } from './store.ts'
 import { anlTexts } from './texts.ts'
@@ -269,8 +270,11 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
       }
       // The project structure goes into the same file, and is read back like the rest
       if (snapshotSpatial) {
-        text = appendSpatial(text, snapshotSpatial)
+        const placedHere = spatialInstancesOf(snapshot, snapshotSpatial)
+        text = appendSpatial(text, snapshotSpatial, placedHere)
         if (readSpatialIfc(text).length !== snapshotSpatial.length) throw new Error('The project structure does not read back from the IFC it was written to')
+        // and so is every Exemplar in a Raum: one lost on the way would be lost for good once the file is replaced
+        if (readSpatialInstances(text).length !== placedHere.length) throw new Error('The Exemplare do not read back from the IFC they were written to')
       }
       // A protected Vorlage is signed as written: the signature covers exactly these bytes
       if (sealWith) text = await sealText(text, sealWith)

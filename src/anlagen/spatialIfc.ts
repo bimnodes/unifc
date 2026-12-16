@@ -10,6 +10,21 @@ export interface SpatialWall {
   exterior: boolean
 }
 
+// An Exemplar in a Raum, as written into the file: an element of the class of its Objekt's type (IfcPump for IfcPumpType), of that type (IfcRelDefinesByType) and contained in its Raum
+export interface SpatialInstance {
+  // The id of the Raum row it is in
+  roomId: string
+  name: string
+  serial: number
+  // The type of its Objekt (IfcPumpType ...) and its PredefinedType
+  ifcClass: string
+  predefined?: string
+  // The GlobalId of the Objekt's type entity (nodeGuidOf)
+  typeGuid: string
+  // Metres east and north of the 0,0 of its Ebene
+  position?: { x: number; y: number }
+}
+
 export type SpatialKind = 'site' | 'building' | 'storey' | 'space'
 
 export interface SpatialRow {
@@ -56,7 +71,7 @@ function ordered(rows: readonly SpatialRow[]): SpatialRow[] {
 }
 
 // `source` is a Vorlage IFC (written by writeVorlageIfc): the entities are added before the end of its DATA section
-export function appendSpatial(source: string, rows: readonly SpatialRow[]): string {
+export function appendSpatial(source: string, rows: readonly SpatialRow[], instances: readonly SpatialInstance[] = []): string {
   if (rows.length === 0) return source
   const end = source.lastIndexOf('ENDSEC;')
   if (end < 0) return source
@@ -170,6 +185,30 @@ export function appendSpatial(source: string, rows: readonly SpatialRow[]): stri
     for (const [type, walls] of members) add(`IFCRELDEFINESBYTYPE('${guidOf(`wall-defines:${paths.get(storey.id)}:${type}:${walls.join(',')}`)}',$,$,$,(${walls.join(',')}),${type})`)
     add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guidOf(`wall-contained:${paths.get(storey.id)}`)}',$,$,$,(${all.join(',')}),${refs.get(storey.id)})`)
   }
+  // The Exemplare: each an element of its Objekt's class, of its type, contained in its Raum (at the spot it was put, when it was put at one)
+  if (instances.length > 0) {
+    const typeRef = new Map(entitiesOf(source).filter(entity => typeof entity.args[0] === 'string').map(entity => [entity.args[0] as string, `#${entity.id}`]))
+    const perType = new Map<string, string[]>()
+    const perRoom = new Map<string, string[]>()
+    for (const instance of instances) {
+      const type = typeRef.get(instance.typeGuid)
+      const room = refs.get(instance.roomId)
+      if (!type || !room) continue
+      const entity = instance.ifcClass.toUpperCase().replace(/TYPE$/, '')
+      let placement = '$'
+      if (instance.position) {
+        const storey = rows.find(row => row.id === rows.find(item => item.id === instance.roomId)?.parentId)
+        const point = add(`IFCCARTESIANPOINT((${fixed(instance.position.x)},${fixed(instance.position.y)},${fixed(storey?.elevation ?? 0)}))`)
+        placement = add(`IFCLOCALPLACEMENT($,${add(`IFCAXIS2PLACEMENT3D(${point},$,$)`)})`)
+      }
+      const predefined = instance.ifcClass === 'IfcDistributionElementType' ? '' : `,.${instance.predefined ?? 'NOTDEFINED'}.`
+      const ref = add(`${entity}('${guidOf(`instance:${instance.typeGuid}:${instance.serial}`)}',$,${text(instance.name)},$,$,${placement},$,${text(String(instance.serial))}${predefined})`)
+      perType.set(type, [...(perType.get(type) ?? []), ref])
+      perRoom.set(instance.roomId, [...(perRoom.get(instance.roomId) ?? []), ref])
+    }
+    for (const [type, members] of perType) add(`IFCRELDEFINESBYTYPE('${guidOf(`instance-defines:${type}:${members.join(',')}`)}',$,$,$,(${members.join(',')}),${type})`)
+    for (const [room, members] of perRoom) add(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guidOf(`instance-contained:${room}:${members.join(',')}`)}',$,$,$,(${members.join(',')}),${refs.get(room)})`)
+  }
   // The replacement above keeps the line breaks, only the TrueNorth of the context changed length
   const cut = context.lastIndexOf('ENDSEC;')
   return `${context.slice(0, cut)}${lines.join('\n')}\n${context.slice(cut)}`
@@ -203,6 +242,24 @@ function footprintOf(space: Entity, byId: Map<number, Entity>): { x: number; y: 
 
 // The structure a file holds (empty when it has none), with the ids of its rows made fresh
 export function readSpatialIfc(source: string): SpatialRow[] {
+  return readSpatial(source).rows
+}
+
+// The Exemplare a file holds, in the Räume of its structure (the ids of the rows are the ones readSpatialIfc gives): each with the GlobalId of the type entity it is of
+export interface ReadInstance {
+  roomId: string
+  roomLabel: string
+  name: string
+  serial: number | null
+  typeGuid: string
+  position?: { x: number; y: number }
+}
+
+export function readSpatialInstances(source: string): ReadInstance[] {
+  return readSpatial(source).instances
+}
+
+function readSpatial(source: string): { rows: SpatialRow[]; instances: ReadInstance[] } {
   const found = entitiesOf(source)
   const byId = new Map(found.map(entity => [entity.id, entity]))
   const children = new Map<number, number[]>()
@@ -277,5 +334,29 @@ export function readSpatialIfc(source: string): SpatialRow[] {
       storey.walls = [...(storey.walls ?? []), { corners, exterior }]
     }
   }
-  return rows
+  // The Exemplare: what is contained in a Raum and is of a type (a wall is not one)
+  const instances: ReadInstance[] = []
+  for (const entity of found) {
+    if (entity.name !== 'IFCRELCONTAINEDINSPATIALSTRUCTURE' || !isRef(entity.args[5]) || !Array.isArray(entity.args[4])) continue
+    const room = rowOf.get(entity.args[5].ref)
+    if (!room || room.kind !== 'space') continue
+    const storey = rows.find(row => row.id === room.parentId)
+    for (const item of entity.args[4]) {
+      const element = isRef(item) ? byId.get(item.ref) : undefined
+      const type = element ? typeOf.get(element.id) : undefined
+      if (!element || !type || element.name === 'IFCWALL' || typeof type.args[0] !== 'string') continue
+      const serial = Number(element.args[7])
+      instances.push({ roomId: room.id, roomLabel: `${storey ? `${storey.name} / ` : ''}${[room.number, room.name].filter(Boolean).join(' · ') || room.id}`, name: typeof element.args[2] === 'string' ? element.args[2] : '', serial: Number.isInteger(serial) && serial > 0 ? serial : null, typeGuid: type.args[0], ...(positionOf(element, byId) ? { position: positionOf(element, byId)! } : {}) })
+    }
+  }
+  return { rows, instances }
+}
+
+// Where an element stands: the point of its local placement (metres east and north), or null
+function positionOf(element: Entity, byId: Map<number, Entity>): { x: number; y: number } | null {
+  const placement = isRef(element.args[5]) ? byId.get(element.args[5].ref) : undefined
+  const axis = placement?.name === 'IFCLOCALPLACEMENT' && isRef(placement.args[1]) ? byId.get(placement.args[1].ref) : undefined
+  const point = axis?.name === 'IFCAXIS2PLACEMENT3D' && isRef(axis.args[0]) ? byId.get(axis.args[0].ref) : undefined
+  const xy = point?.name === 'IFCCARTESIANPOINT' ? point.args[0] : undefined
+  return Array.isArray(xy) && typeof xy[0] === 'number' && typeof xy[1] === 'number' ? { x: xy[0], y: xy[1] } : null
 }
