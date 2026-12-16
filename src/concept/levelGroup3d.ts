@@ -14,7 +14,13 @@ export interface LevelGeometry {
 // The key of a wall: its Ebene and its place in the Ebene's list of walls
 export const wallKey = (levelId: string, index: number): string => `${levelId}#${index}`
 
-export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Group; dispose: () => void; setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void } {
+// Which walls and perimeters are drawn (the eye menu): the others are not rendered and cannot be picked
+export interface ShownRule {
+  wall: (levelId: string, exterior: boolean) => boolean
+  perimeter: (levelId: string) => boolean
+}
+
+export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Group; dispose: () => void; setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void } {
   const group = new Group()
   const disposables: { dispose: () => void }[] = []
   // Both sides of a face are drawn, so a wall never looks hollow. The faces are pushed back a little so that the edges drawn on them are always in front
@@ -25,7 +31,8 @@ export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Grou
   const red = new LineBasicMaterial({ color: 0xe11d1d })
   const picked = new MeshLambertMaterial({ color: 0xf59e0b, ...face })
   disposables.push(outer, inner, edge, red, picked)
-  const walls: { mesh: Mesh; key: string; plain: MeshLambertMaterial }[] = []
+  const walls: { mesh: Mesh; edges: LineSegments; levelId: string; exterior: boolean; key: string; plain: MeshLambertMaterial }[] = []
+  const outlines: { line: LineLoop; levelId: string }[] = []
   for (const level of levels) {
     level.walls.forEach((wall, index) => {
       const shape = new Shape(wall.corners.map(p => new Vector2(p.x, p.y)))
@@ -37,21 +44,28 @@ export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Grou
       disposables.push(geo, edges)
       const mesh = new Mesh(geo, wall.exterior ? outer : inner)
       mesh.userData.wall = wallKey(level.id, index)
-      walls.push({ mesh, key: wallKey(level.id, index), plain: wall.exterior ? outer : inner })
-      group.add(mesh, new LineSegments(edges, edge))
+      const lines = new LineSegments(edges, edge)
+      walls.push({ mesh, edges: lines, levelId: level.id, exterior: wall.exterior, key: wallKey(level.id, index), plain: wall.exterior ? outer : inner })
+      group.add(mesh, lines)
     })
     if (level.perimeter && level.perimeter.length >= 3) {
       const geo = new BufferGeometry().setFromPoints(level.perimeter.map(p => new Vector3(p.x, level.elevation, -p.y)))
       disposables.push(geo)
-      group.add(new LineLoop(geo, red))
+      const line = new LineLoop(geo, red)
+      outlines.push({ line, levelId: level.id })
+      group.add(line)
     }
   }
   const setSelected = (keys: ReadonlySet<string>) => {
     for (const wall of walls) wall.mesh.material = keys.has(wall.key) ? picked : wall.plain
   }
+  const setShown = (rule: ShownRule) => {
+    for (const wall of walls) wall.mesh.visible = wall.edges.visible = rule.wall(wall.levelId, wall.exterior)
+    for (const outline of outlines) outline.line.visible = rule.perimeter(outline.levelId)
+  }
   // The vertical cut: nothing outside the planes is drawn (every material of the group, the one of a selected wall too)
   const setClip = (planes: Plane[]) => {
     for (const material of [outer, inner, edge, red, picked]) material.clippingPlanes = planes
   }
-  return { group, dispose: () => disposables.forEach(item => item.dispose()), setSelected, setClip }
+  return { group, dispose: () => disposables.forEach(item => item.dispose()), setSelected, setClip, setShown }
 }

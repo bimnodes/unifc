@@ -1,0 +1,123 @@
+// What is shown in the view of an Ebene, a Gebäude or a Gelände (the eye menu of the plan and of the 3D): the categories of what is drawn, each of which can be hidden, shown or isolated.
+// Pure: no React, no three.js. LevelView.tsx keeps the set of hidden keys; this module says which keys there are, what a click does to them and what the views draw because of them.
+//
+// A key names one thing that can be hidden (a «leaf»); only leaves are ever in the set:
+//   walls:exterior · walls:interior   the walls, by kind          perimeter   the red outline of the building        plan   the attached plan
+//   room:<id>                         one Raum (plan only)        level:<id>  one Ebene (3D of a Gebäude or Gelände)
+// A category groups leaves (the Räume, the two kinds of wall, the Ebenen). Hiding a category hides all its leaves; it counts as hidden when all of them are.
+// The menu has two sections. «Elemente»: what the view draws (the plan, the Räume, the perimeter, the walls) and the Ebenen. «Kategorien»: the Kategorien of the project's Anlagenstruktur (the
+// ones in its Kategorien view, with their systems), key cat:<node id>; a Kategorie with systems stands for them, one without stands for itself.
+// Three dimensions, each isolated on its own: the Elemente, the Ebenen and the Kategorien. A wall is shown when its kind and its Ebene are both shown. Isolating a Raum hides every other Raum, the
+// walls, the perimeter and the plan, and leaves the Ebenen and the Kategorien as they are.
+
+export type Hidden = ReadonlySet<string>
+
+export const WALLS_EXTERIOR = 'walls:exterior'
+export const WALLS_INTERIOR = 'walls:interior'
+export const PERIMETER = 'perimeter'
+export const PLAN = 'plan'
+export const roomKey = (id: string): string => `room:${id}`
+export const levelKey = (id: string): string => `level:${id}`
+export const categoryKey = (id: string): string => `cat:${id}`
+type Dimension = 'level' | 'category' | 'element'
+const dimensionOf = (key: string): Dimension => (key.startsWith('level:') ? 'level' : key.startsWith('cat:') ? 'category' : 'element')
+
+export interface VisNode {
+  // Unique in the menu (the leaf's key for a leaf)
+  id: string
+  label: string
+  // The colour of a Kategorie (a dot beside its name)
+  color?: string
+  // Greyed out and locked: nothing of it in the view (it has no leaves, so no click reaches it)
+  disabled?: boolean
+  // The leaves it stands for (a leaf: itself); none for a disabled node
+  leaves: string[]
+  children: VisNode[]
+}
+
+export interface VisInput {
+  // What the view draws
+  hasPlan: boolean
+  hasPerimeter: boolean
+  // Which kinds of wall there are
+  exteriorWalls: boolean
+  interiorWalls: boolean
+  // Räume with an outline (drawn in the plan only)
+  rooms: { id: string; label: string }[]
+  // The Ebenen with walls, when there is more than one (3D of a Gebäude or a Gelände)
+  levels: { id: string; label: string }[]
+  // The Kategorien of the project and their systems
+  // `present`: there are Exemplare of it in what the view shows; a Kategorie that has none is listed but greyed out and locked
+  categories: { id: string; label: string; color?: string; present: boolean; children: { id: string; label: string; present: boolean }[] }[]
+}
+
+export interface VisLabels {
+  plan: string
+  rooms: string
+  perimeter: string
+  walls: string
+  exterior: string
+  interior: string
+  levels: string
+}
+
+export interface VisMenu {
+  elements: VisNode[]
+  categories: VisNode[]
+}
+
+const leaf = (key: string, label: string): VisNode => ({ id: key, label, leaves: [key], children: [] })
+const group = (id: string, label: string, children: VisNode[]): VisNode => ({ id, label, leaves: children.flatMap(child => child.leaves), children })
+
+// The menu: the categories that exist in this view, each with its children (a category with nothing in it is not listed)
+export function buildMenu(input: VisInput, labels: VisLabels): VisMenu {
+  const menu: VisNode[] = []
+  if (input.hasPlan) menu.push(leaf(PLAN, labels.plan))
+  if (input.rooms.length > 0) menu.push(group('rooms', labels.rooms, input.rooms.map(room => leaf(roomKey(room.id), room.label))))
+  if (input.hasPerimeter) menu.push(leaf(PERIMETER, labels.perimeter))
+  const walls = [...(input.exteriorWalls ? [leaf(WALLS_EXTERIOR, labels.exterior)] : []), ...(input.interiorWalls ? [leaf(WALLS_INTERIOR, labels.interior)] : [])]
+  if (walls.length > 0) menu.push(group('walls', labels.walls, walls))
+  if (input.levels.length > 1) menu.push(group('levels', labels.levels, input.levels.map(level => leaf(levelKey(level.id), level.label))))
+  const locked = (node: VisNode): VisNode => ({ ...node, disabled: true, leaves: [], children: node.children.map(locked) })
+  const categories = input.categories.map(category => {
+    const node =
+      category.children.length > 0
+        ? group(categoryKey(category.id), category.label, category.children.map(child => (child.present ? leaf(categoryKey(child.id), child.label) : locked(leaf(categoryKey(child.id), child.label)))))
+        : category.present ? leaf(categoryKey(category.id), category.label) : locked(leaf(categoryKey(category.id), category.label))
+    return { ...(node.leaves.length === 0 ? locked(node) : node), ...(category.color ? { color: category.color } : {}) }
+  })
+  return { elements: menu, categories }
+}
+
+export const allLeaves = (menu: VisMenu): string[] => [...menu.elements, ...menu.categories].flatMap(node => node.leaves)
+
+// 'shown', 'hidden' or 'mixed' (some of its leaves are hidden)
+export function stateOf(hidden: Hidden, leaves: readonly string[]): 'shown' | 'hidden' | 'mixed' {
+  const count = leaves.filter(key => hidden.has(key)).length
+  return count === 0 ? 'shown' : count === leaves.length ? 'hidden' : 'mixed'
+}
+
+// The eye: a category with anything shown is hidden; one with everything hidden is shown
+export function toggle(hidden: Hidden, leaves: readonly string[]): Set<string> {
+  const next = new Set(hidden)
+  const hide = stateOf(hidden, leaves) !== 'hidden'
+  for (const key of leaves) (hide ? next.add(key) : next.delete(key))
+  return next
+}
+
+// Isolate: of the same dimension as `leaves` (Elemente, Ebenen or Kategorien), only these stay shown. Isolating what is already isolated shows everything again.
+export function isolate(hidden: Hidden, leaves: readonly string[], everything: readonly string[]): Set<string> {
+  const dimension = dimensionOf(leaves[0] ?? '')
+  const sameDimension = everything.filter(key => dimensionOf(key) === dimension)
+  const others = sameDimension.filter(key => !leaves.includes(key))
+  const next = new Set([...hidden].filter(key => dimensionOf(key) !== dimension))
+  const alreadyIsolated = leaves.every(key => !hidden.has(key)) && others.every(key => hidden.has(key)) && others.length > 0
+  if (!alreadyIsolated) for (const key of others) next.add(key)
+  return next
+}
+
+// What the views draw because of the hidden keys
+export const wallShown = (hidden: Hidden, levelId: string, exterior: boolean): boolean => !hidden.has(exterior ? WALLS_EXTERIOR : WALLS_INTERIOR) && !hidden.has(levelKey(levelId))
+export const perimeterShown = (hidden: Hidden, levelId: string): boolean => !hidden.has(PERIMETER) && !hidden.has(levelKey(levelId))
+export const roomShown = (hidden: Hidden, id: string): boolean => !hidden.has(roomKey(id))
+export const planShown = (hidden: Hidden): boolean => !hidden.has(PLAN)

@@ -3,7 +3,7 @@
 // (App recognises it by its content, vorlagen/Vorlage-Anlagenstruktur-HLS.ifc). «Speichern» writes the IFC file; «Schließen» goes back to the home screen. Reached only with the prototype flag.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { canUsePickers, pickSaveTarget, writeToHandle, type IfcFileHandle } from '../fileAccess'
-import { childrenOf, EMPTY_FLAT, foldableIds, type AnlState } from './model.ts'
+import { childrenOf, EMPTY_FLAT, foldableIds, subtreeIds, type AnlState } from './model.ts'
 import { collapseStep, expandStep } from './fold.ts'
 import './anlagen.css'
 import { diffStates, type Change } from './changes'
@@ -49,7 +49,7 @@ interface Props {
   startUnsaved?: boolean
   // With it, the page is a full-screen stage with a rail of round buttons on the left: Projektstruktur (this aside) or Kategorien (the Anlagenstruktur), one at a time (the Konzept flow); it is told whether the Vorlage is locked
   // `headerSlot` is a place in the header, left of the save button, where the aside can put its own buttons (null until the header is drawn)
-  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units) => ReactNode
+  aside?: (readOnly: boolean, apply: () => void, headerSlot: HTMLElement | null, units: Units, categories: ProjectCategory[]) => ReactNode
   // The project structure of a Konzept (Gelände > Gebäude > Ebene > Raum): held by the caller, written into the file with the rest and counted in the unsaved changes
   spatial?: SpatialRow[]
 }
@@ -115,6 +115,22 @@ const SETTINGS_ICONS = {
   units: settingsIcon('M3 17L17 3l4 4L7 21z', 'M7 13l2 2M10 10l2 2M13 7l2 2'),
   height: settingsIcon('M4 20V4M4 6h6M4 12h4M4 18h6'),
   altitude: settingsIcon('M3 19l6-10 4 6 3-4 5 8z'),
+}
+
+// A Kategorie of the Anlagenstruktur as the Projektstruktur's views see it: its name, colour and the systems under it
+// The rooms in which the Exemplare of the Objekte under a node stand
+const roomsUnder = (state: AnlState, id: string): string[] => {
+  const nodes = new Set(subtreeIds(state, id))
+  return [...new Set(Object.values(state.instances).filter(instance => nodes.has(instance.nodeId) && instance.roomId !== null).map(instance => instance.roomId as string))]
+}
+
+export interface ProjectCategory {
+  id: string
+  name: string
+  color?: string
+  // The rooms (ids of the Projektstruktur) that hold Exemplare of the Objekte under it
+  rooms: string[]
+  children: { id: string; name: string; rooms: string[] }[]
 }
 
 export function VorlageView({ initial, fileName, handle, skipped, modified, protection, initialMeshes, onClose, onBack, startUnsaved, aside, spatial }: Props) {
@@ -457,7 +473,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
           <AnlagenTree rooms={[]} testId="vorlage-anlagen" store={store} showAssignment={false} showPrototypeNote={false} closed={shownClosed} onClosedChange={setClosed} visibleIds={found ? found.visible : null} highlight={query.trim()} onlyCategory={selected === '' ? null : selected} readOnly={readOnly} geometry={geometry} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
       </div>
-      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units)}</section>}
+      {aside && <section className="vorlage-aside" data-testid="vorlage-aside" hidden={view !== 'project'}>{aside(readOnly, () => setView('categories'), view === 'project' ? slot : null, units, categories.map(node => ({ id: node.id, name: node.name, color: node.color, rooms: roomsUnder(state, node.id), children: childrenOf(state, node.id).map(child => ({ id: child.id, name: child.name, rooms: roomsUnder(state, child.id) })) })))}</section>}
       {aside && (
         <section className="vorlage-aside" data-testid="vorlage-settings" hidden={view !== 'settings'}>
           <h2 className="vorlage-settings-title">{tx.viewSettings}</h2>

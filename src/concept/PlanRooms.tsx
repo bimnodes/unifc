@@ -8,6 +8,7 @@ import { useLanguage } from '../hooks/useLanguage'
 import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
 import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
 import { fillWalls } from './wallFill.ts'
+import { PERIMETER, roomKey, WALLS_EXTERIOR, WALLS_INTERIOR } from './levelVisibility.ts'
 import { findPerimeter, findRoom, mergeOutlines, pointInPolygon, rasterize, type Pt, type RoomRaster } from './roomDetect.ts'
 
 export interface PlanRoom {
@@ -60,6 +61,8 @@ function centroid(points: readonly Pt[]): Pt {
   return { x: x / (3 * area), y: y / (3 * area) }
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
 interface Props {
   viewer: IfcViewerAPI | null
   host: RefObject<HTMLDivElement | null>
@@ -75,13 +78,17 @@ interface Props {
   api: RoomsApi
   // The walls (places in api.walls) selected: drawn in orange
   selectedWalls?: ReadonlySet<number>
+  // What the eye menu has hidden (keys of levelVisibility.ts)
+  hidden?: ReadonlySet<string>
 }
 
-export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api, selectedWalls }: Props) {
+export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api, selectedWalls, hidden = NONE }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const apiRef = useRef(api)
   apiRef.current = api
+  const hiddenRef = useRef(hidden)
+  hiddenRef.current = hidden
   const [selected, setSelected] = useState<string | null>(null)
   // The selected room waits for a click on the plan to get its outline
   const [armed, setArmed] = useState(false)
@@ -251,7 +258,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
       // Waiting for the outline of a room: this click is it
       if (target && armedRef.current) return void find(spot, info, target.id)
       // A click inside a room that has an outline selects it
-      const inside = current.rooms.find(room => room.outline && pointInPolygon(spot, room.outline))
+      const inside = current.rooms.find(room => room.outline && !hiddenRef.current.has(roomKey(room.id)) && pointInPolygon(spot, room.outline))
       if (inside) {
         setSelected(inside.id)
         setArmed(false)
@@ -356,10 +363,10 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   return (
     <>
       <svg className="lv-rooms-svg" data-testid="level-view-rooms-layer" aria-hidden="true">
-        {api.perimeter && api.perimeter.length >= 3 && <polygon ref={perimeterShape} className="lv-perimeter" data-testid="plan-perimeter" />}
-        {api.walls?.map((wall, index) => <polygon key={index} ref={node => void wallShapes.current.set(index, node)} className={`lv-wall${wall.exterior ? ' is-exterior' : ''}${selectedWalls?.has(index) ? ' is-selected' : ''}`} data-testid="plan-wall" />)}
+        {api.perimeter && api.perimeter.length >= 3 && <polygon ref={perimeterShape} className={`lv-perimeter${hidden.has(PERIMETER) ? ' lv-hidden' : ''}`} data-testid="plan-perimeter" />}
+        {api.walls?.map((wall, index) => <polygon key={index} ref={node => void wallShapes.current.set(index, node)} className={`lv-wall${wall.exterior ? ' is-exterior' : ''}${hidden.has(wall.exterior ? WALLS_EXTERIOR : WALLS_INTERIOR) ? ' lv-hidden' : ''}${selectedWalls?.has(index) ? ' is-selected' : ''}`} data-testid="plan-wall" />)}
         {drawn.map(room => (
-          <g key={room.id} className={`lv-room${room.id === selected ? ' is-selected' : ''}${picked.includes(room.id) ? ' is-picked' : ''}`} data-testid="plan-room" data-room={room.id}>
+          <g key={room.id} className={`lv-room${hidden.has(roomKey(room.id)) ? ' lv-hidden' : ''}${room.id === selected ? ' is-selected' : ''}${picked.includes(room.id) ? ' is-picked' : ''}`} data-testid="plan-room" data-room={room.id}>
             <polygon ref={node => void shapes.current.set(room.id, node)} />
             <text ref={node => void labels.current.set(room.id, node)} textAnchor="middle" dominantBaseline="middle">
               {[room.number, room.name].filter(Boolean).join(' · ')}

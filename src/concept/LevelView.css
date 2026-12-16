@@ -10,8 +10,8 @@
 .lv-back { flex: none; box-sizing: border-box; height: 34px; font-size: 14px; }
 .lv-body { flex: 1; min-height: 0; position: relative; background: #fff; }
 .lv-canvas { position: absolute; inset: 0; overflow: hidden; background: #fff; }
-.lv-tools { position: absolute; right: 20px; top: 20px; bottom: 24px; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 18px; }
-/* The slider is flush with the right edge of the view cube (no side padding of its own) */
+.lv-tools { position: absolute; right: 20px; top: 20px; bottom: 24px; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+/* The column is as wide as the view cube; the slider is centred under it, so its track lies on the middle of the cube */
 .lv-tools .section-slider { padding: 0; }
 .lv-cube { pointer-events: auto; padding: 4px 12px 8px; }
 .lv-origin { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; color: #111827; }
@@ -117,7 +117,7 @@
 .lv-room polygon { fill: rgba(37, 99, 235, 0.14); stroke: #2563eb; stroke-width: 1.5; stroke-linejoin: round; }
 .lv-room.is-selected polygon { fill: rgba(37, 99, 235, 0.3); stroke-width: 2.5; }
 .lv-room text { font-size: 12px; font-weight: 600; fill: #1e3a8a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
-.lv-rooms { position: absolute; top: 12px; left: 12px; z-index: 6; width: 300px; max-height: calc(100% - 24px); display: flex; flex-direction: column; padding: 10px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); font-size: 13px; }
+.lv-rooms { position: absolute; top: 56px; left: 12px; z-index: 6; width: 300px; max-height: calc(100% - 68px); display: flex; flex-direction: column; padding: 10px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); font-size: 13px; }
 .lv-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .lv-rooms-add { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: #fff; cursor: pointer; }
 .lv-rooms-add:hover:not(:disabled) { background: var(--bg-subtle, #f3f4f6); }
@@ -169,3 +169,26 @@
 
 /* Rectangle of the Ctrl selection (screen pixels) */
 .lv-marquee { position: fixed; z-index: 30; pointer-events: none; border: 1px solid #f59e0b; background: rgba(245, 158, 11, 0.15); }
+
+/* The eye menu: the button sits at the top left, level with «zoom all»; its panel is the Räume panel's style */
+.lv-vis-btn { position: absolute; top: 12px; left: 12px; z-index: 7; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: #fff; color: var(--text-primary, #111827); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+.lv-vis-btn:hover { background: var(--bg-subtle, #f3f4f6); }
+.lv-vis-btn.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.lv-vis-panel { top: 56px; width: 280px; max-height: calc(100% - 68px); }
+.lv-vis-row { padding-right: 2px; }
+.lv-vis-row.is-off .lv-vis-name { opacity: 0.45; }
+.lv-vis-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 4px; }
+.lv-vis-gap { flex: none; width: 26px; }
+.lv-vis-mixed { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; }
+.lv-vis-children { padding-left: 0; }
+.lv-hidden { display: none; }
+.lv-vis-section { margin: 8px 0 2px; padding: 0 4px; color: var(--text-secondary, #6b7280); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.lv-vis-panel { overflow-y: auto; }
+.lv-vis-color { flex: none; width: 9px; height: 9px; border-radius: 3px; }
+
+/* The panel lies over the Räume panel while it is open; a strip above it joins it to the button so the pointer can cross the gap */
+.lv-vis-panel { top: 52px; left: 12px; z-index: 8; }
+.lv-vis-panel::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.lv-vis-row.is-locked { opacity: 0.4; }
+.lv-vis-row.is-locked .lv-vis-name { cursor: default; }
+.lv-vis-row .lv-rooms-btn:disabled { cursor: default; opacity: 0.5; }
