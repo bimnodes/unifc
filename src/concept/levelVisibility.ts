@@ -18,6 +18,7 @@ export const PERIMETER = 'perimeter'
 export const PLAN = 'plan'
 export const roomKey = (id: string): string => `room:${id}`
 export const levelKey = (id: string): string => `level:${id}`
+export const instanceKey = (id: string): string => `inst:${id}`
 export const categoryKey = (id: string): string => `cat:${id}`
 type Dimension = 'level' | 'category' | 'element'
 const dimensionOf = (key: string): Dimension => (key.startsWith('level:') ? 'level' : key.startsWith('cat:') ? 'category' : 'element')
@@ -30,6 +31,8 @@ export interface VisNode {
   color?: string
   // Greyed out: nothing of it in the view. Its eye and isolate are locked (it has no leaves), but it can still be opened to browse what is under it
   disabled?: boolean
+  // An Exemplar in a Raum of the view (its id): its row can be selected and deleted
+  instance?: string
   // An Objekt of a Kategorie: a new Exemplar of it can be inserted into the view (the id of its node in the Anlagenstruktur)
   insert?: string
   // The leaves it stands for (a leaf: itself); none for a disabled node
@@ -41,6 +44,8 @@ export interface VisInput {
   // What the view draws
   hasPlan: boolean
   hasPerimeter: boolean
+  // The Exemplare in the Räume of the view (listed in Elemente, each can be hidden, isolated, selected and deleted)
+  instances?: { id: string; label: string }[]
   // Which kinds of wall there are
   exteriorWalls: boolean
   interiorWalls: boolean
@@ -70,6 +75,7 @@ export interface VisLabels {
   exterior: string
   interior: string
   levels: string
+  instances?: string
 }
 
 export interface VisMenu {
@@ -88,6 +94,7 @@ export function buildMenu(input: VisInput, labels: VisLabels): VisMenu {
   if (input.hasPerimeter) menu.push(leaf(PERIMETER, labels.perimeter))
   const walls = [...(input.exteriorWalls ? [leaf(WALLS_EXTERIOR, labels.exterior)] : []), ...(input.interiorWalls ? [leaf(WALLS_INTERIOR, labels.interior)] : [])]
   if (walls.length > 0) menu.push(group('walls', labels.walls, walls))
+  if ((input.instances?.length ?? 0) > 0) menu.push(group('instances', labels.instances ?? 'Objects', (input.instances ?? []).map(item => ({ ...leaf(instanceKey(item.id), item.label), instance: item.id }))))
   if (input.levels.length > 1) menu.push(group('levels', labels.levels, input.levels.map(level => leaf(levelKey(level.id), level.label))))
   // A node of a Kategorie: with things under it it stands for those that are present; without any present (or with nothing under it and not present) it is greyed and has no leaves, yet stays open to browse
   const categoryNode = (node: VisCategoryNode): VisNode => {

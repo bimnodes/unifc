@@ -109,11 +109,13 @@ interface Props {
   onInsert?: (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => void
   // The Exemplare in rooms, for the markers and the Schema
   placed?: PlacedInstance[]
+  // Deletes Exemplare by id
+  onRemoveInstances?: (ids: string[]) => void
   // The file name of the Konzept: the Grundrisse of its Ebenen are kept in this browser under it
   conceptName?: string
 }
 
-export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [], onInsert, placed = [] }: Props) {
+export function StructurePanel({ rows, onChange, readOnly = false, onApply, headerSlot = null, units = DEFAULT_UNITS, conceptName, categories = [], onInsert, placed = [], onRemoveInstances }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const heightText = (metres: number) => formatHeight(metres, units.height, language)
@@ -480,6 +482,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
         categories={viewCategories}
         onInsert={readOnly ? undefined : onInsert}
         placed={placed}
+        onRemoveInstances={readOnly ? undefined : onRemoveInstances}
         onRemoveWalls={readOnly ? undefined : picks => onChange(rows.map(row => {
           const gone = new Set(picks.filter(pick => pick.level === row.id).map(pick => pick.index))
           if (gone.size === 0 || !row.walls) return row

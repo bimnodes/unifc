@@ -250,3 +250,7 @@
 .lv-vis-name.is-foldable { cursor: pointer; user-select: none; }
 .lv-vis-name.is-foldable:hover { text-decoration: underline; }
 .lv-vis-row.is-locked .lv-vis-name.is-foldable { cursor: pointer; }
+.lv-markers[data-selectable] .lv-marker { pointer-events: auto; cursor: pointer; }
+.lv-marker.is-selected .lv-marker-dot { background: #f97316 !important; box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.45); }
+.lv-marker.is-selected .lv-marker-name { color: #c2410c; }
+.lv-vis-row.is-selected { background: rgba(249, 115, 22, 0.14); border-radius: 6px; }

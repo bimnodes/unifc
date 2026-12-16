@@ -107,3 +107,10 @@ test('a Kategorie with nothing in the view is greyed but can be browsed down to 
   const none = buildMenu({ ...input, categories: [{ id: 'k', label: 'Wasser', present: false, children: [{ id: 'o1', label: 'o1', present: false, insertable: true }] }] }, labels).categories[0]
   assert.deepEqual([none.disabled, none.leaves, none.children.length], [true, [], 1])
 })
+
+test('the Exemplare in the view are listed in Elemente, each a leaf of its own that can be hidden and tells which Exemplar it is', () => {
+  const menu = buildMenu({ ...input, instances: [{ id: 'i2', label: 'Pumpe 002' }, { id: 'i1', label: 'Pumpe 001' }] }, { ...labels, instances: 'Objekte' })
+  const group = menu.elements.find(node => node.id === 'instances')!
+  assert.deepEqual(group.children.map(node => [node.label, node.instance, node.leaves]), [['Pumpe 001', 'i1', ['inst:i1']], ['Pumpe 002', 'i2', ['inst:i2']]])
+  assert.equal(buildMenu(input, labels).elements.some(node => node.id === 'instances'), false)
+})

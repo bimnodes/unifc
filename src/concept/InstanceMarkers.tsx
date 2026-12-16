@@ -18,9 +18,12 @@ interface Props {
   host: React.RefObject<HTMLDivElement | null>
   elevation: number
   markers: Marker[]
+  // The selected ones (instance ids) and what a click on one does (Shift or Ctrl adds)
+  selected?: ReadonlySet<string>
+  onPick?: (id: string, additive: boolean) => void
 }
 
-export function InstanceMarkers({ viewer, host, elevation, markers }: Props) {
+export function InstanceMarkers({ viewer, host, elevation, markers, selected, onPick }: Props) {
   const nodes = useRef(new Map<string, HTMLDivElement | null>())
   useEffect(() => {
     const context = (viewer as { context?: { ifcCamera?: { activeCamera?: import('three').Camera } } } | null)?.context
@@ -48,9 +51,9 @@ export function InstanceMarkers({ viewer, host, elevation, markers }: Props) {
     return () => cancelAnimationFrame(raf)
   }, [viewer, host, elevation, markers])
   return (
-    <div className="lv-markers" data-testid="level-view-markers" aria-hidden="true">
+    <div className="lv-markers" data-testid="level-view-markers" data-selectable={onPick ? 'true' : undefined}>
       {markers.map(marker => (
-        <div key={marker.id} ref={node => void nodes.current.set(marker.id, node)} className="lv-marker" data-testid="level-view-marker" style={{ display: 'none' }}>
+        <div key={marker.id} ref={node => void nodes.current.set(marker.id, node)} className={`lv-marker${selected?.has(marker.id) ? ' is-selected' : ''}`} data-testid="level-view-marker" style={{ display: 'none' }} onPointerDown={event => event.stopPropagation()} onClick={event => onPick?.(marker.id, event.shiftKey || event.ctrlKey || event.metaKey)}>
           <span className="lv-marker-dot" style={{ background: marker.color ?? '#2563eb' }} />
           <span className="lv-marker-name">{marker.label}</span>
         </div>
