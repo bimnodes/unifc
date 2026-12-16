@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261216-1047
 status: done
 merged: 2026-12-16
-pr: pendiente
+pr: #169
 ---
 
 # Concepto: botones reorganizados, Crop View, pestañas de visibilidad y habitación aislada en 3D
