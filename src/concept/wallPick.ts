@@ -13,7 +13,7 @@ export interface ScreenRect {
 }
 
 // The keys (`wallKey`) of the walls the rectangle touches (those `shown` says are drawn; a hidden wall is never taken). `box` is the canvas on the screen. In 3D the box of a wall goes from the floor to the ceiling of its Ebene; in the plan it is its outline on the floor.
-export function wallsInRect(levels: readonly LevelGeometry[], camera: Camera, box: { left: number; top: number; width: number; height: number }, rect: ScreenRect, threeD: boolean, shown: (levelId: string, exterior: boolean) => boolean = () => true): string[] {
+export function wallsInRect(levels: readonly LevelGeometry[], camera: Camera, box: { left: number; top: number; width: number; height: number }, rect: ScreenRect, threeD: boolean, shown: (levelId: string, exterior: boolean, key: string) => boolean = () => true): string[] {
   const left = Math.min(rect.x0, rect.x1)
   const right = Math.max(rect.x0, rect.x1)
   const top = Math.min(rect.y0, rect.y1)
@@ -22,7 +22,7 @@ export function wallsInRect(levels: readonly LevelGeometry[], camera: Camera, bo
   const point = new Vector3()
   for (const level of levels) {
     level.walls.forEach((wall, index) => {
-      if (!shown(level.id, wall.exterior)) return
+      if (!shown(level.id, wall.exterior, wallKey(level.id, index))) return
       let x0 = Infinity
       let x1 = -Infinity
       let y0 = Infinity

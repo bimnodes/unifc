@@ -2,13 +2,14 @@
 // closed room of the plan finds its outline by itself (roomDetect.ts) and either gives it to the room that is selected or makes a new Raum of it. The Räume are the ones of the Projektstruktur:
 // what is made, renamed or deleted here is made, renamed or deleted there (the same rows), and the other way round.
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { IfcViewerAPI } from 'web-ifc-viewer'
 import { useLanguage } from '../hooks/useLanguage'
 import { isPdf, renderPlan } from '../newProject/underlay/planRender.ts'
 import { getPdfSnapGeometry } from '../newProject/underlay/pdfSnapGeometry.ts'
 import { fillWalls } from './wallFill.ts'
-import { PERIMETER, roomKey, WALLS_EXTERIOR, WALLS_INTERIOR } from './levelVisibility.ts'
+import { isolateRoom as isolateRoomKeys, isRoomIsolated, PERIMETER, roomKey, WALLS_EXTERIOR, WALLS_INTERIOR } from './levelVisibility.ts'
 import { findPerimeter, findRoom, mergeOutlines, pointInPolygon, rasterize, type Pt, type RoomRaster } from './roomDetect.ts'
 
 export interface PlanRoom {
@@ -39,9 +40,9 @@ export interface RoomsApi {
 type Placement = { scale: number; offset: { x: number; y: number } }
 
 const TEXT = {
-  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum', group: 'Gruppieren', groupHint: 'Räume im Plan oder in der Liste auswählen', groupApply: 'Zu einem Raum zusammenfassen ({n})', groupApart: 'Die Räume grenzen nicht aneinander', groupNoOutline: 'Ohne Umriss: nicht gruppierbar', perimeter: 'Umriss des Gebäudes', perimeterRemove: 'Umriss des Gebäudes entfernen', perimeterOpen: 'Die Außenwände schließen nicht: kein Umriss gefunden', walls: 'Wände erzeugen', wallsRemove: 'Wände entfernen', wallsNeed: 'Zuerst den Gebäudeumriss und mindestens einen Raum festlegen', wallsUnfilled: '{n} m² zwischen den Räumen sind keine Wand (zu dick): dort fehlt noch ein Raum' },
-  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room', group: 'Group', groupHint: 'Select rooms on the plan or in the list', groupApply: 'Make one room of them ({n})', groupApart: 'The rooms do not touch each other', groupNoOutline: 'No outline: cannot be grouped', perimeter: 'Perimeter', perimeterRemove: 'Remove the perimeter', perimeterOpen: 'The outer walls do not close: no perimeter found', walls: 'Create walls', wallsRemove: 'Remove the walls', wallsNeed: 'Set the perimeter and at least one room first', wallsUnfilled: '{n} m² between the rooms is too thick to be a wall: a room is still missing there' },
-  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación', group: 'Agrupar', groupHint: 'Selecciona habitaciones en el plano o en la lista', groupApply: 'Hacer una sola habitación ({n})', groupApart: 'Las habitaciones no son contiguas', groupNoOutline: 'Sin contorno: no se puede agrupar', perimeter: 'Perímetro', perimeterRemove: 'Quitar el perímetro', perimeterOpen: 'Los muros exteriores no cierran: no se encontró el perímetro', walls: 'Crear muros', wallsRemove: 'Quitar los muros', wallsNeed: 'Antes fija el perímetro y al menos una habitación', wallsUnfilled: '{n} m² entre las habitaciones son demasiado gruesos para ser un muro: falta una habitación ahí' }
+  de: { title: 'Räume', add: 'Raum hinzufügen', empty: 'Noch keine Räume: auf einen geschlossenen Raum im Plan klicken', edit: 'Bearbeiten', remove: 'Löschen', redo: 'Umriss neu erkennen', save: 'Übernehmen', cancel: 'Abbrechen', name: 'Name', number: 'Nummer', hintPick: 'In den Raum im Plan klicken', hintNone: 'Ohne Umriss', busy: 'Plan wird gelesen …', open: 'Der Raum ist nicht geschlossen: Wände oder Türen schließen ihn nicht ab', outside: 'Außerhalb des Plans', noLines: 'In dieser Datei gibt es keine Linien, aus denen sich ein Raum erkennen ließe', wall: 'Auf eine Wand geklickt: in den Raum klicken', tooBig: 'Zu viele Linien für die Raumerkennung', locked: 'Gesperrt: die Räume lassen sich nicht ändern', unnamed: 'Raum', isolate: 'Isolieren', ok: 'OK', exists: 'Hier gibt es bereits einen Raum', group: 'Gruppieren', groupHint: 'Räume im Plan oder in der Liste auswählen', groupApply: 'Zu einem Raum zusammenfassen ({n})', groupApart: 'Die Räume grenzen nicht aneinander', groupNoOutline: 'Ohne Umriss: nicht gruppierbar', perimeter: 'Umriss des Gebäudes', perimeterRemove: 'Umriss des Gebäudes entfernen', perimeterOpen: 'Die Außenwände schließen nicht: kein Umriss gefunden', walls: 'Wände erzeugen', wallsRemove: 'Wände entfernen', wallsNeed: 'Zuerst den Gebäudeumriss und mindestens einen Raum festlegen', wallsUnfilled: '{n} m² zwischen den Räumen sind keine Wand (zu dick): dort fehlt noch ein Raum' },
+  en: { title: 'Rooms', add: 'Add room', empty: 'No rooms yet: click inside a closed room of the plan', edit: 'Edit', remove: 'Delete', redo: 'Detect the outline again', save: 'Apply', cancel: 'Cancel', name: 'Name', number: 'Number', hintPick: 'Click inside the room on the plan', hintNone: 'No outline', busy: 'Reading the plan …', open: 'The room is not closed: walls or doors leave it open', outside: 'Outside the plan', noLines: 'This file has no lines a room could be found from', wall: 'That is a wall: click inside the room', tooBig: 'Too many lines for the room detection', locked: 'Locked: the rooms cannot be changed', unnamed: 'Room', isolate: 'Isolate', ok: 'OK', exists: 'There is already a room here', group: 'Group', groupHint: 'Select rooms on the plan or in the list', groupApply: 'Make one room of them ({n})', groupApart: 'The rooms do not touch each other', groupNoOutline: 'No outline: cannot be grouped', perimeter: 'Perimeter', perimeterRemove: 'Remove the perimeter', perimeterOpen: 'The outer walls do not close: no perimeter found', walls: 'Create walls', wallsRemove: 'Remove the walls', wallsNeed: 'Set the perimeter and at least one room first', wallsUnfilled: '{n} m² between the rooms is too thick to be a wall: a room is still missing there' },
+  es: { title: 'Habitaciones', add: 'Añadir habitación', empty: 'Aún no hay habitaciones: haz clic dentro de una habitación cerrada del plano', edit: 'Editar', remove: 'Eliminar', redo: 'Detectar el contorno otra vez', save: 'Aplicar', cancel: 'Cancelar', name: 'Nombre', number: 'Número', hintPick: 'Haz clic dentro de la habitación en el plano', hintNone: 'Sin contorno', busy: 'Leyendo el plano …', open: 'La habitación no está cerrada: paredes o puertas la dejan abierta', outside: 'Fuera del plano', noLines: 'Este archivo no tiene líneas de las que sacar una habitación', wall: 'Eso es una pared: haz clic dentro de la habitación', tooBig: 'Demasiadas líneas para detectar habitaciones', locked: 'Bloqueado: las habitaciones no se pueden cambiar', unnamed: 'Habitación', isolate: 'Aislar', ok: 'Aceptar', exists: 'Ya existe una habitación aquí', group: 'Agrupar', groupHint: 'Selecciona habitaciones en el plano o en la lista', groupApply: 'Hacer una sola habitación ({n})', groupApart: 'Las habitaciones no son contiguas', groupNoOutline: 'Sin contorno: no se puede agrupar', perimeter: 'Perímetro', perimeterRemove: 'Quitar el perímetro', perimeterOpen: 'Los muros exteriores no cierran: no se encontró el perímetro', walls: 'Crear muros', wallsRemove: 'Quitar los muros', wallsNeed: 'Antes fija el perímetro y al menos una habitación', wallsUnfilled: '{n} m² entre las habitaciones son demasiado gruesos para ser un muro: falta una habitación ahí' }
 }
 
 // The centre of mass of a polygon (the label goes there); the mean of the corners for a degenerate one
@@ -71,18 +72,21 @@ interface Props {
   // What the plan on screen has (scale and position), set once it is drawn; `placement` changing says it moved
   planInfo: RefObject<Placement | null>
   placement: Placement | null
-  // The tool «Räume» is on: the panel is shown and the plan listens to clicks
+  // The Räume tab of the eye menu is on: the list is shown and the plan listens to clicks
   active: boolean
-  // The button of the tool, in the column under the attach button
-  onToggle: () => void
+  // The buttons of the Gebäudeumriss and the Wände are drawn in `slot`: the Architektur row of the view; the list of the Räume in `panelSlot`: the Räume tab of the eye menu
+  slot: HTMLElement | null
+  panelSlot: HTMLElement | null
   api: RoomsApi
   // The walls (places in api.walls) selected: drawn in orange
   selectedWalls?: ReadonlySet<number>
   // What the eye menu has hidden (keys of levelVisibility.ts)
   hidden?: ReadonlySet<string>
+  // Isolates a Raum from its row of the list: only the Räume are touched (the walls, the perimeter and the plan stay as the Elemente tab has them)
+  onHiddenChange?: (next: Set<string>) => void
 }
 
-export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, onToggle, api, selectedWalls, hidden = NONE }: Props) {
+export function PlanRooms({ viewer, host, elevation, attached, planInfo, placement, active, slot, panelSlot, api, selectedWalls, hidden = NONE, onHiddenChange }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   const apiRef = useRef(api)
@@ -102,6 +106,12 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
   groupingRef.current = grouping
   const selectedRef = useRef(selected)
   selectedRef.current = selected
+  // «Add room» is waiting for a click on a room of the plan: no Raum is made until then (a Raum with no outline is only made in the Projektstruktur)
+  const [adding, setAdding] = useState(false)
+  // The room a click of «Add room» fell on: it already has its outline, so the popup says so
+  const [exists, setExists] = useState<PlanRoom | null>(null)
+  const addingRef = useRef(adding)
+  addingRef.current = adding
   const armedRef = useRef(armed)
   armedRef.current = armed
 
@@ -147,6 +157,8 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     if (active) return
     setSelected(null)
     setArmed(false)
+    setAdding(false)
+    setExists(null)
     setEditing(null)
     setNote(null)
     setGrouping(false)
@@ -197,6 +209,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     if (unfilled > 0.5) setNote(tx.wallsUnfilled.replace('{n}', unfilled.toFixed(1)))
   }
   const startGroup = () => {
+    setAdding(false)
     setGrouping(true)
     setPicked([])
     setSelected(null)
@@ -254,6 +267,12 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
         if (hitRoom) togglePick(hitRoom.id)
         return
       }
+      // Adding: the click is on the room that becomes the new Raum; one already marked out there is not made again over itself
+      if (addingRef.current) {
+        const existing = current.rooms.find(room => room.outline && pointInPolygon(spot, room.outline))
+        if (existing) return setExists(existing)
+        return void find(spot, info, null)
+      }
       const target = current.rooms.find(room => room.id === selectedRef.current)
       // Waiting for the outline of a room: this click is it
       if (target && armedRef.current) return void find(spot, info, target.id)
@@ -287,6 +306,7 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
         } else {
           // Made: nothing stays selected, so the next click on another room makes the next Raum
           apiRef.current.add(outline)
+          setAdding(false)
         }
       } catch (error) {
         console.error('Could not find the room:', error)
@@ -345,11 +365,18 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
     return () => cancelAnimationFrame(raf)
   }, [viewer, host, elevation, drawn])
 
+  // Isolating a Raum hides the other Räume and nothing else; isolating the one already isolated shows them all again
+  const roomIds = api.rooms.map(room => room.id)
+  const isIsolated = (id: string) => isRoomIsolated(hidden, roomIds, id)
+  const isolateRoom = (id: string) => onHiddenChange?.(isolateRoomKeys(hidden, roomIds, id))
   const startAdd = () => {
     if (api.readOnly) return
-    const id = api.add()
-    setSelected(id)
-    setArmed(true)
+    if (adding) return setAdding(false)
+    // Coming from Gruppieren: it is left, no need to switch it off first
+    if (grouping) stopGroup()
+    setSelected(null)
+    setArmed(false)
+    setAdding(true)
     setNote(null)
   }
   const commitEdit = (id: string, form: HTMLFormElement) => {
@@ -374,31 +401,32 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
           </g>
         ))}
       </svg>
-      <div className="lv-tools-col" data-testid="level-view-tools-col" onPointerDown={event => event.stopPropagation()}>
-        <button type="button" className={`lv-attach${active ? ' is-on' : ''}`} data-testid="level-view-rooms-tool" data-tip={tx.title} aria-label={tx.title} aria-pressed={active} onClick={onToggle}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 4h16v16H4zM4 12h7M11 12v8M15 4v5h5" />
-          </svg>
-        </button>
+      {slot && createPortal(
+      <>
         <button type="button" className={`lv-attach${api.perimeter ? ' is-on' : ''}`} data-testid="level-view-rooms-perimeter" data-tip={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-label={api.perimeter ? tx.perimeterRemove : tx.perimeter} aria-pressed={!!api.perimeter} disabled={api.readOnly || busy || grouping} onClick={() => void togglePerimeter()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h12v5h6v9H3z" strokeDasharray="3 2" /></svg>
         </button>
         <button type="button" className={`lv-attach${api.walls ? ' is-on' : ''}`} data-testid="level-view-rooms-walls" data-tip={api.walls ? tx.wallsRemove : tx.walls} aria-label={api.walls ? tx.wallsRemove : tx.walls} aria-pressed={!!api.walls} disabled={api.readOnly || busy || grouping || (!api.walls && !api.perimeter)} onClick={toggleWalls}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 12h18M9 4v8M15 12v8" /></svg>
         </button>
-      </div>
-      {active && (
-        <div className="lv-rooms" data-testid="level-view-rooms" onPointerDown={event => event.stopPropagation()}>
-          <div className="lv-rooms-head">
-            <strong>{tx.title}</strong>
-            <span className="lv-rooms-actions">
-              <button type="button" className={`lv-rooms-tool${grouping ? ' is-on' : ''}`} data-testid="level-view-rooms-group" data-tip={tx.group} aria-label={tx.group} aria-pressed={grouping} disabled={api.readOnly || api.rooms.filter(room => room.outline).length < 2} onClick={grouping ? stopGroup : startGroup}>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h9v9H4zM11 11h9v9h-9z" /></svg>
-              </button>
-              <button type="button" className="lv-rooms-tool" data-testid="level-view-rooms-add" data-tip={tx.add} aria-label={tx.add} disabled={api.readOnly || grouping} onClick={startAdd}>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-              </button>
-            </span>
+      </>,
+      slot,
+      )}
+      {exists && (
+        <div className="lv-popup" role="alertdialog" data-testid="level-view-rooms-exists" onPointerDown={event => event.stopPropagation()}>
+          <p>{tx.exists}:<br />{[exists.number, exists.name].filter(Boolean).join(' · ') || tx.unnamed}</p>
+          <button type="button" className="lv-rooms-apply" onClick={() => setExists(null)}>{tx.ok}</button>
+        </div>
+      )}
+      {active && panelSlot && createPortal(
+        <div className="lv-rooms-body" data-testid="level-view-rooms-panel">
+          <div className="lv-vis-tabs lv-rooms-actions-bar">
+            <button type="button" className={`lv-vis-tab${grouping ? ' is-on' : ''}`} data-testid="level-view-rooms-group" aria-pressed={grouping} disabled={api.readOnly || api.rooms.filter(room => room.outline).length < 2} onClick={grouping ? stopGroup : startGroup}>
+              {tx.group}
+            </button>
+            <button type="button" className={`lv-vis-tab${adding ? ' is-on' : ''}`} data-testid="level-view-rooms-add" aria-pressed={adding} disabled={api.readOnly} onClick={startAdd}>
+              {tx.add}
+            </button>
           </div>
           {api.rooms.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
           <ul className="lv-rooms-list">
@@ -437,7 +465,14 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
                       <span className="lv-rooms-number">{room.number}</span>
                       <span className="lv-rooms-name">{room.name || tx.unnamed}</span>
                     </button>
-                    <button type="button" className="lv-rooms-btn" aria-label={tx.redo} title={tx.redo} disabled={api.readOnly} onClick={() => { setSelected(room.id); setArmed(true); setNote(null) }}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
+                    {onHiddenChange && (
+                      <button type="button" className={`lv-rooms-btn${isIsolated(room.id) ? ' is-on' : ''}`} data-testid="level-view-room-isolate" aria-label={tx.isolate} title={tx.isolate} aria-pressed={isIsolated(room.id)} onClick={() => isolateRoom(room.id)}>
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3" />
+                        </svg>
+                      </button>
+                    )}
+                    <button type="button" className={`lv-rooms-btn lv-rooms-redo${room.outline ? ' is-placed' : ' is-unplaced'}`} aria-label={tx.redo} title={tx.redo} disabled={api.readOnly} onClick={() => { setSelected(room.id); setArmed(true); setNote(null) }}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" /></svg></button>
                     <button type="button" className="lv-rooms-btn" aria-label={tx.edit} title={tx.edit} disabled={api.readOnly} onClick={() => setEditing(room.id)}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></svg></button>
                     <button type="button" className="lv-rooms-btn" aria-label={tx.remove} title={tx.remove} disabled={api.readOnly} onClick={() => api.remove(room.id)}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
                   </>
@@ -453,10 +488,11 @@ export function PlanRooms({ viewer, host, elevation, attached, planInfo, placeme
               </button>
             </div>
           )}
-          {armed && selected && <p className="lv-rooms-hint">{tx.hintPick}</p>}
+          {((armed && selected) || adding) && <p className="lv-rooms-hint">{tx.hintPick}</p>}
           {busy && <p className="lv-rooms-hint">{tx.busy}</p>}
           {note && <p className="lv-rooms-note" role="alert" data-testid="level-view-rooms-note">{note}</p>}
-        </div>
+        </div>,
+        panelSlot,
       )}
     </>
   )

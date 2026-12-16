@@ -16,7 +16,7 @@
 .lv-cube { pointer-events: auto; padding: 4px 12px 8px; }
 .lv-origin { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; color: #111827; }
 .lv-origin-label { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; white-space: nowrap; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.2; }
-.lv-zoom { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: #fff; color: var(--text-primary, #111827); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+.lv-zoom { position: relative; z-index: 6; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--border, #e5e7eb); border-radius: 50%; background: #fff; color: var(--text-primary, #111827); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
 .lv-attach-bar { position: absolute; top: 56px; right: 12px; z-index: 6; display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .lv-attach { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--border, #e5e7eb); border-radius: 50%; background: #fff; color: var(--text-primary, #111827); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
 .lv-attach:hover:not(:disabled) { background: var(--bg-subtle, #f3f4f6); }
@@ -109,8 +109,6 @@
 /* 3D: like the slider, the attach button is faint until the pointer (or the keyboard focus) is on it, and stays clear while its row is pinned open */
 .lv-attach-bar.is-3d { opacity: 0.18; transition: opacity 0.2s ease; }
 .lv-attach-bar.is-3d:hover, .lv-attach-bar.is-3d:focus-within, .lv-attach-bar.is-3d[data-open='true'] { opacity: 1; }
-/* 3D: the text that says what the button is shows to its left, centred on it */
-.lv-attach-bar.is-3d .lv-attach::after { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
 
 /* The Räume of an Ebene over its Grundriss: the outlines (an overlay that never takes the pointer) and the panel of the tool «Räume» */
 .lv-rooms-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: hidden; }
@@ -158,13 +156,15 @@
 
 .lv-perimeter { fill: none; stroke: #e11d1d; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 
-/* The tools of the Räume: their own column under the attach button, not part of what it unfolds */
-.lv-tools-col { position: absolute; top: 104px; right: 12px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
-.lv-tools-col .lv-attach::after { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
+/* Floor plan: one column of buttons on the right (Anhängen, Ansicht, Architektur); the last two unfold a row to their left */
+.lv-bar { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.lv-group { position: relative; }
+.lv-sub { position: absolute; top: 0; right: 100%; padding-right: 8px; display: flex; flex-direction: row-reverse; gap: 8px; }
+.lv-group:not([data-open='true']) > .lv-sub { display: none; }
 .lv-wall { fill: rgba(120, 120, 130, 0.45); stroke: #555; stroke-width: 1; stroke-linejoin: round; pointer-events: none; }
 .lv-wall.is-exterior { fill: rgba(60, 60, 70, 0.6); }
 .lv-wall.is-selected, .lv-wall.is-exterior.is-selected { fill: rgba(245, 158, 11, 0.7); stroke: #b45309; stroke-width: 2; }
-.lv-remove-walls { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px solid #b91c1c; border-radius: 10px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+.lv-remove-walls { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px solid #b91c1c; border-radius: 10px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
 .lv-remove-walls:hover { background: #b91c1c; color: #fff; }
 
 /* Rectangle of the Ctrl selection (screen pixels) */
@@ -174,7 +174,7 @@
 .lv-vis-btn { position: absolute; top: 12px; left: 12px; z-index: 7; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: #fff; color: var(--text-primary, #111827); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
 .lv-vis-btn:hover { background: var(--bg-subtle, #f3f4f6); }
 .lv-vis-btn.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
-.lv-vis-panel { top: 56px; width: 280px; max-height: calc(100% - 68px); }
+.lv-vis-panel { top: 56px; width: 340px; max-height: calc(100% - 68px); }
 .lv-vis-row { padding-right: 2px; }
 .lv-vis-row.is-off .lv-vis-name { opacity: 0.45; }
 .lv-vis-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 4px; }
@@ -192,3 +192,46 @@
 .lv-vis-row.is-locked { opacity: 0.4; }
 .lv-vis-row.is-locked .lv-vis-name { cursor: default; }
 .lv-vis-row .lv-rooms-btn:disabled { cursor: default; opacity: 0.5; }
+
+/* The name of a button shows only after the pointer has rested on it for 0.75 s (the buttons themselves never change size, so the pointer can go from one to the next without the row folding up) */
+.lv-attach::after { z-index: 10; transition: opacity 0.12s; }
+.lv-attach:hover::after, .lv-attach:focus-visible::after { transition: opacity 0.15s ease 0.75s; }
+.lv-attach-bar.is-3d .lv-attach::after { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
+
+/* Zoom alles: icon only, its name above it after the same 0.75 s */
+.lv-zoom::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 10; padding: 4px 8px; border-radius: 6px; background: #111827; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.lv-zoom:hover::after, .lv-zoom:focus-visible::after { opacity: 1; transition: opacity 0.15s ease 0.75s; }
+
+/* The eye menu: three tabs side by side (Elemente, Kategorien, Räume) over one list */
+.lv-vis-tabs { flex: none; display: flex; gap: 4px; margin-bottom: 8px; padding: 3px; border-radius: 999px; background: var(--bg-subtle, #f3f4f6); }
+.lv-vis-tab { flex: 1 1 0; min-width: 0; padding: 6px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary, #6b7280); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.lv-vis-tab:hover:not(:disabled):not(.is-on) { color: var(--text-primary, #111827); }
+.lv-vis-tab.is-on { background: #fff; color: var(--text-primary, #111827); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.lv-vis-tab:disabled { opacity: 0.4; cursor: default; }
+.lv-vis-body, .lv-vis-rooms, .lv-rooms-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.lv-vis-body { overflow-y: auto; }
+.lv-rooms-head { justify-content: flex-end; }
+
+/* The popup of «Add room» over a room that already has its outline */
+.lv-popup { width: max-content; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; display: flex; flex-direction: column; gap: 10px; max-width: 320px; padding: 14px 16px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); font-size: 13px; font-weight: 600; }
+.lv-popup p { margin: 0; }
+
+/* What is selected, in two clear levels: a menu that is open has a blue outline and a blue icon; what is switched on (a tool, a tab, the perimeter, the walls) is filled blue with a white icon */
+.lv-attach.is-on, .lv-attach.is-on:hover:not(:disabled), .lv-vis-tab.is-on, .lv-rooms-tool.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.lv-attach.is-open, .lv-attach.is-open:hover:not(:disabled), .lv-vis-btn.is-on, .lv-vis-btn.is-on:hover { background: #eff6ff; border-color: #2563eb; color: #2563eb; }
+.lv-vis-tab.is-on { box-shadow: none; }
+.lv-vis-tab:not(.is-on):not(:disabled):hover { background: rgba(0, 0, 0, 0.05); }
+/* What is not selected has black text and icons */
+.lv-vis-tab:not(.is-on) { color: #000; }
+.lv-attach:not(.is-on):not(.is-open), .lv-vis-btn:not(.is-on), .lv-zoom { color: #000; }
+
+/* The Räume list: the button «detect the outline again» of a Raum that is marked out on the plan is green, of one that is not it is black; the isolated one has its button filled */
+.lv-rooms-btn.is-on, .lv-rooms-btn.is-on:hover:not(:disabled) { background: #2563eb; color: #fff; }
+.lv-rooms-redo.is-placed { color: #15803d; }
+.lv-rooms-redo.is-unplaced { color: #000; }
+
+/* Bottom centre: Crop view and Zoom alles side by side, on one line */
+.lv-bottom { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.lv-zoom.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+/* The hints that stand at the bottom centre rise above the Crop view / Zoom alles row */
+.lv-hint.is-above { bottom: 62px; }

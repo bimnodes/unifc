@@ -1,9 +1,12 @@
 // P2.0 prototype: the «Ansicht» of an Ebene. The whole panel becomes a blank viewer with no header of its own: the Ebene's name (only the name) and its buttons «3D», «Grundriss», «Schema» and
 // the way back to the structure sit in the page header, left of the save button (`headerSlot`), the name apart from the buttons by a bar. In 3D the view cube and the vertical slider are the viewer's own, as the main viewer has them; the floor plan has neither
 // (it is 2D, as in the main viewer). «Schema» is blank for now, seen from above like the floor plan, with neither. There is no geometry yet: the scene is empty and white.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IfcViewerAPI } from 'web-ifc-viewer'
+import { boundsInCrop } from './cropBounds.ts'
+import { roomRing, roomWallKinds, type RoomRing } from './roomWalls.ts'
+import { RoomIsolateList } from './RoomIsolateList.tsx'
 import { wallsInRect, type ScreenRect } from './wallPick.ts'
 import { Box3, Color, Group, Mesh as ThreeMesh, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
@@ -18,15 +21,15 @@ import { scaleFromTwoPoints } from '../newProject/underlay/scale.ts'
 import { pointInPolygon } from './roomDetect.ts'
 import { buildLevelGroup, wallKey, type LevelGeometry, type ShownRule } from './levelGroup3d.ts'
 import { LevelVisibility } from './LevelVisibility.tsx'
-import { allLeaves, buildMenu, perimeterShown, planShown, wallShown, type VisLabels } from './levelVisibility.ts'
+import { allLeaves, buildMenu, isolatedRoom, perimeterShown, planShown, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, type VisLabels } from './levelVisibility.ts'
 import { PlanRooms, type RoomsApi } from './PlanRooms.tsx'
 import { loadConceptPlan, saveConceptPlacement, saveConceptPlan } from './conceptPlanStore.ts'
 import './LevelView.css'
 
 const TEXT = {
-  de: { visPlan: 'Plan', visRooms: 'Räume', visPerimeter: 'Gebäudeumriss', visWalls: 'Wände', visExterior: 'Außenwände', visInterior: 'Innenwände', visLevels: 'Ebenen', plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', attach: 'Anhängen', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})' },
-  en: { visPlan: 'Plan', visRooms: 'Rooms', visPerimeter: 'Perimeter', visWalls: 'Walls', visExterior: 'Exterior walls', visInterior: 'Interior walls', visLevels: 'Levels', plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', attach: 'Attach', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})' },
-  es: { visPlan: 'Plano', visRooms: 'Habitaciones', visPerimeter: 'Perímetro', visWalls: 'Muros', visExterior: 'Muros exteriores', visInterior: 'Muros interiores', visLevels: 'Niveles', plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', attach: 'Adjuntar', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})' },
+  de: { visPlan: 'Plan', visRooms: 'Räume', visPerimeter: 'Gebäudeumriss', visWalls: 'Wände', visExterior: 'Außenwände', visInterior: 'Innenwände', visLevels: 'Ebenen', plan: 'Grundriss', schema: 'Schema', view3d: '3D', back: 'Zurück zur Struktur', cut: 'Vertikaler Schnitt', modes: 'Darstellung', noRooms: 'Keine Räume', rooms: 'Räume', origin: 'Nullpunkt', crop: 'Ansicht zuschneiden', cropOff: 'Zuschnitt entfernen', hintCrop: 'Rechteck aufziehen: alles außerhalb wird abgeschnitten', attach: 'Anhängen', viewMenu: 'Ansicht', arch: 'Architektur', replaceAsk: 'Es ist bereits ein Plan angehängt. Ersetzen?', attachFailed: 'Die Datei konnte nicht gezeichnet werden', open: 'Öffnen', scale: 'Skalieren', pickOrigin: 'Nullpunkt wählen', hintScale: 'Zwei Punkte im Plan anklicken', hintOrigin: 'Den Punkt anklicken, der zum Nullpunkt wird', distance: 'Reale Entfernung (mm)', current: 'Aktuelle Entfernung', apply: 'Übernehmen', cancel: 'Abbrechen', invalid: 'Ungültige Entfernung', noSnap: 'In dieser Datei gibt es keine Fangpunkte: Punkte von Hand setzen', snapTooBig: 'Zu viele Linien für den Fang: Punkte von Hand setzen', removeWalls: 'Löschen ({n})' },
+  en: { visPlan: 'Plan', visRooms: 'Rooms', visPerimeter: 'Perimeter', visWalls: 'Walls', visExterior: 'Exterior walls', visInterior: 'Interior walls', visLevels: 'Levels', plan: 'Floor plan', schema: 'Schematic', view3d: '3D', back: 'Back to the structure', cut: 'Vertical cut', modes: 'View', noRooms: 'No rooms', rooms: 'Rooms', origin: 'Origin', crop: 'Crop view', cropOff: 'Remove the crop', hintCrop: 'Drag a rectangle: everything outside it is cut away', attach: 'Attach', viewMenu: 'View', arch: 'Architecture', replaceAsk: 'A plan is already attached. Replace it?', attachFailed: 'The file could not be drawn', open: 'Open', scale: 'Scale', pickOrigin: 'Select origin', hintScale: 'Click two points on the plan', hintOrigin: 'Click the point that becomes the origin', distance: 'Real distance (mm)', current: 'Current distance', apply: 'Apply', cancel: 'Cancel', invalid: 'Invalid distance', noSnap: 'No snap points in this file: mark the points by hand', snapTooBig: 'Too many lines to snap to: mark the points by hand', removeWalls: 'Delete ({n})' },
+  es: { visPlan: 'Plano', visRooms: 'Habitaciones', visPerimeter: 'Perímetro', visWalls: 'Muros', visExterior: 'Muros exteriores', visInterior: 'Muros interiores', visLevels: 'Niveles', plan: 'Planta', schema: 'Esquema', view3d: '3D', back: 'Volver a la estructura', cut: 'Corte vertical', modes: 'Vista', noRooms: 'Sin habitaciones', rooms: 'Habitaciones', origin: 'Punto cero', crop: 'Recortar vista', cropOff: 'Quitar el recorte', hintCrop: 'Arrastra un rectángulo: se recorta todo lo que quede fuera', attach: 'Adjuntar', viewMenu: 'Vista', arch: 'Arquitectura', replaceAsk: 'Ya hay un plano adjunto. ¿Quieres reemplazarlo?', attachFailed: 'No se pudo dibujar el archivo', open: 'Abrir', scale: 'Escalar', pickOrigin: 'Seleccionar punto cero', hintScale: 'Marca dos puntos del plano', hintOrigin: 'Marca el punto que pasa a ser el punto cero', distance: 'Distancia real (mm)', current: 'Distancia actual', apply: 'Aplicar', cancel: 'Cancelar', invalid: 'Distancia no válida', noSnap: 'Este archivo no tiene puntos a los que ajustar: marca los puntos a mano', snapTooBig: 'Demasiadas líneas para ajustar: marca los puntos a mano', removeWalls: 'Eliminar ({n})' },
 }
 
 const SLICE_GAP = 0.3
@@ -71,7 +74,8 @@ const SCHEMA_ZOOM_MAX = 8
 interface Props {
   geometry?: LevelGeometry[]
   // The Kategorien of the project, for the eye menu
-  categories?: { id: string; name: string; color?: string; present: boolean; children: { id: string; name: string; present: boolean }[] }[]
+  // `rooms`: the Räume that have Exemplare of it (with a Raum isolated in 3D, a Kategorie is only present when it has some in that Raum)
+  categories?: { id: string; name: string; color?: string; present: boolean; rooms?: string[]; children: { id: string; name: string; present: boolean; rooms?: string[] }[] }[]
   name: string
   // What is looked at. A Gebäude or a Gelände is shown in 3D and Schema only, and what is attached to it is another IFC file, nothing else (no floor plan, no scale, no zero point)
   kind: 'storey' | 'building' | 'site'
@@ -104,14 +108,58 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
   const fileInput = useRef<HTMLInputElement>(null)
   const [attached, setAttached] = useState<File | null>(null)
   const [attachFailed, setAttachFailed] = useState(false)
-  // The clip opens a row of three tools to its left: open a file, scale it, pick its zero point. Scale and zero point only switch on for now: they do nothing yet.
+  // Ansicht (scale, zero point) and Architektur (Räume, Gebäudeumriss, Wände) unfold a row to their left. Scale and zero point only switch on for now: they do nothing yet.
   // The row opens while the pointer (or the keyboard focus) is on it and closes when it leaves; a click on the clip pins it open until the next click. It also stays open while a tool is on,
   // so the pressed one can still be seen when the pointer goes to the plan.
-  const [pinned, setPinned] = useState(false)
-  const [hovered, setHovered] = useState(false)
+  type BarGroup = 'view' | 'arch'
+  const [pinned, setPinned] = useState<BarGroup | null>(null)
+  const [hovered, setHovered] = useState<BarGroup | null>(null)
+  // Where the Architektur tools (Räume, Gebäudeumriss, Wände: PlanRooms') are drawn
+  const [archSlot, setArchSlot] = useState<HTMLDivElement | null>(null)
+  // Where the list of the Räume is drawn: the Räume tab of the eye menu
+  const [roomsSlot, setRoomsSlot] = useState<HTMLDivElement | null>(null)
   const [tool, setTool] = useState<'scale' | 'origin' | 'rooms' | null>(null)
-  // A Gebäude or a Gelände only takes an IFC file: its clip opens the file window at once, with no row of tools
-  const tools = !simple && (pinned || hovered || tool !== null)
+  // The clip (Anhängen) is a single button: it opens the file window at once (asking first when a plan is already there). Ansicht (zero point, scale) and Architektur (Räume, Gebäudeumriss, Wände) unfold a row to their left
+  // Once a row is open the pointer can go from one button to another (and across the gaps between them) without it folding up: only leaving the whole bar closes it, a moment later
+  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hover = (group: BarGroup | null) => {
+    if (leaving.current) clearTimeout(leaving.current)
+    leaving.current = null
+    setHovered(group)
+  }
+  const leaveSoon = () => {
+    if (leaving.current) clearTimeout(leaving.current)
+    leaving.current = setTimeout(() => setHovered(null), 300)
+  }
+  useEffect(() => () => { if (leaving.current) clearTimeout(leaving.current) }, [])
+  // The Architektur buttons are drawn into the bar by PlanRooms (a portal): React's own enter/leave events would see them as outside the bar, so the bar listens to the DOM itself
+  const [barEl, setBarEl] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!barEl) return
+    const over = (event: Event) => {
+      const group = (event.target as Element).closest?.('.lv-group') as HTMLElement | null
+      hover((group?.dataset.group as BarGroup | undefined) ?? null)
+    }
+    const blur = (event: FocusEvent) => {
+      if (!barEl.contains(event.relatedTarget as Node | null)) setHovered(null)
+    }
+    barEl.addEventListener('mouseover', over)
+    barEl.addEventListener('focusin', over)
+    barEl.addEventListener('mouseleave', leaveSoon)
+    barEl.addEventListener('focusout', blur)
+    return () => {
+      barEl.removeEventListener('mouseover', over)
+      barEl.removeEventListener('focusin', over)
+      barEl.removeEventListener('mouseleave', leaveSoon)
+      barEl.removeEventListener('focusout', blur)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barEl])
+  const isOpen = (group: BarGroup) => pinned === group || hovered === group || (group === 'view' && (tool === 'scale' || tool === 'origin'))
+  const toggleGroup = (group: BarGroup) => {
+    if (pinned === group && group === 'view') setTool(current => (current === 'scale' || current === 'origin' ? null : current))
+    setPinned(pinned === group ? null : group)
+  }
   // Where the attached plan lies: its scale (metres per drawing unit) and where its lower-left corner is, in metres east and north of the point 0,0. The point 0,0 never moves: the plan as a whole does.
   // null = as it was first drawn.
   type Placement = { scale: number; offset: { x: number; y: number } }
@@ -161,7 +209,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
   const planMesh = useRef<Mesh | null>(null)
   // The walls and perimeters of the Ebenen, drawn in the 3D view
   const levelGroup = useRef<Group | null>(null)
-  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void } | null>(null)
+  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void; setRing: (ring: RoomRing | null) => void } | null>(null)
   // What the eye menu has hidden (keys of levelVisibility.ts); the refs let the effects that draw read it without being made again
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const hiddenRef = useRef(hidden)
@@ -170,7 +218,29 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
   const [selection, setSelection] = useState<string[]>([])
   // The rectangle being dragged with Ctrl held, in screen pixels
   const [marquee, setMarquee] = useState<ScreenRect | null>(null)
+  // Crop view: `cropping` = a rectangle is being drawn (the camera does not move); `crop` = the four planes that keep what lies inside the rectangle, in the world (null = not cropped)
+  const [cropping, setCropping] = useState(false)
+  const [crop, setCrop] = useState<Plane[] | null>(null)
+  // «Zoom alles» reads it when it is pressed: with a crop it frames what is left, not everything
+  const cropRef = useRef(crop)
+  cropRef.current = crop
   const geometryKey = JSON.stringify(geometry ?? [])
+  // 3D, one Raum isolated (the only one of the Räume not hidden): no wall of the Ebene is drawn and no perimeter, but its own walls as one closed box (`ring`). `around` = null: no Raum isolated, or not in 3D
+  const roomIds = (rooms?.rooms ?? []).map(room => room.id)
+  const isolatedId = !simple && mode === '3d' ? isolatedRoom(hidden, roomIds) : null
+  const isolatedOutline = JSON.stringify(rooms?.rooms.find(room => room.id === isolatedId)?.outline ?? null)
+  // The kinds of wall the Elemente menu has hidden shrink the box where that kind stands
+  const hideExterior = hidden.has(WALLS_EXTERIOR)
+  const hideInterior = hidden.has(WALLS_INTERIOR)
+  const around = useMemo(() => {
+    if (!isolatedId) return null
+    const outline = JSON.parse(isolatedOutline) ?? []
+    const levelsNow = JSON.parse(geometryKey) as LevelGeometry[]
+    return { ring: roomRing(outline, levelsNow, { exterior: hideExterior, interior: hideInterior }), kinds: roomWallKinds(outline, levelsNow) }
+  }, [isolatedId, isolatedOutline, geometryKey, hideExterior, hideInterior])
+  const aroundRef = useRef(around)
+  aroundRef.current = around
+  const wallOk = (hiddenNow: ReadonlySet<string>, around: { ring: RoomRing | null; kinds: { exterior: boolean; interior: boolean } } | null, id: string, exterior: boolean) => wallShown(hiddenNow, id, exterior) && !around
   // Schema: the cards are drawn at their natural size and scaled as one to fit the whole area, centred
   const schemaArea = useRef<HTMLDivElement>(null)
   const schemaFit = useRef<HTMLDivElement>(null)
@@ -231,16 +301,26 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
         camera.projection = 0
         await nextFrame()
         if (!alive) return
-        const look = () => {
+        // `keep`: «Zoom alles» keeps the direction the camera is looking from; the first time it is the corner view
+        const look = (keep = false) => {
           const box = new Box3()
           if (levelGroup.current && levelGroup.current.children.length > 0) box.expandByObject(levelGroup.current)
           if (box.isEmpty()) return void controls.setLookAt(14, elevation + 10, 14, 0, elevation, 0, false)
+          if (cropRef.current) {
+            const kept = boundsInCrop(box, cropRef.current)
+            if (kept) box.copy(kept)
+          }
           const centre = box.getCenter(new Vector3())
           const size = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z, 3)
-          void controls.setLookAt(centre.x + size * 0.9, centre.y + size * 0.8, centre.z + size * 0.9, centre.x, centre.y, centre.z, false)
+          const direction = new Vector3(0.9, 0.8, 0.9)
+          if (keep) {
+            const current = controls.getPosition(new Vector3()).sub(controls.getTarget(new Vector3()))
+            if (current.lengthSq() > 1e-9) direction.copy(current.normalize()).multiplyScalar(Math.hypot(0.9, 0.8, 0.9))
+          }
+          void controls.setLookAt(centre.x + size * direction.x, centre.y + size * direction.y, centre.z + size * direction.z, centre.x, centre.y, centre.z, false)
         }
         look()
-        zoomAll.current = look
+        zoomAll.current = () => look(true)
         return
       }
       // Floor plan: only the left button moves the view and only the wheel zooms; the middle and the right button do nothing, so the drawing cannot be lost by accident
@@ -255,15 +335,23 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
       await nextFrame()
       if (!alive) return
       // Nothing to see (no geometry): the point 0,0 centred. Otherwise all the geometry that is there, centred.
-      const frame = () => {
+      const frame = (keep = false) => {
         const box = new Box3()
         for (const model of context.items?.pickableIfcModels ?? []) box.expandByObject(model)
         if (planMesh.current) box.expandByObject(planMesh.current)
-        // With something to show, the point 0,0 is part of what must be seen: «Zoom a todo» never leaves the zero point outside
-        if (!box.isEmpty()) box.expandByPoint(new Vector3(0, elevation, 0))
+        // With something to show, the point 0,0 is part of what must be seen: «Zoom a todo» never leaves the zero point outside. Cropped: only what is left of the geometry counts
+        const kept = cropRef.current ? boundsInCrop(box, cropRef.current) : null
+        if (kept) box.copy(kept)
+        else if (!box.isEmpty()) box.expandByPoint(new Vector3(0, elevation, 0))
         const centre = box.isEmpty() ? new Vector3(0, 0, 0) : box.getCenter(new Vector3())
         const span = box.isEmpty() ? PLAN_SPAN : Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 1)
-        void controls.setLookAt(centre.x, elevation + 100, centre.z + 0.001, centre.x, elevation, centre.z, false)
+        // From straight above (the first time); afterwards the way the plan is turned is kept
+        const above = new Vector3(0, 100, 0.001)
+        if (keep) {
+          const current = controls.getPosition(new Vector3()).sub(controls.getTarget(new Vector3()))
+          if (current.lengthSq() > 1e-9) above.copy(current.normalize().multiplyScalar(100))
+        }
+        void controls.setLookAt(centre.x + above.x, elevation + above.y, centre.z + above.z, centre.x, elevation, centre.z, false)
         const ortho = camera.orthographicCamera
         const fit = Math.min((ortho.top - ortho.bottom) / (span * 1.1), (ortho.right - ortho.left) / (span * 1.1))
         // The zoom cannot run away: not further out than a speck, not further in than a few centimetres
@@ -272,7 +360,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
         void controls.zoomTo(fit, false)
       }
       frame()
-      zoomAll.current = frame
+      zoomAll.current = () => frame(true)
     }
     void run()
     return () => {
@@ -324,11 +412,12 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     const scene = context?.scene?.scene
     if (mode !== '3d' || !scene) return
     const levels: LevelGeometry[] = JSON.parse(geometryKey)
-    const { group, dispose, setSelected, setClip, setShown } = buildLevelGroup(levels)
+    const { group, dispose, setSelected, setClip, setShown, setRing } = buildLevelGroup(levels)
     scene.add(group)
     levelGroup.current = group
-    levelApi.current = { setSelected, setClip, setShown }
-    setShown({ wall: (id, exterior) => wallShown(hiddenRef.current, id, exterior), perimeter: id => perimeterShown(hiddenRef.current, id) })
+    levelApi.current = { setSelected, setClip, setShown, setRing }
+    setRing(aroundRef.current?.ring ?? null)
+    setShown({ wall: (id, exterior) => wallOk(hiddenRef.current, aroundRef.current, id, exterior), perimeter: id => perimeterShown(hiddenRef.current, id) && !aroundRef.current })
     zoomAll.current()
     return () => {
       scene.remove(group)
@@ -347,18 +436,19 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
 
   // The eye menu: what is hidden is not drawn (the 3D walls and perimeters, the attached plan; the plan's outlines are PlanRooms'), and a wall that is hidden is no longer selected
   useEffect(() => {
-    levelApi.current?.setShown({ wall: (id, exterior) => wallShown(hidden, id, exterior), perimeter: id => perimeterShown(hidden, id) })
+    levelApi.current?.setRing(around?.ring ?? null)
+    levelApi.current?.setShown({ wall: (id, exterior) => wallOk(hidden, around, id, exterior), perimeter: id => perimeterShown(hidden, id) && !around })
     if (planMesh.current) planMesh.current.visible = planShown(hidden)
     setSelection(current => {
       const levels = JSON.parse(geometryKey) as LevelGeometry[]
       const keep = current.filter(key => {
         const level = levels.find(item => key.startsWith(`${item.id}#`))
         const wall = level?.walls[Number(key.slice(key.lastIndexOf('#') + 1))]
-        return !level || !wall || wallShown(hidden, level.id, wall.exterior)
+        return !level || !wall || wallOk(hidden, around, level.id, wall.exterior)
       })
       return keep.length === current.length ? current : keep
     })
-  }, [hidden, geometryKey, mode, viewer, attached])
+  }, [hidden, around, geometryKey, mode, viewer, attached])
   // The selected walls are shown in orange in 3D (and in the floor plan: PlanRooms), and the selection ends with the view or the walls it was made of
   useEffect(() => {
     levelApi.current?.setSelected(new Set(selection))
@@ -406,7 +496,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     }
     const keysIn = (r: ScreenRect): string[] => {
       const camera = context.ifcCamera?.activeCamera
-      return camera ? wallsInRect(JSON.parse(geometryKey) as LevelGeometry[], camera, element.getBoundingClientRect(), r, mode === '3d', (id, exterior) => wallShown(hiddenRef.current, id, exterior)) : []
+      return camera ? wallsInRect(JSON.parse(geometryKey) as LevelGeometry[], camera, element.getBoundingClientRect(), r, mode === '3d', (id, exterior) => wallOk(hiddenRef.current, aroundRef.current, id, exterior)) : []
     }
     const onUp = (event: PointerEvent) => {
       const from = down
@@ -462,6 +552,78 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
       window.removeEventListener('keydown', onKey)
     }
   }, [viewer, mode, tool, elevation, geometryKey])
+
+  // Crop view: the person drags a rectangle over the view (plan or 3D); everything outside it is cut away (the four planes through the edges of the rectangle, along the line of sight)
+  useEffect(() => {
+    const element = host.current
+    const context = (viewer as any)?.context
+    if (!cropping || !element || !context) return
+    const previous = element.style.cursor
+    element.style.cursor = 'crosshair'
+    const ndc = (x: number, y: number, box: DOMRect, z: number) => new Vector3(((x - box.left) / box.width) * 2 - 1, -(((y - box.top) / box.height) * 2 - 1), z)
+    const planesOf = (r: ScreenRect): Plane[] | null => {
+      const camera = context.ifcCamera?.activeCamera
+      if (!camera) return null
+      const box = element.getBoundingClientRect()
+      camera.updateMatrixWorld?.()
+      const x0 = Math.min(r.x0, r.x1), x1 = Math.max(r.x0, r.x1), y0 = Math.min(r.y0, r.y1), y1 = Math.max(r.y0, r.y1)
+      const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+      const near = corners.map(([x, y]) => ndc(x, y, box, -1).unproject(camera))
+      const far = corners.map(([x, y]) => ndc(x, y, box, 1).unproject(camera))
+      const centre = ndc((x0 + x1) / 2, (y0 + y1) / 2, box, 0).unproject(camera)
+      return corners.map((_, i) => {
+        const plane = new Plane().setFromCoplanarPoints(near[i], far[i], near[(i + 1) % 4])
+        // Kept side: the one the middle of the rectangle is on
+        if (plane.distanceToPoint(centre) < 0) plane.negate()
+        return plane
+      })
+    }
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      event.stopImmediatePropagation()
+      event.preventDefault()
+      const start = { x: event.clientX, y: event.clientY }
+      const move = (e: PointerEvent) => setMarquee({ x0: start.x, y0: start.y, x1: e.clientX, y1: e.clientY })
+      const end = (e: PointerEvent) => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
+        setMarquee(null)
+        if (e.type === 'pointercancel' || Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return
+        const planes = planesOf({ x0: start.x, y0: start.y, x1: e.clientX, y1: e.clientY })
+        if (!planes) return
+        setCrop(planes)
+        setCropping(false)
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end)
+      window.addEventListener('pointercancel', end)
+    }
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setCropping(false)
+    element.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      element.style.cursor = previous
+      element.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [viewer, cropping])
+  // The planes cut everything the renderer draws (the plan, the walls, the IFC)
+  useEffect(() => {
+    const context = (viewer as any)?.context
+    const renderer = context?.getRenderer?.() ?? context?.renderer?.renderer
+    if (!renderer) return
+    renderer.clippingPlanes = crop ?? []
+    return () => {
+      renderer.clippingPlanes = []
+    }
+  }, [viewer, crop])
+  // A tool of the plan (scale, zero point, Räume) uses the clicks too, and only the floor plan is cropped
+  useEffect(() => {
+    if (tool || mode !== 'plan') setCropping(false)
+    // The crop belongs to the floor plan: leaving it puts the cut away
+    if (mode !== 'plan') setCrop(null)
+  }, [tool, mode])
 
   // Scaling or picking the zero point moves the plan already drawn: it is not drawn again
   useEffect(() => {
@@ -590,8 +752,8 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
         setPlacement({ scale: info.scale, offset: { x: -drawing.x * info.scale, y: -drawing.y * info.scale } })
         // Done: the row folds up and nothing stays switched on
         setTool(null)
-        setPinned(false)
-        setHovered(false)
+        setPinned(null)
+        setHovered(null)
         return
       }
       if (picksRef.current.length < 2) setPicks([...picksRef.current, { x: info.offset.x + drawing.x * info.scale, y: info.offset.y + drawing.y * info.scale }])
@@ -621,8 +783,8 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     // The same as it measures now: nothing to change
     const done = () => {
       setTool(null)
-      setPinned(false)
-      setHovered(false)
+      setPinned(null)
+      setHovered(null)
     }
     if (millimetres === Number(measured.replace(',', '.'))) return done()
     const toDrawing = (p: { x: number; y: number }) => ({ x: (p.x - info.offset.x) / info.scale, y: (p.y - info.offset.y) / info.scale })
@@ -742,12 +904,39 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
 
   const shown = groups.filter(group => group.rooms.length > 0)
 
+  const attachButton = (
+    <button
+      type="button"
+      className="lv-attach"
+      data-testid="level-view-attach"
+      data-tip={tx.attach}
+      aria-label={tx.attach}
+      onClick={() => {
+        if (!simple && attached && !window.confirm(tx.replaceAsk)) return
+        fileInput.current?.click()
+      }}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+      </svg>
+    </button>
+  )
+
   // The eye menu: the categories this view draws (the plan and the Räume only in the floor plan; the Ebenen when there are several)
   const visLabels: VisLabels = { plan: tx.visPlan, rooms: tx.visRooms, perimeter: tx.visPerimeter, walls: tx.visWalls, exterior: tx.visExterior, interior: tx.visInterior, levels: tx.visLevels }
   const levels = geometry ?? []
   // One bar for the plan and for 3D: what is hidden stays hidden when the view changes. The menu lists what the view in front draws; `universe` is what either of them can draw, so isolating hides the
   // rest in both
-  const entries = (view: 'plan' | '3d') => ({
+  // With a Raum isolated in 3D the menu is about that Raum: its kinds of wall, and the Kategorien that have Exemplare in it (no perimeter, plan or Ebenen)
+  const inRoom = (ids: string[] | undefined) => !!isolatedId && (ids ?? []).includes(isolatedId)
+  const entries = (view: 'plan' | '3d') => view === '3d' && around ? ({
+    hasPlan: false,
+    hasPerimeter: false,
+    exteriorWalls: around.kinds.exterior,
+    interiorWalls: around.kinds.interior,
+    rooms: [],
+    levels: [],
+    categories: categories.map(category => ({ id: category.id, label: category.name, color: category.color, present: category.present && inRoom(category.rooms), children: category.children.map(child => ({ id: child.id, label: child.name, present: child.present && inRoom(child.rooms) })) })),
+  }) : ({
     hasPlan: view === 'plan' && !!attached,
     hasPerimeter: levels.some(level => (level.perimeter?.length ?? 0) >= 3),
     exteriorWalls: levels.some(level => level.walls.some(wall => wall.exterior)),
@@ -757,7 +946,9 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
     levels: view === '3d' ? levels.filter(level => level.walls.length > 0 || (level.perimeter?.length ?? 0) >= 3).map(level => ({ id: level.id, label: groups.find(group => group.id === level.id)?.label ?? level.id })) : [],
   })
   const menu = buildMenu(entries(mode === 'plan' ? 'plan' : '3d'), visLabels)
-  const universe = allLeaves({ elements: [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
+  const universe = allLeaves({ elements: around ? buildMenu(entries('3d'), visLabels).elements : [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
+  // Isolating or hiding in the menu never clears the Räume that make the isolation
+  const changeVisibility = (next: Set<string>) => setHidden(isolatedId ? new Set([...next].filter(key => !key.startsWith('room:')).concat([...hidden].filter(key => key.startsWith('room:')))) : next)
 
   // The roof and the Ebenen of one Gebäude (the top Ebene first): a Gelände draws one of these for each of its Gebäude, side by side
   // roof: the height written on the roof. Only when the Gebäude's last Ebene has no Räume (it then stands as the top height); null when the last Ebene has Räume: no height is made up above it
@@ -837,7 +1028,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
       {!headerSlot && <header className="lv-head lv-fallback">{toolbar}</header>}
       <div className="lv-body">
         <div ref={host} className={`lv-canvas${tool ? ' is-picking' : ''}`} data-testid="level-view-canvas" data-mode={mode} data-tool={tool ?? ''} onMouseDown={event => event.button === 1 && event.preventDefault()} />
-        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} hidden={hidden} selectedWalls={new Set(selection.filter(key => key.startsWith(`${geometry?.[0]?.id}#`)).map(key => Number(key.slice(key.lastIndexOf('#') + 1))))} active={tool === 'rooms'} onToggle={() => setTool(tool === 'rooms' ? null : 'rooms')} api={rooms} />}
+        {mode === 'plan' && !simple && attached && rooms && <PlanRooms viewer={viewer} host={host} elevation={elevation} attached={attached} planInfo={planInfo} placement={placement} hidden={hidden} onHiddenChange={setHidden} selectedWalls={new Set(selection.filter(key => key.startsWith(`${geometry?.[0]?.id}#`)).map(key => Number(key.slice(key.lastIndexOf('#') + 1))))} active={tool === 'rooms'} slot={archSlot} panelSlot={roomsSlot} api={rooms} />}
         {mode === 'plan' && (
           <div ref={origin} className="lv-origin" data-testid="level-view-origin" aria-label={tx.origin} style={{ width: ORIGIN_SIZE, height: ORIGIN_SIZE, visibility: 'hidden' }}>
             <svg viewBox="-22 -22 44 44" width={ORIGIN_SIZE} height={ORIGIN_SIZE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -856,6 +1047,7 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
             </div>
           ))}
         {mode === 'plan' && tool && tool !== 'rooms' && <div ref={snapSquare} className="lv-snap" data-testid="level-view-snap" style={{ width: SNAP_SQUARE, height: SNAP_SQUARE, visibility: 'hidden' }} />}
+        {cropping && <p className="lv-hint is-above" data-testid="level-view-crop-hint">{tx.hintCrop}</p>}
         {mode === 'plan' && tool && tool !== 'rooms' && picks.length < 2 && (
           <p className="lv-hint" data-testid="level-view-hint">
             {tool === 'scale' ? tx.hintScale : tx.hintOrigin}
@@ -935,55 +1127,49 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
         )}
         {(simple ? mode === '3d' : mode === 'plan') && (
           <>
-            <div
-              className={`lv-attach-bar${mode === '3d' ? ' is-3d' : ''}`}
-              data-testid="level-view-attach-bar"
-              data-open={tools}
-              onMouseEnter={() => setHovered(true)}
-              onMouseLeave={() => setHovered(false)}
-              onFocus={() => setHovered(true)}
-              onBlur={event => !event.currentTarget.contains(event.relatedTarget as Node | null) && setHovered(false)}>
-              {tools && (
-                <>
-                  <button type="button" className="lv-attach" data-testid="level-view-open" data-tip={tx.open} aria-label={tx.open} onClick={() => fileInput.current?.click()}>
+            {simple && (
+              <div className="lv-attach-bar is-3d" data-testid="level-view-attach-bar">
+                {attachButton}
+              </div>
+            )}
+            {!simple && (
+              <div
+                className="lv-bar"
+                ref={setBarEl}
+                data-testid="level-view-attach-bar"
+                onPointerDown={event => event.stopPropagation()}>
+                <div className="lv-solo">{attachButton}</div>
+                <div className="lv-group" data-group="view" data-open={isOpen('view')}>
+                  <button type="button" className={`lv-attach${isOpen('view') ? ' is-open' : ''}`} data-testid="level-view-view" data-tip={tx.viewMenu} aria-label={tx.viewMenu} aria-expanded={isOpen('view')} onClick={() => toggleGroup('view')}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+                      <circle cx="12" cy="12" r="2.5" />
                     </svg>
                   </button>
-                  {!simple && (
-                  <button type="button" className={`lv-attach${tool === 'scale' ? ' is-on' : ''}`} data-testid="level-view-scale" data-tip={tx.scale} aria-label={tx.scale} aria-pressed={tool === 'scale'} disabled={!attached} onClick={() => setTool(tool === 'scale' ? null : 'scale')}>
+                  <div className="lv-sub">
+                    <button type="button" className={`lv-attach${tool === 'scale' ? ' is-on' : ''}`} data-testid="level-view-scale" data-tip={tx.scale} aria-label={tx.scale} aria-pressed={tool === 'scale'} disabled={!attached} onClick={() => setTool(tool === 'scale' ? null : 'scale')}>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
+                      </svg>
+                    </button>
+                    <button type="button" className={`lv-attach${tool === 'origin' ? ' is-on' : ''}`} data-testid="level-view-pick-origin" data-tip={tx.pickOrigin} aria-label={tx.pickOrigin} aria-pressed={tool === 'origin'} disabled={!attached} onClick={() => setTool(tool === 'origin' ? null : 'origin')}>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div className="lv-group" data-group="arch" data-open={isOpen('arch')}>
+                  <button type="button" className={`lv-attach${isOpen('arch') ? ' is-open' : ''}`} data-testid="level-view-arch" data-tip={tx.arch} aria-label={tx.arch} aria-expanded={isOpen('arch')} disabled={!attached} onClick={() => toggleGroup('arch')}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
+                      <path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3" />
                     </svg>
                   </button>
-                  )}
-                  {!simple && (
-                  <button type="button" className={`lv-attach${tool === 'origin' ? ' is-on' : ''}`} data-testid="level-view-pick-origin" data-tip={tx.pickOrigin} aria-label={tx.pickOrigin} aria-pressed={tool === 'origin'} disabled={!attached} onClick={() => setTool(tool === 'origin' ? null : 'origin')}>
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="4" />
-                      <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
-                    </svg>
-                  </button>
-                  )}
-                </>
-              )}
-              <button
-                type="button"
-                className={`lv-attach${pinned ? ' is-on' : ''}`}
-                data-testid="level-view-attach"
-                data-tip={tx.attach}
-                aria-label={tx.attach}
-                aria-expanded={simple ? undefined : tools}
-                onClick={() => {
-                  if (simple) return fileInput.current?.click()
-                  if (pinned) setTool(null)
-                  setPinned(!pinned)
-                }}>
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-              </button>
-            </div>
+                  <div className="lv-sub" ref={setArchSlot} />
+                </div>
+              </div>
+            )}
             {attachFailed && <p className={`lv-attach-error${mode === '3d' ? ' is-3d' : ''}`} role="alert" data-testid="level-view-attach-error">{tx.attachFailed}</p>}
             <input
               ref={fileInput}
@@ -1005,8 +1191,6 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
                     })
                   }
                   setTool(null)
-                  setPinned(false)
-                  setHovered(false)
                   event.target.value = ''
                   return
                 }
@@ -1016,14 +1200,13 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
                 if (chosen && planKey) keep(() => saveConceptPlan(planKey, chosen, null))
                 // Done: the row folds up
                 setTool(null)
-                setPinned(false)
-                setHovered(false)
                 event.target.value = ''
               }}
             />
           </>
         )}
-        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={setHidden} />}
+        {mode === '3d' && !simple && rooms && <RoomIsolateList slot={roomsSlot} rooms={rooms.rooms} hidden={hidden} onChange={setHidden} />}
+        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
         {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
         {selection.length > 0 && onRemoveWalls && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
@@ -1031,14 +1214,31 @@ export function LevelView({ categories = [], onRemoveWalls, geometry, name, kind
             {tx.removeWalls.replace('{n}', String(selection.length))}
           </button>
         )}
-        {(mode === 'plan' || mode === 'schema') && (
-          <button type="button" className="lv-zoom" data-testid="level-view-zoom-all" title={t('viewer.zoomAll')} onClick={() => (mode === 'schema' ? setSchemaView(null) : zoomAll.current())}>
+        <div className="lv-bottom" data-testid="level-view-bottom">
+        {mode === 'plan' && (
+          <button
+            type="button"
+            className={`lv-zoom${cropping || crop ? ' is-on' : ''}`}
+            data-testid="level-view-crop"
+            data-tip={crop ? tx.cropOff : tx.crop}
+            aria-label={crop ? tx.cropOff : tx.crop}
+            aria-pressed={cropping || !!crop}
+            onClick={() => {
+              if (crop) return setCrop(null)
+              setTool(null)
+              setCropping(!cropping)
+            }}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2" />
+            </svg>
+          </button>
+        )}
+          <button type="button" className="lv-zoom" data-testid="level-view-zoom-all" data-tip={t('viewer.zoomAll')} aria-label={t('viewer.zoomAll')} onClick={() => (mode === 'schema' ? setSchemaView(null) : zoomAll.current())}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
             </svg>
-            {t('viewer.zoomAll')}
           </button>
-        )}
+        </div>
       </div>
     </div>
   )

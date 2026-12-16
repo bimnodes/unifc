@@ -468,7 +468,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     // The Kategorien and systems with Exemplare in the rooms of what is looked at (the eye menu greys out the others)
     const hereRooms = new Set(storeys.flatMap(storey => roomsOf(storey).map(room => room.id)))
     const holds = (rooms: string[]) => rooms.some(id => hereRooms.has(id))
-    const viewCategories = categories.map(category => ({ id: category.id, name: category.name, color: category.color, present: holds(category.rooms), children: category.children.map(child => ({ id: child.id, name: child.name, present: holds(child.rooms) })) }))
+    const viewCategories = categories.map(category => ({ id: category.id, name: category.name, color: category.color, present: holds(category.rooms), rooms: category.rooms, children: category.children.map(child => ({ id: child.id, name: child.name, present: holds(child.rooms), rooms: child.rooms })) }))
     const geometry = storeys.map(storey => ({ id: storey.id, elevation: storey.elevation ?? 0, height: spanOf(storey), walls: storey.walls ?? [], perimeter: storey.outline }))
     return (
       <LevelView
