@@ -1,14 +1,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allLeaves, buildMenu, isolate, perimeterShown, roomKey, stateOf, toggle, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, PERIMETER, levelKey, type VisInput, type VisLabels } from './levelVisibility.ts'
+import { isolatedRoom, isolateRoom, allLeaves, buildMenu, isolate, perimeterShown, roomKey, stateOf, toggle, wallShown, WALLS_EXTERIOR, WALLS_INTERIOR, PERIMETER, levelKey, type VisInput, type VisLabels } from './levelVisibility.ts'
 
 const labels: VisLabels = { plan: 'Plan', rooms: 'Rooms', perimeter: 'Perimeter', walls: 'Walls', exterior: 'Exterior', interior: 'Interior', levels: 'Levels' }
 const input: VisInput = { hasPlan: true, hasPerimeter: true, exteriorWalls: true, interiorWalls: true, rooms: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], levels: [], categories: [] }
 
-test('the menu lists only the categories the view has', () => {
-  assert.deepEqual(buildMenu(input, labels).elements.map(node => node.id), ['plan', 'rooms', 'perimeter', 'walls'])
+test('the menu lists only the categories the view has, in alphabetical order', () => {
+  assert.deepEqual(buildMenu(input, labels).elements.map(node => node.id), ['perimeter', 'plan', 'rooms', 'walls'])
   assert.deepEqual(buildMenu({ ...input, hasPlan: false, rooms: [], interiorWalls: false, levels: [{ id: 'L1', label: '1' }] }, labels).elements.map(node => node.id), ['perimeter', 'walls'])
-  assert.deepEqual(buildMenu({ ...input, levels: [{ id: 'L1', label: '1' }, { id: 'L2', label: '2' }] }, labels).elements.at(-1)?.leaves, [levelKey('L1'), levelKey('L2')])
+  assert.deepEqual(buildMenu({ ...input, levels: [{ id: 'L1', label: '1' }, { id: 'L2', label: '2' }] }, labels).elements.find(node => node.id === 'levels')?.leaves, [levelKey('L1'), levelKey('L2')])
+})
+
+test('the things inside an element are in alphabetical order, numbers by value', () => {
+  const menu = buildMenu({ ...input, rooms: [{ id: 'x', label: '10 Bad' }, { id: 'y', label: '2 Küche' }, { id: 'z', label: '1 Flur' }] }, labels)
+  assert.deepEqual(menu.elements.find(node => node.id === 'rooms')?.children.map(node => node.label), ['1 Flur', '2 Küche', '10 Bad'])
+})
+
+test('the Kategorien and their systems are in alphabetical order too', () => {
+  const sys = (id: string, label: string) => ({ id, label, present: true })
+  const menu = buildMenu({ ...input, categories: [{ id: 'c2', label: 'Lüftung', present: true, children: [sys('s2', 'Zuluft'), sys('s1', 'Abluft')] }, { id: 'c1', label: 'Heizung', present: true, children: [] }] }, labels)
+  assert.deepEqual(menu.categories.map(node => node.label), ['Heizung', 'Lüftung'])
+  assert.deepEqual(menu.categories[1].children.map(node => node.label), ['Abluft', 'Zuluft'])
 })
 
 test('the eye hides a category, shows it again, and shows one that is half hidden', () => {
@@ -48,22 +60,34 @@ test('a wall is drawn when its kind and its level are both shown', () => {
 test('the Kategorien of the project are their own section, isolated on their own', () => {
   const withCategories: VisInput = { ...input, categories: [{ id: 'k1', label: 'Wasser', color: '#00f', present: true, children: [{ id: 's1', label: 'Trinkwasser', present: true }, { id: 's2', label: 'Abwasser', present: true }] }, { id: 'k2', label: 'Gas', present: true, children: [] }] }
   const menu = buildMenu(withCategories, labels)
-  assert.deepEqual(menu.categories.map(node => node.label), ['Wasser', 'Gas'])
-  assert.deepEqual(menu.categories[0].leaves, ['cat:s1', 'cat:s2'])
-  assert.deepEqual(menu.categories[1].leaves, ['cat:k2'])
-  assert.equal(menu.categories[0].color, '#00f')
+  const named = (label: string) => menu.categories.find(node => node.label === label)!
+  assert.deepEqual(menu.categories.map(node => node.label), ['Gas', 'Wasser'])
+  assert.deepEqual([...named('Wasser').leaves].sort(), ['cat:s1', 'cat:s2'])
+  assert.deepEqual(named('Gas').leaves, ['cat:k2'])
+  assert.equal(named('Wasser').color, '#00f')
   const everything = allLeaves(menu)
-  const hidden = isolate(new Set([PERIMETER]), menu.categories[1].leaves, everything)
+  const hidden = isolate(new Set([PERIMETER]), named('Gas').leaves, everything)
   assert.deepEqual([...hidden].sort(), [PERIMETER, 'cat:s1', 'cat:s2'].sort())
 })
 
 test('a Kategorie with nothing in the view is greyed out and locked, and a half-present one only offers what is there', () => {
   const menu = buildMenu({ ...input, categories: [{ id: 'k1', label: 'Wasser', present: false, children: [{ id: 's1', label: 'A', present: false }] }, { id: 'k2', label: 'Gas', present: true, children: [{ id: 's2', label: 'B', present: true }, { id: 's3', label: 'C', present: false }] }, { id: 'k3', label: 'Luft', present: false, children: [] }] }, labels)
-  assert.equal(menu.categories[0].disabled, true)
-  assert.deepEqual(menu.categories[0].leaves, [])
-  assert.deepEqual(menu.categories[0].children.map(child => child.disabled), [true])
-  assert.deepEqual(menu.categories[1].leaves, ['cat:s2'])
-  assert.deepEqual(menu.categories[1].children.map(child => child.disabled ?? false), [false, true])
-  assert.equal(menu.categories[2].disabled, true)
+  const named = (label: string) => menu.categories.find(node => node.label === label)!
+  assert.equal(named('Wasser').disabled, true)
+  assert.deepEqual(named('Wasser').leaves, [])
+  assert.deepEqual(named('Wasser').children.map(child => child.disabled), [true])
+  assert.deepEqual(named('Gas').leaves, ['cat:s2'])
+  assert.deepEqual(named('Gas').children.map(child => child.disabled ?? false), [false, true])
+  assert.equal(named('Luft').disabled, true)
   assert.deepEqual(allLeaves(menu).filter(key => key.startsWith('cat:')), ['cat:s2'])
+})
+
+test('isolating a Raum from the list touches only the Räume, and is told apart from a plain hide', () => {
+  const ids = ['a', 'b', 'c']
+  const start = new Set([PERIMETER])
+  const one = isolateRoom(start, ids, 'b')
+  assert.deepEqual([...one].sort(), [PERIMETER, roomKey('a'), roomKey('c')].sort())
+  assert.equal(isolatedRoom(one, ids), 'b')
+  assert.equal(isolatedRoom(new Set([roomKey('a')]), ids), null)
+  assert.deepEqual([...isolateRoom(one, ids, 'b')], [PERIMETER])
 })

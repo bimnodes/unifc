@@ -1,5 +1,5 @@
 // The eye menu of the plan and of the 3D of an Ebene, a Gebäude or a Gelände: a button at the top left (level with «zoom all») that opens a panel, in the style of the Räume panel, with a
-// drop-down for every category drawn in the view. Each category and each thing in it can be hidden, shown or isolated. What the keys are and what each click does is levelVisibility.ts.
+// list in three tabs side by side: Elemente (what the view draws), Kategorien (those of the project) and Räume (the Räume of the Ebene, drawn by PlanRooms; floor plan only). Each category and each thing in it can be hidden, shown or isolated. What the keys are and what each click does is levelVisibility.ts.
 // One bar for the plan and for 3D: what is hidden stays hidden when the view changes. It opens while the pointer is on the button or on the panel and closes when the pointer leaves both; a click on the button pins it open until the next click on the button (or Escape).
 // A Kategorie with nothing in the view is greyed out and its buttons are locked.
 import { useEffect, useRef, useState } from 'react'
@@ -7,9 +7,9 @@ import { useLanguage } from '../hooks/useLanguage'
 import { isolate, stateOf, toggle, type Hidden, type VisMenu, type VisNode } from './levelVisibility.ts'
 
 const TEXT = {
-  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien' },
-  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories' },
-  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías' },
+  de: { title: 'Sichtbarkeit', hide: 'Ausblenden', show: 'Einblenden', isolate: 'Isolieren', expand: 'Aufklappen', collapse: 'Zuklappen', empty: 'Nichts zu zeigen', elements: 'Elemente', categories: 'Kategorien', rooms: 'Räume' },
+  en: { title: 'Visibility', hide: 'Hide', show: 'Show', isolate: 'Isolate', expand: 'Expand', collapse: 'Collapse', empty: 'Nothing to show', elements: 'Elements', categories: 'Categories', rooms: 'Rooms' },
+  es: { title: 'Visibilidad', hide: 'Ocultar', show: 'Mostrar', isolate: 'Aislar', expand: 'Desplegar', collapse: 'Plegar', empty: 'Nada que mostrar', elements: 'Elementos', categories: 'Categorías', rooms: 'Habitaciones' },
 }
 
 interface Props {
@@ -18,7 +18,11 @@ interface Props {
   universe: readonly string[]
   hidden: Hidden
   onChange: (next: Set<string>) => void
+  // The third tab, Räume: the list of the Räume of the Ebene (drawn by PlanRooms into `setSlot`'s element). Only in the floor plan of an Ebene with a plan attached.
+  // `listOnly` (3D): the tab is just the list to isolate a Raum, it switches no tool on. `active`: the tab is the one in use (the plan listens to clicks to find rooms), so the menu stays open until it is switched off
+  rooms: { available: boolean; listOnly?: boolean; active: boolean; onActive: (on: boolean) => void; setSlot: (element: HTMLDivElement | null) => void }
 }
+type Tab = 'elements' | 'categories' | 'rooms'
 
 const EYE = <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
 const EYE_OFF = <path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.5A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2" />
@@ -28,13 +32,23 @@ const icon = (path: React.ReactNode) => <svg viewBox="0 0 24 24" width="15" heig
 // The pointer may cross the few pixels between the button and the panel without the menu closing
 const CLOSE_DELAY = 150
 
-export function LevelVisibility({ menu, universe, hidden, onChange }: Props) {
+export function LevelVisibility({ menu, universe, hidden, onChange, rooms }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
   // pinned: opened by a click, stays until the next click; hovered: the pointer is on the button or the panel
   const [pinned, setPinned] = useState(false)
   const [hovered, setHovered] = useState(false)
-  const open = pinned || hovered
+  const [tab, setTab] = useState<Tab>('elements')
+  const open = pinned || hovered || rooms.active
+  // The Räume tab is only the selected one while it is in use
+  useEffect(() => {
+    if (!rooms.active && !rooms.listOnly && tab === 'rooms') setTab('elements')
+  }, [rooms.active, rooms.listOnly, tab])
+  const pick = (next: Tab) => {
+    setTab(next)
+    // In 3D the tab is only a list (no tool is switched on)
+    if (!rooms.listOnly) rooms.onActive(next === 'rooms')
+  }
   const leaving = useRef<ReturnType<typeof setTimeout> | null>(null)
   const enter = () => {
     if (leaving.current) clearTimeout(leaving.current)
@@ -57,10 +71,11 @@ export function LevelVisibility({ menu, universe, hidden, onChange }: Props) {
       if (event.key !== 'Escape') return
       setPinned(false)
       setHovered(false)
+      rooms.onActive(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, rooms])
 
   const row = (node: VisNode, depth: number) => {
     const state = stateOf(hidden, node.leaves)
@@ -92,25 +107,41 @@ export function LevelVisibility({ menu, universe, hidden, onChange }: Props) {
 
   return (
     <div ref={root} onPointerDown={event => event.stopPropagation()} onPointerEnter={enter} onPointerLeave={leave}>
-      <button type="button" className={`lv-vis-btn${open ? ' is-on' : ''}`} data-testid="level-view-visibility" title={tx.title} aria-label={tx.title} aria-expanded={open} aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
+      <button type="button" className={`lv-vis-btn${open ? ' is-on' : ''}`} data-testid="level-view-visibility" title={tx.title} aria-label={tx.title} aria-expanded={open} aria-pressed={pinned} onClick={() => {
+        if (rooms.active) {
+          rooms.onActive(false)
+          setPinned(false)
+          setHovered(false)
+          return
+        }
+        setPinned(!pinned)
+      }}>
         {icon(EYE)}
       </button>
       {open && (
         <div className="lv-rooms lv-vis-panel" data-testid="level-view-visibility-panel">
-          <div className="lv-rooms-head"><strong>{tx.title}</strong></div>
-          {menu.elements.length === 0 && menu.categories.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
-          {menu.elements.length > 0 && (
-            <section data-testid="vis-section-elements">
-              <h4 className="lv-vis-section">{tx.elements}</h4>
-              <ul className="lv-rooms-list">{menu.elements.map(node => row(node, 0))}</ul>
-            </section>
-          )}
-          {menu.categories.length > 0 && (
-            <section data-testid="vis-section-categories">
-              <h4 className="lv-vis-section">{tx.categories}</h4>
-              <ul className="lv-rooms-list">{menu.categories.map(node => row(node, 0))}</ul>
-            </section>
-          )}
+          <div className="lv-vis-tabs" role="tablist" aria-label={tx.title}>
+            {([['elements', tx.elements], ['categories', tx.categories], ['rooms', tx.rooms]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" className={`lv-vis-tab${tab === id ? ' is-on' : ''}`} data-testid={`vis-tab-${id}`} aria-selected={tab === id} disabled={id === 'rooms' && !rooms.available} onClick={() => pick(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="lv-vis-body">
+            {tab === 'elements' && (
+              <section data-testid="vis-section-elements">
+                {menu.elements.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
+                <ul className="lv-rooms-list">{menu.elements.map(node => row(node, 0))}</ul>
+              </section>
+            )}
+            {tab === 'categories' && (
+              <section data-testid="vis-section-categories">
+                {menu.categories.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
+                <ul className="lv-rooms-list">{menu.categories.map(node => row(node, 0))}</ul>
+              </section>
+            )}
+            {tab === 'rooms' && <div ref={rooms.setSlot} className="lv-vis-rooms" data-testid="level-view-rooms" />}
+          </div>
         </div>
       )}
     </div>

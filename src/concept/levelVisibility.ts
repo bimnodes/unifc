@@ -86,7 +86,9 @@ export function buildMenu(input: VisInput, labels: VisLabels): VisMenu {
         : category.present ? leaf(categoryKey(category.id), category.label) : locked(leaf(categoryKey(category.id), category.label))
     return { ...(node.leaves.length === 0 ? locked(node) : node), ...(category.color ? { color: category.color } : {}) }
   })
-  return { elements: menu, categories }
+  // Elemente and Kategorien in alphabetical order (numbers by value), and so the things inside each of them
+  const byLabel = (list: VisNode[]): VisNode[] => [...list].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' })).map(node => ({ ...node, children: byLabel(node.children) }))
+  return { elements: byLabel(menu), categories: byLabel(categories) }
 }
 
 export const allLeaves = (menu: VisMenu): string[] => [...menu.elements, ...menu.categories].flatMap(node => node.leaves)
@@ -121,3 +123,19 @@ export const wallShown = (hidden: Hidden, levelId: string, exterior: boolean): b
 export const perimeterShown = (hidden: Hidden, levelId: string): boolean => !hidden.has(PERIMETER) && !hidden.has(levelKey(levelId))
 export const roomShown = (hidden: Hidden, id: string): boolean => !hidden.has(roomKey(id))
 export const planShown = (hidden: Hidden): boolean => !hidden.has(PLAN)
+
+// Isolating a Raum (from the Räume list, in the plan and in 3D) touches the Räume only: the others are hidden, and the walls, the perimeter and the plan stay as the Elemente have them.
+// Isolating the one already isolated shows all the Räume again.
+export function isRoomIsolated(hidden: Hidden, ids: readonly string[], id: string): boolean {
+  const others = ids.filter(other => other !== id)
+  return !hidden.has(roomKey(id)) && others.length > 0 && others.every(other => hidden.has(roomKey(other)))
+}
+export function isolateRoom(hidden: Hidden, ids: readonly string[], id: string): Set<string> {
+  const next = new Set([...hidden].filter(key => !key.startsWith('room:')))
+  if (!isRoomIsolated(hidden, ids, id)) for (const other of ids) if (other !== id) next.add(roomKey(other))
+  return next
+}
+// The Raum that is the only one left shown (when there are several), or null
+export function isolatedRoom(hidden: Hidden, ids: readonly string[]): string | null {
+  return ids.find(id => isRoomIsolated(hidden, ids, id)) ?? null
+}
