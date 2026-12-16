@@ -139,6 +139,8 @@ export interface PlacedInstance {
   label: string
   color?: string
   position?: { x: number; y: number }
+  // The shape of its Objekt (metres, Z up, standing on Z = 0), when it has one
+  mesh?: Mesh
 }
 
 export interface ProjectCategory {
@@ -227,7 +229,7 @@ export function VorlageView({ initial, fileName, handle, skipped, modified, prot
   const categories = childrenOf(state, null)
   // The Kategorien as the Projektstruktur's views see them, down to the Objekte (greyed in the eye menu while they have no Exemplar in the view)
   const projectCategories = useMemo<ProjectCategory[]>(() => childrenOf(state, null).map(node => { const tree = projectTree(state, node.id); return { id: node.id, name: node.name, color: node.color, rooms: tree.rooms, children: tree.children } }), [state])
-  const placedInstances = useMemo<PlacedInstance[]>(() => Object.values(state.instances).filter(instance => instance.roomId !== null).map(instance => ({ id: instance.id, nodeId: instance.nodeId, roomId: instance.roomId as string, label: instanceLabel(state, instance), color: categoryColorOf(state, instance.nodeId), ...(instance.position ? { position: instance.position } : {}) })), [state])
+  const placedInstances = useMemo<PlacedInstance[]>(() => Object.values(state.instances).filter(instance => instance.roomId !== null).map(instance => ({ id: instance.id, nodeId: instance.nodeId, roomId: instance.roomId as string, label: instanceLabel(state, instance), color: categoryColorOf(state, instance.nodeId), ...(instance.position ? { position: instance.position } : {}), ...(bank.get(state.families[instance.familyId]?.geometryId ?? '') ? { mesh: bank.get(state.families[instance.familyId]?.geometryId ?? '') } : {}) })), [state, bank])
   // A new Exemplar of an Objekt, in the room the person is looking at: the room is what the Schema and the Projektstruktur read
   const insertInstance = (nodeId: string, room: { id: string; label: string }, position?: { x: number; y: number }) => {
     const result = addInstance(store.getState(), nodeId, room, undefined, position)

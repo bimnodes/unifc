@@ -8,7 +8,7 @@ import { boundsInCrop } from './cropBounds.ts'
 import { roomRing, roomWallKinds, type RoomRing } from './roomWalls.ts'
 import { RoomIsolateList } from './RoomIsolateList.tsx'
 import { wallsInRect, type ScreenRect } from './wallPick.ts'
-import { Box3, Color, Group, Mesh as ThreeMesh, Plane, Raycaster, Vector2, Vector3, type Mesh } from 'three'
+import { Box3, BufferGeometry, Color, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh as ThreeMesh, MeshLambertMaterial, Plane, Raycaster, Uint32BufferAttribute, Vector2, Vector3, type Mesh } from 'three'
 import { useLanguage } from '../hooks/useLanguage'
 import { SectionSlider } from '../SectionSlider'
 import { ViewCube } from '../ViewCube'
@@ -1052,10 +1052,56 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveWall
         const sum = room.outline.reduce((total, p) => ({ x: total.x + p.x, y: total.y + p.y }), { x: 0, y: 0 })
         spot = { x: sum.x / room.outline.length + index * 0.4, y: sum.y / room.outline.length }
       }
-      if (spot) list.push({ id: instance.id, label: instance.label, color: instance.color, x: spot.x, y: spot.y })
+      if (spot) list.push({ id: instance.id, label: instance.label, color: instance.color, mesh: instance.mesh, x: spot.x, y: spot.y })
     }
     return list
   }, [placed, rooms, hidden, isolatedId, kind, mode])
+  // The shapes of the Exemplare, standing in their Räume (floor plan and 3D): one mesh each, in the colour of its Kategorie, with its edges. The geometry of an Objekt is made once and shared by its Exemplare.
+  const shapes = useRef(new Map<object, BufferGeometry>())
+  useEffect(() => {
+    const scene = (viewer as any)?.context?.scene?.scene
+    if (!scene || mode === 'schema') return
+    const group = new Group()
+    const materials: (MeshLambertMaterial | LineBasicMaterial)[] = []
+    const edges: EdgesGeometry[] = []
+    for (const marker of markers) {
+      if (!marker.mesh || marker.mesh.indices.length === 0) continue
+      let geometry = shapes.current.get(marker.mesh)
+      if (!geometry) {
+        geometry = new BufferGeometry()
+        geometry.setAttribute('position', new Float32BufferAttribute(marker.mesh.positions, 3))
+        geometry.setIndex(new Uint32BufferAttribute(marker.mesh.indices, 1))
+        geometry.computeVertexNormals()
+        shapes.current.set(marker.mesh, geometry)
+      }
+      const solid = new ThreeMesh(geometry, new MeshLambertMaterial({ color: new Color(marker.color ?? '#2563eb'), side: DoubleSide }))
+      materials.push(solid.material as MeshLambertMaterial)
+      const outline = new EdgesGeometry(geometry, 30)
+      edges.push(outline)
+      const lines = new LineSegments(outline, new LineBasicMaterial({ color: 0x1f2937 }))
+      materials.push(lines.material as LineBasicMaterial)
+      const body = new Group()
+      body.add(solid, lines)
+      // The shape has Z up and its front at -y; the scene has Y up with north at -z: (x, y, z) goes to (x, z, -y)
+      body.rotation.x = -Math.PI / 2
+      body.position.set(marker.x, elevation, -marker.y)
+      group.add(body)
+    }
+    scene.add(group)
+    return () => {
+      scene.remove(group)
+      for (const material of materials) material.dispose()
+      for (const outline of edges) outline.dispose()
+    }
+  }, [viewer, mode, elevation, markers])
+  useEffect(() => {
+    const kept = shapes.current
+    return () => {
+      for (const geometry of kept.values()) geometry.dispose()
+      kept.clear()
+    }
+  }, [])
+
   const menu = buildMenu(entries(mode === 'plan' ? 'plan' : '3d'), visLabels)
   const universe = allLeaves({ elements: around ? buildMenu(entries('3d'), visLabels).elements : [...buildMenu(entries('plan'), visLabels).elements, ...buildMenu(entries('3d'), visLabels).elements], categories: menu.categories })
   // Isolating or hiding in the menu never clears the Räume that make the isolation

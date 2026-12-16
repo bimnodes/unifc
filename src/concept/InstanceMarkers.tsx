@@ -6,6 +6,8 @@ export interface Marker {
   id: string
   label: string
   color?: string
+  // Its shape (metres, Z up, on Z = 0), drawn in the scene when it has one
+  mesh?: import('../anlagen/geometry/mesh.ts').Mesh
   // Metres east and north of 0,0
   x: number
   y: number
