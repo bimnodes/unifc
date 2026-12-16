@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261216-1331
 status: done
 merged: 2026-12-16
-pr: pendiente
+pr: #170
 ---
 
 # Concepto: categorías navegables, insertar objetos en habitaciones (arrastrar / clic) y guardarlos en el IFC
