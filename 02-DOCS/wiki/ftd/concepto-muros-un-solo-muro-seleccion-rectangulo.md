@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261216-0850
 status: done
 merged: 2026-12-16
-pr: TBD
+pr: #167
 ---
 
 # Concepto: un único muro por tramo y selección de muros con rectángulo (Ctrl)
