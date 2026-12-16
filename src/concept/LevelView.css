@@ -247,3 +247,6 @@
 .lv-room-item-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .lv-vis-row[draggable='true'] { cursor: grab; }
 .lv-vis-add.is-on { background: #2563eb; color: #fff; border-radius: 6px; }
+.lv-vis-name.is-foldable { cursor: pointer; user-select: none; }
+.lv-vis-name.is-foldable:hover { text-decoration: underline; }
+.lv-vis-row.is-locked .lv-vis-name.is-foldable { cursor: pointer; }

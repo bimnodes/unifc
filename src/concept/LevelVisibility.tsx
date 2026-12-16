@@ -85,18 +85,20 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
   const row = (node: VisNode, depth: number) => {
     const state = stateOf(hidden, node.leaves)
     const isOpen = expanded.has(node.id)
+    const foldable = node.children.length > 0
+    const fold = () => setExpanded(current => { const next = new Set(current); if (isOpen) next.delete(node.id); else next.add(node.id); return next })
     return (
       <li key={node.id} data-testid="vis-node" data-node={node.id}>
         <div className={`lv-rooms-item lv-vis-row${state === 'hidden' ? ' is-off' : ''}${node.disabled ? ' is-locked' : ''}`} draggable={insert && node.insert ? true : undefined} onDragStart={insert && node.insert ? event => { event.dataTransfer.setData(INSERT_MIME, node.insert as string); event.dataTransfer.setData('text/plain', node.label); event.dataTransfer.effectAllowed = 'copy' } : undefined} data-locked={node.disabled ? 'true' : undefined} style={{ paddingLeft: depth * 18 }}>
           {node.children.length > 0 ? (
-            <button type="button" className="lv-rooms-btn" aria-label={isOpen ? tx.collapse : tx.expand} aria-expanded={isOpen} data-testid="vis-expand" onClick={() => setExpanded(current => { const next = new Set(current); if (isOpen) next.delete(node.id); else next.add(node.id); return next })}>
+            <button type="button" className="lv-rooms-btn" aria-label={isOpen ? tx.collapse : tx.expand} aria-expanded={isOpen} data-testid="vis-expand" onClick={fold}>
               {icon(<path d={isOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />)}
             </button>
           ) : (
             <span className="lv-vis-gap" aria-hidden="true" />
           )}
           {node.color && <span className="lv-vis-color" style={{ background: node.color }} aria-hidden="true" />}
-          <span className="lv-rooms-name lv-vis-name">{node.label}</span>
+          <span className={`lv-rooms-name lv-vis-name${foldable ? ' is-foldable' : ''}`} {...(foldable ? { role: 'button', tabIndex: 0, 'aria-expanded': isOpen, 'data-testid': 'vis-name', onClick: fold, onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fold() } } } : {})}>{node.label}</span>
           {state === 'mixed' && <span className="lv-vis-mixed" aria-hidden="true" />}
           {insert && node.insert && (
             <button type="button" className={`lv-rooms-btn lv-vis-add${insert.placing === node.insert ? ' is-on' : ''}`} title={insert.placing === node.insert ? tx.insertOff : tx.insert} aria-label={tx.insert} aria-pressed={insert.placing === node.insert} data-testid="vis-insert" onClick={() => node.insert && insert.onPlacing(insert.placing === node.insert ? null : node.insert, node.label)}>
