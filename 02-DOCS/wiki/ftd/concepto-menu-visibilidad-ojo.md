@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261216-0930
 status: done
 merged: 2026-12-16
-pr: TBD
+pr: #168
 ---
 
 # Concepto: menú de visibilidad (ojo) común a planta y 3D, y slider de altura centrado en el viewcube
