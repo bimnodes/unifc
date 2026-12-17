@@ -1,5 +1,6 @@
 // The Räume tab of the eye menu in 3D: the Räume of the Ebene, each with one button, «isolate». The Raum isolated is the only one left (the same Räume are hidden as in the plan), and the 3D then
 // draws only the walls that bound it (LevelView). Nothing else can be done with a Raum here: making, grouping, renaming and outlining are the plan's and the Projektstruktur's.
+import { Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../hooks/useLanguage'
 import { isolateRoom, isRoomIsolated } from './levelVisibility.ts'
@@ -13,7 +14,8 @@ const TEXT = {
 
 interface Props {
   slot: HTMLElement | null
-  rooms: PlanRoom[]
+  // `group`: the Ebene of a Raum when several are listed (a Gebäude or a Gelände)
+  rooms: (PlanRoom & { group?: string })[]
   hidden: ReadonlySet<string>
   onChange: (next: Set<string>) => void
 }
@@ -27,10 +29,12 @@ export function RoomIsolateList({ slot, rooms, hidden, onChange }: Props) {
     <div data-testid="level-view-rooms-isolate-list">
       {rooms.length === 0 && <p className="lv-rooms-empty">{tx.empty}</p>}
       <ul className="lv-rooms-list">
-        {rooms.map(room => {
+        {rooms.map((room, index) => {
           const isolated = isRoomIsolated(hidden, ids, room.id)
           return (
-            <li key={room.id} className="lv-rooms-item" data-testid="level-view-room-item" data-room={room.id}>
+            <Fragment key={room.id}>
+            {room.group !== undefined && room.group !== rooms[index - 1]?.group && <li className="lv-vis-section" data-testid="level-view-room-group">{room.group}</li>}
+            <li className="lv-rooms-item" data-testid="level-view-room-item" data-room={room.id}>
               <span className="lv-rooms-pick" title={room.outline ? undefined : tx.noOutline}>
                 <span className={`lv-rooms-dot${room.outline ? ' has-outline' : ''}`} />
                 <span className="lv-rooms-number">{room.number}</span>
@@ -42,6 +46,7 @@ export function RoomIsolateList({ slot, rooms, hidden, onChange }: Props) {
                 </svg>
               </button>
             </li>
+            </Fragment>
           )
         })}
       </ul>
