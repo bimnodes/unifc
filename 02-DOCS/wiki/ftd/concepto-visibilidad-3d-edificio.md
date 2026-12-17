@@ -3,7 +3,7 @@ author: bimnodes
 branch: rama-20261217-0828
 status: done
 merged: 2026-12-17
-pr: PENDIENTE
+pr: #171
 ---
 
 # Concepto: panel de visibilidad desplegable y objetos y habitaciones en el 3D del edificio
