@@ -20,7 +20,7 @@ export interface ShownRule {
   perimeter: (levelId: string) => boolean
 }
 
-export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Group; dispose: () => void; setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void; setRing: (ring: { shapes: { outer: { x: number; y: number }[]; hole?: { x: number; y: number }[] }[] } | null) => void } {
+export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Group; dispose: () => void; setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void; setRing: (ring: { shapes: { outer: { x: number; y: number }[]; hole?: { x: number; y: number }[] }[] } | null, levelId?: string | null) => void } {
   const group = new Group()
   const disposables: { dispose: () => void }[] = []
   // Both sides of a face are drawn, so a wall never looks hollow. The faces are pushed back a little so that the edges drawn on them are always in front
@@ -66,16 +66,16 @@ export function buildLevelGroup(levels: readonly LevelGeometry[]): { group: Grou
     for (const wall of walls) wall.mesh.visible = wall.edges.visible = rule.wall(wall.levelId, wall.exterior, wall.key)
     for (const outline of outlines) outline.line.visible = rule.perimeter(outline.levelId)
   }
-  // 3D, a Raum isolated: its walls are drawn as one closed box (a single solid, outer outline with the Raum's outline as a hole: no seams at the corners); null puts it away. The box stands on the first Ebene.
+  // 3D, a Raum isolated: its walls are drawn as one closed box (a single solid, outer outline with the Raum's outline as a hole: no seams at the corners); null puts it away. The box stands on its own Ebene (the first one when none is said).
   let ring: { mesh: Mesh; lines: LineSegments; geo: BufferGeometry; edges: BufferGeometry } | null = null
-  const setRing = (outlines: { shapes: { outer: { x: number; y: number }[]; hole?: { x: number; y: number }[] }[] } | null) => {
+  const setRing = (outlines: { shapes: { outer: { x: number; y: number }[]; hole?: { x: number; y: number }[] }[] } | null, levelId?: string | null) => {
     if (ring) {
       group.remove(ring.mesh, ring.lines)
       ring.geo.dispose()
       ring.edges.dispose()
       ring = null
     }
-    const level = levels[0]
+    const level = (levelId ? levels.find(item => item.id === levelId) : undefined) ?? levels[0]
     if (!outlines || !level) return
     const shapes = outlines.shapes.map(item => {
       const shape = new Shape(item.outer.map(p => new Vector2(p.x, p.y)))

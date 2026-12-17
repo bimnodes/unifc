@@ -11,6 +11,8 @@ export interface Marker {
   // Metres east and north of 0,0
   x: number
   y: number
+  // The height of the floor it stands on (a Gebäude or a Gelände has several Ebenen); absent: the one of the view
+  z?: number
 }
 
 interface Props {
@@ -39,7 +41,7 @@ export function InstanceMarkers({ viewer, host, elevation, markers, selected, on
         for (const marker of markers) {
           const node = nodes.current.get(marker.id)
           if (!node) continue
-          point.set(marker.x, elevation, -marker.y).project(camera)
+          point.set(marker.x, marker.z ?? elevation, -marker.y).project(camera)
           const visible = point.z < 1
           node.style.display = visible ? '' : 'none'
           node.style.transform = `translate(${(((point.x + 1) / 2) * width).toFixed(1)}px, ${(((1 - point.y) / 2) * height).toFixed(1)}px)`

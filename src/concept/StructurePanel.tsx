@@ -453,7 +453,7 @@ export function StructurePanel({ rows, onChange, readOnly = false, onApply, head
     const storeysHere = looked.kind === 'site' ? buildingsHere.flatMap(building => childrenOf(building.id).filter(row => row.kind === 'storey')) : looked.kind === 'building' ? childrenOf(looked.id).filter(row => row.kind === 'storey') : []
     const own = storeysHere.map(row => row.elevation ?? 0)
     const above = rows.filter(row => row.kind === 'storey' && row.parentId === looked.parentId && (row.elevation ?? 0) > (looked.elevation ?? 0)).map(row => row.elevation ?? 0)
-    const roomsOf = (storey: Row) => childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '' }))
+    const roomsOf = (storey: Row) => childrenOf(storey.id).filter(row => row.kind === 'space').map(row => ({ id: row.id, name: row.name, number: row.number ?? '', outline: row.outline }))
     // A Gelände lists its Gebäude one after the other (as in the tree), each with its Ebenen from the top down: every Gebäude gets its own Schema
     const topDown = (list: Row[]) => [...list].sort((a, b) => (b.elevation ?? 0) - (a.elevation ?? 0))
     const storeys = looked.kind === 'storey' ? [looked] : looked.kind === 'site' ? buildingsHere.flatMap(building => topDown(childrenOf(building.id).filter(row => row.kind === 'storey'))) : topDown(storeysHere)

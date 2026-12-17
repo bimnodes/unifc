@@ -1,4 +1,4 @@
-// The eye menu of the plan and of the 3D of an Ebene, a Gebäude or a Gelände: a button at the top left (level with «zoom all») that opens a panel, in the style of the Räume panel, with a
+// The visibility panel of the plan and of the 3D of an Ebene, a Gebäude or a Gelände: a button at the top left (level with «zoom all») that opens a panel, in the style of the Räume panel, with a
 // list in three tabs side by side: Elemente (what the view draws), Kategorien (those of the project) and Räume (the Räume of the Ebene, drawn by PlanRooms; floor plan only). Each category and each thing in it can be hidden, shown or isolated. What the keys are and what each click does is levelVisibility.ts.
 // One bar for the plan and for 3D: what is hidden stays hidden when the view changes. It opens while the pointer is on the button or on the panel and closes when the pointer leaves both; a click on the button pins it open until the next click on the button (or Escape).
 // A Kategorie with nothing in the view is greyed out and its buttons are locked.
@@ -36,17 +36,18 @@ export const INSERT_MIME = 'application/x-unifc-insert'
 const PLUS = <path d="M12 5v14M5 12h14" />
 const icon = (path: React.ReactNode) => <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>
 
-// The pointer may cross the few pixels between the button and the panel without the menu closing
-const CLOSE_DELAY = 150
 
 export function LevelVisibility({ menu, universe, hidden, onChange, rooms, insert, objects }: Props) {
   const { language } = useLanguage()
   const tx = TEXT[language as keyof typeof TEXT] ?? TEXT.de
-  // pinned: opened by a click, stays until the next click; hovered: the pointer is on the button or the panel
-  const [pinned, setPinned] = useState(false)
-  const [hovered, setHovered] = useState(false)
+  // A wide button at the top left (the eye and «Sichtbarkeit») unfolds the panel under it, as wide as the button; a click on the button folds it again
+  const [unfolded, setUnfolded] = useState(false)
   const [tab, setTab] = useState<Tab>('elements')
-  const open = pinned || hovered || rooms.active
+  const open = unfolded || rooms.active
+  const toggleOpen = () => {
+    if (rooms.active) rooms.onActive(false)
+    setUnfolded(!open)
+  }
   // The Räume tab is only the selected one while it is in use
   useEffect(() => {
     if (!rooms.active && !rooms.listOnly && tab === 'rooms') setTab('elements')
@@ -56,51 +57,37 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
     // In 3D the tab is only a list (no tool is switched on)
     if (!rooms.listOnly) rooms.onActive(next === 'rooms')
   }
-  const leaving = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const enter = () => {
-    if (leaving.current) clearTimeout(leaving.current)
-    leaving.current = null
-    setHovered(true)
-  }
-  const leave = () => {
-    if (leaving.current) clearTimeout(leaving.current)
-    leaving.current = setTimeout(() => setHovered(false), CLOSE_DELAY)
-  }
-  useEffect(() => () => { if (leaving.current) clearTimeout(leaving.current) }, [])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const root = useRef<HTMLDivElement>(null)
   const everything = universe
 
-  // Escape closes it, pinned or not
+  // Escape ends the Räume tool
   useEffect(() => {
-    if (!open) return
+    if (!rooms.active) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setPinned(false)
-      setHovered(false)
-      rooms.onActive(false)
+      if (event.key === 'Escape') rooms.onActive(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, rooms])
+  }, [rooms])
 
   const row = (node: VisNode, depth: number) => {
     const state = stateOf(hidden, node.leaves)
     const isOpen = expanded.has(node.id)
     const foldable = node.children.length > 0
-    const fold = () => setExpanded(current => { const next = new Set(current); if (isOpen) next.delete(node.id); else next.add(node.id); return next })
+    const toggleNode = () => setExpanded(current => { const next = new Set(current); if (isOpen) next.delete(node.id); else next.add(node.id); return next })
     return (
       <li key={node.id} data-testid="vis-node" data-node={node.id}>
         <div className={`lv-rooms-item lv-vis-row${objects && node.instance && objects.selected.has(`inst:${node.instance}`) ? ' is-selected' : ''}${state === 'hidden' ? ' is-off' : ''}${node.disabled ? ' is-locked' : ''}`} draggable={insert && node.insert ? true : undefined} onDragStart={insert && node.insert ? event => { event.dataTransfer.setData(INSERT_MIME, node.insert as string); event.dataTransfer.setData('text/plain', node.label); event.dataTransfer.effectAllowed = 'copy' } : undefined} data-locked={node.disabled ? 'true' : undefined} style={{ paddingLeft: depth * 18 }}>
           {node.children.length > 0 ? (
-            <button type="button" className="lv-rooms-btn" aria-label={isOpen ? tx.collapse : tx.expand} aria-expanded={isOpen} data-testid="vis-expand" onClick={fold}>
+            <button type="button" className="lv-rooms-btn" aria-label={isOpen ? tx.collapse : tx.expand} aria-expanded={isOpen} data-testid="vis-expand" onClick={toggleNode}>
               {icon(<path d={isOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />)}
             </button>
           ) : (
             <span className="lv-vis-gap" aria-hidden="true" />
           )}
           {node.color && <span className="lv-vis-color" style={{ background: node.color }} aria-hidden="true" />}
-          <span className={`lv-rooms-name lv-vis-name${foldable || (objects && node.instance) ? ' is-foldable' : ''}`} {...(objects && node.instance ? { role: 'button', tabIndex: 0, 'data-testid': 'vis-object', onClick: (event: React.MouseEvent) => objects.onSelect(node.instance as string, event.shiftKey || event.ctrlKey || event.metaKey) } : {})} {...(foldable ? { role: 'button', tabIndex: 0, 'aria-expanded': isOpen, 'data-testid': 'vis-name', onClick: fold, onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fold() } } } : {})}>{node.label}</span>
+          <span className={`lv-rooms-name lv-vis-name${foldable || (objects && node.instance) ? ' is-foldable' : ''}`} {...(objects && node.instance ? { role: 'button', tabIndex: 0, 'data-testid': 'vis-object', onClick: (event: React.MouseEvent) => objects.onSelect(node.instance as string, event.shiftKey || event.ctrlKey || event.metaKey) } : {})} {...(foldable ? { role: 'button', tabIndex: 0, 'aria-expanded': isOpen, 'data-testid': 'vis-name', onClick: toggleNode, onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleNode() } } } : {})}>{node.label}</span>
           {state === 'mixed' && <span className="lv-vis-mixed" aria-hidden="true" />}
           {objects?.onRemove && node.instance && (
             <button type="button" className="lv-rooms-btn" title={tx.remove} aria-label={tx.remove} data-testid="vis-remove" onClick={() => objects.onRemove?.(node.instance as string)}>
@@ -125,20 +112,14 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
   }
 
   return (
-    <div ref={root} onPointerDown={event => event.stopPropagation()} onPointerEnter={enter} onPointerLeave={leave}>
-      <button type="button" className={`lv-vis-btn${open ? ' is-on' : ''}`} data-testid="level-view-visibility" title={tx.title} aria-label={tx.title} aria-expanded={open} aria-pressed={pinned} onClick={() => {
-        if (rooms.active) {
-          rooms.onActive(false)
-          setPinned(false)
-          setHovered(false)
-          return
-        }
-        setPinned(!pinned)
-      }}>
+    <aside ref={root} className="lv-dock" data-testid="level-view-visibility-dock" onPointerDown={event => event.stopPropagation()}>
+      <button type="button" className={`lv-dock-btn${open ? ' is-on' : ''}`} data-testid="level-view-visibility" aria-expanded={open} onClick={toggleOpen}>
         {icon(EYE)}
+        <span>{tx.title}</span>
+        <span className="lv-dock-caret">{icon(<path d={open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />)}</span>
       </button>
       {open && (
-        <div className="lv-rooms lv-vis-panel" data-testid="level-view-visibility-panel">
+        <div className="lv-vis-panel" data-testid="level-view-visibility-panel">
           <div className="lv-vis-tabs" role="tablist" aria-label={tx.title}>
             {([['elements', tx.elements], ['categories', tx.categories], ['rooms', tx.rooms]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" className={`lv-vis-tab${tab === id ? ' is-on' : ''}`} data-testid={`vis-tab-${id}`} aria-selected={tab === id} disabled={id === 'rooms' && !rooms.available} onClick={() => pick(id)}>
@@ -163,6 +144,6 @@ export function LevelVisibility({ menu, universe, hidden, onChange, rooms, inser
           </div>
         </div>
       )}
-    </div>
+    </aside>
   )
 }

@@ -54,7 +54,7 @@ export interface SchemaGroup {
   span: number
   // Where its ceiling is, written like the height: the top Ebene's one is the last height of the Schema (the roof)
   ceiling: string
-  rooms: { id: string; name: string; number: string }[]
+  rooms: { id: string; name: string; number: string; outline?: { x: number; y: number }[] }[]
   // The Gebäude it belongs to (a Gelände draws one Schema for each) and the height of its floor, in metres (to put the Gebäude's floors on one line)
   buildingId: string
   buildingName: string
@@ -221,7 +221,7 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
   const planMesh = useRef<Mesh | null>(null)
   // The walls and perimeters of the Ebenen, drawn in the 3D view
   const levelGroup = useRef<Group | null>(null)
-  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void; setRing: (ring: RoomRing | null) => void } | null>(null)
+  const levelApi = useRef<{ setSelected: (keys: ReadonlySet<string>) => void; setClip: (planes: Plane[]) => void; setShown: (rule: ShownRule) => void; setRing: (ring: RoomRing | null, levelId?: string | null) => void } | null>(null)
   // What the eye menu has hidden (keys of levelVisibility.ts); the refs let the effects that draw read it without being made again
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const hiddenRef = useRef(hidden)
@@ -238,9 +238,13 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
   cropRef.current = crop
   const geometryKey = JSON.stringify(geometry ?? [])
   // 3D, one Raum isolated (the only one of the Räume not hidden): no wall of the Ebene is drawn and no perimeter, but its own walls as one closed box (`ring`). `around` = null: no Raum isolated, or not in 3D
-  const roomIds = (rooms?.rooms ?? []).map(room => room.id)
-  const isolatedId = !simple && mode === '3d' ? isolatedRoom(hidden, roomIds) : null
-  const isolatedOutline = JSON.stringify(rooms?.rooms.find(room => room.id === isolatedId)?.outline ?? null)
+  // An Ebene lists its own Räume; a Gebäude or a Gelände lists those of every Ebene it shows (each remembers its Ebene and its floor, to be isolated and filled on its own floor)
+  const viewRoomList = useMemo(() => (simple ? groups.flatMap(group => group.rooms.map(room => ({ id: room.id, name: room.name, number: room.number, outline: room.outline, levelId: group.id, group: group.label, floor: group.floor }))) : (rooms?.rooms ?? []).map(room => ({ ...room, levelId: geometry?.[0]?.id ?? '', group: undefined as string | undefined, floor: elevation }))), [simple, groups, rooms, geometry, elevation])
+  const roomIds = viewRoomList.map(room => room.id)
+  const isolatedId = mode === '3d' ? isolatedRoom(hidden, roomIds) : null
+  const isolatedRoomNow = viewRoomList.find(room => room.id === isolatedId)
+  const isolatedOutline = JSON.stringify(isolatedRoomNow?.outline ?? null)
+  const isolatedLevel = isolatedRoomNow?.levelId ?? null
   // The kinds of wall the Elemente menu has hidden shrink the box where that kind stands
   const hideExterior = hidden.has(WALLS_EXTERIOR)
   const hideInterior = hidden.has(WALLS_INTERIOR)
@@ -248,11 +252,13 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
     if (!isolatedId) return null
     const outline = JSON.parse(isolatedOutline) ?? []
     const levelsNow = JSON.parse(geometryKey) as LevelGeometry[]
-    return { ring: roomRing(outline, levelsNow, { exterior: hideExterior, interior: hideInterior }), kinds: roomWallKinds(outline, levelsNow) }
-  }, [isolatedId, isolatedOutline, geometryKey, hideExterior, hideInterior])
+    // Only the walls of the Raum's own Ebene bound it
+    const ownLevels = levelsNow.filter(level => level.id === isolatedLevel)
+    return { ring: roomRing(outline, ownLevels, { exterior: hideExterior, interior: hideInterior }), kinds: roomWallKinds(outline, ownLevels), levelId: isolatedLevel }
+  }, [isolatedId, isolatedOutline, isolatedLevel, geometryKey, hideExterior, hideInterior])
   const aroundRef = useRef(around)
   aroundRef.current = around
-  const wallOk = (hiddenNow: ReadonlySet<string>, around: { ring: RoomRing | null; kinds: { exterior: boolean; interior: boolean } } | null, id: string, exterior: boolean) => wallShown(hiddenNow, id, exterior) && !around
+  const wallOk = (hiddenNow: ReadonlySet<string>, around: { ring: RoomRing | null; levelId?: string | null; kinds: { exterior: boolean; interior: boolean } } | null, id: string, exterior: boolean) => wallShown(hiddenNow, id, exterior) && !around
   // Schema: the cards are drawn at their natural size and scaled as one to fit the whole area, centred
   const schemaArea = useRef<HTMLDivElement>(null)
   const schemaFit = useRef<HTMLDivElement>(null)
@@ -428,7 +434,7 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
     scene.add(group)
     levelGroup.current = group
     levelApi.current = { setSelected, setClip, setShown, setRing }
-    setRing(aroundRef.current?.ring ?? null)
+    setRing(aroundRef.current?.ring ?? null, aroundRef.current?.levelId)
     setShown({ wall: (id, exterior) => wallOk(hiddenRef.current, aroundRef.current, id, exterior), perimeter: id => perimeterShown(hiddenRef.current, id) && !aroundRef.current })
     zoomAll.current()
     return () => {
@@ -448,7 +454,7 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
 
   // The eye menu: what is hidden is not drawn (the 3D walls and perimeters, the attached plan; the plan's outlines are PlanRooms'), and a wall that is hidden is no longer selected
   useEffect(() => {
-    levelApi.current?.setRing(around?.ring ?? null)
+    levelApi.current?.setRing(around?.ring ?? null, around?.levelId)
     levelApi.current?.setShown({ wall: (id, exterior) => wallOk(hidden, around, id, exterior), perimeter: id => perimeterShown(hidden, id) && !around })
     if (planMesh.current) planMesh.current.visible = planShown(hidden)
     setSelection(current => {
@@ -983,8 +989,8 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
   // The Objekt armed by its «+» (a click in a room puts an Exemplar there; Esc ends it) and the message when a drop or click is not inside a room
   const [placing, setPlacing] = useState<{ id: string; label: string } | null>(null)
   const [placeNote, setPlaceNote] = useState(false)
-  const insertCtx = useRef({ rooms, insertRooms, isolatedId, onInsert, placing })
-  insertCtx.current = { rooms, insertRooms, isolatedId, onInsert, placing }
+  const insertCtx = useRef({ viewRoomList, insertRooms, isolatedId, onInsert, placing })
+  insertCtx.current = { viewRoomList, insertRooms, isolatedId, onInsert, placing }
   const objectsApi = onRemoveInstances || onInsert ? { selected: new Set([...selectedInstances].map(id => `inst:${id}`)), onSelect: pickInstance, onRemove: onRemoveInstances ? (id: string) => onRemoveInstances([id]) : undefined } : undefined
   const insertApi = onInsert ? { placing: placing?.id ?? null, onPlacing: (id: string | null, label: string) => setPlacing(id ? { id, label } : null) } : undefined
   useEffect(() => {
@@ -1004,25 +1010,32 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
     const context = (viewer as any)?.context
     if (!element || !context || mode === 'schema') return
     const ray = new Raycaster()
-    const floor = new Plane(new Vector3(0, 1, 0), -elevation)
-    const hit = new Vector3()
-    const spotAt = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    // Where the pointer meets the floor of an Ebene (its height), in metres east and north of 0,0, and how far along the ray: an Ebene lies at its own height, so a Gebäude has several floors to hit
+    const spotAt = (clientX: number, clientY: number, floorHeight: number): { x: number; y: number; far: number } | null => {
       const camera = context.ifcCamera?.activeCamera
       if (!camera) return null
       const box = element.getBoundingClientRect()
       ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -(((clientY - box.top) / box.height) * 2 - 1)), camera)
-      return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, y: -hit.z } : null
+      const hit = new Vector3()
+      return ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -floorHeight), hit) ? { x: hit.x, y: -hit.z, far: ray.ray.origin.distanceTo(hit) } : null
     }
     const put = (nodeId: string, clientX: number, clientY: number) => {
       const now = insertCtx.current
-      const spot = spotAt(clientX, clientY)
-      if (!now.onInsert || !spot) return
-      const outlined = (now.rooms?.rooms ?? []).filter(room => (room.outline?.length ?? 0) >= 3)
-      const target = now.isolatedId ? now.rooms?.rooms.find(room => room.id === now.isolatedId) : outlined.find(room => pointInPolygon(spot, room.outline!))
-      const label = target ? now.insertRooms.find(room => room.id === target.id)?.label : undefined
-      if (!target || label === undefined) return setPlaceNote(true)
+      if (!now.onInsert) return
+      const pool = now.isolatedId ? now.viewRoomList.filter(room => room.id === now.isolatedId) : now.viewRoomList.filter(room => (room.outline?.length ?? 0) >= 3)
+      // The Raum under the pointer: on each floor the pointer meets, the Raum that holds the point; the nearest to the eye wins. A Raum isolated is the target wherever the click lands on its floor
+      let best: { room: (typeof pool)[number]; spot: { x: number; y: number }; far: number } | null = null
+      for (const floorHeight of new Set(pool.map(room => room.floor))) {
+        const spot = spotAt(clientX, clientY, floorHeight)
+        if (!spot) continue
+        const room = now.isolatedId ? pool[0] : pool.find(item => item.floor === floorHeight && pointInPolygon(spot, item.outline!))
+        if (room && (!best || spot.far < best.far)) best = { room, spot, far: spot.far }
+      }
+      const label = best ? now.insertRooms.find(room => room.id === best!.room.id)?.label : undefined
+      if (!best || label === undefined) return setPlaceNote(true)
       setPlaceNote(false)
-      now.onInsert(nodeId, { id: target.id, label }, target.outline && pointInPolygon(spot, target.outline) ? spot : undefined)
+      const outline = best.room.outline
+      now.onInsert(nodeId, { id: best.room.id, label }, outline && pointInPolygon(best.spot, outline) ? { x: best.spot.x, y: best.spot.y } : undefined)
     }
     const onOver = (event: DragEvent) => {
       if (!event.dataTransfer?.types.includes(INSERT_MIME)) return
@@ -1059,11 +1072,13 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
   }, [viewer, mode, elevation])
   // The Exemplare in the Räume of this Ebene, as markers (where they were put; the middle of the Raum for one put without a spot), when their Kategorie and their Raum are shown
   const markers = useMemo<Marker[]>(() => {
-    if (kind !== 'storey' || mode === 'schema') return []
+    if (mode === 'schema') return []
     const list: Marker[] = []
     const counted = new Map<string, number>()
+    // An Ebene has its Räume from the plan; a Gebäude or a Gelände has the Räume of every Ebene it shows, each standing at the height of its own floor
+    const floors = new Map(groups.flatMap(group => group.rooms.map(room => [room.id, group.floor] as const)))
     for (const instance of placed) {
-      const room = rooms?.rooms.find(item => item.id === instance.roomId)
+      const room = kind === 'storey' ? rooms?.rooms.find(item => item.id === instance.roomId) : groups.flatMap(group => group.rooms).find(item => item.id === instance.roomId)
       if (!room || hidden.has(instanceKey(instance.id)) || hidden.has(categoryKey(instance.nodeId)) || hidden.has(roomKey(room.id)) || (isolatedId && isolatedId !== room.id)) continue
       let spot = instance.position
       if (!spot && room.outline && room.outline.length >= 3) {
@@ -1072,10 +1087,10 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
         const sum = room.outline.reduce((total, p) => ({ x: total.x + p.x, y: total.y + p.y }), { x: 0, y: 0 })
         spot = { x: sum.x / room.outline.length + index * 0.4, y: sum.y / room.outline.length }
       }
-      if (spot) list.push({ id: instance.id, label: instance.label, color: instance.color, mesh: instance.mesh, x: spot.x, y: spot.y })
+      if (spot) list.push({ id: instance.id, label: instance.label, color: instance.color, mesh: instance.mesh, x: spot.x, y: spot.y, ...(kind !== 'storey' && floors.has(room.id) ? { z: floors.get(room.id) } : {}) })
     }
     return list
-  }, [placed, rooms, hidden, isolatedId, kind, mode])
+  }, [placed, rooms, groups, hidden, isolatedId, kind, mode])
   // The shapes of the Exemplare, standing in their Räume (floor plan and 3D): one mesh each, in the colour of its Kategorie, with its edges. The geometry of an Objekt is made once and shared by its Exemplare.
   const shapes = useRef(new Map<object, BufferGeometry>())
   useEffect(() => {
@@ -1104,7 +1119,7 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
       body.add(solid, lines)
       // The shape has Z up and its front at -y; the scene has Y up with north at -z: (x, y, z) goes to (x, z, -y)
       body.rotation.x = -Math.PI / 2
-      body.position.set(marker.x, elevation, -marker.y)
+      body.position.set(marker.x, marker.z ?? elevation, -marker.y)
       group.add(body)
     }
     scene.add(group)
@@ -1392,8 +1407,8 @@ export function LevelView({ categories = [], onInsert, placed = [], onRemoveInst
             />
           </>
         )}
-        {mode === '3d' && !simple && rooms && <RoomIsolateList slot={roomsSlot} rooms={rooms.rooms} hidden={hidden} onChange={setHidden} />}
-        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} insert={insertApi} objects={objectsApi} rooms={{ available: !simple && !!rooms && (mode === '3d' || (mode === 'plan' && !!attached)), listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
+        {mode === '3d' && <RoomIsolateList slot={roomsSlot} rooms={viewRoomList} hidden={hidden} onChange={setHidden} />}
+        {mode !== 'schema' && <LevelVisibility menu={menu} universe={universe} hidden={hidden} onChange={changeVisibility} insert={insertApi} objects={objectsApi} rooms={{ available: mode === '3d' ? viewRoomList.length > 0 : !simple && !!rooms && mode === 'plan' && !!attached, listOnly: mode === '3d', active: tool === 'rooms', onActive: on => setTool(current => (on ? 'rooms' : current === 'rooms' ? null : current)), setSlot: setRoomsSlot }} />}
         {marquee && <div className="lv-marquee" data-testid="level-view-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
         {selection.length > 0 && (onRemoveWalls || onRemoveInstances) && mode !== 'schema' && (
           <button type="button" className="lv-remove-walls" data-testid="level-view-remove-walls" onPointerDown={event => event.stopPropagation()} onClick={takeAway}>
